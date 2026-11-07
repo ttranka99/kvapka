@@ -37,6 +37,7 @@ import {
 } from "../events/bandHeightResizeEvents.js";
 import { setSelected, syncSelectionLockState } from "../ui/selection.js";
 import { renderWarnings } from "../ui/warnings.js";
+import { syncSlicerFill } from "./slicerFill.js";
 import { icon } from "../ui/icon.js";
 import { t } from "../i18n/i18n.js";
 import { scheduleSave } from "../state/persist.js";
@@ -972,6 +973,7 @@ export function renderLayout(opts) {
 
   renderWarnings();
   syncSelectionLockState();
+  syncSlicerFill();
   // Last: the handle and "+" passes above measured the cards at final
   // geometry, so a card mid-glide must not give them a moving box.
   playCanvas(canvas, before, opts);

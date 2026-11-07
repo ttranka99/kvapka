@@ -41,6 +41,7 @@ export function captureSnapshot() {
     // placement, and the theme is stored above.
     slicerColumnWidth: state.SLICER_COLUMN_WIDTH,
     slicerRowHeight: state.SLICER_ROW_HEIGHT,
+    slicerColumnFill: state.slicerColumnFill,
     kpiBandHeights: clone(state.kpiBandHeights),
   };
 }
@@ -51,6 +52,7 @@ export function loadSnapshot(snap) {
   state.applyTheme(snap.theme ?? getTheme(snap.activeTemplate) ?? normalizeTheme({}));
   state.setSlicerColumnWidth(snap.slicerColumnWidth);
   state.setSlicerRowHeight(snap.slicerRowHeight);
+  state.setSlicerColumnFill(snap.slicerColumnFill);
   state.setMaxSlicers(snap.maxSlicers);
   state.setMaxKpis(snap.maxKpis);
   state.setSlicers(clone(snap.slicers));
@@ -294,7 +296,9 @@ function sanitizeSnapshot(snap) {
     maxKpis: snap.maxKpis,
     slicerColumnWidth: size(snap.slicerColumnWidth) ?? theme.slicerColumnWidth,
     // Missing in files saved before the band height could change.
-    slicerRowHeight: size(snap.slicerRowHeight) ?? theme.slicerHeight
+    slicerRowHeight: size(snap.slicerRowHeight) ?? theme.slicerHeight,
+    // Missing in files saved before the Fill switch existed: off.
+    slicerColumnFill: snap.slicerColumnFill === true
   };
 }
 

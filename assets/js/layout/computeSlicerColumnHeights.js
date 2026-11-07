@@ -57,9 +57,10 @@ export function computeSlicerColumnHeights(slicers, columnHeight) {
 
     // Column height with every unlocked slicer at its minimum. Past
     // SLICER_FILL_THRESHOLD of the column, stretch to fill it instead of
-    // leaving a thin gap at the bottom.
+    // leaving a thin gap at the bottom. The page's Fill switch always fills.
     const naturalTotal = lockedSum + natural + gaps;
     const shouldFill =
+      state.slicerColumnFill ||
       natural > remaining ||
       naturalTotal >= state.SLICER_FILL_THRESHOLD * columnHeight;
 

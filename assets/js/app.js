@@ -11,7 +11,8 @@ import { restoreSession, initSessionPersistence, storageAvailable, scheduleSave 
 import { initHistory } from "./state/history.js";
 import { initTabsUI, renderTabBar } from "./ui/tabs.js";
 import * as state from "./state/state.js";
-import { canAddSlicer, slicerLimitMessage } from "./events/slicerEvents.js";
+import { canAddSlicer, slicerLimitMessage, refreshSelectedSlicerAfterEdit } from "./events/slicerEvents.js";
+import { initSlicerFill } from "./ui/slicerFill.js";
 import { handleAppendKpi } from "./events/kpiEvents.js";
 import {
   initThemePicker,
@@ -239,6 +240,8 @@ function start() {
   initAbout();
   initLocaleSwitch();
   initRowLimitControls();
+  // The heights change, so a selected slicer's panel values follow.
+  initSlicerFill({ onChange: () => { renderLayout(); refreshSelectedSlicerAfterEdit(); } });
   syncTemplateControls();
   syncSlicerRowVisibility();
   syncKpiBandControls();

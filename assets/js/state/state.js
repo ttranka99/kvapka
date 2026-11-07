@@ -43,6 +43,9 @@ export let MAX_SLICER_COLUMN_WIDTH = activeTheme.maxSlicerColumnWidth;
 // slicers stretch to fill it, since a nearly full column with a ragged empty
 // tail looks like a bug.
 export let SLICER_FILL_THRESHOLD = activeTheme.slicerFillThreshold;
+// Page setting: the unlocked slicers in a vertical column always stretch to
+// fill it, whatever the threshold. Locked slicers keep their height.
+export let slicerColumnFill = false;
 export let KPI_MIN_HEIGHT = activeTheme.kpiMinHeight;
 export let MIN_SLICER_WIDTH = activeTheme.minSlicerWidth;
 // KPIs have no theme minimum, so a fixed floor.
@@ -108,6 +111,8 @@ export function setSlicerColumnWidth(v) {
     Math.max(MIN_SLICER_COLUMN_WIDTH, v)
   );
 }
+
+export function setSlicerColumnFill(v) { slicerColumnFill = v === true; }
 
 export function setSlicerRowHeight(v) {
   SLICER_ROW_HEIGHT = Number.isFinite(v) ? Math.max(SLICER_HEIGHT, snapToStep(v)) : SLICER_HEIGHT;
@@ -186,6 +191,7 @@ export function applyTheme(theme) {
   SLICER_ROW_HEIGHT = t.slicerHeight;
   kpiBandHeights = {};
   SLICER_FILL_THRESHOLD = t.slicerFillThreshold;
+  slicerColumnFill = false;
   KPI_MIN_HEIGHT = t.kpiMinHeight;
   MIN_CHART_ROW_HEIGHT = t.minChartRowHeight;
   MIN_CHART_WIDTH = t.minChartWidth;

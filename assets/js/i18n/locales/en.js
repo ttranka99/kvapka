@@ -301,6 +301,8 @@ export default {
   "template.scopeNote": "This page: {page} · new pages: {default}",
   "template.slicers": "Slicers",
   "template.slicersPerRow": "Slicers per Row",
+  "template.slicerFill": "Fill Column Height",
+  "template.slicerFillAllLocked": "Every slicer's height is locked, so there is nothing to stretch.",
   "template.kpisPerRow": "KPIs per Row",
   "template.reset": "Reset Layout",
   // A placement option with no template of that shape yet.

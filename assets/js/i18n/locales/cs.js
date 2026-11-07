@@ -300,6 +300,8 @@ export default {
   "template.scopeNote": "Tato stránka: {page} · nové stránky: {default}",
   "template.slicers": "Slicery",
   "template.slicersPerRow": "Slicery na řádek",
+  "template.slicerFill": "Vyplnit výšku sloupce",
+  "template.slicerFillAllLocked": "Všechny slicery mají zamčenou výšku, není co roztáhnout.",
   "template.kpisPerRow": "KPI na řádek",
   "template.reset": "Resetovat rozložení",
   // A placement option with no template of that shape yet.
