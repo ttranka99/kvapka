@@ -11,7 +11,7 @@ import { flash } from "../ui/motion.js";
 import { t, isFrom } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
 import { bandIds } from "../model/reflow.js";
-import { isLocked, blockersOf, refuse, sizeNow } from "./edit.js";
+import { isLocked, blockersOf, kpiWidthMessage, refuse, sizeNow } from "./edit.js";
 
 function sectionFor(bandId) {
   return state.activeTheme.sections.find(s => s.type === "kpi" && s.id === bandId);
@@ -31,8 +31,11 @@ export function kpiBandCapacity(bandId) {
 }
 
 /** Today's message for a refused KPI add. */
-export function kpiLimitMessage(bandId) {
+export function kpiLimitMessage(bandId, diagnostics = []) {
   const section = sectionFor(bandId);
+  // Locked widths that leave no room say so (the engine's own message).
+  const width = kpiWidthMessage(diagnostics);
+  if (width) return width;
   if (section && !section.allowSecondRow) return t("warnings.kpi.bandFull", { band: bandId });
   // Below the count cap, only the second-row fit can refuse.
   return kpiCards(bandId).length < kpiBandCapacity(bandId)
@@ -50,7 +53,7 @@ function add(bandId, index) {
   }
   const r = state.tryEdit(p => ops.insert(p, { type: "kpi" }, { zone: bandId, index }));
   if (!r.ok) {
-    refuse(kpiLimitMessage(bandId), blockersOf(r.diagnostics));
+    refuse(kpiLimitMessage(bandId, r.diagnostics), blockersOf(r.diagnostics));
     return false;
   }
   renderLayout();

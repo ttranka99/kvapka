@@ -11,7 +11,7 @@ import { renderLayout } from "../ui/renderLayout.js";
 import { flash } from "../ui/motion.js";
 import { t, isFrom } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
-import { isLocked, blockersOf, refuse, sizeNow, slicerZoneKey } from "./edit.js";
+import { isLocked, blockersOf, slicerWidthMessage, refuse, sizeNow, slicerZoneKey } from "./edit.js";
 
 /** How many slicers the page has. */
 export function slicerCount(page = state.getPage()) {
@@ -24,11 +24,16 @@ function atCountLimit() {
   return !state.isVerticalSlicers() && slicerCount() >= state.MAX_SLICERS + state.SECOND_ROW_MAX_ITEMS;
 }
 
-/** Today's message for a refused slicer add. */
-export function slicerLimitMessage() {
+/**
+ * Today's message for a refused slicer add. `diagnostics` are the blocking
+ * codes from the engine: locked widths that leave no room get the width
+ * message; the second-row one is for an add that opens a second row that
+ * doesn't fit vertically.
+ */
+export function slicerLimitMessage(diagnostics = [], countBefore = slicerCount()) {
   if (state.isVerticalSlicers()) return t("warnings.slicer.columnFull");
-  // Below the count cap, only the second-row fit can refuse.
-  return atCountLimit() ? t("warnings.slicer.limit") : t("warnings.slicer.secondRowNoFit");
+  if (atCountLimit()) return t("warnings.slicer.limit");
+  return slicerWidthMessage(diagnostics, countBefore >= state.MAX_SLICERS) ?? t("warnings.slicer.secondRowNoFit");
 }
 
 // Adds a slicer at `target` (an ops target) or refuses with today's message.
@@ -40,7 +45,7 @@ function add(target) {
   }
   const r = state.tryEdit(p => ops.insert(p, { type: "slicer" }, target));
   if (!r.ok) {
-    refuse(slicerLimitMessage(), blockersOf(r.diagnostics));
+    refuse(slicerLimitMessage(r.diagnostics, slicerCount()), blockersOf(r.diagnostics));
     renderLayout();
     return false;
   }

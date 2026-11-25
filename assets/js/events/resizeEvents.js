@@ -207,7 +207,7 @@ export function handleApplySelection() {
 export function handleResetLayout() {
   state.setWarnings([]);
   renderWarnings();
-  initState();
+  initState({ keepKpis: true });
   renderLayout();
   setSelected(null);
 }

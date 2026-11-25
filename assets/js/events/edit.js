@@ -9,6 +9,7 @@ import * as state from "../state/state.js";
 import { locate } from "../state/ids.js";
 import { addWarning, renderWarnings } from "../ui/warnings.js";
 import { flashAll } from "../ui/motion.js";
+import { t } from "../i18n/i18n.js";
 
 /** Whether `holder` (an element or container) is locked on `axis` with a size. */
 export function isLocked(holder, axis) {
@@ -67,6 +68,28 @@ export function blockersOf(diagnostics, page = state.getPage()) {
     }
   }));
   return [...out];
+}
+
+const baseCode = d => String(d.code).split(":")[0];
+
+/**
+ * The message for a slicer add refused on width: locked widths in the row
+ * leave no room (null when the cause is something else). An add that opens a
+ * second row that doesn't fit vertically keeps the second-row message.
+ */
+export function slicerWidthMessage(diagnostics, opensSecondRow) {
+  const codes = new Set((diagnostics || []).map(baseCode));
+  const vertical = codes.has("slicer.secondRowOverflow") || [...codes].some(c => c.startsWith("content."));
+  if (opensSecondRow && vertical) return null;
+  if (codes.has("slicer.manualWidthSum")) return t("warnings.slicer.manualWidthSum");
+  if (codes.has("slicer.tightFit")) return t("warnings.slicer.tightFit");
+  return null;
+}
+
+/** The engine's own message for a KPI add refused on width (locked widths), or null. */
+export function kpiWidthMessage(diagnostics) {
+  const d = (diagnostics || []).find(x => /^kpi\.row[12](ManualWidthSum|Overflow)$/.test(baseCode(x)));
+  return d ? d.message : null;
 }
 
 /** Shows a refused action: one error toast, and a pulse on what blocked it. */
