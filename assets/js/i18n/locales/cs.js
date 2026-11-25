@@ -358,6 +358,18 @@ export default {
   "add.kpiBand": "KPI – pás {n}",
   "add.kpiBandMiddle": "KPI – prostřední pás",
 
+  // --- Paleta a přetahování -----------------------------------------------
+  "palette.title": "Přidat",
+  "palette.hint": "Kliknutím přidáte na výchozí místo, nebo prvek přetáhněte na plátno.",
+  "palette.dragHint": "Kliknutím přidáte, nebo přetáhněte na plátno",
+  "shortcuts.move": "Přesunout vybraný prvek",
+  "dnd.deny.noFit": "Sem se to nevejde, na stránce už není místo.",
+  "dnd.deny.locked": "„{name}“ je zamčený, takže neuvolní místo.",
+  "dnd.deny.rowCap": "V jednom řádku může být nejvýše {max} prvků.",
+  "dnd.deny.depth": "Hlouběji už se prvky vnořit nedají.",
+  "dnd.deny.bandFull": "Pás „{name}“ je plný.",
+  "dnd.deny.minSize": "Je tu málo místa: prvek potřebuje {need} px, volných je jen {available} px.",
+
   // --- Canvas -----------------------------------------------------------
   "canvas.header": "Hlavička ({width} × {height})",
   "canvas.slicer": "Slicer {n}",

@@ -1,0 +1,290 @@
+// assets/js/dnd/feedback.js
+//
+// What a drag looks like: the ghost under the pointer, the indicator on the
+// target, the placeholder at the landing box, the refusal (red, one shake,
+// a reason). It draws and nothing else. It never decides a target, runs an op
+// or reads the page, so it imports nothing from dnd/controller.js, targets.js
+// or project.js; the controller calls it (API in .specs/phase-C.md).
+//
+// Everything lives in one fixed layer (#dnd-layer) that is laid exactly over
+// #canvas on every call. It is not a child of #canvas because renderLayout()
+// drops every child that isn't a card, and the projection re-renders mid-drag.
+// Canvas px (target.rect, boxes) are scaled by state.EFFECTIVE_SCALE here.
+
+import * as state from "../state/state.js";
+import { flashAll, durationMs, reducedMotion } from "../ui/motion.js";
+import { t } from "../i18n/i18n.js";
+
+const LIFT = 1.03;          // the ghost's scale while carried
+const BAR = 4;              // the insertion / seam bar's thickness, screen px
+const TIP_GAP = 14;         // tooltip offset from the pointer
+
+let layer = null;
+let ghost = null;           // { outer, inner, source, dx, dy, w, h, fromPalette }
+let indicator = null;
+let placeholder = null;
+let tip = null;
+let veils = [];
+let dimmedCards = [];
+let lastDeniedKey = null;   // the target a denial already shook for
+let pointer = { x: 0, y: 0 };
+
+const px = p => ({ x: p.x ?? p.clientX ?? 0, y: p.y ?? p.clientY ?? 0 });
+const canvasEl = () => document.getElementById("canvas");
+
+function make(cls, parent) {
+  const el = document.createElement("div");
+  el.className = cls;
+  parent.appendChild(el);
+  return el;
+}
+
+// The layer follows the canvas box on every call, so a scroll or a window
+// resize mid-drag can't leave an indicator behind.
+function ensureLayer() {
+  if (!layer || !layer.isConnected) {
+    layer = document.createElement("div");
+    layer.id = "dnd-layer";
+    layer.setAttribute("aria-hidden", "true");
+    document.body.appendChild(layer);
+  }
+  const c = canvasEl();
+  const r = c ? c.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+  layer.style.left = r.left + "px";
+  layer.style.top = r.top + "px";
+  layer.style.width = r.width + "px";
+  layer.style.height = r.height + "px";
+  return layer;
+}
+
+const place = (el, x, y, w, h) => {
+  el.style.left = x + "px";
+  el.style.top = y + "px";
+  el.style.width = w + "px";
+  el.style.height = h + "px";
+};
+
+// ---- ghost ------------------------------------------------------------
+
+/** Lifts a copy of the card or palette tile and starts it under the pointer. */
+export function startGhost(sourceEl, p, { fromPalette = false } = {}) {
+  dropGhost();
+  pointer = px(p);
+  const r = sourceEl.getBoundingClientRect();
+  const outer = document.createElement("div");
+  outer.className = "dnd-ghost" + (fromPalette ? " dnd-ghost--tile" : "");
+  const inner = make("dnd-ghost-inner", outer);
+  const clone = sourceEl.cloneNode(true);
+  // Nothing in a copy may be found by id, or acted on.
+  [clone, ...clone.querySelectorAll("[id], [data-id]")].forEach(n => {
+    n.removeAttribute("id");
+    n.removeAttribute("data-id");
+  });
+  clone.querySelectorAll(".element-controls, .resize-handle, .add-control").forEach(n => n.remove());
+  clone.classList.remove("selected", "is-moving", "split-target-highlight");
+  inner.appendChild(clone);
+  outer.style.width = r.width + "px";
+  outer.style.height = r.height + "px";
+  document.body.appendChild(outer);
+  ghost = { outer, inner, source: sourceEl, dx: pointer.x - r.left, dy: pointer.y - r.top, fromPalette };
+  moveGhost(pointer);
+  if (!fromPalette) sourceEl.classList.add("dnd-source");
+  void outer.offsetWidth;
+  outer.classList.add("is-lifted");   // eases the lift in
+}
+
+/** Follows the pointer with no lag: a transform, never a transition. */
+export function moveGhost(p) {
+  pointer = px(p);
+  if (ghost) ghost.outer.style.transform = `translate(${pointer.x - ghost.dx}px, ${pointer.y - ghost.dy}px)`;
+  if (tip && tip.classList.contains("is-on")) placeTip();
+}
+
+/**
+ * Lands the ghost. `to`: a box in canvas px, or null. With a box it glides
+ * there; with none a card glides back to its source and a palette tile fades.
+ * The indicator, placeholder and tooltip go too (the drag is over).
+ */
+export function endGhost({ to = null, fromPalette = false } = {}) {
+  clearIndicator();
+  hidePlaceholder();
+  const g = ghost;
+  if (!g) return;
+  ghost = null;
+  g.source.classList.remove("dnd-source");
+  const finish = () => g.outer.remove();
+  if (reducedMotion()) { finish(); return; }
+
+  let box = null;
+  const c = canvasEl();
+  if (to && c) {
+    const cr = c.getBoundingClientRect();
+    const s = state.EFFECTIVE_SCALE;
+    box = { x: cr.left + to.x * s, y: cr.top + to.y * s, w: to.w * s, h: to.h * s };
+  } else if (!fromPalette && !g.fromPalette && g.source.isConnected) {
+    const r = g.source.getBoundingClientRect();
+    box = { x: r.left, y: r.top, w: r.width, h: r.height };
+  }
+  g.outer.classList.add("is-landing");
+  if (box) {
+    g.outer.style.transform = `translate(${box.x}px, ${box.y}px)`;
+    g.outer.style.width = box.w + "px";
+    g.outer.style.height = box.h + "px";
+    g.outer.classList.remove("is-lifted");
+    // The real card is under it by now; let it show through at the end.
+    if (to && (fromPalette || g.fromPalette)) g.outer.classList.add("is-fading");
+  } else {
+    g.outer.classList.add("is-fading");
+  }
+  g.outer.addEventListener("transitionend", e => { if (e.target === g.outer && e.propertyName === "transform") finish(); });
+  setTimeout(finish, durationMs("--base") + 60);
+}
+
+function dropGhost() {
+  if (!ghost) return;
+  ghost.source.classList.remove("dnd-source");
+  ghost.outer.remove();
+  ghost = null;
+}
+
+// ---- indicators ---------------------------------------------------------
+
+/**
+ * The light on a target, from target.rect (canvas px) × EFFECTIVE_SCALE.
+ * Classes on #dnd-layer > .dnd-indicator:
+ *   gap   .dnd-ind--bar  (+ .is-vertical | .is-horizontal)  a 4px bar centred in the rect
+ *   seam  .dnd-ind--bar .dnd-ind--seam .is-horizontal       the same, full rect width
+ *   edge  .dnd-ind--edge   the rect is the highlighted half of the card
+ *   end / empty  .dnd-ind--strip   the rect itself, filled
+ * .is-denied turns any of them red.
+ */
+export function showIndicator(target, { denied = false } = {}) {
+  if (!target || !target.rect) { clearIndicator(); return; }
+  // A new target ends the entry the last denial shook for.
+  if (target.key !== lastDeniedKey) lastDeniedKey = null;
+  if (!denied) hideTip();   // the reason belongs to a refused target only
+  const L = ensureLayer();
+  if (!indicator || !indicator.isConnected) indicator = make("dnd-indicator", L);
+  const s = state.EFFECTIVE_SCALE;
+  const { x, y, w, h } = target.rect;
+  let cls = "dnd-indicator";
+  let box;
+  if (target.kind === "gap" || target.kind === "seam") {
+    const vertical = target.kind === "gap" && h >= w;
+    cls += ` dnd-ind--bar ${vertical ? "is-vertical" : "is-horizontal"}${target.kind === "seam" ? " dnd-ind--seam" : ""}`;
+    box = vertical
+      ? [x * s + (w * s - BAR) / 2, y * s, BAR, h * s]
+      : [x * s, y * s + (h * s - BAR) / 2, w * s, BAR];
+  } else {
+    cls += target.kind === "edge" ? " dnd-ind--edge" : " dnd-ind--strip";
+    box = [x * s, y * s, w * s, h * s];
+  }
+  if (denied) cls += " is-denied";
+  indicator.className = cls;
+  indicator.dataset.kind = target.kind;
+  place(indicator, ...box);
+}
+
+export function clearIndicator() {
+  if (indicator) { indicator.remove(); indicator = null; }
+  hideTip();
+  lastDeniedKey = null;
+}
+
+/** A dashed box at the landing rect (canvas px) with its size, e.g. "420 × 260". */
+export function showPlaceholder(box, label) {
+  if (!box) { hidePlaceholder(); return; }
+  const L = ensureLayer();
+  if (!placeholder || !placeholder.isConnected) {
+    placeholder = make("dnd-placeholder", L);
+    make("dnd-placeholder-label", placeholder);
+  }
+  const s = state.EFFECTIVE_SCALE;
+  place(placeholder, box.x * s, box.y * s, box.w * s, box.h * s);
+  placeholder.firstChild.textContent = label ?? "";
+}
+
+export function hidePlaceholder() {
+  if (placeholder) { placeholder.remove(); placeholder = null; }
+}
+
+// ---- refusal --------------------------------------------------------------
+
+/**
+ * A denied target: red indicator, the ghost (or `el`) shakes once per entry
+ * into `target.key`, locked blockers pulse, a tooltip gives the reason.
+ * A null target (a keyboard move) shakes every time. Reduced motion keeps the
+ * tooltip and the red and drops the shake.
+ */
+export function deny(target, { reason = null, blockers = [], pointer: p = null, el = null } = {}) {
+  if (p) pointer = px(p);
+  if (target) showIndicator(target, { denied: true });
+  const entry = !target || target.key !== lastDeniedKey;
+  if (target) lastDeniedKey = target.key;
+  if (entry) {
+    shake(el || (ghost && ghost.inner));
+    flashAll(blockers);
+  }
+  if (reason) showTip(t(reason.key, reason.params));
+}
+
+function shake(el) {
+  if (!el || reducedMotion()) return;
+  el.classList.remove("dnd-shake");
+  void el.offsetWidth;   // restart if it is still shaking
+  el.classList.add("dnd-shake");
+  const done = () => el.classList.remove("dnd-shake");
+  el.addEventListener("animationend", done, { once: true });
+  setTimeout(done, durationMs("--slower") + 60);
+}
+
+function showTip(text) {
+  if (!tip || !tip.isConnected) {
+    tip = document.createElement("div");
+    tip.className = "dnd-tip";
+    tip.setAttribute("role", "status");
+    document.body.appendChild(tip);
+  }
+  tip.textContent = text;
+  tip.classList.add("is-on");
+  placeTip();
+}
+
+function placeTip() {
+  tip.style.transform = `translate(${pointer.x + TIP_GAP}px, ${pointer.y + TIP_GAP}px)`;
+}
+
+function hideTip() {
+  if (tip) { tip.remove(); tip = null; }
+}
+
+// ---- dimmed zones -----------------------------------------------------------
+
+/**
+ * Dims what can't take the dragged type. Each entry is either a card id (the
+ * card gets .is-dnd-dimmed) or a { x, y, w, h } box in canvas px (a veil,
+ * .dnd-veil, for a zone with no cards in it). The caller owns which zones;
+ * this only paints them.
+ */
+export function dimZones(zones = []) {
+  undimZones();
+  const L = ensureLayer();
+  const s = state.EFFECTIVE_SCALE;
+  zones.forEach(z => {
+    if (typeof z === "string") {
+      const card = document.querySelector(`#canvas > .canvas-element[data-id="${CSS.escape(z)}"]`);
+      if (card) { card.classList.add("is-dnd-dimmed"); dimmedCards.push(card); }
+    } else if (z && typeof z.w === "number") {
+      const v = make("dnd-veil", L);
+      place(v, z.x * s, z.y * s, z.w * s, z.h * s);
+      veils.push(v);
+    }
+  });
+}
+
+export function undimZones() {
+  dimmedCards.forEach(c => c.classList.remove("is-dnd-dimmed"));
+  dimmedCards = [];
+  veils.forEach(v => v.remove());
+  veils = [];
+}
