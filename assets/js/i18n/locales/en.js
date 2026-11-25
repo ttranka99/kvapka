@@ -355,9 +355,22 @@ export default {
   "add.slicer": "Slicer",
   "add.kpi": "KPI",
   "add.chart": "Chart",
+  "add.splitChart": "Split chart",
   // Buttons for KPI bands below the header band.
   "add.kpiBand": "KPI – band {n}",
   "add.kpiBandMiddle": "KPI – middle band",
+
+  // --- Palette and drag-and-drop ------------------------------------------
+  "palette.title": "Add",
+  "palette.hint": "Click to add at the default spot, or drag onto the canvas.",
+  "palette.dragHint": "Click to add, or drag onto the canvas",
+  "shortcuts.move": "Move the selected element",
+  "dnd.deny.noFit": "It doesn't fit here. The page has no room left.",
+  "dnd.deny.locked": "“{name}” is locked, so it can't make room.",
+  "dnd.deny.rowCap": "A row holds at most {max} elements.",
+  "dnd.deny.depth": "Elements can't be nested any deeper.",
+  "dnd.deny.bandFull": "The band “{name}” is full.",
+  "dnd.deny.minSize": "Too small here: it needs {need} px, only {available} px are free.",
 
   // --- Canvas -----------------------------------------------------------
   "canvas.header": "Header ({width} × {height})",

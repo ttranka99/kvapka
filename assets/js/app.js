@@ -22,6 +22,9 @@ import {
   defaultThemeLabel,
   openActiveThemeEditor
 } from "./ui/themePicker.js";
+import { initPalette } from "./ui/palette.js";
+import { handleAddChartRow } from "./events/chartEvents.js";
+import { topLevelRows } from "./events/edit.js";
 import { initRail } from "./ui/rail.js";
 import { initElementsSection } from "./elements/elementsSection.js";
 import { onStylesChange } from "./elements/elementStyles.js";
@@ -36,9 +39,20 @@ import { t, applyStaticText, getLocale, setLocale, onLocaleChange } from "./i18n
 // The static text in index.html, filled before anything reads or measures it.
 applyStaticText();
 
-const addKpiBtn = document.getElementById("add-kpi");
+// The Add tiles come first: the lookups below find #add-kpi / #add-slicer on them.
+initPalette(document.getElementById("palette-tiles"), {
+  slicer: () => handleAppendSlicer(),
+  kpi: () => handleAppendKpi(state.kpiBandIds()[0]),
+  chart: () => {
+    // A click adds a row with one chart at the end of the content zones.
+    const rows = topLevelRows();
+    const last = rows[rows.length - 1];
+    if (last) handleAddChartRow(typeof last === "string" ? last : last.id);
+  }
+});
+applyStaticText();
+
 const addKpiBandsContainer = document.getElementById("add-kpi-bands");
-const addSlicerBtn = document.getElementById("add-slicer");
 const addChartSplitBtn = document.getElementById("add-chart-split");
 const scopeNote = document.getElementById("theme-scope-note");
 const slicersPerRowSelect = document.getElementById("slicers-per-row");
@@ -46,8 +60,6 @@ const slicersPerRowField = document.getElementById("slicers-per-row-field");
 const kpisPerRowSelect = document.getElementById("kpis-per-row");
 
 // The sidebar buttons append; the canvas "+" controls insert beside a card.
-addKpiBtn.addEventListener("click", () => handleAppendKpi(state.kpiBandIds()[0]));
-addSlicerBtn.addEventListener("click", () => handleAppendSlicer());
 
 // Splits the selected chart into a col of two. The button is shown only for
 // a chart in a row whose width isn't locked (updateSplitChartButtonVisibility

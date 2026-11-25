@@ -1319,6 +1319,22 @@ select {
   padding-left: 12px;
 }
 
+.add-elements .panel-sub {
+  margin: 0 0 8px;
+}
+
+.add-elements .button-group + .button-group:not(:empty) {
+  margin-top: 8px;
+}
+
+/* The tiles are generated (ui/palette.js). A drag starts on them, so no text
+   selection and no touch scroll. */
+.palette-tile {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
 .add-elements .btn svg,
 .band2-btn svg {
   color: var(--ink-3);
@@ -3159,5 +3175,224 @@ html.legal-page body {
   /* Air between the two pairs stacked in each column. */
   .spec-row:nth-child(odd) dd {
     margin-bottom: 6px;
+  }
+}
+
+
+/* ----------------------------------------------------
+   DRAG AND DROP FEEDBACK (dnd/feedback.js)
+   The ghost, indicators, placeholder, refusal and dimmed zones. They sit in
+   #dnd-layer, a fixed box laid over #canvas; nothing here takes the pointer.
+   Drags never ease behind the pointer (motion.js R5): the ghost follows by
+   transform only, and eases only when it lands.
+-----------------------------------------------------*/
+:root {
+  --dnd-accent: var(--pink);
+  --dnd-accent-soft: rgba(251, 73, 163, 0.14);
+  --dnd-denied: var(--error);
+  --dnd-denied-soft: rgba(209, 56, 74, 0.14);
+}
+
+body.is-dnd-dragging,
+body.is-dnd-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+#dnd-layer {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.dnd-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 90;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.dnd-ghost-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  box-shadow: var(--shadow-pop);
+  transform-origin: center;
+  transition: transform var(--fast) var(--ease-out), opacity var(--base) ease;
+}
+
+.dnd-ghost.is-lifted .dnd-ghost-inner {
+  transform: scale(1.03);
+}
+
+/* The copy fills the ghost, whatever box the card had on the canvas. */
+.dnd-ghost-inner > * {
+  position: relative !important;
+  left: 0 !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  transform: none !important;
+  opacity: 0.94;
+}
+
+.dnd-ghost--tile {
+  border-radius: var(--r-sm);
+}
+
+/* Landing: the transform leg is the glide; width/height follow it. */
+.dnd-ghost.is-landing {
+  transition: transform var(--base) var(--ease-in-out), width var(--base) var(--ease-in-out),
+    height var(--base) var(--ease-in-out);
+}
+
+.dnd-ghost.is-landing .dnd-ghost-inner {
+  transition: transform var(--base) var(--ease-in-out), opacity var(--base) ease;
+}
+
+.dnd-ghost.is-fading .dnd-ghost-inner {
+  opacity: 0;
+}
+
+/* The refusal: one shake of about 300ms, run once by feedback.js. */
+@keyframes dnd-shake {
+  0%, 100% { transform: scale(1.03) translateX(0); }
+  18% { transform: scale(1.03) translateX(-6px); }
+  38% { transform: scale(1.03) translateX(5px); }
+  58% { transform: scale(1.03) translateX(-3px); }
+  78% { transform: scale(1.03) translateX(2px); }
+}
+
+.dnd-ghost-inner.dnd-shake,
+.canvas-element.dnd-shake {
+  animation: dnd-shake var(--slower) var(--ease-out) 1;
+}
+
+/* A card moved by keyboard has no lift to keep. */
+.canvas-element.dnd-shake {
+  animation-name: dnd-shake-card;
+}
+
+@keyframes dnd-shake-card {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-6px); }
+  38% { transform: translateX(5px); }
+  58% { transform: translateX(-3px); }
+  78% { transform: translateX(2px); }
+}
+
+/* The card being carried stays where it was, quieter. */
+.canvas-element.dnd-source {
+  opacity: 0.4;
+}
+
+/* Cards in zones that can't take what's dragged. */
+.canvas-element.is-dnd-dimmed {
+  opacity: 0.4;
+}
+
+.dnd-veil {
+  position: absolute;
+  border-radius: 6px;
+  background: rgba(244, 245, 247, 0.6);
+}
+
+.dnd-indicator {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 3px;
+  background: var(--dnd-accent);
+  transition: background var(--fast) ease, border-color var(--fast) ease;
+}
+
+/* An insertion bar: a gap, or a row seam across the zone. */
+.dnd-ind--bar {
+  box-shadow: 0 0 0 3px var(--pink-ring);
+}
+
+/* The half of a chart an edge drop would take. */
+.dnd-ind--edge {
+  border: 2px solid var(--dnd-accent);
+  border-radius: 6px;
+  background: var(--dnd-accent-soft);
+}
+
+/* The space after the last item, or an empty KPI band. */
+.dnd-ind--strip {
+  border: 2px dashed var(--dnd-accent);
+  border-radius: 6px;
+  background: var(--dnd-accent-soft);
+}
+
+.dnd-indicator.is-denied {
+  background: var(--dnd-denied);
+}
+
+.dnd-ind--bar.is-denied {
+  box-shadow: 0 0 0 3px var(--dnd-denied-soft);
+}
+
+.dnd-ind--edge.is-denied,
+.dnd-ind--strip.is-denied {
+  border-color: var(--dnd-denied);
+  background: var(--dnd-denied-soft);
+}
+
+/* The landing box, with its size. */
+.dnd-placeholder {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--dnd-accent);
+  border-radius: 6px;
+  background: var(--dnd-accent-soft);
+  transition: left var(--base) var(--ease-in-out), top var(--base) var(--ease-in-out),
+    width var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
+}
+
+.dnd-placeholder-label {
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+
+/* The reason a drop is refused, next to the pointer. */
+.dnd-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 95;
+  max-width: 260px;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  color: var(--error);
+  background: var(--error-bg);
+  box-shadow: 0 0 0 1px var(--dnd-denied-soft), var(--shadow-pop);
+  pointer-events: none;
+}
+
+/* Reduced motion: no shake, no glide. The red, the bars and the reason stay. */
+@media (prefers-reduced-motion: reduce) {
+  .dnd-ghost-inner,
+  .dnd-ghost.is-landing,
+  .dnd-placeholder {
+    transition: none;
+  }
+
+  .dnd-ghost-inner.dnd-shake,
+  .canvas-element.dnd-shake {
+    animation: none;
   }
 }

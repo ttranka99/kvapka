@@ -338,11 +338,12 @@
                 </section>
 
                 <section class="panel add-elements">
-                    <h2 data-i18n="add.title"></h2>
+                    <h2 data-i18n="palette.title"></h2>
+                    <p class="panel-sub" data-i18n="palette.hint"></p>
+                    <!-- One tile per visual type, built by ui/palette.js from the registry. -->
+                    <div class="button-group palette-tiles" id="palette-tiles"></div>
                     <div class="button-group">
-                        <button id="add-slicer" class="btn btn-secondary full-btn"><svg aria-hidden="true"><use href="#i-slicer"/></svg><span data-i18n="add.slicer"></span></button>
-                        <button id="add-kpi" class="btn btn-secondary full-btn"><svg aria-hidden="true"><use href="#i-kpi"/></svg><span data-i18n="add.kpi"></span></button>
-                        <button id="add-chart-split" class="btn btn-secondary full-btn m-reveal hidden"><svg aria-hidden="true"><use href="#i-chart"/></svg><span data-i18n="add.chart"></span></button>
+                        <button id="add-chart-split" class="btn btn-secondary full-btn m-reveal hidden"><svg aria-hidden="true"><use href="#i-chart"/></svg><span data-i18n="add.splitChart"></span></button>
                     </div>
                     <!-- One button per KPI band beyond the first (see syncKpiBandControls in
                          app.js). Empty when the theme has only the header band. -->
