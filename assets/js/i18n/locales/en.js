@@ -347,9 +347,8 @@ export default {
   "selection.kind.header": "Header",
   "selection.kind.slicer": "Slicer",
   "selection.kind.kpi": "KPI",
-  "selection.kind.kpiBand": "KPI (band {n})",
-  "selection.kind.chartRow": "Chart Row",
-  "selection.kind.stackChart": "Chart (column)",
+  "selection.kind.chart": "Chart",
+  "selection.kind.unknown": "Unknown visual “{type}”",
 
   // --- Sidebar: Add panel -----------------------------------------------
   "add.title": "Add",
@@ -364,8 +363,8 @@ export default {
   "canvas.header": "Header ({width} × {height})",
   "canvas.slicer": "Slicer {n}",
   "canvas.kpi": "KPI {n}",
-  "canvas.chart": "Chart {row}.{col}",
-  "canvas.stackChart": "Chart {row}.{col}.{stack}",
+  "canvas.chart": "Chart {n}",
+  "canvas.unknown": "Unknown visual “{type}” {n}",
   // Lock buttons (tooltip shows what a click will do).
   "canvas.lockSlicerWidth": "Lock slicer width",
   "canvas.unlockSlicerWidth": "Unlock slicer width",
@@ -383,6 +382,7 @@ export default {
   "canvas.removeSlicer": "Remove Slicer",
   "canvas.removeKpi": "Remove KPI",
   "canvas.removeChart": "Remove Chart",
+  "canvas.removeUnknown": "Remove Visual",
   // Add (+) buttons.
   "canvas.addSlicer": "Add Slicer",
   "canvas.addKpi": "Add KPI",

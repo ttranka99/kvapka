@@ -346,9 +346,8 @@ export default {
   "selection.kind.header": "Hlavička",
   "selection.kind.slicer": "Slicer",
   "selection.kind.kpi": "KPI",
-  "selection.kind.kpiBand": "KPI (pás {n})",
-  "selection.kind.chartRow": "Řada grafů",
-  "selection.kind.stackChart": "Graf (sloupec)",
+  "selection.kind.chart": "Graf",
+  "selection.kind.unknown": "Neznámý vizuál „{type}“",
 
   // --- Sidebar: Přidat panel --------------------------------------------
   "add.title": "Přidat",
@@ -363,8 +362,8 @@ export default {
   "canvas.header": "Hlavička ({width} × {height})",
   "canvas.slicer": "Slicer {n}",
   "canvas.kpi": "KPI {n}",
-  "canvas.chart": "Graf {row}.{col}",
-  "canvas.stackChart": "Graf {row}.{col}.{stack}",
+  "canvas.chart": "Graf {n}",
+  "canvas.unknown": "Neznámý vizuál „{type}“ {n}",
   // Lock buttons (tooltip shows what a click will do).
   "canvas.lockSlicerWidth": "Zamknout šířku sliceru",
   "canvas.unlockSlicerWidth": "Odemknout šířku sliceru",
@@ -382,6 +381,7 @@ export default {
   "canvas.removeSlicer": "Odebrat slicer",
   "canvas.removeKpi": "Odebrat KPI",
   "canvas.removeChart": "Odebrat graf",
+  "canvas.removeUnknown": "Odebrat vizuál",
   // Add (+) buttons.
   "canvas.addSlicer": "Přidat slicer",
   "canvas.addKpi": "Přidat KPI",

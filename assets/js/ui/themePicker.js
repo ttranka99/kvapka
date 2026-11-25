@@ -225,10 +225,10 @@ function applyThemeEverywhereScopeSays(theme) {
     setDefaultThemeId(theme.id);
   }
 
-  state.applyTheme(theme);
-  // A theme changes the canvas in both axes, so every kind of locked size
-  // may be out of date (as with any template switch).
-  state.resetSizingLocks();
+  // The whole switch: the theme, and the page carried over to it with its
+  // sizes and locks reset (a theme changes the canvas in both axes, so every
+  // locked size may be out of date).
+  state.adoptTheme(theme);
   state.setWarnings([]);
 
   syncPlacementControls();
@@ -282,8 +282,8 @@ function openEditorFor(theme, mode) {
  */
 export function syncRowLimitOptions() {
   [
-    ["slicers-per-row", state.MAX_SLICERS],
-    ["kpis-per-row", state.MAX_KPIS]
+    ["slicers-per-row", state.maxPerRow("slicers")],
+    ["kpis-per-row", state.maxPerRow("kpis")]
   ].forEach(([id, current]) => {
     const select = document.getElementById(id);
     if (!select) return;

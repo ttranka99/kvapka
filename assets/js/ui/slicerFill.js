@@ -1,7 +1,7 @@
 // assets/js/ui/slicerFill.js
 //
 // The sidebar's "Fill Column Height" switch (vertical layouts only). It sets
-// the page's state.slicerColumnFill, which computeSlicerColumnHeights reads.
+// the page's settings.slicerColumnFill, which the engine's column reads.
 // Synced on every render (renderLayout), so page switches, undo and lock
 // toggles all keep it and its note current.
 
@@ -23,7 +23,10 @@ export function initSlicerFill({ onChange }) {
     label: t("template.slicerFill"),
     id: "slicer-fill",
     onToggle: on => {
-      state.setSlicerColumnFill(on);
+      state.editPage(page => {
+        page.settings.slicerColumnFill = on === true;
+        return page;
+      });
       onChange();
     }
   });
@@ -38,10 +41,13 @@ export function syncSlicerFill() {
   // A collapsed .collapsible keeps its contents in the tab order.
   sw.node.disabled = !vertical;
   sw.node.setAttribute("aria-label", t("template.slicerFill"));
-  sw.set(state.slicerColumnFill);
+  const page = state.getPage();
+  const fill = page.settings.slicerColumnFill === true;
+  sw.set(fill);
 
-  const allLocked = state.slicers.length > 0 && state.slicers.every(s => s.locked);
-  note.textContent = vertical && state.slicerColumnFill && allLocked
+  const slicers = Object.values(page.elements).filter(el => el.type === "slicer");
+  const allLocked = slicers.length > 0 && slicers.every(el => (el.lock || []).includes("h"));
+  note.textContent = vertical && fill && allLocked
     ? t("template.slicerFillAllLocked")
     : "";
 }

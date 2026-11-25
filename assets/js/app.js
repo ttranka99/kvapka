@@ -1,6 +1,5 @@
 // assets/js/app.js
-import { setSelected, selectedCard, initSelectionCopyButtons, initSelectionInlineEditing } from "./ui/selection.js";
-import { locate } from "./state/ids.js";
+import { setSelected, selectedCard, initSelectionCopyButtons, initSelectionInlineEditing, refreshSelection } from "./ui/selection.js";
 import { addWarning, renderWarnings } from "./ui/warnings.js";
 import { initResizeEvents } from "./events/resizeEvents.js";
 import { handleSplitChart } from "./events/stackEvents.js";
@@ -12,7 +11,7 @@ import { restoreSession, initSessionPersistence, storageAvailable, scheduleSave 
 import { initHistory } from "./state/history.js";
 import { initTabsUI, renderTabBar } from "./ui/tabs.js";
 import * as state from "./state/state.js";
-import { canAddSlicer, slicerLimitMessage, refreshSelectedSlicerAfterEdit } from "./events/slicerEvents.js";
+import { handleAppendSlicer } from "./events/slicerEvents.js";
 import { initSlicerFill } from "./ui/slicerFill.js";
 import { handleAppendKpi } from "./events/kpiEvents.js";
 import {
@@ -46,29 +45,16 @@ const slicersPerRowSelect = document.getElementById("slicers-per-row");
 const slicersPerRowField = document.getElementById("slicers-per-row-field");
 const kpisPerRowSelect = document.getElementById("kpis-per-row");
 
-// Appends a slicer (sidebar "Slicer" button). The canvas "+" controls insert
-// at an index via handleAddSlicer in events/slicerEvents.js.
-function addSlicer() {
-  if (!canAddSlicer()) {
-    addWarning(slicerLimitMessage(), "error");
-    return;
-  }
-
-  state.setSlicers([...state.slicers, { width: null, height: null, locked: false }]);
-  renderLayout();
-}
-
+// The sidebar buttons append; the canvas "+" controls insert beside a card.
 addKpiBtn.addEventListener("click", () => handleAppendKpi(state.kpiBandIds()[0]));
-addSlicerBtn.addEventListener("click", addSlicer);
+addSlicerBtn.addEventListener("click", () => handleAppendSlicer());
 
-// Splits the selected top-level chart into a vertical stack of two. The
-// button is shown only for an unstacked, unlocked chart (setSelected(), see
-// updateSplitChartButtonVisibility in ui/selection.js), so a click can
-// assume state.selectedElement is one.
+// Splits the selected chart into a col of two. The button is shown only for
+// a chart in a row whose width isn't locked (updateSplitChartButtonVisibility
+// in ui/selection.js); handleSplitChart checks again.
 addChartSplitBtn.addEventListener("click", () => {
-  const at = locate(state.selectedElement?.id);
-  if (!at || at.kind !== "chartRow") return;
-  handleSplitChart(at.rowIndex, at.itemIndex);
+  const id = state.selectedElement?.id;
+  if (id) handleSplitChart(id);
 });
 
 // Hovering the split button tints the chart it would split
@@ -125,32 +111,31 @@ function syncRowLimitControls() {
   syncTemplateSummary();
 }
 
-function initRowLimitControls() {
-  slicersPerRowSelect.addEventListener("change", () => {
-    state.setMaxSlicers(slicersPerRowSelect.value);
-    // Only slicer widths and chart row heights can be invalidated (the
-    // slicer area's height changes chartsHeight). Chart widths are unaffected
-    // since USABLE_WIDTH doesn't change, so their locks stay.
-    state.resetSlicerSizingLocks();
-    state.resetChartRowHeightLocks();
-    state.setWarnings([]);
-    setSelected(null);
-    syncRowLimitControls();
-    renderLayout();
-    renderWarnings();
+// A per-row cap re-wraps its bands (reflow). Only those cards' sizes and the
+// chart row heights can be invalidated (the band's height changes the chart
+// region); chart widths are unaffected, so their locks stay.
+function setPerRow(kind, value) {
+  const type = kind === "slicers" ? "slicer" : "kpi";
+  state.editPage(page => {
+    page.settings.maxPerRow[kind] = state.clampPerRow(value);
+    Object.values(page.elements).forEach(el => {
+      if (el.type === type) { delete el.size; delete el.lock; }
+    });
+    state.activeTheme.sections.filter(s => s.type === "charts").forEach(s => {
+      (page.zones[s.id]?.rows || []).forEach(row => { delete row.size; delete row.lock; });
+    });
+    return page;
   });
+  state.setWarnings([]);
+  setSelected(null);
+  syncRowLimitControls();
+  renderLayout();
+  renderWarnings();
+}
 
-  kpisPerRowSelect.addEventListener("change", () => {
-    state.setMaxKpis(kpisPerRowSelect.value);
-    // Same reasoning as above.
-    state.resetKpiSizingLocks();
-    state.resetChartRowHeightLocks();
-    state.setWarnings([]);
-    setSelected(null);
-    syncRowLimitControls();
-    renderLayout();
-    renderWarnings();
-  });
+function initRowLimitControls() {
+  slicersPerRowSelect.addEventListener("change", () => setPerRow("slicers", slicersPerRowSelect.value));
+  kpisPerRowSelect.addEventListener("change", () => setPerRow("kpis", kpisPerRowSelect.value));
 }
 
 // `motion` is renderLayout's: a page or theme switch fades in ("swap"); undo /
@@ -236,7 +221,7 @@ function start() {
   initLocaleSwitch();
   initRowLimitControls();
   // The heights change, so a selected slicer's panel values follow.
-  initSlicerFill({ onChange: () => { renderLayout(); refreshSelectedSlicerAfterEdit(); } });
+  initSlicerFill({ onChange: () => { renderLayout(); refreshSelection(); } });
   syncTemplateControls();
   syncSlicerRowVisibility();
   syncKpiBandControls();

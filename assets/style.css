@@ -1613,7 +1613,8 @@ select {
    Hover and selection rings, declared below, still win. */
 .canvas-element.slicer,
 .canvas-element.kpi,
-.canvas-element.chart {
+.canvas-element.chart,
+.canvas-element.unknown {
   border-radius: var(--el-radius, 6px);
   background: var(--el-bg, var(--surface));
   box-shadow: var(--el-shadow,) var(--el-ring, inset 0 0 0 1px var(--line-strong));
@@ -1625,6 +1626,14 @@ select {
 
 .canvas-element.kpi {
   --glyph: var(--glyph-kpi);
+}
+
+/* A visual type this build doesn't know (a newer file): kept and drawn as a
+   labelled placeholder with a dashed outline, never dropped. */
+.canvas-element.unknown {
+  box-shadow: none;
+  outline: 1px dashed var(--line-strong);
+  outline-offset: -1px;
 }
 
 .canvas-element.chart {
@@ -1887,7 +1896,8 @@ body.is-resizing-chart .element-controls {
   pointer-events: none !important;
 }
 
-/* Alignment guide while a chart-width drag is snapped to a slicer/KPI edge. */
+/* Alignment guide while a resize drag is snapped to an element edge: a
+   vertical line for a width, a horizontal one (--h) for a height. */
 .chart-snap-guide {
   position: absolute;
   top: 0;
@@ -1896,6 +1906,16 @@ body.is-resizing-chart .element-controls {
   width: 1px;
   background: repeating-linear-gradient(to bottom, var(--pink) 0 3px, transparent 3px 6px);
   pointer-events: none;
+}
+
+.chart-snap-guide--h {
+  top: auto;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 1px;
+  background: repeating-linear-gradient(to right, var(--pink) 0 3px, transparent 3px 6px);
 }
 
 /* ----------------------------------------------------

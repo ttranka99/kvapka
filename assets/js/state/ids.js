@@ -1,27 +1,39 @@
 // assets/js/state/ids.js
 //
-// Stable element ids. Every slicer, KPI card and chart carries an `id` that
-// survives reorders, saves, undo and reloads, so the canvas can patch cards
-// by id and motion.js can tell a moved card from a new one.
+// Stable ids on the live v2 page (.specs/page-format-v2.md §3). Elements and
+// content containers share one namespace per page. Ids survive reorders,
+// saves, undo and reloads, so the canvas patches cards by id and motion.js
+// can tell a moved card from a new one.
 //
-// Where ids live in today's (v1) page model:
+//   locate(id)        where an element or container sits on the page
+//   readingNumbers()  "Chart 3": every element's number among its type,
+//                     in reading order (decision 11)
+//   newId()           a fresh "el_" id, unique on the live page
+//   ensureIds()       repairs the live page if its ids are broken
+//   ensureSnapshotIds(snap)  the A2 repair on a v1 snapshot (migration input)
+//
+// No DOM here, so the Node tests can load it.
+
+import * as state from "./state.js";
+import { locate as locateNode } from "../model/ops.js";
+import { elementIdsInReadingOrder, validate, normalize } from "../model/page.js";
+import { collectIds, makeId } from "../model/reflow.js";
+
+export const ID_PATTERN = /^[a-z][a-z0-9_-]{0,39}$/;
+
+// --- v1 snapshots (migration input) ---------------------------------------
+//
+// Where ids live in a v1 snapshot:
 //   slicers[n].id                     each slicer
 //   kpiBands[bandId][n].id            each KPI card
 //   chartRows[r].items[i].id          an unstacked chart
 //   chartRows[r].items[i].stack[s].id each chart in a stacked cell; the cell
 //                                     itself is a container and has none
-//
-// Ids are unique per page, not per project: a copied page may keep them.
-// No DOM here, so the Node tests can load it.
-
-import * as state from "./state.js";
-
-export const ID_PATTERN = /^[a-z][a-z0-9_-]{0,39}$/;
 
 const isStacked = item => Array.isArray(item?.stack) && item.stack.length >= 2;
 
-// The page's elements in reading order: slicers, then KPI bands in theme
-// order, then chart rows. Each entry is the object that holds the id.
+// A v1 snapshot's elements in reading order: slicers, then KPI bands in
+// theme order, then chart rows. Each entry is the object that holds the id.
 // Bands the theme doesn't list come last, so nothing is skipped.
 function walk(page, bandIds, visit) {
   (page.slicers || []).forEach((ref, n) => visit(ref, { type: "slicer", kind: "slicer", globalIndex: n + 1 }));
@@ -43,12 +55,6 @@ function walk(page, bandIds, visit) {
   });
 }
 
-function idsOf(page, bandIds) {
-  const taken = new Set();
-  walk(page, bandIds, ref => { if (ref && typeof ref.id === "string") taken.add(ref.id); });
-  return taken;
-}
-
 function rollId() {
   let s = "";
   for (let i = 0; i < 6; i++) s += Math.floor(Math.random() * 36).toString(36);
@@ -60,11 +66,6 @@ function freshId(taken) {
   while (taken.has(id)) id = rollId();
   taken.add(id);
   return id;
-}
-
-/** A new id, unique on the live page. */
-export function newId() {
-  return freshId(idsOf(livePage(), state.kpiBandIds()));
 }
 
 // Gives every element a valid, unique id. The first occurrence in reading
@@ -96,50 +97,82 @@ function repair(page, bandIds) {
   return page;
 }
 
-function livePage() {
-  return { slicers: state.slicers, kpiBands: state.kpiBands, chartRows: state.chartRows };
-}
-
-/** Repairs the ids of the live page (renderLayout calls it on every render). */
-export function ensureIds() {
-  repair(livePage(), state.kpiBandIds());
-}
-
-/** The same on a stored snapshot; band order comes from its own theme. */
+/** The A2 id repair on a stored v1 snapshot; band order comes from its own theme. */
 export function ensureSnapshotIds(snap) {
   const bandIds = (snap?.theme?.sections || []).filter(s => s.type === "kpi").map(s => s.id);
   repair(snap, bandIds);
   return snap;
 }
 
+// --- the live v2 page --------------------------------------------------------
+
+/** A new element id ("el_" + 6 base36 chars), unique on the live page. */
+export function newId() {
+  return makeId("el_", collectIds(state.getPage()));
+}
+
 /**
- * Where an element sits on `page` (the live page by default):
- * { type, kind, ref, globalIndex?, bandId?, index?, rowIndex?, itemIndex?, stackIndex? },
- * or null. `kind` is the selection kind (slicer / kpi / chartRow /
- * stackChart); `globalIndex` is the 1-based slicer number.
+ * Repairs the live page if an id is broken (renderLayout calls it before
+ * keying anything by id). Pages are normalized on load, so this normally
+ * finds nothing to do.
  */
-export function locate(id, page = livePage(), bandIds = state.kpiBandIds()) {
-  if (typeof id !== "string") return null;
-  let found = null;
-  walk(page, bandIds, (ref, where) => {
-    if (!found && ref && ref.id === id) found = { ...where, ref };
+export function ensureIds() {
+  const page = state.getPage();
+  if (!validate(page).ok) state.setPage(normalize(page, state.activeTheme).page);
+}
+
+/**
+ * Where `id` sits on `page` (the live page by default), or null:
+ *   { id, kind, type, ref, zoneKey, zoneKind, index, row?, depth?, parent, parentId, parentDir }
+ *   kind      "element" or "container"
+ *   type      the element's type ("slicer", "kpi", "chart" or an unknown
+ *             one), or a container's dir ("row" / "col")
+ *   ref       the element object, or the container
+ *   zoneKind  "band" | "column" | "content"
+ *   index     the place in its row, column or container
+ *   row       band only: the row (the first one of a span)
+ *   depth     content only: the node's level; a top-level row is 1, its
+ *             children 2, a col's children 3, a nested row's children 4
+ *   parent    content only: the container holding it (null for a top-level row)
+ */
+export function locate(id, page = state.getPage()) {
+  if (typeof id !== "string" || !page) return null;
+  const at = locateNode(page, id);
+  if (!at) return null;
+  const node = at.kind === "content" ? at.node : id;
+  const isElement = typeof node === "string";
+  const ref = isElement ? page.elements?.[id] : node;
+  if (!ref) return null;
+  const parent = at.kind === "content" ? at.parent ?? null : null;
+  return {
+    id,
+    kind: isElement ? "element" : "container",
+    type: isElement ? ref.type : ref.dir,
+    ref,
+    zoneKey: at.zoneKey,
+    zoneKind: at.kind,
+    index: at.index,
+    ...(at.kind === "band" ? { row: at.row } : {}),
+    ...(at.kind === "content" ? { depth: at.depth } : {}),
+    parent,
+    parentId: parent ? parent.id : null,
+    parentDir: parent ? parent.dir : null
+  };
+}
+
+/**
+ * Every element's reading-order number among its type ("Chart 3", "KPI 4"),
+ * across the whole page: zones in theme order, each in reading order
+ * (model/page.js). Never stored; recomputed on every render.
+ */
+export function readingNumbers(page = state.getPage(), theme = state.activeTheme) {
+  const counts = new Map();
+  const out = new Map();
+  elementIdsInReadingOrder(page, theme).forEach(id => {
+    const type = page.elements[id]?.type;
+    const n = (counts.get(type) || 0) + 1;
+    counts.set(type, n);
+    out.set(id, n);
   });
-  return found;
-}
-
-// For code that still thinks in positions.
-export function slicerIdAt(globalIndex) {
-  return state.slicers[globalIndex - 1]?.id ?? null;
-}
-
-export function kpiIdAt(bandId, index) {
-  return state.getKpiBand(bandId)[index]?.id ?? null;
-}
-
-/** An unstacked chart's id, or a stacked cell's chart `stackIndex`. */
-export function chartIdAt(rowIndex, itemIndex, stackIndex) {
-  const item = state.chartRows[rowIndex]?.items?.[itemIndex];
-  if (!item) return null;
-  if (stackIndex === undefined || stackIndex === null) return isStacked(item) ? null : item.id ?? null;
-  return item.stack?.[stackIndex]?.id ?? null;
+  return out;
 }

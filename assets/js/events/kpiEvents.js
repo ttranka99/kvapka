@@ -1,19 +1,26 @@
+// assets/js/events/kpiEvents.js
+//
+// KPI cards: add, remove, lock, in any KPI band (a theme's `kpi` section).
+// Bands differ only in allowSecondRow (by convention only the header band
+// has it). A KPI owns its width; its height is its band's (zone rowHeight).
+
 import * as state from "../state/state.js";
-import { setSelected } from "../ui/selection.js";
-import { addWarning } from "../ui/warnings.js";
+import * as ops from "../model/ops.js";
 import { renderLayout } from "../ui/renderLayout.js";
-import { computeVerticalLayout } from "../layout/computeVerticalLayout.js";
-import { computeKpiLayoutForBand } from "../layout/computeKpiLayout.js";
 import { flash } from "../ui/motion.js";
-import { chartRowsFitWith } from "../layout/canAddChart.js";
 import { t, isFrom } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
+import { bandIds } from "../model/reflow.js";
+import { isLocked, blockersOf, refuse, sizeNow } from "./edit.js";
 
-// All KPI bands share these handlers, addressed by the id of the `kpi`
-// section. They differ only in allowSecondRow (by convention, only the
-// header band has it).
 function sectionFor(bandId) {
   return state.activeTheme.sections.find(s => s.type === "kpi" && s.id === bandId);
+}
+
+/** The cards of KPI band `bandId`, in reading order. */
+export function kpiCards(bandId, page = state.getPage()) {
+  const zone = page.zones[bandId];
+  return zone && zone.kind === "band" ? bandIds(zone) : [];
 }
 
 export function kpiBandCapacity(bandId) {
@@ -23,130 +30,74 @@ export function kpiBandCapacity(bandId) {
     : state.MAX_KPIS;
 }
 
-export function canAddKpi(bandId) {
-  const section = sectionFor(bandId);
-  if (!section) return false;
-  const cards = state.getKpiBand(bandId);
-  if (cards.length >= kpiBandCapacity(bandId)) return false;
-
-  // The card that opens a second row adds a whole row of band height, so the
-  // charts must still fit it (the band can be taller than the theme's
-  // minimum). Mirrors canAddSlicer in slicerEvents.js.
-  if (section.allowSecondRow && cards.length === state.MAX_KPIS) {
-    return chartRowsFitWith({
-      kpiBands: { ...state.kpiBands, [bandId]: [...cards, { height: null, locked: false }] }
-    });
-  }
-  return true;
-}
-
+/** Today's message for a refused KPI add. */
 export function kpiLimitMessage(bandId) {
   const section = sectionFor(bandId);
   if (section && !section.allowSecondRow) return t("warnings.kpi.bandFull", { band: bandId });
-  // Below the count cap, only the second-row fit check can refuse.
-  return state.getKpiBand(bandId).length < kpiBandCapacity(bandId)
+  // Below the count cap, only the second-row fit can refuse.
+  return kpiCards(bandId).length < kpiBandCapacity(bandId)
     ? t("warnings.kpi.secondRowNoFit")
     : t("warnings.kpi.limit");
 }
 
-// Add KPI at index within its band
-export function handleAddKpi(index, bandId) {
-  if (!canAddKpi(bandId)) {
-    addWarning(kpiLimitMessage(bandId), "error");
-    renderLayout();
-    return;
+// Adds a KPI to band `bandId` at reading-order `index`. The count cap is
+// checked here: a band without a second row only warns past its cap in the
+// engine, but today refuses the add.
+function add(bandId, index) {
+  if (!sectionFor(bandId) || kpiCards(bandId).length >= kpiBandCapacity(bandId)) {
+    refuse(kpiLimitMessage(bandId));
+    return false;
   }
-
-  const next = [...state.getKpiBand(bandId)];
-  next.splice(index + 1, 0, { height: null, locked: false });
-  state.setKpiBand(bandId, next);
+  const r = state.tryEdit(p => ops.insert(p, { type: "kpi" }, { zone: bandId, index }));
+  if (!r.ok) {
+    refuse(kpiLimitMessage(bandId), blockersOf(r.diagnostics));
+    return false;
+  }
   renderLayout();
+  return true;
 }
 
-// Append a KPI at the end of its band (used by the sidebar buttons)
+/** The canvas "+" on KPI `id`: a new card right after it. */
+export function handleAddKpi(id) {
+  const at = locate(id);
+  if (!at) return false;
+  const index = kpiCards(at.zoneKey).indexOf(id);
+  const ok = add(at.zoneKey, index + 1);
+  if (!ok) renderLayout();
+  return ok;
+}
+
+/** The sidebar buttons: a new card at the end of band `bandId`. */
 export function handleAppendKpi(bandId) {
-  if (!canAddKpi(bandId)) {
-    addWarning(kpiLimitMessage(bandId), "error");
-    return;
-  }
-
-  state.setKpiBand(bandId, [...state.getKpiBand(bandId), { height: null, locked: false }]);
-  renderLayout();
+  return add(bandId, kpiCards(bandId).length);
 }
 
-// Remove KPI at index within its band
-export function handleRemoveKpi(index, bandId) {
-  const next = [...state.getKpiBand(bandId)];
-  next.splice(index, 1);
-
-  if (next.length < state.MAX_KPIS) {
+export function handleRemoveKpi(id) {
+  const at = locate(id);
+  if (!at) return;
+  const r = state.tryEdit(p => ops.remove(p, id));
+  if (!r.ok) return;
+  if (kpiCards(at.zoneKey).length < state.MAX_KPIS) {
     state.setWarnings(state.warnings.filter(w => !isFrom(w, "warnings.kpi.")));
   }
-
-  state.setKpiBand(bandId, next);
   renderLayout();
 }
 
-// Freezes (or releases) a KPI's width at the solver's current value, so
-// add/remove doesn't redistribute it. Height isn't a card's own: the whole
-// band shares it (state.kpiBandHeights). A card's `height` is only read to
-// migrate old files (sanitizeSnapshot in state/tabs.js).
-export function handleToggleKpiLock(index, bandId) {
-  const k = state.getKpiBand(bandId)[index];
-  if (!k) return;
-
-  if (k.locked) {
-    k.locked = false;
-    k.width = null;
-    k.height = null;
-  } else {
-    const v = computeVerticalLayout();
-    const item = computeKpiLayoutForBand(v, bandId).flat().find(i => i.index === index);
-    k.width = item ? item.width : k.width;
-    k.locked = true;
-  }
-
-  state.setKpiBand(bandId, [...state.getKpiBand(bandId)]);
-  renderLayout();
-  // Flash on lock only.
-  if (k.locked) flash(k.id);
-}
-
-// Select KPI
-//
-// `item.band` is the section's ordinal in the theme's band list. The label
-// uses it because a theme can have any number of bands, so "middle band"
-// would be wrong for most.
-export function handleSelectKpi(item, id, opts = {}) {
-  const band = item.band ?? 0;
-  setSelected({
-    kind: "kpi",
-    band,
-    labelType: band === 0 ? t("selection.kind.kpi") : t("selection.kind.kpiBand", { n: band + 1 }),
-    labelIndex: item.index + 1,
-    x: item.x,
-    y: item.y,
-    width: item.width,
-    height: item.height,
-    id,
-    stateRef: item.stateRef,
-    // The height Apply changes is this band's.
-    bandId: item.bandId
-  }, opts);
-}
-
-// Selects KPI `id` (a click on its card), from the layout as it is now.
-export function selectKpiById(id, opts = {}) {
+/**
+ * Freezes (or releases) a KPI's width at the solved value, so adds and
+ * removes don't redistribute it. Unlocking drops the width.
+ */
+export function handleToggleKpiLock(id) {
   const at = locate(id);
-  if (!at || at.kind !== "kpi") return;
-  const item = computeKpiLayoutForBand(computeVerticalLayout(), at.bandId).flat().find(i => i.stateRef === at.ref);
-  if (item) handleSelectKpi(item, id, opts);
-}
-
-// Re-syncs the selection panel to a KPI's current geometry after an edit.
-// Mirrors refreshSelectedSlicerAfterEdit in slicerEvents.js.
-export function refreshSelectedKpiAfterEdit(preservePending = false) {
-  const selected = state.selectedElement;
-  if (!selected || selected.kind !== "kpi" || !selected.id) return;
-  selectKpiById(selected.id, { preservePending });
+  if (!at) return;
+  const locking = !isLocked(at.ref, "w");
+  const value = locking ? sizeNow(id, "w") : null;
+  if (locking && !value) return;
+  const r = state.tryEdit(p => ops.setSize(p, id, "w", value, locking ? true : undefined));
+  if (!r.ok) {
+    refuse(r.diagnostics[0]?.message ?? t("warnings.size.widthNoFit"), blockersOf(r.diagnostics));
+    return;
+  }
+  renderLayout();
+  if (locking) flash(id);
 }

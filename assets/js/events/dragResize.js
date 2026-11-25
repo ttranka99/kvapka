@@ -1,0 +1,341 @@
+// assets/js/events/dragResize.js
+//
+// The one drag controller for every resize handle on the canvas. A handle
+// describes what it resizes; this module turns the pointer into a size,
+// snaps it, projects it on a candidate page and asks the engine whether it
+// fits. Handles (placed by renderLayout from the solved layout):
+//
+//   pair     the boundary between two siblings in a container: widths in a
+//            row, heights in a col (any depth), and the seam between two
+//            top-level rows. Their total stays fixed. Row widths and row
+//            heights lock both sides (v1); col heights don't.
+//   band     a band's bottom edge: the zone's shared rowHeight.
+//   column   the vertical slicer column's inner edge: settings.slicerColumnWidth.
+//   item     a column item's bottom edge: that item's height, locked.
+//
+// Snapping: the 5 px step, or, within 8 screen px, an edge of any element
+// that doesn't move with the drag (on the drag axis, from the layout solved
+// at drag start), shown by the snap guide.
+//
+// A tick only stores the page and renders: history.js's gesture guard makes
+// the whole drag one undo step, recorded on pointerup. A tick that doesn't
+// fit lands on the largest value toward the pointer that does (or stays).
+
+import * as state from "../state/state.js";
+import * as ops from "../model/ops.js";
+import { minSize } from "../layout/engine/solve.js";
+import { snapToStep, STEP } from "../layout/sizeStep.js";
+import { addWarning } from "../ui/warnings.js";
+import { refreshSelection } from "../ui/selection.js";
+import { t } from "../i18n/i18n.js";
+import { locate } from "../state/ids.js";
+import { isLocked, elementsUnder, rectOf, withZoneRowHeight } from "./edit.js";
+
+// The strong-snap catch radius, in screen px: divided by EFFECTIVE_SCALE at
+// drag time so it feels the same at any preview scale.
+const STRONG_SNAP_SCREEN_PX = 8;
+
+let active = null;
+
+// --- snap targets and guide -------------------------------------------------
+
+// Every element edge on `axis` ("x" | "y") in the solved layout, as the
+// position the dragged edge (a right or bottom edge) would take to line up:
+// another right/bottom edge as is, a left/top edge less the gap (so the gap
+// after the dragged edge lines up). Elements `skip` says move with the drag
+// are left out.
+function snapTargets(layout, axis, skip) {
+  const targets = new Set();
+  const gap = state.GAP_SMALL;
+  layout.boxes.forEach((b, id) => {
+    if (skip(id, b)) return;
+    if (axis === "x") { targets.add(b.x + b.w); targets.add(b.x - gap); }
+    else { targets.add(b.y + b.h); targets.add(b.y - gap); }
+  });
+  return [...targets];
+}
+
+function nearest(edge, targets, tolerance) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const tg of targets) {
+    const d = Math.abs(edge - tg);
+    if (d <= tolerance && d < bestDist) { best = tg; bestDist = d; }
+  }
+  return best;
+}
+
+// Shows or hides the alignment guide at screen px `pos` from the canvas's
+// left (axis "x", a vertical line) or top (axis "y", a horizontal one).
+// Snapped to whole device pixels and at least one device pixel thick, so it
+// can't vanish under browser zoom below 100 %.
+function updateSnapGuide(pos, axis = "x") {
+  const canvas = document.getElementById("canvas");
+  if (!canvas) return;
+  canvas.querySelector(".chart-snap-guide")?.remove();
+  if (pos == null) return;
+
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const origin = axis === "x" ? rect.left : rect.top;
+  const thick = Math.max(1, Math.round(dpr)) / dpr;
+  const device = Math.round((origin + pos - thick / 2) * dpr);
+
+  const guide = document.createElement("div");
+  guide.className = "chart-snap-guide" + (axis === "y" ? " chart-snap-guide--h" : "");
+  if (axis === "x") {
+    guide.style.left = (device / dpr - origin) + "px";
+    guide.style.width = thick + "px";
+  } else {
+    guide.style.top = (device / dpr - origin) + "px";
+    guide.style.height = thick + "px";
+  }
+  canvas.appendChild(guide);
+}
+
+// --- the drag loop ------------------------------------------------------------
+
+function finish() {
+  if (!active) return;
+  window.removeEventListener("pointermove", onMove);
+  window.removeEventListener("pointerup", finish);
+  window.removeEventListener("pointercancel", finish);
+  document.body.style.cursor = "default";
+  document.body.classList.remove("is-resizing-chart");
+  updateSnapGuide(null);
+  // One warning per drag, not one per tick.
+  if (active.blocked && active.blockedMessage) addWarning(t(active.blockedMessage), "warning");
+  // No setWarnings([]) here: layout conditions are raised and cleared by
+  // syncLayoutDiagnostics() on each render.
+  active = null;
+}
+
+// The candidate page for `value`, if it fits (against the layout from the
+// drag's start, so a page that was already over its limits can still be
+// dragged), else null.
+function fitting(value) {
+  const candidate = active.project(value);
+  return state.checkFit(candidate, active.baseline).ok ? candidate : null;
+}
+
+function onMove(event) {
+  const d = active;
+  if (!d) return;
+  const pointer = d.axis === "x" ? event.clientX : event.clientY;
+  const delta = Math.round((pointer - d.startPointer) / state.EFFECTIVE_SCALE);
+  const raw = d.startValue + d.sign * delta / d.divisor;
+
+  let value = snapToStep(raw);
+  let snapped = false;
+  if (d.targets.length) {
+    const hit = nearest(d.edgeOf(raw), d.targets, STRONG_SNAP_SCREEN_PX / state.EFFECTIVE_SCALE);
+    if (hit !== null) {
+      // Rounded so a fractional solved edge can't end up in the page.
+      value = Math.round(d.valueAt(hit));
+      snapped = true;
+    }
+  }
+  if (value < d.min) { value = d.min; snapped = false; }
+  if (value > d.max) { value = d.max; snapped = false; }
+
+  const guide = () => updateSnapGuide(snapped ? d.guideAt(value) * state.EFFECTIVE_SCALE : null, d.axis);
+  if (value === d.value) { guide(); return; }
+
+  // Toward the pointer until something fits; the value it had is the floor.
+  let page = fitting(value);
+  let landed = value;
+  if (!page) {
+    const back = value > d.value ? -STEP : STEP;
+    for (let v = value + back; back < 0 ? v > d.value : v < d.value; v += back) {
+      page = fitting(v);
+      if (page) { landed = v; break; }
+    }
+    snapped = false;
+  }
+  d.blocked = landed !== value;
+  if (!page) { guide(); return; }
+
+  d.value = landed;
+  state.setPage(page);
+  d.render();
+  // The render rebuilt the chrome, so the guide goes back in only now.
+  guide();
+  refreshSelection();
+}
+
+function start(event, drag, render) {
+  if (event.button !== 0 || !drag) return;
+  event.preventDefault();
+  event.stopPropagation();
+  active = {
+    sign: 1,
+    divisor: 1,
+    max: Infinity,
+    targets: [],
+    blocked: false,
+    ...drag,
+    value: drag.startValue,
+    startPointer: drag.axis === "x" ? event.clientX : event.clientY,
+    render
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", finish);
+  window.addEventListener("pointercancel", finish);
+  document.body.style.cursor = drag.axis === "x" ? "ew-resize" : "ns-resize";
+  // The chrome is rebuilt on every tick; this hides the hover controls for
+  // the whole drag so they don't flicker (.is-resizing-chart in style.css).
+  document.body.classList.add("is-resizing-chart");
+}
+
+/**
+ * Wires `handle` to a drag described by `describe()`, called on
+ * pointerdown with the layout as it is then. `render` redraws the canvas.
+ */
+export function attachDrag(handle, describe, render) {
+  handle.addEventListener("pointerdown", event => start(event, event.button === 0 ? describe() : null, render));
+}
+
+// --- the handle kinds -----------------------------------------------------------
+
+/**
+ * The boundary between siblings `aId` and `bId` of container `parentId`
+ * (or two consecutive top-level rows: parentId null, axis "h").
+ */
+export function pairDrag(aId, bId) {
+  const page = state.getPage();
+  const theme = state.activeTheme;
+  const layout = state.getLayout();
+  const a = locate(aId, page);
+  const b = locate(bId, page);
+  if (!a || !b) return null;
+  const axis = a.parentDir === "row" ? "w" : "h";
+  const ra = rectOf(aId, layout);
+  const rb = rectOf(bId, layout);
+  if (!ra || !rb) return null;
+
+  const size = r => Math.round(axis === "w" ? r.w : r.h);
+  const startA = size(ra);
+  const total = startA + size(rb);
+  const minA = Math.max(minSize(page, theme, aId, axis) ?? 0, 1);
+  const minB = Math.max(minSize(page, theme, bId, axis) ?? 0, 1);
+  // Row widths and row heights lock what they set (v1); heights in a col
+  // stay soft, so the col's charts still share a row-height change.
+  const lock = a.parentDir !== "col" ? true : undefined;
+  const moving = new Set([...elementsUnder(a.ref.children ? a.ref : aId), ...elementsUnder(b.ref.children ? b.ref : bId)]);
+  const origin = axis === "w" ? ra.x : ra.y;
+
+  return {
+    axis: axis === "w" ? "x" : "y",
+    startValue: startA,
+    min: minA,
+    max: total - minB,
+    baseline: layout,
+    targets: snapTargets(layout, axis === "w" ? "x" : "y", id => moving.has(id)),
+    edgeOf: v => origin + v,
+    valueAt: edge => edge - origin,
+    guideAt: v => origin + v + state.GAP_SMALL / 2,
+    project: v => {
+      let out = ops.setSize(page, aId, axis, v, lock);
+      out = ops.setSize(out.page, bId, axis, total - v, lock);
+      // A col whose width gets locked locks its charts' heights too, so each
+      // has a lock to release and the col's lock can clear again (v1).
+      if (axis === "w") [aId, bId].forEach(id => { out = lockColCharts(out, id, layout); });
+      return out.page;
+    }
+  };
+}
+
+function lockColCharts(out, id, layout) {
+  const at = locate(id, out.page);
+  if (!at || at.kind !== "container" || at.ref.dir !== "col") return out;
+  at.ref.children.filter(c => typeof c === "string").forEach(c => {
+    if (isLocked(out.page.elements[c], "h")) return;
+    const h = rectOf(c, layout)?.h;
+    if (h) out = ops.setSize(out.page, c, "h", Math.round(h), true);
+  });
+  return out;
+}
+
+/** A band's bottom edge: the zone's shared row height. */
+export function bandDrag(zoneKey) {
+  const page = state.getPage();
+  const layout = state.getLayout();
+  const zone = page.zones[zoneKey];
+  const zoneRect = layout.zones.get(zoneKey);
+  if (!zone || zone.kind !== "band" || !zoneRect) return null;
+  const rows = Math.max(1, zone.rows.length);
+  const first = zone.rows[0]?.[0];
+  const startValue = Math.round(layout.boxes.get(first)?.h ?? zone.rowHeight ?? 0);
+  const isSlicers = state.activeTheme.sections.find(s => s.id === zoneKey)?.type === "slicers";
+  const own = new Set(zone.rows.flat());
+  const top = zoneRect.y;
+  const gapsInside = (rows - 1) * state.GAP_SMALL;
+  return {
+    axis: "y",
+    startValue,
+    // With two rows the band's bottom edge moves twice as far as each row
+    // grows, so this keeps the edge under the pointer.
+    divisor: rows,
+    min: isSlicers ? state.SLICER_HEIGHT : state.KPI_MIN_HEIGHT,
+    baseline: layout,
+    // Everything below the band moves with it.
+    targets: snapTargets(layout, "y", (id, b) => own.has(id) || b.y >= top),
+    edgeOf: v => top + rows * v + gapsInside,
+    valueAt: edge => (edge - top - gapsInside) / rows,
+    guideAt: v => top + rows * v + gapsInside + state.GAP_SMALL / 2,
+    blockedMessage: isSlicers ? "warnings.slicer.rowHeightNoFit" : "warnings.kpi.bandHeightNoFit",
+    project: v => withZoneRowHeight(page, zoneKey, v).page
+  };
+}
+
+/** The vertical slicer column's inner edge: the column width. */
+export function columnDrag() {
+  const page = state.getPage();
+  const layout = state.getLayout();
+  const v = layout.layout;
+  const right = state.SLICER_SIDE === "right";
+  const outer = right ? v.slicerColumnLeft + v.slicerColumnWidth : v.slicerColumnLeft;
+  return {
+    axis: "x",
+    startValue: v.slicerColumnWidth,
+    // The handle is on the column's inner edge, so on the right side a
+    // rightward drag narrows it.
+    sign: right ? -1 : 1,
+    min: state.MIN_SLICER_COLUMN_WIDTH,
+    max: state.MAX_SLICER_COLUMN_WIDTH,
+    baseline: layout,
+    // Everything beside the column moves with its edge.
+    targets: [],
+    edgeOf: w => (right ? outer - w : outer + w),
+    valueAt: edge => (right ? outer - edge : edge - outer),
+    guideAt: w => (right ? outer - w : outer + w),
+    blockedMessage: "warnings.slicer.columnWidthMax",
+    project: w => {
+      const out = JSON.parse(JSON.stringify(page));
+      out.settings.slicerColumnWidth = w;
+      return out;
+    }
+  };
+}
+
+/** A column item's bottom edge: its own height, locked; the others share the rest. */
+export function itemDrag(id) {
+  const page = state.getPage();
+  const layout = state.getLayout();
+  const at = locate(id, page);
+  const box = layout.boxes.get(id);
+  if (!at || !box) return null;
+  const own = new Set(page.zones[at.zoneKey]?.items || []);
+  return {
+    axis: "y",
+    startValue: Math.round(box.h),
+    min: minSize(page, state.activeTheme, id, "h") ?? state.SLICER_HEIGHT,
+    baseline: layout,
+    targets: snapTargets(layout, "y", other => own.has(other)),
+    edgeOf: h => box.y + h,
+    valueAt: edge => edge - box.y,
+    guideAt: h => box.y + h + state.GAP_SMALL / 2,
+    blockedMessage: "warnings.slicer.heightNoFit",
+    project: h => ops.setSize(page, id, "h", h, true).page
+  };
+}

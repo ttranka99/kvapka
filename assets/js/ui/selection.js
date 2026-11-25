@@ -2,8 +2,9 @@ import * as state from "../state/state.js";
 import { addWarning, renderWarnings } from "./warnings.js";
 import { icon } from "./icon.js";
 import { t, onLocaleChange } from "../i18n/i18n.js";
-import { locate } from "../state/ids.js";
+import { locate, readingNumbers } from "../state/ids.js";
 import { cardEl } from "./motion.js";
+import { sizeTarget } from "../events/edit.js";
 
 // Unsaved width/height edits typed into the panel, not yet applied to app
 // state. Seeded from the selected element's values on each fresh selection
@@ -11,16 +12,70 @@ import { cardEl } from "./motion.js";
 // always render from `pending`, so what you typed and what is shown agree.
 let pending = { width: null, height: null };
 
-function isWidthEditable(kind) {
-  if (kind === "slicer") return !state.isVerticalSlicers();
-  return kind === "kpi" || kind === "chartRow";
+// Which sizes the inspector edits comes from the element's type and its
+// container (events/edit.js sizeTarget), worked out when it is selected:
+// in a band a width of its own and the band's shared height; in the vertical
+// column only its height; in content its size along its container, plus the
+// row's height when that container is a row.
+export function isAxisEditable(info, axis) {
+  return !!info?.editable?.[axis];
+}
+const isWidthEditable = info => isAxisEditable(info, "w");
+const isHeightEditable = info => isAxisEditable(info, "h");
+
+// The inspector's type name for an element type. An unknown type (from a
+// newer file) is named by its type string.
+function typeLabel(type) {
+  if (type === "slicer") return t("selection.kind.slicer");
+  if (type === "kpi") return t("selection.kind.kpi");
+  if (type === "chart") return t("selection.kind.chart");
+  return t("selection.kind.unknown", { type });
 }
 
-// Slicer height: its own in a vertical column, the band's shared one in a
-// horizontal row. KPI height: always its band's (see applyHeightValue in
-// resizeEvents.js).
-function isHeightEditable(kind) {
-  return kind === "slicer" || kind === "kpi" || kind === "chartRow" || kind === "stackChart";
+/**
+ * The selection record of element `id` from the solved layout as it is now:
+ * { kind, type, id, zoneKey, zoneKind, labelType, labelIndex, x, y, width,
+ * height, editable: { w, h } }, or null if it isn't on the page. `kind` is
+ * the element type ("title" is the header, which isn't an element).
+ */
+export function selectionFor(id) {
+  const at = locate(id);
+  if (!at || at.kind !== "element") return null;
+  const box = state.getLayout().boxes.get(id);
+  if (!box) return null;
+  return {
+    kind: at.type,
+    type: at.type,
+    id,
+    zoneKey: at.zoneKey,
+    zoneKind: at.zoneKind,
+    labelType: typeLabel(at.type),
+    // Reading order across the page, as on the card (decision 11).
+    labelIndex: readingNumbers().get(id),
+    x: Math.round(box.x),
+    y: Math.round(box.y),
+    width: Math.round(box.w),
+    height: Math.round(box.h),
+    editable: { w: !!sizeTarget(at, "w"), h: !!sizeTarget(at, "h") }
+  };
+}
+
+/** Selects element `id` as a click on its card does. */
+export function selectElement(id, opts) {
+  const info = selectionFor(id);
+  if (info) setSelected(info, opts);
+}
+
+/**
+ * Re-reads the selected element after a change (a drag tick, an Apply).
+ * preservePending keeps what is typed in the fields.
+ */
+export function refreshSelection(preservePending = false) {
+  const id = state.selectedElement?.id;
+  if (!id) return;
+  const info = selectionFor(id);
+  if (info) setSelected(info, { preservePending });
+  else setSelected(null);
 }
 
 export function getPendingWidth() {
@@ -44,8 +99,8 @@ function updateApplyButtonState() {
     return;
   }
 
-  const widthEditable = isWidthEditable(info.kind);
-  const heightEditable = isHeightEditable(info.kind);
+  const widthEditable = isWidthEditable(info);
+  const heightEditable = isHeightEditable(info);
 
   if (!widthEditable && !heightEditable) {
     applyBtn.classList.add("hidden");
@@ -116,7 +171,7 @@ export function initSelectionInlineEditing() {
 
     function beginEdit() {
       const info = state.selectedElement;
-      if (!info || !isEditable(info.kind)) return;
+      if (!info || !isEditable(info)) return;
 
       input.value = pending[key];
       // .editable-value sets `display` with a specificity/order that beats
@@ -155,7 +210,7 @@ export function initSelectionInlineEditing() {
       wrapper.style.display = "";
       // The field may have become non-editable mid-edit (a click on a
       // read-only element), so don't just un-hide the pencil.
-      pencil.style.visibility = isEditable(state.selectedElement?.kind) ? "" : "hidden";
+      pencil.style.visibility = isEditable(state.selectedElement) ? "" : "hidden";
       updateApplyButtonState();
     }
 
@@ -171,17 +226,18 @@ export function initSelectionInlineEditing() {
   });
 }
 
-// Shows the sidebar "Graf" split button only for an unstacked, unlocked chart
-// cell. Mirrors canSplitChart in stackEvents.js without importing it, to
-// avoid a circular import (that module imports setSelected from here).
+// Shows the sidebar "Graf" split button only for a chart in a row whose
+// width isn't locked. Mirrors canSplitChart in stackEvents.js without
+// importing it (that module imports selectElement from here).
 function updateSplitChartButtonVisibility(info) {
   const btn = document.getElementById("add-chart-split");
   if (!btn) return;
 
   let show = false;
-  if (info?.kind === "chartRow") {
+  if (info?.id) {
     const at = locate(info.id);
-    show = at?.kind === "chartRow" && !at.ref.locked;
+    show = !!at && at.kind === "element" && at.zoneKind === "content" && at.parentDir === "row"
+      && !(at.ref.lock || []).includes("w");
   }
 
   btn.classList.toggle("hidden", !show);
@@ -234,8 +290,8 @@ export function setSelected(info, opts = {}) {
     pending.height = info.height;
   }
 
-  const widthEditable = isWidthEditable(info.kind);
-  const heightEditable = isHeightEditable(info.kind);
+  const widthEditable = isWidthEditable(info);
+  const heightEditable = isHeightEditable(info);
 
   editWidthWrapperEl.classList.toggle("is-editable", widthEditable);
   editHeightWrapperEl.classList.toggle("is-editable", heightEditable);
