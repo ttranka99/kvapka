@@ -64,6 +64,21 @@ const BLOCKING = new Set([
   "band.tooNarrow", "band.spanNoFit"
 ]);
 
+/**
+ * A band's name for people: "slicers", "KPI band" or "KPI band 2" (the
+ * ordinal counts KPI bands in theme order). Zone ids like kpi-2 are internal
+ * and must not reach a message.
+ */
+export function bandName(theme, zoneKey) {
+  const sections = (theme && theme.sections) || [];
+  const section = sections.find(s => s.id === zoneKey);
+  if (!section) return String(zoneKey ?? "");
+  if (section.type === "slicers") return t("band.name.slicers");
+  if (section.type !== "kpi") return String(zoneKey);
+  const kpis = sections.filter(s => s.type === "kpi");
+  return kpis.length > 1 ? t("band.name.kpiN", { n: kpis.indexOf(section) + 1 }) : t("band.name.kpi");
+}
+
 const baseCode = code => code.split(":")[0];
 
 export const isBlocking = code => BLOCKING.has(baseCode(code));

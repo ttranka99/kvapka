@@ -34,6 +34,7 @@ import * as ops from "../model/ops.js";
 import { reflow, bandIds, bandCaps } from "../model/reflow.js";
 import { containersOf, elementIdsInReadingOrder } from "../model/page.js";
 import { solve } from "../layout/engine/solve.js";
+import { bandName } from "../layout/engine/diagnostics.js";
 import { t } from "../i18n/i18n.js";
 
 const MAX_DEPTH = 3;
@@ -192,7 +193,7 @@ function explain(page, theme, problems, zoneKey, extra, onScreen) {
   const band = problems.find(d => /^(kpi\.bandOverflow|kpi\.row[12]Overflow|band\.|slicer\.(secondRowOverflow|columnOverflow|manualWidthSum|tightFit)|kpi\.row[12]ManualWidthSum)/.test(d.code));
   if (band) {
     const name = band.params?.band || String(band.code).split(":")[1] || zoneKey || "";
-    return deny("dnd.deny.bandFull", { name }, [...new Set([...blockers, ...zoneLocks])], extra);
+    return deny("dnd.deny.bandFull", { name: bandName(theme, name) }, [...new Set([...blockers, ...zoneLocks])], extra);
   }
   const size = problems.find(d => /^content\.(tooTall|tooWide)$/.test(baseCode(d.code)));
   if (size) {

@@ -469,6 +469,9 @@ export default {
   "diagnostics.content.squeezed": "Charts don't fit at their minimum height; {rows} chart rows shrink below {min}px.",
   "diagnostics.content.tooTall": "Charts won't fit even at the absolute minimum height; they need {need}px of {available}px.",
   "diagnostics.content.tooWide": "Charts won't fit side by side; they need at least {need}px of {available}px. Unlock widths or remove a chart.",
+  "band.name.slicers": "slicers",
+  "band.name.kpi": "KPI band",
+  "band.name.kpiN": "KPI band {n}",
   "diagnostics.band.tooNarrow": "Items in band “{band}” won't fit at their minimum width; they need {need}px of {available}px.",
   "diagnostics.band.spanNoFit": "An item spanning several rows of band “{band}” can't be placed so that every row fits.",
 

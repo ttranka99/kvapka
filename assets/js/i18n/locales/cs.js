@@ -468,6 +468,9 @@ export default {
   "diagnostics.content.squeezed": "Grafy se nevejdou v minimální výšce; {rows} řad grafů se zmenší pod {min} px.",
   "diagnostics.content.tooTall": "Grafy se nevejdou ani v absolutní minimální výšce; potřebují {need} px z {available} px.",
   "diagnostics.content.tooWide": "Grafy se vedle sebe nevejdou; potřebují aspoň {need} px z {available} px. Odemkněte šířky nebo odeberte graf.",
+  "band.name.slicers": "slicerů",
+  "band.name.kpi": "pás KPI",
+  "band.name.kpiN": "{n}. pás KPI",
   "diagnostics.band.tooNarrow": "Prvky v pásu „{band}“ se nevejdou ani v minimální šířce; potřebují {need} px z {available} px.",
   "diagnostics.band.spanNoFit": "Prvek přes více řad v pásu „{band}“ nejde umístit tak, aby se vešly všechny řady.",
 
