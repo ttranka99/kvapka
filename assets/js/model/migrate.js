@@ -15,7 +15,8 @@
 //   - band rows are today's wrap (reflow.js wrapBand), over-limit pages too;
 //   - chart rows go to charts sections by computeChartGroups();
 //   - sizes: a v1 size counts only where today's solver reads it. A slicer or
-//     KPI width is read only while locked, a slicer height only while locked
+//     KPI width is read only while locked (but a band's first card keeps an
+//     unlocked width as a soft size, see below), a slicer height only while locked
 //     in a vertical column. A chart width is read locked or not (a soft
 //     size), as are stack heights; a locked stack height with no number
 //     counts as MIN_CHART_ROW_HEIGHT (computeStackHeights.js). A lock whose
@@ -128,9 +129,13 @@ export function migrate(v1snapshot) {
   });
 
   // --- KPI cards ---
+  // An unlocked width only matters on a band's first card: a later row of
+  // one to three cards follows row 1's first width, and v1 counts a stored
+  // width there as a custom one (computeKpiLayout.js isCustomWidth). So that
+  // card keeps it as a soft size.
   kpiSections.forEach(sec => {
-    (snap.kpiBands[sec.id] || []).forEach(k => {
-      const props = k.locked === true ? sized({ w: k.width }, ["w"]) : {};
+    (snap.kpiBands[sec.id] || []).forEach((k, i) => {
+      const props = k.locked === true ? sized({ w: k.width }, ["w"]) : i === 0 ? sized({ w: k.width }, []) : {};
       place(k.id, "kpi", props);
     });
   });
