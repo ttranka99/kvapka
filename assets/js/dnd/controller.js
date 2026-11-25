@@ -1,0 +1,361 @@
+// assets/js/dnd/controller.js
+//
+// The pointer side of drag-and-drop (.specs/phase-C.md): a card pressed and
+// moved 4 px, or a palette tile (beginPaletteDrag), becomes a drag. Modelled
+// on themeEditor.js startSectionDrag: pointer capture, moves throttled to one
+// per frame, projection without mutation, one commit, Esc / pointercancel
+// cancel.
+//
+// Per frame: the pointer is hit-tested (dnd/targets.js) against the layout
+// frozen at drag start. A new target gets its verdict (dnd/project.js, cached
+// by target.key for the whole drag) and its indicator; a denied one shakes and
+// says why. After a 150 ms dwell (not started while the pointer moves faster
+// than 1.2 px/ms) an allowed target is projected: renderLayout({ preview })
+// glides the neighbours to the projected layout and the placeholder shows the
+// landing box. Leaving the target reverts it. A target that clears waits 80 ms
+// first, so a pointer crossing a seam doesn't flicker.
+//
+// The drop is one tryEdit with the same op: one undo step (history.js holds
+// its commit until the pointer is up). Nothing is stored before it, so a
+// cancelled or denied drag records nothing.
+//
+// What a drag looks like is dnd/feedback.js; this module only decides.
+
+import * as state from "../state/state.js";
+import * as ops from "../model/ops.js";
+import { buildTargets, hitTest, rejectedZones } from "./targets.js";
+import { project } from "./project.js";
+import * as feedback from "./feedback.js";
+import { renderLayout } from "../ui/renderLayout.js";
+import { selectElement } from "../ui/selection.js";
+import { noteLineage, reducedMotion } from "../ui/motion.js";
+import { bandIds } from "../model/reflow.js";
+
+export const START_PX = 4;        // screen px a card press moves before it is a drag
+export const DWELL_MS = 150;      // hover before the projected reflow
+export const DWELL_SPEED = 1.2;   // px/ms: faster than this, the dwell doesn't start
+export const GRACE_MS = 80;       // before a lost target clears
+const IDLE_MS = 40;               // no move for this long reads as a stop
+
+// A lineage source key for a palette drop: not an element id (ids start with a letter).
+const PROXY_KEY = "__dnd-proxy";
+
+let drag = null;
+
+const canvasEl = () => document.getElementById("canvas");
+
+/** Whether a drag (past its threshold, or from the palette) is running. */
+export function isDragging() {
+  return !!drag;
+}
+
+// --- arming a card press -------------------------------------------------------
+
+/**
+ * A pointerdown on the card el of element id: arms a move. Below 4 px it
+ * stays a click (the card's own click selects). Controls never arm one, and
+ * neither does anything while a resize drag runs.
+ */
+export function armCardDrag(event, id, el) {
+  if (drag || event.button !== 0 || event.isPrimary === false) return;
+  if (event.target.closest(".element-controls, button, input, select, textarea")) return;
+  if (document.body.classList.contains("is-resizing-chart")) return;
+  const x0 = event.clientX, y0 = event.clientY;
+  const pointerId = event.pointerId;
+  const move = e => {
+    if (e.pointerId !== pointerId) return;
+    if (Math.hypot(e.clientX - x0, e.clientY - y0) < START_PX) return;
+    off();
+    if (document.body.classList.contains("is-resizing-chart")) return;
+    begin({ id }, el, e, { x: x0, y: y0 }, false);
+  };
+  const off = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", off);
+    window.removeEventListener("pointercancel", off);
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", off);
+  window.addEventListener("pointercancel", off);
+}
+
+/** A palette tile dragged past its threshold (ui/palette.js): a create drag. */
+export function beginPaletteDrag(type, pointerEvent, tileEl) {
+  if (drag) return;
+  begin({ type }, tileEl, pointerEvent, { x: pointerEvent.clientX, y: pointerEvent.clientY }, true);
+}
+
+// --- the drag --------------------------------------------------------------------
+
+function begin(dragged, sourceEl, event, startPointer, fromPalette) {
+  const page = state.getPage();
+  const layout = state.getLayout();
+  const theme = state.activeTheme;
+  if (dragged.id && !page.elements[dragged.id]) return;
+
+  drag = {
+    dragged, sourceEl, fromPalette, page, layout, theme,
+    targets: buildTargets(page, layout, theme, dragged),
+    verdicts: new Map(),
+    pointerId: event.pointerId,
+    start: startPointer,
+    sourceRect: sourceEl.getBoundingClientRect(),
+    last: { x: event.clientX, y: event.clientY, t: event.timeStamp || performance.now() },
+    speed: 0,
+    hit: null,            // the hitTest winner (noop ones too): the hysteresis anchor
+    target: null,         // the live target (never a noop)
+    projected: false,
+    dwell: null, grace: null, idle: null, raf: null, latest: null
+  };
+
+  try { sourceEl.setPointerCapture(event.pointerId); } catch { /* not every node can capture */ }
+  document.body.classList.add("is-dnd-dragging");
+  if (dragged.id) {
+    const card = cardOf(dragged.id);
+    if (card) card.dataset.dragSource = "";
+  }
+  feedback.startGhost(sourceEl, { x: event.clientX, y: event.clientY }, { fromPalette });
+  feedback.dimZones(dimList(page, layout, theme, dragged));
+
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onCancel);
+  window.addEventListener("keydown", onKeydown, true);
+  window.addEventListener("blur", onCancel);
+  onMove(event);
+}
+
+// The zones that can't take the type: their cards, or the zone box if empty.
+function dimList(page, layout, theme, dragged) {
+  const out = [];
+  rejectedZones(page, theme, dragged).forEach(key => {
+    const zone = page.zones[key];
+    const ids = zone.kind === "band" ? bandIds(zone) : zone.kind === "column" ? zone.items : contentIds(zone.rows);
+    if (ids.length) out.push(...ids);
+    else if (layout.zones.get(key)) out.push(layout.zones.get(key));
+  });
+  return out;
+}
+
+const contentIds = nodes => nodes.flatMap(n => (typeof n === "string" ? [n] : contentIds(n.children)));
+
+function cardOf(id) {
+  return document.querySelector('#canvas > .canvas-element[data-id="' + CSS.escape(id) + '"]');
+}
+
+function onMove(e) {
+  if (!drag || (e.pointerId !== undefined && e.pointerId !== drag.pointerId)) return;
+  const t = e.timeStamp || performance.now();
+  const dt = Math.max(1, t - drag.last.t);
+  drag.speed = Math.hypot(e.clientX - drag.last.x, e.clientY - drag.last.y) / dt;
+  drag.last = { x: e.clientX, y: e.clientY, t };
+  drag.latest = { x: e.clientX, y: e.clientY };
+  if (drag.raf === null) drag.raf = requestAnimationFrame(frame);
+}
+
+// Screen px -> canvas px.
+function toCanvas(p) {
+  const c = canvasEl();
+  const r = c.getBoundingClientRect();
+  const s = state.EFFECTIVE_SCALE;
+  return { x: (p.x - r.left - c.clientLeft) / s, y: (p.y - r.top - c.clientTop) / s };
+}
+
+function frame() {
+  const d = drag;
+  if (!d) return;
+  d.raf = null;
+  const p = d.latest;
+  if (!p) return;
+  feedback.moveGhost(p);
+
+  const { hit, target } = hitTest(d.targets, toCanvas(p), d.hit, { scale: state.EFFECTIVE_SCALE });
+  if (hit) {
+    clearTimeout(d.grace);
+    d.grace = null;
+    d.hit = hit;
+    setTarget(target);
+  } else if (d.hit && d.grace === null) {
+    // Lost: hold it a moment.
+    d.grace = setTimeout(() => {
+      if (!drag) return;
+      drag.grace = null;
+      drag.hit = null;
+      setTarget(null);
+    }, GRACE_MS);
+  }
+  pace();
+}
+
+function verdictFor(target) {
+  const d = drag;
+  let v = d.verdicts.get(target.key);
+  if (!v) {
+    v = project(d.page, d.theme, d.dragged, target, d.page);
+    d.verdicts.set(target.key, v);
+  }
+  return v;
+}
+
+function setTarget(target) {
+  const d = drag;
+  if ((target && target.key) === (d.target && d.target.key)) return;
+  clearTimeout(d.dwell);
+  d.dwell = null;
+  if (d.projected) revert();
+  d.target = target;
+  if (!target) { feedback.clearIndicator(); return; }
+  const v = verdictFor(target);
+  if (v.ok) feedback.showIndicator(target, { denied: false });
+  else feedback.deny(target, { reason: v.reason, blockers: v.blockers || [], pointer: d.latest });
+}
+
+// The dwell: only an allowed, unprojected target, and only at a calm speed.
+function pace() {
+  const d = drag;
+  if (!d || !d.target || d.projected || !verdictFor(d.target).ok) return;
+  clearTimeout(d.idle);
+  if (d.speed > DWELL_SPEED) {
+    clearTimeout(d.dwell);
+    d.dwell = null;
+    // A pointer that stops sends no more moves: read silence as calm.
+    d.idle = setTimeout(() => { if (drag) { drag.speed = 0; pace(); } }, IDLE_MS);
+    return;
+  }
+  if (d.dwell === null) d.dwell = setTimeout(projectNow, DWELL_MS);
+}
+
+function projectNow() {
+  const d = drag;
+  if (!d) return;
+  d.dwell = null;
+  if (!d.target) return;
+  const v = verdictFor(d.target);
+  if (!v.ok) return;
+  d.projected = true;
+  renderLayout({ preview: { page: v.page, layout: v.layout, hideId: d.dragged.id || v.created } });
+  if (v.landing) feedback.showPlaceholder(v.landing, Math.round(v.landing.w) + " × " + Math.round(v.landing.h));
+}
+
+// Back to the drag-start page, still as a preview (no chrome, no history).
+function revert() {
+  const d = drag;
+  d.projected = false;
+  feedback.hidePlaceholder();
+  renderLayout({ preview: { page: d.page, layout: d.layout, hideId: null } });
+}
+
+function onKeydown(e) {
+  if (e.key !== "Escape") return;
+  e.preventDefault();
+  e.stopPropagation();
+  onCancel();
+}
+
+function onCancel() {
+  if (!drag) return;
+  const d = finish();
+  feedback.endGhost({ to: null, fromPalette: d.fromPalette });
+  renderLayout();
+}
+
+function onUp(e) {
+  if (!drag || (e.pointerId !== undefined && e.pointerId !== drag.pointerId)) return;
+  const d = drag;
+  // Catch up with a move the last frame didn't see.
+  if (d.raf !== null || !d.latest || d.latest.x !== e.clientX || d.latest.y !== e.clientY) {
+    d.latest = { x: e.clientX, y: e.clientY };
+    if (d.raf !== null) cancelAnimationFrame(d.raf);
+    d.raf = null;
+    frame();
+  }
+  const target = d.target;
+  const v = target ? verdictFor(target) : null;
+  finish();
+  if (!v || !v.ok) {
+    feedback.endGhost({ to: null, fromPalette: d.fromPalette });
+    renderLayout();
+    return;
+  }
+  commit(d, target, v, e);
+}
+
+// Ends the drag's listeners and timers; returns it.
+function finish() {
+  const d = drag;
+  drag = null;
+  clearTimeout(d.dwell);
+  clearTimeout(d.grace);
+  clearTimeout(d.idle);
+  if (d.raf !== null) cancelAnimationFrame(d.raf);
+  window.removeEventListener("pointermove", onMove);
+  window.removeEventListener("pointerup", onUp);
+  window.removeEventListener("pointercancel", onCancel);
+  window.removeEventListener("keydown", onKeydown, true);
+  window.removeEventListener("blur", onCancel);
+  try { d.sourceEl.releasePointerCapture(d.pointerId); } catch { /* already released */ }
+  document.body.classList.remove("is-dnd-dragging");
+  document.querySelectorAll("#canvas > .canvas-element[data-drag-source]").forEach(el => el.removeAttribute("data-drag-source"));
+  feedback.undimZones();
+  feedback.hidePlaceholder();
+  swallowClick();
+  return d;
+}
+
+// The click that follows a drag's pointerup must not select or add anything.
+function swallowClick() {
+  const stop = e => { e.stopPropagation(); e.preventDefault(); };
+  window.addEventListener("click", stop, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener("click", stop, { capture: true }), 0);
+}
+
+// The ghost's box now, relative to the canvas (screen px).
+function ghostBox(d, p) {
+  const c = canvasEl().getBoundingClientRect();
+  const r = d.sourceRect;
+  return { left: r.left + (p.x - d.start.x) - c.left, top: r.top + (p.y - d.start.y) - c.top, width: r.width, height: r.height };
+}
+
+function commit(d, target, v, e) {
+  const op = target.op;
+  const result = state.tryEdit(page => (op.fn === "insert"
+    ? ops.insert(page, { type: d.dragged.type }, op.target)
+    : ops.move(page, d.dragged.id, op.target)));
+  if (!result.ok) {
+    // The live page is the drag-start page, so this shouldn't happen.
+    feedback.endGhost({ to: null, fromPalette: d.fromPalette });
+    renderLayout();
+    return;
+  }
+  const id = d.dragged.id || result.result.created;
+  const landing = state.getLayout().boxes.get(id) || v.landing;
+
+  // The dropped card glides out of the ghost's box: the source card (a move)
+  // or a hidden stand-in (a create) is put there before the render's snapshot.
+  if (!reducedMotion()) {
+    const box = ghostBox(d, { x: e.clientX, y: e.clientY });
+    let from = d.dragged.id ? cardOf(d.dragged.id) : null;
+    if (!from) {
+      from = document.createElement("div");
+      from.className = "canvas-element dnd-proxy";
+      from.dataset.id = PROXY_KEY;
+      from.style.visibility = "hidden";
+      canvasEl().appendChild(from);
+      noteLineage({ [id]: PROXY_KEY });
+    }
+    // A projection glide may still be running on it: land it first, or its
+    // transform would shift the box the snapshot reads.
+    from.classList.remove("is-moving");
+    from._motionFinal = null;
+    from._motionToken = null;
+    from.style.transition = "";
+    from.style.transform = "";
+    from.style.left = box.left + "px";
+    from.style.top = box.top + "px";
+    from.style.width = box.width + "px";
+    from.style.height = box.height + "px";
+  }
+  feedback.endGhost({ to: landing, fromPalette: d.fromPalette });
+  renderLayout();
+  selectElement(id);
+}

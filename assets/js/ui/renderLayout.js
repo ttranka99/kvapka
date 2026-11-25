@@ -23,6 +23,7 @@ import { scheduleSave } from "../state/persist.js";
 import { noteChange } from "../state/history.js";
 import { ensureIds, locate, readingNumbers } from "../state/ids.js";
 import { getElementStyles } from "../elements/elementStyles.js";
+import { armCardDrag } from "../dnd/controller.js";
 import { resolveColor, rgba, shadowCss } from "../elements/elementStyleModel.js";
 
 const canvas = document.getElementById("canvas");
@@ -261,6 +262,9 @@ function buildCard(id, type) {
     e.stopPropagation();
     selectElement(id);
   });
+  // A press on the body arms a move (dnd/controller.js); under 4 px it stays
+  // the click above. The lock and × buttons never arm one.
+  el.addEventListener("pointerdown", (e) => armCardDrag(e, id, el));
 
   el._parts = { label, lockBtn, removeBtn, fresh: true };
   return el;
@@ -387,6 +391,13 @@ function appendEdgeAddControl({ zone, btnPos, scope, onClick, title }) {
   canvas.appendChild(preview);
 }
 
+// `opts.preview`: { page, layout, hideId } draws a candidate page (a drag's
+// projection) instead of the live one: the same keyed patch and motion, but
+// no chrome, no store, history, save, warnings or selection, and the card of
+// `hideId` (the dragged element at its landing spot, shown by the drag's
+// placeholder instead) is hidden. A plain renderLayout() returns the canvas
+// to the live page.
+//
 // `opts.motion`: undefined (or "move") replays the change as movement (motion.js R1/R2),
 // "swap" fades the new content in (R3, page/theme switch), false patches
 // silently. app.js passes a resize Event, which reads as undefined; the size
@@ -400,13 +411,15 @@ function appendEdgeAddControl({ zone, btnPos, scope, onClick, title }) {
 // solved layout × EFFECTIVE_SCALE, never from a card's rendered box, which
 // may be mid-glide.
 export function renderLayout(opts) {
+  const preview = opts && opts.preview ? opts.preview : null;
   // Every element gets its id before anything is keyed by it.
-  ensureIds();
+  if (!preview) ensureIds();
   const before = snapshotCanvas(canvas);
   state.setEffectiveScale(computeEffectiveScale());
 
-  const page = state.getPage();
-  const layout = state.getLayout();
+  const page = preview ? preview.page : state.getPage();
+  const layout = preview ? preview.layout : state.getLayout();
+  const hideId = preview ? preview.hideId : null;
   const v = layout.layout;
   const numbers = readingNumbers(page);
 
@@ -507,8 +520,26 @@ export function renderLayout(opts) {
     const at = locate(id, page);
     if (!box || !at) return;
     const type = cardType(at.type);
-    patch(card(id, type), type, box, labelOf(at.type, numbers.get(id)), lockState(page, at), removeTitle(type));
+    const el = card(id, type);
+    patch(el, type, box, labelOf(at.type, numbers.get(id)), lockState(page, at), removeTitle(type));
+    // The drag's style hook: [data-drag-source] marks the card being moved
+    // (set by the controller); a projection hides it where it would land.
+    el.style.visibility = id === hideId ? "hidden" : "";
   });
+
+  // A projection: the cards only. The gone ids leave as ghosts, as below.
+  if (preview) {
+    existing.forEach(el => el.remove());
+    let prevCard = title;
+    placed.forEach(el => {
+      let next = prevCard.nextElementSibling;
+      while (next && next.classList.contains("is-ghost")) next = next.nextElementSibling;
+      if (next !== el) prevCard.after(el);
+      prevCard = el;
+    });
+    playCanvas(canvas, before, opts);
+    return;
+  }
 
   // --- chrome ------------------------------------------------------------------
   // In the order it is appended after the cards. Each entry is a function, so

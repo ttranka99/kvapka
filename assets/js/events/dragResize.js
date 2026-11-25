@@ -192,7 +192,13 @@ function start(event, drag, render) {
  * pointerdown with the layout as it is then. `render` redraws the canvas.
  */
 export function attachDrag(handle, describe, render) {
-  handle.addEventListener("pointerdown", event => start(event, event.button === 0 ? describe() : null, render));
+  handle.addEventListener("pointerdown", event => {
+    // A card move (dnd/controller.js) owns the pointer until it ends. The
+    // other way round, start() stops propagation, so a handle press never
+    // reaches a card and never arms a move.
+    if (document.body.classList.contains("is-dnd-dragging")) return;
+    start(event, event.button === 0 ? describe() : null, render);
+  });
 }
 
 // --- the handle kinds -----------------------------------------------------------
