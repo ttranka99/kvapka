@@ -59,8 +59,11 @@ export function handleAddStackChart(id) {
   if (!at || at.parentDir !== "col") return;
   const existing = colCharts(at.parent);
   const allLocked = existing.length > 0 && existing.every(x => isLocked(page.elements[x], "h"));
-  const r = state.tryEdit(p => ops.insert(p, { type: "chart" }, { beside: id, side: "bottom" }));
+  // Below a KPI in content, the new card is a KPI too.
+  const type = page.elements[id]?.type === "kpi" ? "kpi" : "chart";
+  const r = state.tryEdit(p => ops.insert(p, { type }, { beside: id, side: "bottom" }));
   if (!r.ok) {
+    if (type === "kpi") { refuse(t("dnd.deny.noFit"), blockersOf(r.diagnostics, page)); return; }
     // All of them locked: the locks are the blocker, so say that.
     refuse(t(allLocked ? "warnings.chart.stackAllLocked" : "warnings.chart.stackTooSmall"), allLocked ? existing : blockersOf(r.diagnostics, page));
     return;

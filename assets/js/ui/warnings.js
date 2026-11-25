@@ -20,6 +20,19 @@ const TIMEOUT_MS = 5000;
 // (movedToPanel). Keyed by the message text, like the DOM ids below.
 const meta = new Map();
 
+// The severity each message last had, kept after its metadata is dropped. A
+// page switch swaps state.warnings for the other page's list, so a message
+// that left the list and comes back with its page must not be re-typed to
+// "warning" (the bell would lose its colour). Messages are few, but the map is
+// capped so a long session can't grow it without end.
+const lastType = new Map();
+const LAST_TYPE_CAP = 200;
+function rememberType(msg, type) {
+  lastType.delete(msg);
+  lastType.set(msg, type);
+  if (lastType.size > LAST_TYPE_CAP) lastType.delete(lastType.keys().next().value);
+}
+
 // A DOM-safe id derived from the warning text, so a toast can be matched on
 // re-render without separate id tracking.
 function toastId(msg) {
@@ -58,6 +71,7 @@ export function addWarning(msg, type = "warning") {
   if (!state.warnings.includes(msg)) {
     state.setWarnings([...state.warnings, msg]);
     meta.set(msg, { type, addedAt: Date.now(), movedToPanel: false, timerId: startTimeout(msg) });
+    rememberType(msg, type);
     renderWarnings();
     ringBell();
     return;
@@ -70,6 +84,7 @@ export function addWarning(msg, type = "warning") {
     clearTimeout(m.timerId);
     m.movedToPanel = false;
     m.type = type;
+    rememberType(msg, type);
     m.timerId = startTimeout(msg);
     m.addedAt = Date.now();
     renderWarnings();
@@ -140,6 +155,7 @@ onLocaleChange(convert => {
       ? null
       : setTimeout(() => { moveToPanel(text); renderWarnings(); }, Math.max(0, TIMEOUT_MS - (now - m.addedAt)));
     next.set(text, { ...m, timerId });
+    if (lastType.has(msg)) rememberType(text, lastType.get(msg));
   });
   meta.clear();
   next.forEach((m, text) => meta.set(text, m));
@@ -165,7 +181,7 @@ function syncMeta() {
   // toast with a new timer.
   state.warnings.forEach(msg => {
     if (!meta.has(msg)) {
-      meta.set(msg, { type: "warning", addedAt: Date.now(), movedToPanel: true, timerId: null });
+      meta.set(msg, { type: lastType.get(msg) || "warning", addedAt: Date.now(), movedToPanel: true, timerId: null });
     }
   });
 }

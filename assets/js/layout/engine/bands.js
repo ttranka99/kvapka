@@ -5,7 +5,7 @@
 // as pure functions of the solve context, plus row spans (page-format §5.1,
 // §7). With no spans a band reduces exactly to today's rules.
 
-import { report, MSG, bandName } from "./diagnostics.js";
+import { report, MSG, bandName, kpiBandTag } from "./diagnostics.js";
 import { isLocked, sizeOf, typeMin } from "./context.js";
 
 // Share of the row a short, partly locked row stays compact in before its
@@ -296,19 +296,20 @@ export function solveBand(c, { zoneKey, section, zone, rule, left, available, to
     report(diag, laterOverflow, "slicer.secondRowOverflow", "error", MSG.slicer.secondRowOverflow);
     invalid = laterOverflow;
   } else if (rule === "kpi2") {
+    const tag = kpiBandTag(c.theme, zoneKey);
     // Only KPIs of this band count; a KPI in the slicer band belongs to its rules.
     const kpiCount = new Set(rows.flat().filter(it => it.type === "kpi").map(it => it.id)).size;
-    report(diag, kpiCount === c.maxKpis, "kpi.maxPerRow", "info", MSG.kpi.maxPerRow);
-    report(diag, count > c.maxKpis + c.secondRowMaxItems, "kpi.hardLimit", "error", MSG.kpi.hardLimit);
+    report(diag, kpiCount === c.maxKpis, `kpi.maxPerRow:${zoneKey}`, "info", MSG.kpi.maxPerRow(tag));
+    report(diag, count > c.maxKpis + c.secondRowMaxItems, `kpi.hardLimit:${zoneKey}`, "error", MSG.kpi.hardLimit(tag));
     if (count === 0) {
-      report(diag, false, "kpi.secondRowLimit", "warning", MSG.kpi.secondRowLimit);
-      report(diag, false, "kpi.row1ManualWidthSum", "error", MSG.kpi.row1ManualWidthSum);
-      report(diag, false, "kpi.row1Overflow", "error", MSG.kpi.row1Overflow);
-      report(diag, false, "kpi.row2ManualWidthSum", "error", MSG.kpi.row2ManualWidthSum);
-      report(diag, false, "kpi.row2Overflow", "error", MSG.kpi.row2Overflow);
+      report(diag, false, `kpi.secondRowLimit:${zoneKey}`, "warning", MSG.kpi.secondRowLimit(tag));
+      report(diag, false, `kpi.row1ManualWidthSum:${zoneKey}`, "error", MSG.kpi.row1ManualWidthSum(tag));
+      report(diag, false, `kpi.row1Overflow:${zoneKey}`, "error", MSG.kpi.row1Overflow(tag));
+      report(diag, false, `kpi.row2ManualWidthSum:${zoneKey}`, "error", MSG.kpi.row2ManualWidthSum(tag));
+      report(diag, false, `kpi.row2Overflow:${zoneKey}`, "error", MSG.kpi.row2Overflow(tag));
       return { boxes: [], invalid: false };
     }
-    report(diag, (idRows[1]?.length ?? 0) > c.maxKpis, "kpi.secondRowLimit", "warning", MSG.kpi.secondRowLimit);
+    report(diag, (idRows[1]?.length ?? 0) > c.maxKpis, `kpi.secondRowLimit:${zoneKey}`, "warning", MSG.kpi.secondRowLimit(tag));
     let manual0 = false, laterManual = false, first = null;
     laid = layoutRows(c, rows, left, available, (items, avail, i, natural) => {
       if (i === 0) {
@@ -320,13 +321,13 @@ export function solveBand(c, { zoneKey, section, zone, rule, left, available, to
       if (natural && r.manualSumExceeded) laterManual = true;
       return r.widths;
     }, minWidth);
-    report(diag, manual0, "kpi.row1ManualWidthSum", "error", MSG.kpi.row1ManualWidthSum);
+    report(diag, manual0, `kpi.row1ManualWidthSum:${zoneKey}`, "error", MSG.kpi.row1ManualWidthSum(tag));
     const row1Overflow = !manual0 && laid.rights[0] - left > available;
-    if (!manual0) report(diag, row1Overflow, "kpi.row1Overflow", "error", MSG.kpi.row1Overflow);
-    else report(diag, false, "kpi.row1Overflow", "error", MSG.kpi.row1Overflow);
+    if (!manual0) report(diag, row1Overflow, `kpi.row1Overflow:${zoneKey}`, "error", MSG.kpi.row1Overflow(tag));
+    else report(diag, false, `kpi.row1Overflow:${zoneKey}`, "error", MSG.kpi.row1Overflow(tag));
     if (manual0 || row1Overflow) {
-      report(diag, false, "kpi.row2ManualWidthSum", "error", MSG.kpi.row2ManualWidthSum);
-      report(diag, false, "kpi.row2Overflow", "error", MSG.kpi.row2Overflow);
+      report(diag, false, `kpi.row2ManualWidthSum:${zoneKey}`, "error", MSG.kpi.row2ManualWidthSum(tag));
+      report(diag, false, `kpi.row2Overflow:${zoneKey}`, "error", MSG.kpi.row2Overflow(tag));
       invalid = true;
     } else {
       report(diag, laterManual, "kpi.row2ManualWidthSum", "error", MSG.kpi.row2ManualWidthSum);
@@ -335,8 +336,8 @@ export function solveBand(c, { zoneKey, section, zone, rule, left, available, to
       invalid = laterOverflow;
     }
   } else {
-    const overflow = MSG.kpi.bandOverflow(zoneKey);
-    const limit = MSG.kpi.bandLimit(zoneKey);
+    const overflow = MSG.kpi.bandOverflow(bandName(c.theme, zoneKey));
+    const limit = MSG.kpi.bandLimit(bandName(c.theme, zoneKey));
     if (count === 0) {
       report(diag, false, `kpi.bandOverflow:${zoneKey}`, "error", overflow);
       report(diag, false, `kpi.bandLimit:${zoneKey}`, "warning", limit);

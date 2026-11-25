@@ -664,6 +664,8 @@ export function renderLayout(opts) {
   // beside it; a top-level row also gets a "+" on its outer edges, and the
   // seams between top-level rows a handle and a "+ row below".
   const idOf = node => (typeof node === "string" ? node : node.id);
+  // The "+" title: a KPI in content gets "Add KPI …", a chart "Add Chart …".
+  const addTitle = (id, side) => t(page.elements[id]?.type === "kpi" ? `canvas.addKpi${side}` : `canvas.addChart${side}`);
 
   function rowChrome(row, topLevel) {
     const kids = row.children;
@@ -680,7 +682,7 @@ export function renderLayout(opts) {
           btnPos: { x: left, y: top + height / 2 },
           scope: { left, top, width, height, edge: "left" },
           onClick: () => handleAddChartBeside(cid, "left"),
-          title: t("canvas.addChartLeft")
+          title: addTitle(cid, "Left")
         }));
       }
       if (topLevel && i === kids.length - 1) {
@@ -690,7 +692,7 @@ export function renderLayout(opts) {
           btnPos: { x: right, y: top + height / 2 },
           scope: { left, top, width, height, edge: "right" },
           onClick: () => handleAddChartBeside(cid, "right"),
-          title: t("canvas.addChartRight")
+          title: addTitle(cid, "Right")
         }));
       }
       if (typeof child !== "string") colChrome(child);
@@ -710,7 +712,7 @@ export function renderLayout(opts) {
           btnPos: { x: mid, y: top + height / 2 },
           scope: { left, top, width, height, edge: "right" },
           onClick: () => handleAddChartBeside(cid, "right"),
-          title: t("canvas.addChartRight")
+          title: addTitle(cid, "Right")
         });
       });
     });
@@ -741,7 +743,7 @@ export function renderLayout(opts) {
           // Scoped to the chart above the gap: the new one lands below it.
           scope: { left, top: scale(cur.y), width, height: scale(cur.h), edge: "bottom" },
           onClick: () => handleAddStackChart(cid),
-          title: t("canvas.addChartBelow")
+          title: addTitle(cid, "Below")
         });
       });
     });
@@ -757,7 +759,7 @@ export function renderLayout(opts) {
       btnPos: { x: scale(cr.x + cr.w / 2), y: btnY },
       scope: { left: scale(last.x), top: scale(last.y), width: scale(last.w), height: scale(last.h), edge: "bottom" },
       onClick: () => handleAddStackChart(lastId),
-      title: t("canvas.addChartBelow")
+      title: addTitle(lastId, "Below")
     }));
   }
 
