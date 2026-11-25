@@ -446,6 +446,7 @@ function measure(t, p, s) {
     let h = NEW_ROW_PX / s;
     if (st.limit !== null) h = Math.min(h, st.limit - st.y);
     if (st.cap !== undefined) h = Math.min(h, st.cap);
+    // The band's content box plus the tolerance sideways, as well as down.
     const inX = pad => p.x >= st.x - pad && p.x <= st.x + st.w + pad;
     const inY = pad => p.y >= st.y - pad && p.y <= st.y + h + pad;
     return { inArea: inX(0) && inY(0), inHold: inX(hold) && inY(hold), dist: Math.abs(p.y - (st.y + h / 2)) };
@@ -506,6 +507,14 @@ function tallRowAt(g, y) {
   return k;
 }
 
+export const CANVAS_MARGIN = 16;   // screen px the pointer may stray off the canvas
+
+/** True when p (canvas px) is more than CANVAS_MARGIN screen px off a w x h canvas. */
+export function outsideCanvas(p, bounds, scale) {
+  const m = CANVAS_MARGIN / (scale > 0 ? scale : 0.4);
+  return p.x < -m || p.y < -m || p.x > bounds.w + m || p.y > bounds.h + m;
+}
+
 const result = hit => ({ hit: hit || null, target: hit && !hit.noop ? hit : null });
 
 /**
@@ -523,6 +532,9 @@ const result = hit => ({ hit: hit || null, target: hit && !hit.noop ? hit : null
 export function hitTest(targets, point, prev, opts = {}) {
   const s = opts.scale > 0 ? opts.scale : 0.4;
   const p = point;
+  // Off the canvas (opts.bounds { w, h }, canvas px) nothing is a target, whatever
+  // the kind: a release out there must cancel.
+  if (opts.bounds && outsideCanvas(p, opts.bounds, s)) return result(null);
   const still = prev ? targets.find(t => t.key === prev.key) || prev : null;
 
   // A held tall slot follows the pointer down its gap's column: the row

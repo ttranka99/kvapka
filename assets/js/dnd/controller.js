@@ -23,7 +23,7 @@
 
 import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
-import { buildTargets, hitTest, rejectedZones } from "./targets.js";
+import { buildTargets, hitTest, rejectedZones, outsideCanvas } from "./targets.js";
 import { project } from "./project.js";
 import * as feedback from "./feedback.js";
 import { renderLayout } from "../ui/renderLayout.js";
@@ -162,6 +162,13 @@ function toCanvas(p) {
   return { x: (p.x - r.left - c.clientLeft) / s, y: (p.y - r.top - c.clientTop) / s };
 }
 
+// The canvas size in canvas px (the box the pointer must stay in).
+function canvasBounds() {
+  const r = canvasEl().getBoundingClientRect();
+  const s = state.EFFECTIVE_SCALE;
+  return { w: r.width / s, h: r.height / s };
+}
+
 function frame() {
   const d = drag;
   if (!d) return;
@@ -170,7 +177,7 @@ function frame() {
   if (!p) return;
   feedback.moveGhost(p);
 
-  const { hit, target } = hitTest(d.targets, toCanvas(p), d.hit, { scale: state.EFFECTIVE_SCALE });
+  const { hit, target } = hitTest(d.targets, toCanvas(p), d.hit, { scale: state.EFFECTIVE_SCALE, bounds: canvasBounds() });
   if (hit) {
     clearTimeout(d.grace);
     d.grace = null;
@@ -278,7 +285,9 @@ function onUp(e) {
     d.raf = null;
     frame();
   }
-  const target = d.target;
+  // Released off the canvas: cancel, even if the target is still in its grace.
+  const off = outsideCanvas(toCanvas({ x: e.clientX, y: e.clientY }), canvasBounds(), state.EFFECTIVE_SCALE);
+  const target = off ? null : d.target;
   const v = target ? verdictFor(target) : null;
   finish();
   if (!v || !v.ok) {
