@@ -354,6 +354,7 @@ export default {
   "add.slicer": "Slicer",
   "add.kpi": "KPI",
   "add.chart": "Graf",
+  "add.splitChart": "Rozdělit graf",
   // Buttons for KPI bands below the header band.
   "add.kpiBand": "KPI – pás {n}",
   "add.kpiBandMiddle": "KPI – prostřední pás",

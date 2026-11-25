@@ -355,6 +355,7 @@ export default {
   "add.slicer": "Slicer",
   "add.kpi": "KPI",
   "add.chart": "Chart",
+  "add.splitChart": "Split chart",
   // Buttons for KPI bands below the header band.
   "add.kpiBand": "KPI – band {n}",
   "add.kpiBandMiddle": "KPI – middle band",
