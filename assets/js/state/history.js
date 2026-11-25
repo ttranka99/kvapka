@@ -11,7 +11,8 @@
 // restored session or opened project builds new tab objects, so every page
 // starts clean.
 
-import { captureSnapshot, loadSnapshot, getTabs, getActiveTabIndex } from "./tabs.js";
+import { loadSnapshot, getTabs, getActiveTabIndex } from "./tabs.js";
+import { getPage, activeTheme } from "./state.js";
 import { isTextField, letterOf } from "../ui/keys.js";
 
 // Per page. A snapshot is a few KB, and there are at most MAX_TABS pages.
@@ -36,7 +37,19 @@ const delegated = () => delegate !== null && delegate.active();
 // A step is the v2 snapshot: { page, theme }. Warnings belong to the moment
 // they were raised, not the page. They never make a step and undo doesn't
 // bring them back.
-const serialize = () => JSON.stringify({ ...captureSnapshot(), warnings: undefined });
+// The same string as stringifying captureSnapshot() without its warnings,
+// without cloning the page and theme first. The page and theme are replaced,
+// never edited in place (state.js; getLayout() memoizes on the same
+// identities), so an unchanged pair reuses its string: a render that changed
+// nothing (a selection, a hover) costs no stringify.
+let last = { page: null, theme: null, json: "" };
+const serialize = () => {
+  const page = getPage();
+  if (last.page !== page || last.theme !== activeTheme) {
+    last = { page, theme: activeTheme, json: JSON.stringify({ page, theme: activeTheme }) };
+  }
+  return last.json;
+};
 
 function historyFor(tab, snapshot) {
   let h = histories.get(tab);

@@ -189,6 +189,27 @@ export function serializeTabs() {
   };
 }
 
+/**
+ * JSON.stringify(serializeTabs()), as the same string, without cloning every
+ * page first: the autosave (state/persist.js) only needs the text.
+ */
+export function sessionJSON() {
+  return JSON.stringify({
+    version: SESSION_VERSION,
+    activeTabIndex,
+    nextPageNumber,
+    tabs: tabs.map((tab, i) => ({
+      number: tab.number,
+      name: tab.name,
+      named: tab.named,
+      snapshot: i === activeTabIndex
+        ? { page: state.getPage(), theme: state.activeTheme, warnings: [] }
+        : { ...tab.snapshot, warnings: [] }
+    })),
+    elementStyles: getElementStyles()
+  });
+}
+
 const isObject = v => v !== null && typeof v === "object" && !Array.isArray(v);
 const size = v => (Number.isFinite(v) && v >= 0 && v <= MAX_SIZE ? v : null);
 const list = (v, map) => {

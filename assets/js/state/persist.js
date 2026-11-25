@@ -13,7 +13,7 @@
 //
 // Two open copies of the app share one session; the last one to save wins.
 
-import { serializeTabs, restoreTabs } from "./tabs.js";
+import { sessionJSON, restoreTabs } from "./tabs.js";
 
 // The key keeps its v1 name so an autosave from an older build is found; the
 // data inside says which version it is (state/tabs.js upgrades a v1 one on
@@ -26,18 +26,25 @@ const SAVE_DELAY_MS = 300;
 const MAX_STORED_LENGTH = 1024 * 1024;
 
 let timer = null;
+// What this tab last wrote. Every render asks for a save, most of them after
+// nothing changed (a selection, a hover); those skip the synchronous write.
+let lastWritten = null;
 
 function writeSession() {
   clearTimeout(timer);
   timer = null;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(serializeTabs()));
+    const json = sessionJSON();
+    if (json === lastWritten) return;
+    localStorage.setItem(STORAGE_KEY, json);
+    lastWritten = json;
   } catch {
     // Blocked or full storage: the session just isn't kept this time.
   }
 }
 
 function clearSession() {
+  lastWritten = null;
   try {
     localStorage.removeItem(STORAGE_KEY);
   } catch {

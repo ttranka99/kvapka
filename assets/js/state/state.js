@@ -20,7 +20,7 @@ import { getTheme } from "../theme/themeStore.js";
 import { setStep } from "../layout/sizeStep.js";
 import { addWarning } from "../ui/warnings.js";
 import { t } from "../i18n/i18n.js";
-import { solve, fits } from "../layout/engine/solve.js";
+import { solve } from "../layout/engine/solve.js";
 import { reflow as reflowPage } from "../model/reflow.js";
 import { normalize } from "../model/page.js";
 import { noteLineage, noteAbsorb } from "../ui/motion.js";
@@ -173,7 +173,7 @@ export function getActiveTheme() { return cloneTheme(activeTheme); }
 // layout below can be memoized on object identity.
 
 let livePage = null;
-let layoutMemo = { page: null, theme: null, layout: null };
+let layoutMemo = [];   // [{ page, theme, layout }], see layoutOf()
 
 const clonePage = v => JSON.parse(JSON.stringify(v));
 
@@ -201,11 +201,20 @@ export function setPage(page) {
  * the renderer, the handles and the inspector share one solve per change.
  */
 export function getLayout() {
-  const page = getPage();
-  if (layoutMemo.page !== page || layoutMemo.theme !== activeTheme) {
-    layoutMemo = { page, theme: activeTheme, layout: solve(page, activeTheme) };
-  }
-  return layoutMemo.layout;
+  return layoutOf(getPage());
+}
+
+// Two slots: the live page's solve and the last candidate checkFit() solved.
+// An edit or a resize tick checks a candidate and then stores it, so the
+// render that follows finds that solve here instead of running it again; a
+// refused candidate leaves the live page's solve in place.
+function layoutOf(page) {
+  const hit = layoutMemo.find(m => m.page === page && m.theme === activeTheme);
+  if (hit) return hit.layout;
+  const entry = { page, theme: activeTheme, layout: solve(page, activeTheme) };
+  const live = layoutMemo.find(m => m.page === livePage && m.theme === activeTheme);
+  layoutMemo = live && live.page !== page ? [live, entry] : [entry];
+  return entry.layout;
 }
 
 // The blocking codes active on a solved page.
@@ -219,10 +228,12 @@ const blockingCodes = layout =>
  * from its start, so a tick never measures against its own previous tick.
  */
 export function checkFit(candidate, baseline = getLayout()) {
-  const verdict = fits(candidate, activeTheme);
-  if (verdict.ok) return { ok: true, diagnostics: [] };
+  // fits(candidate) is exactly this filter over a solve; the solve goes
+  // through the memo so storing the candidate next costs nothing.
+  const blocking = layoutOf(candidate).diagnostics.filter(d => d.active && d.blocking);
+  if (blocking.length === 0) return { ok: true, diagnostics: [] };
   const before = blockingCodes(baseline);
-  const fresh = verdict.diagnostics.filter(d => !before.has(d.code));
+  const fresh = blocking.filter(d => !before.has(d.code));
   return { ok: fresh.length === 0, diagnostics: fresh };
 }
 
