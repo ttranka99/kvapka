@@ -2,8 +2,8 @@
 //
 // Slicers: add, remove, lock. In a horizontal band a slicer owns its width;
 // in a vertical column, its height. Each change is an op run through
-// state.tryEdit (reflow re-wraps the band by today's rule, the engine
-// decides whether it fits).
+// state.tryEdit (band rows are explicit; the engine decides whether it
+// fits). Adds check the band's row caps and row limit first (edit.js tryAdd).
 
 import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
@@ -11,41 +11,31 @@ import { renderLayout } from "../ui/renderLayout.js";
 import { flash } from "../ui/motion.js";
 import { t, isFrom } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
-import { isLocked, blockersOf, slicerWidthMessage, refuse, sizeNow, slicerZoneKey } from "./edit.js";
+import { isLocked, blockersOf, slicerWidthMessage, refuse, sizeNow, slicerZoneKey, tryAdd, afterInRow, newBandRow } from "./edit.js";
 
 /** How many slicers the page has. */
 export function slicerCount(page = state.getPage()) {
   return Object.values(page.elements).filter(el => el.type === "slicer").length;
 }
 
-// The band takes row 1 at the per-row cap plus row 2 at secondRowMaxItems.
-// The column has no count cap: only its height limits it.
-function atCountLimit() {
-  return !state.isVerticalSlicers() && slicerCount() >= state.MAX_SLICERS + state.SECOND_ROW_MAX_ITEMS;
-}
-
 /**
- * Today's message for a refused slicer add. `diagnostics` are the blocking
- * codes from the engine: locked widths that leave no room get the width
- * message; the second-row one is for an add that opens a second row that
- * doesn't fit vertically.
+ * Today's message for a slicer add the engine refused. `diagnostics` are the
+ * blocking codes: locked widths that leave no room get the width message; the
+ * second-row one is for an add in a later row that doesn't fit vertically.
+ * (Row caps and the row limit are refused before the engine, by tryAdd.)
  */
-export function slicerLimitMessage(diagnostics = [], countBefore = slicerCount()) {
+export function slicerLimitMessage(diagnostics = [], laterRow = false) {
   if (state.isVerticalSlicers()) return t("warnings.slicer.columnFull");
-  if (atCountLimit()) return t("warnings.slicer.limit");
-  return slicerWidthMessage(diagnostics, countBefore >= state.MAX_SLICERS) ?? t("warnings.slicer.secondRowNoFit");
+  return slicerWidthMessage(diagnostics, laterRow) ?? t("warnings.slicer.secondRowNoFit");
 }
 
-// Adds a slicer at `target` (an ops target) or refuses with today's message.
+// Adds a slicer at `target` (an ops target) or refuses with the reason.
 function add(target) {
-  if (atCountLimit()) {
-    refuse(slicerLimitMessage());
-    renderLayout();
-    return false;
-  }
-  const r = state.tryEdit(p => ops.insert(p, { type: "slicer" }, target));
+  const r = tryAdd("slicer", target, slicerZoneKey());
   if (!r.ok) {
-    refuse(slicerLimitMessage(r.diagnostics, slicerCount()), blockersOf(r.diagnostics));
+    const rows = state.getPage().zones[slicerZoneKey()]?.rows || [];
+    const laterRow = !state.isVerticalSlicers() && ((target.row ?? 0) > 0 || (target.append === true && rows.length > 1));
+    refuse(r.message ?? slicerLimitMessage(r.diagnostics, laterRow), blockersOf(r.diagnostics));
     renderLayout();
     return false;
   }
@@ -53,14 +43,27 @@ function add(target) {
   return true;
 }
 
-/** The canvas "+" on slicer `id`: a new slicer right after it (right in a band, below in a column). */
+/**
+ * The canvas "+" on slicer `id`: a new slicer right after it, in its own
+ * row in a band (D: rows are explicit), below it in a column.
+ */
 export function handleAddSlicer(id) {
-  return add({ beside: id, side: state.isVerticalSlicers() ? "bottom" : "right" });
+  const at = locate(id);
+  if (!at) return false;
+  return add(at.zoneKind === "band" ? afterInRow(at) : { beside: id, side: "bottom" });
 }
 
-/** The sidebar button: a new slicer at the end. */
+/** The "+" below a band's last row: a new row with one slicer. */
+export function handleAddSlicerRow() {
+  return add(newBandRow(state.getPage(), slicerZoneKey()));
+}
+
+/**
+ * The palette click: a new slicer in the last row while it has room, else in
+ * a new row while the band may grow, else refused (D §4). A column appends.
+ */
 export function handleAppendSlicer() {
-  return add({ zone: slicerZoneKey(), index: slicerCount() });
+  return add({ zone: slicerZoneKey(), append: true });
 }
 
 export function handleRemoveSlicer(id) {

@@ -179,8 +179,10 @@ export function showIndicator(target, { denied = false } = {}) {
   const { x, y, w, h } = target.rect;
   let cls = "dnd-indicator";
   let box;
-  if (target.kind === "gap" || target.kind === "seam") {
-    const vertical = target.kind === "gap" && h >= w;
+  // Bars: a gap, a seam, a tall slot (a vertical bar down the rows it
+  // spans) and a new band row (a horizontal bar under the band).
+  if (target.kind === "gap" || target.kind === "seam" || target.kind === "tall" || target.kind === "newRow") {
+    const vertical = (target.kind === "gap" && h >= w) || target.kind === "tall";
     cls += ` dnd-ind--bar ${vertical ? "is-vertical" : "is-horizontal"}${target.kind === "seam" ? " dnd-ind--seam" : ""}`;
     box = vertical
       ? [x * s + (w * s - BAR) / 2, y * s, BAR, h * s]

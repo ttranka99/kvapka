@@ -12,6 +12,8 @@
 //   band     a band's bottom edge: the zone's shared rowHeight.
 //   column   the vertical slicer column's inner edge: settings.slicerColumnWidth.
 //   item     a column item's bottom edge: that item's height, locked.
+//   span     a band card's bottom grip: which rows it spans (attachSpanDrag;
+//            whole rows, not px, so it has its own loop below).
 //
 // Snapping: the 5 px step, or, within 8 screen px, an edge of any element
 // that doesn't move with the drag (on the drag axis, from the layout solved
@@ -30,6 +32,10 @@ import { refreshSelection } from "../ui/selection.js";
 import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
 import { isLocked, elementsUnder, rectOf, withZoneRowHeight } from "./edit.js";
+import { bandLimits } from "../model/reflow.js";
+import { projectSpan } from "../dnd/project.js";
+import * as feedback from "../dnd/feedback.js";
+import { cardEl } from "../ui/motion.js";
 
 // The strong-snap catch radius, in screen px: divided by EFFECTIVE_SCALE at
 // drag time so it feels the same at any preview scale.
@@ -344,4 +350,106 @@ export function itemDrag(id) {
     blockedMessage: "warnings.slicer.heightNoFit",
     project: h => ops.setSize(page, id, "h", h, true).page
   };
+}
+
+// --- the span grip (phase D) ------------------------------------------------------
+//
+// A band card's bottom grip sets which rows it spans: from its first row down
+// to the row the pointer reaches. It moves by whole rows with a hysteresis
+// around mid-row: one more row once the pointer is 25 % of a row height past
+// that row's middle, one less once it is back 25 % before it. Below the last
+// row it can open a new row while the band may grow. Each step is projected
+// like a drop (ops.setSpan, the band's caps and limit, then fit, against the
+// page at drag start); a refusal keeps the span, shakes the card and says why,
+// once per row it is tried at. The gesture guard makes the drag one undo step.
+
+const SPAN_HYSTERESIS = 0.25;
+
+let spanActive = null;
+
+/** The span drag of band element 'id', from the layout as it is now, or null. */
+export function spanDrag(id) {
+  const page = state.getPage();
+  const theme = state.activeTheme;
+  const layout = state.getLayout();
+  const at = ops.locate(page, id);
+  if (!at || at.kind !== "band") return null;
+  const zone = at.zone;
+  const zr = layout.zones.get(at.zoneKey);
+  if (!zr) return null;
+  const lim = bandLimits(page, theme, at.zoneKey);
+  const maxRows = lim ? lim.maxRows : zone.rows.length;
+  const drawn = Math.min(zone.rows.length, maxRows);
+  const gap = state.GAP_SMALL;
+  const rowH = (zr.h - (drawn - 1) * gap) / drawn;
+  const first = at.row;
+  let last = first;
+  while (last + 1 < zone.rows.length && zone.rows[last + 1].includes(id)) last++;
+  return {
+    id, page, theme, first, last,
+    // A new row below is reachable only while the band may grow.
+    maxLast: drawn < maxRows && drawn === zone.rows.length ? drawn : drawn - 1,
+    top: r => zr.y + r * (rowH + gap),
+    rowH,
+    deniedAt: null
+  };
+}
+
+/** The last row a span reaches at canvas y, from 'last' with the hysteresis. */
+export function spanRowAt(d, y, last = d.last) {
+  let k = last;
+  while (k < d.maxLast && y > d.top(k + 1) + d.rowH * (0.5 + SPAN_HYSTERESIS)) k++;
+  while (k > d.first && y < d.top(k) + d.rowH * (0.5 - SPAN_HYSTERESIS)) k--;
+  return k;
+}
+
+function onSpanMove(event) {
+  const d = spanActive;
+  if (!d) return;
+  const canvas = document.getElementById("canvas");
+  const r = canvas.getBoundingClientRect();
+  const y = (event.clientY - r.top - canvas.clientTop) / state.EFFECTIVE_SCALE;
+  const k = spanRowAt(d, y);
+  if (k === d.last || k === d.deniedAt) return;
+  const v = projectSpan(d.page, d.theme, d.id, d.first, k, d.page);
+  if (!v.ok) {
+    d.deniedAt = k;
+    feedback.deny(null, { reason: v.reason, blockers: v.blockers || [], pointer: { x: event.clientX, y: event.clientY }, el: cardEl(d.id) });
+    return;
+  }
+  d.deniedAt = null;
+  d.last = k;
+  state.setPage(v.page);
+  d.render();
+  refreshSelection();
+}
+
+function endSpan() {
+  if (!spanActive) return;
+  window.removeEventListener("pointermove", onSpanMove);
+  window.removeEventListener("pointerup", endSpan);
+  window.removeEventListener("pointercancel", endSpan);
+  document.body.style.cursor = "default";
+  document.body.classList.remove("is-resizing-chart");
+  spanActive = null;
+}
+
+/** Wires a band card's span grip ('handle') to element 'id'. 'render' redraws the canvas. */
+export function attachSpanDrag(handle, id, render) {
+  handle.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || active || spanActive) return;
+    if (document.body.classList.contains("is-dnd-dragging")) return;
+    const d = spanDrag(id);
+    if (!d) return;
+    // Never a card move, never a click on the card under it.
+    event.preventDefault();
+    event.stopPropagation();
+    spanActive = { ...d, render };
+    window.addEventListener("pointermove", onSpanMove);
+    window.addEventListener("pointerup", endSpan);
+    window.addEventListener("pointercancel", endSpan);
+    document.body.style.cursor = "ns-resize";
+    document.body.classList.add("is-resizing-chart");
+  });
+  handle.addEventListener("click", e => e.stopPropagation());
 }

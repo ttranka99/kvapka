@@ -5,11 +5,12 @@
 // handles and hover "+" controls), placed from the same solved rects.
 
 import * as state from "../state/state.js";
-import { handleAddSlicer, handleRemoveSlicer, handleToggleSlicerLock } from "../events/slicerEvents.js";
-import { handleAddKpi, handleRemoveKpi, handleToggleKpiLock } from "../events/kpiEvents.js";
+import { handleAddSlicer, handleAddSlicerRow, handleRemoveSlicer, handleToggleSlicerLock } from "../events/slicerEvents.js";
+import { handleAddKpi, handleAddKpiRow, handleRemoveKpi, handleToggleKpiLock } from "../events/kpiEvents.js";
 import { handleAddChartBeside, handleAddChartRow, handleRemoveChart, handleToggleChartLock } from "../events/chartEvents.js";
 import { handleAddStackChart, handleRemoveStackChart, handleToggleStackLock } from "../events/stackEvents.js";
-import { attachDrag, pairDrag, bandDrag, columnDrag, itemDrag } from "../events/dragResize.js";
+import { attachDrag, attachSpanDrag, pairDrag, bandDrag, columnDrag, itemDrag } from "../events/dragResize.js";
+import { bandLimits } from "../model/reflow.js";
 import { isLocked, slicerZoneKey, rectOf } from "../events/edit.js";
 import { snapshotCanvas, playCanvas } from "./motion.js";
 import { setSelected, syncSelectionLockState, selectElement, selectionFor } from "../ui/selection.js";
@@ -148,6 +149,8 @@ const KNOWN_TYPES = ["slicer", "kpi", "chart"];
 const cardType = type => (KNOWN_TYPES.includes(type) ? type : "unknown");
 
 // "slicer" | "kpi" | "row" | "col": which handlers act on the element at `at`.
+// It follows the zone, not the type (decision 2): a KPI in the slicer zone
+// acts like a slicer, a KPI in content like a chart (its row or col).
 function roleOf(at) {
   if (at.zoneKind === "content") return at.parentDir === "col" ? "col" : "row";
   return at.zoneKey === slicerZoneKey() ? "slicer" : "kpi";
@@ -185,7 +188,8 @@ function lockState(page, at) {
   if (role === "slicer" || role === "kpi") {
     const vertical = at.zoneKind === "column";
     const locked = isLocked(el, vertical ? "h" : "w");
-    const title = role === "kpi"
+    // A KPI in the slicer band still says "KPI" (its width is what locks).
+    const title = role === "kpi" || (at.type === "kpi" && !vertical)
       ? (locked ? t("canvas.unlockKpiWidth") : t("canvas.lockKpiWidth"))
       : vertical
         ? (locked ? t("canvas.unlockSlicerHeight") : t("canvas.lockSlicerHeight"))
@@ -613,10 +617,45 @@ export function renderLayout(opts) {
     });
     const boxes = boxesOf(ids);
     const rect = layout.zones.get(section.id);
+    const lim = bandLimits(page, state.activeTheme, section.id);
+    const rowCount = zone.rows.filter(r => r.length).length;
+    const canGrow = !!lim && rowCount < lim.maxRows;
     if (boxes.length && rect) {
-      chrome.push(() => handle("row-resize-handle",
-        { left: scale(rect.x), width: scale(rect.w), top: scale(bottomOf(boxes)) },
-        () => bandDrag(section.id)));
+      chrome.push(() => {
+        const bottom = scale(bottomOf(boxes));
+        handle("row-resize-handle", { left: scale(rect.x), width: scale(rect.w), top: bottom }, () => bandDrag(section.id));
+        // A new row below the last one, while the band may grow. Its "+" sits
+        // at the band's left end, clear of the span grips centred on the cards.
+        if (canGrow) {
+          appendEdgeAddControl({
+            zone: null,
+            btnPos: { x: scale(rect.x) + 16, y: bottom },
+            scope: { left: scale(rect.x), top: scale(rect.y), width: scale(rect.w), height: bottom - scale(rect.y), edge: "bottom" },
+            onClick: () => (isSlicers ? handleAddSlicerRow() : handleAddKpiRow(section.id)),
+            title: t("dnd.label.newRow")
+          });
+        }
+      });
+    }
+    // The span grips (phase D): a short grip centred on each card's bottom
+    // edge, in a band that has two rows or may grow. The band-height handle
+    // runs along the band's whole bottom edge; the grips sit above it
+    // (z-index), so a press on a grip sets the span and anywhere else on that
+    // edge the band height. Kept short so both stay easy to reach.
+    if (rowCount >= 2 || canGrow) {
+      ids.forEach(id => {
+        const b = layout.boxes.get(id);
+        if (!b) return;
+        chrome.push(() => {
+          const grip = document.createElement("div");
+          grip.className = "span-handle";
+          grip.title = t("canvas.spanHandle");
+          grip.style.left = scale(b.x + b.w / 2) + "px";
+          grip.style.top = scale(b.y + b.h) + "px";
+          attachSpanDrag(grip, id, render);
+          canvas.appendChild(grip);
+        });
+      });
     }
   });
 

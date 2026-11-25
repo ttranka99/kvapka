@@ -1831,6 +1831,54 @@ select {
   opacity: 1;
 }
 
+/* The span grip (phase D): a short grip centred on a band card's bottom
+   edge, above the band-height handle that runs along the same edge. It
+   shows while a band card is hovered, and fully on its own hover. */
+.span-handle {
+  position: absolute;
+  z-index: 41;
+  width: 28px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border-radius: 6px;
+  cursor: ns-resize;
+  transition: background var(--fast) ease;
+}
+
+.span-handle::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 4px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  border-top: 2px solid var(--pink);
+  border-bottom: 2px solid var(--pink);
+  box-sizing: border-box;
+  opacity: 0;
+  transition: opacity var(--fast) ease;
+}
+
+#canvas:has(.canvas-element.slicer:hover, .canvas-element.kpi:hover) .span-handle::before {
+  opacity: 0.45;
+}
+
+.span-handle:hover {
+  background: var(--pink-soft);
+}
+
+.span-handle:hover::before {
+  opacity: 1;
+}
+
+body.is-resizing-chart .span-handle:not(:hover),
+body.is-dnd-dragging .span-handle {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* ----------------------------------------------------
    HOVER "+" ADD CONTROLS — zone + button + scope trio,
    appended to #canvas in that DOM order so the sibling

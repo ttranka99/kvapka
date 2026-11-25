@@ -12,9 +12,12 @@
 // for each Ctrl+Arrow move.
 //
 // Reasons (dnd.deny.*), from the first rule that fails:
-//   an op that can't be done (OpError)    depth, or noFit
+//   an op that can't be done (OpError)    depth (strictDepth), maxRows /
+//                                         rowCap {max} (append), else noFit
 //   a container deeper than 3             depth
-//   a band past its per-row caps          rowCap {max}
+//   a band past a limit it kept before    rowCap {max} (row 1), extraRowCap
+//                                         {max} (rows 2+), maxRows {max}
+//   (the engine's band.rowCap / band.maxRows map the same way)
 //   the projection doesn't fit:
 //     with the dragged element's locks it doesn't, without them it does
 //                                         locked {name: the dragged element}
@@ -31,7 +34,7 @@
 // no ids (gate B note).
 
 import * as ops from "../model/ops.js";
-import { reflow, bandIds, bandCaps } from "../model/reflow.js";
+import { reflow, bandIds, bandCaps, bandLimits } from "../model/reflow.js";
 import { containersOf, elementIdsInReadingOrder } from "../model/page.js";
 import { solve } from "../layout/engine/solve.js";
 import { bandName } from "../layout/engine/diagnostics.js";
@@ -92,19 +95,59 @@ function lockedIn(page, zoneKey) {
   return ids.filter(id => isLocked(page.elements[id], axis));
 }
 
-// Band rows past the caps: a 3rd (hidden) row, or a one-row KPI band past its cap.
-function capProblem(page, theme, zoneKey) {
+// A band's standing against its limits (.specs phase-D §2-3): per drawn row
+// how far past its cap it is (a span counts in each row), and what lies past
+// the row limit (rows, and the cards in them, which are never drawn).
+function bandStats(page, theme, zoneKey) {
   const zone = page.zones[zoneKey];
   if (!zone || zone.kind !== "band") return null;
-  const caps = bandCaps(page, theme, zoneKey);
-  if (!caps) return null;
-  const count = bandIds(zone).length;
-  if (caps.cap2 == null) return count > caps.cap1 ? { count, max: caps.cap1 } : null;
-  const max = Math.max(1, caps.cap1) + Math.max(0, caps.cap2);
-  return count > max ? { count, max: zone.rows.length > 2 ? caps.cap2 : caps.cap1 } : null;
+  const lim = bandLimits(page, theme, zoneKey);
+  if (!lim) return null;
+  const rows = zone.rows.filter(r => r.length);
+  return {
+    lim,
+    excess: rows.slice(0, lim.maxRows).map((r, i) => Math.max(0, r.length - lim.capOf(i))),
+    extra: Math.max(0, rows.length - lim.maxRows),
+    hidden: rows.slice(lim.maxRows).reduce((s, r) => s + r.length, 0)
+  };
 }
 
-function run(page, dragged, op, stripLocks) {
+/**
+ * The reason band zone 'zoneKey' of 'page' breaks a limit that it didn't
+ * break on 'baselinePage' (so a legacy page over its limits can still be
+ * edited), or null:
+ *   a row past its cap    dnd.deny.rowCap {max} (row 1) / extraRowCap {max}
+ *   past maxBandRows      dnd.deny.maxRows {max}
+ */
+export function capProblem(page, theme, zoneKey, baselinePage = null) {
+  const now = bandStats(page, theme, zoneKey);
+  if (!now) return null;
+  const before = baselinePage ? bandStats(baselinePage, theme, zoneKey) : null;
+  if (now.extra > (before?.extra ?? 0) || now.hidden > (before?.hidden ?? 0)) {
+    return { key: "dnd.deny.maxRows", params: { max: now.lim.maxRows } };
+  }
+  for (let r = 0; r < now.excess.length; r++) {
+    if (now.excess[r] > (before?.excess[r] ?? 0)) {
+      return { key: r === 0 ? "dnd.deny.rowCap" : "dnd.deny.extraRowCap", params: { max: now.lim.capOf(r) } };
+    }
+  }
+  return null;
+}
+
+/** The reason for an op's OpError: depth, the click-add limits, else noFit. */
+export function opErrorReason(error) {
+  const code = error?.code;
+  // Beside a container across its parent's axis would wrap it in one more level.
+  if (code === "depth" || (code === "bad-target" && /across its parent/.test(error.message))) return { key: "dnd.deny.depth", params: {} };
+  if (code === "maxRows") return { key: "dnd.deny.maxRows", params: { max: error.params?.max ?? 0 } };
+  if (code === "rowCap") return { key: "dnd.deny.rowCap", params: { max: error.params?.max ?? 0 } };
+  return { key: "dnd.deny.noFit", params: {} };
+}
+
+// Every DnD and keyboard op refuses a 4th level instead of landing a level up.
+const OPTS = theme => ({ strictDepth: true, theme });
+
+function run(page, theme, dragged, op, stripLocks) {
   let src = page;
   if (stripLocks && dragged.id) {
     src = JSON.parse(JSON.stringify(page));
@@ -112,8 +155,8 @@ function run(page, dragged, op, stripLocks) {
     delete el.lock;
     delete el.size;
   }
-  if (op.fn === "insert") return ops.insert(src, { type: dragged.type }, op.target);
-  return ops.move(src, dragged.id, op.target);
+  if (op.fn === "insert") return ops.insert(src, { type: dragged.type }, op.target, OPTS(theme));
+  return ops.move(src, dragged.id, op.target, OPTS(theme));
 }
 
 // Blocking diagnostics the candidate has and the baseline didn't (checkFit).
@@ -134,10 +177,11 @@ export function project(page, theme, dragged, target, baselinePage = page) {
 
   let result;
   try {
-    result = run(page, dragged, op, false);
+    result = run(page, theme, dragged, op, false);
   } catch (error) {
     if (!error || error.name !== "OpError") throw error;
-    return deny(/deep|level|container/i.test(error.message) ? "dnd.deny.depth" : "dnd.deny.noFit");
+    const why = opErrorReason(error);
+    return deny(why.key, why.params);
   }
   const next = reflow(result.page, theme).page;
   const id = dragged.id || result.created;
@@ -149,9 +193,8 @@ export function project(page, theme, dragged, target, baselinePage = page) {
     return z.kind === "band" ? bandIds(z).includes(id) : z.kind === "column" ? z.items.includes(id) : false;
   });
   if (zoneKey) {
-    const cap = capProblem(next, theme, zoneKey);
-    const before = capProblem(baselinePage, theme, zoneKey);
-    if (cap && (!before || cap.count > before.count)) return deny("dnd.deny.rowCap", { max: cap.max });
+    const cap = capProblem(next, theme, zoneKey, baselinePage);
+    if (cap) return deny(cap.key, cap.params, lockedIn(next, zoneKey).filter(x => !!baselinePage.elements[x]));
   }
 
   const layout = solve(next, theme);
@@ -165,7 +208,7 @@ export function project(page, theme, dragged, target, baselinePage = page) {
   const own = dragged.id && page.elements[dragged.id];
   if (own && anyLock(own)) {
     try {
-      const bare = reflow(run(page, dragged, op, true).page, theme).page;
+      const bare = reflow(run(page, theme, dragged, op, true).page, theme).page;
       if (fresh(solve(bare, theme), baseLayout).length === 0) {
         return deny("dnd.deny.locked", { name: elementName(page, theme, dragged.id) }, [dragged.id], { page: next, layout });
       }
@@ -190,6 +233,14 @@ function explain(page, theme, problems, zoneKey, extra, onScreen) {
     const caps = zoneKey ? bandCaps(page, theme, zoneKey) : null;
     return deny("dnd.deny.rowCap", { max: caps ? caps.cap1 : 0 }, blockers, extra);
   }
+  // The engine's own band limits (engine-only, from D-1).
+  const rowCap = problems.find(d => baseCode(d.code) === "band.rowCap");
+  if (rowCap) {
+    const row = rowCap.params?.row ?? 1;
+    return deny(row > 1 ? "dnd.deny.extraRowCap" : "dnd.deny.rowCap", { max: rowCap.params?.max ?? 0 }, blockers, extra);
+  }
+  const maxRows = problems.find(d => baseCode(d.code) === "band.maxRows");
+  if (maxRows) return deny("dnd.deny.maxRows", { max: maxRows.params?.max ?? 0 }, blockers, extra);
   const band = problems.find(d => /^(kpi\.bandOverflow|kpi\.row[12]Overflow|band\.|slicer\.(secondRowOverflow|columnOverflow|manualWidthSum|tightFit)|kpi\.row[12]ManualWidthSum)/.test(d.code));
   if (band) {
     const name = band.params?.band || String(band.code).split(":")[1] || zoneKey || "";
@@ -210,4 +261,31 @@ function lockedContent(page) {
     c.node.children.forEach(k => { if (typeof k === "string" && anyLock(page.elements[k])) out.add(k); });
   });
   return [...out];
+}
+
+/**
+ * The Verdict of making band element 'id' span rows [first, last] (the span
+ * handle): ops.setSpan, then the same caps, fit and reasons as a drop.
+ * 'landing' is its box on the projected page.
+ */
+export function projectSpan(page, theme, id, first, last, baselinePage = page) {
+  const baseLayout = solved(baselinePage, theme);
+  let result;
+  try {
+    result = ops.setSpan(page, id, [first, last]);
+  } catch (error) {
+    if (!error || error.name !== "OpError") throw error;
+    const why = opErrorReason(error);
+    return deny(why.key, why.params);
+  }
+  const next = reflow(result.page, theme).page;
+  const zoneKey = ops.locate(next, id)?.zoneKey;
+  if (zoneKey) {
+    const cap = capProblem(next, theme, zoneKey, baselinePage);
+    if (cap) return deny(cap.key, cap.params, lockedIn(next, zoneKey).filter(x => !!baselinePage.elements[x]));
+  }
+  const layout = solve(next, theme);
+  const problems = fresh(layout, baseLayout);
+  if (problems.length === 0) return { ok: true, page: next, layout, landing: layout.boxes.get(id) ?? null, reason: null, blockers: [] };
+  return explain(next, theme, problems, zoneKey, { page: next, layout }, x => !!baselinePage.elements[x]);
 }

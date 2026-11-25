@@ -10,6 +10,10 @@ import { locate } from "../state/ids.js";
 import { addWarning, renderWarnings } from "../ui/warnings.js";
 import { flashAll } from "../ui/motion.js";
 import { t } from "../i18n/i18n.js";
+import * as ops from "../model/ops.js";
+import { reflow } from "../model/reflow.js";
+import { capProblem } from "../dnd/project.js";
+import { bandName } from "../layout/engine/diagnostics.js";
 
 /** Whether `holder` (an element or container) is locked on `axis` with a size. */
 export function isLocked(holder, axis) {
@@ -152,4 +156,63 @@ export function sizeTarget(at, axis) {
   if (axis === along) return { scope: "element", id: at.id, axis };
   if (at.parentDir === "row") return { scope: "container", id: at.parentId, axis };
   return null;
+}
+
+// --- click adds (phase D §4) ---------------------------------------------------
+
+/** The ops options every click add uses: the theme (append needs it) and strict depth. */
+export function addOpts() {
+  return { theme: state.activeTheme, strictDepth: true };
+}
+
+/**
+ * The refusal text for an add's OpError, or null when it isn't a limit:
+ *   maxRows  the band has all its rows (a band limited to one row: it is full)
+ *   rowCap   the band's next row takes nothing
+ */
+export function appendRefusal(error, zoneKey = null) {
+  if (!error || error.name !== "OpError") return null;
+  const max = error.params?.max ?? 0;
+  if (error.code === "maxRows") {
+    return max <= 1 && zoneKey ? t("dnd.deny.bandFull", { name: bandName(state.activeTheme, zoneKey) }) : t("dnd.deny.maxRows", { max });
+  }
+  if (error.code === "rowCap") return t("dnd.deny.rowCap", { max });
+  return null;
+}
+
+/**
+ * A click add of a 'type' element at ops 'target' (an append, a slot in a
+ * band row, a new band row) in zone 'zoneKey'. The band's limits are checked
+ * before the engine: a row past its cap or a band past its row limit is
+ * refused with that reason. Returns tryEdit's result plus 'message' (the
+ * refusal text when the limits refused it, else null; an engine refusal
+ * leaves it to the caller, which knows today's messages).
+ */
+export function tryAdd(type, target, zoneKey) {
+  const page = state.getPage();
+  let result;
+  try {
+    result = ops.insert(page, { type }, target, addOpts());
+  } catch (error) {
+    if (!error || error.name !== "OpError") throw error;
+    return { ok: false, diagnostics: [], error, message: appendRefusal(error, zoneKey) ?? t("dnd.deny.noFit") };
+  }
+  if (zoneKey) {
+    const next = reflow(result.page, state.activeTheme).page;
+    const cap = capProblem(next, state.activeTheme, zoneKey, page);
+    if (cap) return { ok: false, diagnostics: [], message: t(cap.key, cap.params) };
+  }
+  const r = state.tryEdit(() => result);
+  return { ...r, message: null };
+}
+
+/** The ops target that puts a new card right after band element 'id', in its own row. */
+export function afterInRow(at) {
+  return { zone: at.zoneKey, row: at.row, index: at.index + 1 };
+}
+
+/** The ops target of a new row below band zone 'zoneKey''s last row. */
+export function newBandRow(page, zoneKey) {
+  const rows = (page.zones[zoneKey]?.rows || []).filter(r => r.length);
+  return { zone: zoneKey, row: rows.length, index: 0 };
 }

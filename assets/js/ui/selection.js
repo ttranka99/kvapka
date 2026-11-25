@@ -227,7 +227,8 @@ export function initSelectionInlineEditing() {
 }
 
 // Shows the sidebar "Graf" split button only for a chart in a row whose
-// width isn't locked. Mirrors canSplitChart in stackEvents.js without
+// width isn't locked (a KPI in content edits like a chart, but splitting it
+// is not what the chart button means). Mirrors canSplitChart in stackEvents.js without
 // importing it (that module imports selectElement from here).
 function updateSplitChartButtonVisibility(info) {
   const btn = document.getElementById("add-chart-split");
@@ -236,7 +237,7 @@ function updateSplitChartButtonVisibility(info) {
   let show = false;
   if (info?.id) {
     const at = locate(info.id);
-    show = !!at && at.kind === "element" && at.zoneKind === "content" && at.parentDir === "row"
+    show = !!at && at.kind === "element" && at.type === "chart" && at.zoneKind === "content" && at.parentDir === "row"
       && !(at.ref.lock || []).includes("w");
   }
 

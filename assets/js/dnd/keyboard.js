@@ -11,13 +11,15 @@
 // changes nothing, or that the ops refuse, is skipped for the next one.
 //
 // The rules, per zone kind:
-//   band     (slicers, KPI bands; rows are derived from reading order)
-//            left / right  one step in reading order (a move past the end of a
-//                          row lands in the next row, as reflow wraps it)
-//            up / down     into the row above / below at the nearest x; past
-//                          the first / last row, into the previous / next zone
-//                          that takes the type (KPI bands), else null
-//   column   (vertical slicers) up / down reorder; left / right null
+//   band     (slicers, KPI bands; rows are explicit)
+//            left / right  one step within the row; past its end, the start of
+//                          the next row (past its start, the previous row's end)
+//            up / down     into the row above / below at the nearest x; below
+//                          the last row a new row while the band may grow;
+//                          past the first / last row, the previous / next zone
+//                          in reading order that takes the type, else null
+//   column   (vertical slicers) up / down reorder, past the ends the next zone
+//            that takes the type; left / right null
 //   content  left / right  beside the neighbour in the row; with none, out of
 //                          the stack or row to the neighbour of the container,
 //                          then to the end of the next / previous row
@@ -28,7 +30,7 @@
 
 import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
-import { reflow, bandIds, bandCaps } from "../model/reflow.js";
+import { reflow, bandLimits } from "../model/reflow.js";
 import { zoneAccepts } from "../model/page.js";
 
 const DIRS = {
@@ -102,7 +104,7 @@ const zonesOf = (page, theme) => JSON.stringify(reflow(page, theme).page.zones);
 function trial(page, theme, id, target) {
   let moved;
   try {
-    moved = ops.move(page, id, target.op.target).page;
+    moved = ops.move(page, id, target.op.target, { strictDepth: true, theme }).page;
   } catch (error) {
     if (error && error.name === "OpError") return null;
     throw error;
@@ -110,67 +112,132 @@ function trial(page, theme, id, target) {
   return zonesOf(moved, theme) === zonesOf(page, theme) ? null : moved;
 }
 
-// --- band / column ----------------------------------------------------------
+// --- zones in reading order ----------------------------------------------------
 
-// The reading-order index ranges of a band's rows, as reflow wraps them.
-function rowRanges(page, theme, zoneKey, count) {
-  const caps = bandCaps(page, theme, zoneKey);
-  if (!caps || caps.cap2 == null) return [[0, count]];
-  const first = Math.max(1, caps.cap1);
-  const second = Math.max(0, caps.cap2);
-  // Rows that hold nothing (after the element left) are not rows to move into.
-  return [[0, first], [first, first + second], [first + second, count]]
-    .map(([a, b]) => [a, Math.min(b, count)])
-    .filter(([a, b], n) => n === 0 || b > a);
+// The page's zones in reading order (theme section order), as elementIdsInReadingOrder walks them.
+const zoneKeys = (page, theme) => (theme.sections || []).map(s => s.id).filter(k => page.zones[k]);
+
+// The zones past 'zoneKey' (sign 1) or before it (sign -1) that take the
+// element's type, nearest first. 'skipContent': content zones are left out
+// (content rows already lead into each other).
+function zonesBeyond(page, theme, id, zoneKey, sign, skipContent) {
+  const type = page.elements[id]?.type;
+  const keys = zoneKeys(page, theme);
+  const i = keys.indexOf(zoneKey);
+  const out = [];
+  for (let k = i + sign; k >= 0 && k < keys.length; k += sign) {
+    const z = page.zones[keys[k]];
+    if (!zoneAccepts(type, keys[k], z.kind)) continue;
+    if (skipContent && z.kind === "content") continue;
+    out.push(keys[k]);
+  }
+  return out;
 }
 
-// The insert index for an element at `x` among `ids`, which sit at `from`.
+// Into zone 'key' from above (sign 1) or below (sign -1), at the nearest x:
+//   band     its first / last row (an empty band: its first row)
+//   column   its top / bottom
+//   content  its first / last top-level row, else a new row there
+function enterZone(page, layout, key, id, sign) {
+  const zone = page.zones[key];
+  const x = centreX(layout, id);
+  if (zone.kind === "band") {
+    const rows = zone.rows.filter(r => r.length);
+    if (!rows.length) return [{ ...indexTarget(layout, key, 0, null, "empty"), op: { fn: "move", target: { zone: key, row: 0, index: 0 } } }];
+    const r = sign > 0 ? 0 : rows.length - 1;
+    return [rowTarget(layout, key, r, nearestIndex(layout, rows[r], 0, x), rows[r][0])];
+  }
+  if (zone.kind === "column") {
+    const at = sign > 0 ? 0 : zone.items.length;
+    return [indexTarget(layout, key, at, zone.items[sign > 0 ? 0 : zone.items.length - 1] ?? null, zone.items.length ? "gap" : "empty")];
+  }
+  const rows = zone.rows || [];
+  const out = [];
+  const row = sign > 0 ? rows[0] : rows[rows.length - 1];
+  if (row) {
+    const kids = row.children;
+    const after = kids.find(c => centreX(layout, nodeId(c)) > x);
+    out.push(after ? besideTarget(layout, key, nodeId(after), "left") : besideTarget(layout, key, nodeId(kids[kids.length - 1]), "right"));
+  }
+  out.push(newRowTarget(layout, key, sign > 0 ? 0 : rows.length, row ? row.id : null, sign > 0 ? "top" : "bottom"));
+  return out;
+}
+
+// A new top-level content row at 'at' (a seam).
+function newRowTarget(layout, zone, at, refId, side) {
+  return {
+    key: `kb:seam:${zone}:${at}`, kind: "seam", zone, edge: null, refId,
+    op: { fn: "move", target: { zone, newRowAt: at } },
+    rect: refId ? rectBeside(layout, refId, side, "gap") : { x: 0, y: 0, w: 0, h: 0 }
+  };
+}
+
+// The first zone past this one that takes the element, entered at the nearest x.
+function hopZone(page, layout, theme, id, zoneKey, sign, skipContent = false) {
+  const next = zonesBeyond(page, theme, id, zoneKey, sign, skipContent)[0];
+  return next ? enterZone(page, layout, next, id, sign) : [];
+}
+
+// --- band / column ----------------------------------------------------------
+
+// A slot in explicit band row 'row' at 'index' (both counted on the page
+// after the element left, as ops.move does).
+function rowTarget(layout, zone, row, index, refId, kind = "gap") {
+  return { ...indexTarget(layout, zone, index, refId, kind), key: `kb:${kind}:${zone}:${row}:${index}`, op: { fn: "move", target: { zone, row, index } } };
+}
+
+// The insert index for an element at 'x' among 'ids', which sit at 'from'.
 function nearestIndex(layout, ids, from, x) {
   let n = 0;
   ids.forEach(id => { if (centreX(layout, id) < x) n++; });
   return from + n;
 }
 
+// Band rows are explicit (phase D): left / right step within the row, and
+// past its ends into the next / previous row; up / down go to the row above
+// / below at the nearest x. Past the last row, a new row if the band may
+// grow; past either end, the next zone in reading order that takes the type.
 function bandCandidates(page, layout, theme, id, at, dir) {
   const d = DIRS[dir];
-  const all = bandIds(at.zone);
-  const i = all.indexOf(id);
-  const rest = all.filter(x => x !== id);
+  const rows = at.zone.rows;
+  // The rows once the element left: a row that held only it is gone.
+  const left = rows.map(r => r.filter(x => x !== id));
+  const index = [];
+  let count = 0;
+  left.forEach((r, i) => { index[i] = r.length ? count++ : -1; });
+  const first = at.row;
+  let last = first;
+  while (last + 1 < rows.length && rows[last + 1].includes(id)) last++;
+  const key = at.zoneKey;
+
   if (d.axis === "x") {
-    const j = i + d.sign;
-    if (j < 0 || j >= all.length) return [];
-    return [indexTarget(layout, at.zoneKey, j, all[j])];
+    const row = rows[first];
+    const j = at.index + d.sign;
+    if (j >= 0 && j < row.length) return [rowTarget(layout, key, index[first], j, row[j])];
+    // Past the row's end: the start of the next row / the end of the previous one.
+    const r = d.sign > 0 ? last + 1 : first - 1;
+    if (r < 0 || r >= rows.length || index[r] < 0) return [];
+    return [rowTarget(layout, key, index[r], d.sign > 0 ? 0 : left[r].length, rows[r][0])];
   }
-  const ranges = rowRanges(page, theme, at.zoneKey, rest.length);
-  const row = ranges[Math.min(at.row, ranges.length - 1) + d.sign];
-  if (row) {
-    const [a, b] = row;
-    const ids = rest.slice(a, b);
-    return [indexTarget(layout, at.zoneKey, nearestIndex(layout, ids, a, centreX(layout, id)), ids[0] ?? null)];
+
+  const r = d.sign > 0 ? last + 1 : first - 1;
+  if (r >= 0 && r < rows.length && index[r] >= 0) {
+    return [rowTarget(layout, key, index[r], nearestIndex(layout, left[r], 0, centreX(layout, id)), left[r][0] ?? null)];
   }
-  return hopZone(page, layout, theme, id, at.zoneKey, d.sign);
+  const out = [];
+  if (d.sign > 0) {
+    // Below the last row: a row of its own, while the band may grow.
+    const lim = bandLimits(page, theme, key);
+    if (lim && count < lim.maxRows) out.push(rowTarget(layout, key, count, 0, rows[last][0], "gap"));
+  }
+  return out.concat(hopZone(page, layout, theme, id, key, d.sign));
 }
 
-// Past the first / last row: the previous / next zone of the same kind that takes the type.
-function hopZone(page, layout, theme, id, zoneKey, sign) {
-  const type = page.elements[id]?.type;
-  const keys = (theme.sections || []).map(s => s.id)
-    .filter(k => page.zones[k] && zoneAccepts(type, k, page.zones[k].kind) && page.zones[k].kind === "band");
-  const next = keys[keys.indexOf(zoneKey) + sign];
-  if (!next) return [];
-  const ids = bandIds(page.zones[next]);
-  if (ids.length === 0) return [indexTarget(layout, next, 0, null, "empty")];
-  const ranges = rowRanges(page, theme, next, ids.length);
-  const [a, b] = sign > 0 ? ranges[0] : ranges[ranges.length - 1];
-  const row = ids.slice(a, b);
-  return [indexTarget(layout, next, nearestIndex(layout, row, a, centreX(layout, id)), row[0] ?? null)];
-}
-
-function columnCandidates(layout, id, at, dir) {
+function columnCandidates(page, layout, theme, id, at, dir) {
   const d = DIRS[dir];
   if (d.axis === "x") return [];
   const j = at.index + d.sign;
-  if (j < 0 || j >= at.list.length) return [];
+  if (j < 0 || j >= at.list.length) return hopZone(page, layout, theme, id, at.zoneKey, d.sign);
   return [indexTarget(layout, at.zoneKey, j, at.list[j])];
 }
 
@@ -204,6 +271,12 @@ function contentCandidates(page, layout, theme, id, dir) {
           : [besideTarget(layout, zoneOfRow(page, row.id), nodeId(kids[kids.length - 1]), "right")];
       }
       const out = [];
+      // A row in another content zone, past a zone that takes the type (a KPI
+      // band between them): that zone comes first in reading order.
+      const between = row && zoneOfRow(page, row.id) !== at.zoneKey
+        ? zonesBeyond(page, theme, id, at.zoneKey, d.sign, true).filter(k => zoneKeys(page, theme).indexOf(k) * d.sign < zoneKeys(page, theme).indexOf(zoneOfRow(page, row.id)) * d.sign)
+        : [];
+      if (between.length) return enterZone(page, layout, between[0], id, d.sign);
       if (row) {
         const x = centreX(layout, id);
         const kids = row.children;
@@ -214,6 +287,8 @@ function contentCandidates(page, layout, theme, id, dir) {
       }
       // No row there (or it changes nothing): a row of its own.
       out.push(besideTarget(layout, at.zoneKey, cur, d.side, "gap"));
+      // Past the first / last row: the next zone that takes the type (a KPI).
+      if (!row) out.push(...hopZone(page, layout, theme, id, at.zoneKey, d.sign, true));
       return out;
     }
     const along = at.parent.dir === (d.axis === "x" ? "row" : "col");
@@ -240,7 +315,7 @@ export function adjacentTarget(page, layout, theme, id, dir) {
   const at = d && page.elements[id] ? ops.locate(page, id) : null;
   if (!at) return null;
   const list = at.kind === "band" ? bandCandidates(page, layout, theme, id, at, dir)
-    : at.kind === "column" ? columnCandidates(layout, id, at, dir)
+    : at.kind === "column" ? columnCandidates(page, layout, theme, id, at, dir)
     : contentCandidates(page, layout, theme, id, dir);
   return list.find(target => trial(page, theme, id, target)) ?? null;
 }
@@ -272,7 +347,7 @@ export async function moveSelectedBy(dir) {
   };
   if (!verdict.ok) return refuse(verdict);
 
-  const result = state.tryEdit(p => ops.move(p, id, target.op.target));
+  const result = state.tryEdit(p => ops.move(p, id, target.op.target, { strictDepth: true, theme: state.activeTheme }));
   if (!result.ok) return refuse({ reason: { key: "dnd.deny.noFit", params: {} }, blockers: [] });
   renderLayout();
   return true;

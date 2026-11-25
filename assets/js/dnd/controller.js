@@ -30,6 +30,7 @@ import { renderLayout } from "../ui/renderLayout.js";
 import { selectElement } from "../ui/selection.js";
 import { noteLineage, reducedMotion } from "../ui/motion.js";
 import { bandIds } from "../model/reflow.js";
+import { t } from "../i18n/i18n.js";
 
 export const START_PX = 4;        // screen px a card press moves before it is a drag
 export const DWELL_MS = 150;      // hover before the projected reflow
@@ -234,7 +235,15 @@ function projectNow() {
   if (!v.ok) return;
   d.projected = true;
   renderLayout({ preview: { page: v.page, layout: v.layout, hideId: d.dragged.id || v.created } });
-  if (v.landing) feedback.showPlaceholder(v.landing, Math.round(v.landing.w) + " × " + Math.round(v.landing.h));
+  if (v.landing) feedback.showPlaceholder(v.landing, placeholderLabel(d.target, v.landing));
+}
+
+// "420 × 260", led by what is special about the slot: a new band row, or a span.
+function placeholderLabel(target, box) {
+  const size = Math.round(box.w) + " × " + Math.round(box.h);
+  if (target.kind === "newRow") return t("dnd.label.newRow") + " · " + size;
+  if (target.kind === "tall") return t("dnd.label.span", { n: target.span }) + " · " + size;
+  return size;
 }
 
 // Back to the drag-start page, still as a preview (no chrome, no history).
@@ -318,9 +327,11 @@ function ghostBox(d, p) {
 
 function commit(d, target, v, e) {
   const op = target.op;
+  // Strict depth, as project() judged it: a 4th level is refused, not redirected.
+  const opts = { strictDepth: true, theme: state.activeTheme };
   const result = state.tryEdit(page => (op.fn === "insert"
-    ? ops.insert(page, { type: d.dragged.type }, op.target)
-    : ops.move(page, d.dragged.id, op.target)));
+    ? ops.insert(page, { type: d.dragged.type }, op.target, opts)
+    : ops.move(page, d.dragged.id, op.target, opts)));
   if (!result.ok) {
     // The live page is the drag-start page, so this shouldn't happen.
     feedback.endGhost({ to: null, fromPalette: d.fromPalette });

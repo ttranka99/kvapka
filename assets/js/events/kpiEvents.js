@@ -3,6 +3,8 @@
 // KPI cards: add, remove, lock, in any KPI band (a theme's `kpi` section).
 // Bands differ only in allowSecondRow (by convention only the header band
 // has it). A KPI owns its width; its height is its band's (zone rowHeight).
+// A KPI dragged into the slicer zone or content is handled there by the
+// slicer and chart handlers (renderLayout roleOf).
 
 import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
@@ -11,7 +13,7 @@ import { flash } from "../ui/motion.js";
 import { t, isFrom } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
 import { bandIds } from "../model/reflow.js";
-import { isLocked, blockersOf, kpiWidthMessage, refuse, sizeNow } from "./edit.js";
+import { isLocked, blockersOf, kpiWidthMessage, refuse, sizeNow, tryAdd, afterInRow, newBandRow } from "./edit.js";
 
 function sectionFor(bandId) {
   return state.activeTheme.sections.find(s => s.type === "kpi" && s.id === bandId);
@@ -23,14 +25,10 @@ export function kpiCards(bandId, page = state.getPage()) {
   return zone && zone.kind === "band" ? bandIds(zone) : [];
 }
 
-export function kpiBandCapacity(bandId) {
-  const section = sectionFor(bandId);
-  return section && section.allowSecondRow
-    ? state.MAX_KPIS + state.SECOND_ROW_MAX_ITEMS
-    : state.MAX_KPIS;
-}
-
-/** Today's message for a refused KPI add. */
+/**
+ * Today's message for a KPI add the engine refused (row caps and the row
+ * limit are refused before it, by edit.js tryAdd).
+ */
 export function kpiLimitMessage(bandId, diagnostics = []) {
   const section = sectionFor(bandId);
   // Locked widths that leave no room say so (the engine's own message).
@@ -39,42 +37,46 @@ export function kpiLimitMessage(bandId, diagnostics = []) {
     ?? (diagnostics || []).find(d => String(d.code).split(":")[0] === "band.tooNarrow")?.message;
   if (width) return width;
   if (section && !section.allowSecondRow) return t("warnings.kpi.bandFull", { band: bandId });
-  // Below the count cap, only the second-row fit can refuse.
-  return kpiCards(bandId).length < kpiBandCapacity(bandId)
-    ? t("warnings.kpi.secondRowNoFit")
-    : t("warnings.kpi.limit");
+  return t("warnings.kpi.secondRowNoFit");
 }
 
-// Adds a KPI to band `bandId` at reading-order `index`. The count cap is
-// checked here: a band without a second row only warns past its cap in the
-// engine, but today refuses the add.
-function add(bandId, index) {
-  if (!sectionFor(bandId) || kpiCards(bandId).length >= kpiBandCapacity(bandId)) {
-    refuse(kpiLimitMessage(bandId));
-    return false;
-  }
-  const r = state.tryEdit(p => ops.insert(p, { type: "kpi" }, { zone: bandId, index }));
+// Adds a KPI to band `bandId` at ops `target`, or refuses with the reason.
+function add(bandId, target) {
+  if (!sectionFor(bandId)) return false;
+  const r = tryAdd("kpi", target, bandId);
   if (!r.ok) {
-    refuse(kpiLimitMessage(bandId, r.diagnostics), blockersOf(r.diagnostics));
+    refuse(r.message ?? kpiLimitMessage(bandId, r.diagnostics), blockersOf(r.diagnostics));
     return false;
   }
   renderLayout();
   return true;
 }
 
-/** The canvas "+" on KPI `id`: a new card right after it. */
+/**
+ * The canvas "+" on KPI `id` in a KPI band: a new card right after it, in
+ * its own row (D: rows are explicit).
+ */
 export function handleAddKpi(id) {
   const at = locate(id);
-  if (!at) return false;
-  const index = kpiCards(at.zoneKey).indexOf(id);
-  const ok = add(at.zoneKey, index + 1);
+  if (!at || at.zoneKind !== "band") return false;
+  const ok = add(at.zoneKey, afterInRow(at));
   if (!ok) renderLayout();
   return ok;
 }
 
-/** The sidebar buttons: a new card at the end of band `bandId`. */
+/** The "+" below a KPI band's last row: a new row with one card. */
+export function handleAddKpiRow(bandId) {
+  const ok = add(bandId, newBandRow(state.getPage(), bandId));
+  if (!ok) renderLayout();
+  return ok;
+}
+
+/**
+ * The palette click and the band buttons: a new card in the band's last row
+ * while it has room, else in a new row while the band may grow, else refused.
+ */
 export function handleAppendKpi(bandId) {
-  return add(bandId, kpiCards(bandId).length);
+  return add(bandId, { zone: bandId, append: true });
 }
 
 export function handleRemoveKpi(id) {
