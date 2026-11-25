@@ -1,5 +1,5 @@
 import * as state from "../state/state.js";
-import { addWarning } from "../ui/warnings.js";
+import { report } from "./diagnostics.js";
 import { computeSlicerRowWidths } from "./computeSlicerRowWidths.js";
 import {
     computeSlicerColumnHeights,
@@ -13,35 +13,13 @@ const HARD_LIMIT_ERROR = () => t("warnings.slicer.limit");
 const SECOND_ROW_OVERFLOW_ERROR = () => t("warnings.slicer.secondRowOverflow");
 const COLUMN_OVERFLOW_ERROR = () => t("warnings.slicer.columnOverflow");
 
-// Conditions already reported, tracked apart from the toast timing out into
-// the bell's panel. A message is only added when the condition goes from
-// false to true. See computeKpiLayout.js for why.
-const activeConditions = new Set();
+// `diag`: optional diagnostics collector (see diagnostics.js).
+export function computeSlicersLayout(v, diag) {
+    if (state.isVerticalSlicers()) return computeSlicerColumn(v, diag);
 
-function syncWarning(condition, msg, type) {
-  const trackedActive = activeConditions.has(msg) && state.warnings.includes(msg);
-
-  if (condition && !trackedActive) {
-    addWarning(msg, type);
-    activeConditions.add(msg);
-  } else if (!condition) {
-    if (state.warnings.includes(msg)) {
-      state.setWarnings(state.warnings.filter(w => w !== msg));
-    }
-    activeConditions.delete(msg);
-  }
-}
-
-export function computeSlicersLayout(v) {
-    if (state.isVerticalSlicers()) return computeSlicerColumn(v);
-
-    syncWarning(false, COLUMN_OVERFLOW_ERROR(), "error");
-    syncWarning(state.slicers.length === state.MAX_SLICERS, MAX_PER_ROW_INFO(), "info");
-    syncWarning(
-        state.slicers.length > state.MAX_SLICERS + state.SECOND_ROW_MAX_ITEMS,
-        HARD_LIMIT_ERROR(),
-        "error"
-    );
+    report(diag, false, "slicer.columnOverflow", "error", COLUMN_OVERFLOW_ERROR);
+    report(diag, state.slicers.length === state.MAX_SLICERS, "slicer.maxPerRow", "info", MAX_PER_ROW_INFO);
+    report(diag, state.slicers.length > state.MAX_SLICERS + state.SECOND_ROW_MAX_ITEMS, "slicer.limit", "error", HARD_LIMIT_ERROR);
 
     const row1 = state.slicers.slice(0, state.MAX_SLICERS);
     const row2 = state.slicers.slice(
@@ -49,21 +27,21 @@ export function computeSlicersLayout(v) {
         state.MAX_SLICERS + state.SECOND_ROW_MAX_ITEMS
     );
 
-    syncWarning(row2.length > state.MAX_SLICERS, SECOND_ROW_LIMIT_WARNING(), "warning");
+    report(diag, row2.length > state.MAX_SLICERS, "slicer.secondRowLimit", "warning", SECOND_ROW_LIMIT_WARNING);
 
-    const row1Widths = computeSlicerRowWidths(row1);
+    const row1Widths = computeSlicerRowWidths(row1, diag);
 
     let row2Widths = [];
     let row2Overflows = false;
     if (row2.length > 0) {
-        row2Widths = computeSlicerRowWidths(row2);
+        row2Widths = computeSlicerRowWidths(row2, diag);
 
         const totalGaps2 = (row2.length - 1) * state.GAP_SMALL;
         const totalWidth2 = row2Widths.reduce((s, w) => s + w, 0) + totalGaps2;
         row2Overflows = totalWidth2 > state.USABLE_WIDTH;
     }
 
-    syncWarning(row2Overflows, SECOND_ROW_OVERFLOW_ERROR(), "error");
+    report(diag, row2Overflows, "slicer.secondRowOverflow", "error", SECOND_ROW_OVERFLOW_ERROR);
     if (row2Overflows) return [];
 
     const rows = [];
@@ -114,26 +92,22 @@ export function computeSlicersLayout(v) {
 // the title. Heights come from computeSlicerColumnHeights; every slicer uses
 // the column's width. There is deliberately no second column: the slicer
 // count is capped by what fits.
-function computeSlicerColumn(v) {
+function computeSlicerColumn(v, diag) {
     // Row conditions can't apply here. Clear any raised before the switch.
-    syncWarning(false, MAX_PER_ROW_INFO(), "info");
-    syncWarning(false, HARD_LIMIT_ERROR(), "error");
-    syncWarning(false, SECOND_ROW_LIMIT_WARNING(), "warning");
-    syncWarning(false, SECOND_ROW_OVERFLOW_ERROR(), "error");
+    report(diag, false, "slicer.maxPerRow", "info", MAX_PER_ROW_INFO);
+    report(diag, false, "slicer.limit", "error", HARD_LIMIT_ERROR);
+    report(diag, false, "slicer.secondRowLimit", "warning", SECOND_ROW_LIMIT_WARNING);
+    report(diag, false, "slicer.secondRowOverflow", "error", SECOND_ROW_OVERFLOW_ERROR);
 
     if (state.slicers.length === 0) {
-        syncWarning(false, COLUMN_OVERFLOW_ERROR(), "error");
+        report(diag, false, "slicer.columnOverflow", "error", COLUMN_OVERFLOW_ERROR);
         return [];
     }
 
     // Overflow only happens when locked heights exceed the column (adding a
     // slicer is blocked first). Heights are clamped on-canvas, so this only
     // warns instead of dropping the layout like a row overflow does.
-    syncWarning(
-        slicerColumnOverflows(state.slicers, v.slicerColumnHeight),
-        COLUMN_OVERFLOW_ERROR(),
-        "error"
-    );
+    report(diag, slicerColumnOverflows(state.slicers, v.slicerColumnHeight), "slicer.columnOverflow", "error", COLUMN_OVERFLOW_ERROR);
 
     const heights = computeSlicerColumnHeights(state.slicers, v.slicerColumnHeight);
 

@@ -1,5 +1,5 @@
 import * as state from "../state/state.js";
-import { addWarning } from "../ui/warnings.js";
+import { report } from "./diagnostics.js";
 import { distributeInSteps } from "./sizeStep.js";
 import { COMPACT_ROW_SHARE } from "./rowFit.js";
 import { t } from "../i18n/i18n.js";
@@ -17,35 +17,9 @@ const ROW2_OVERFLOW_ERROR = () => t("warnings.kpi.row2Overflow");
 // share one warning slot.
 function singleRowMessages(bandId) {
   return {
-    overflow: t("warnings.kpi.bandOverflow", { band: bandId }),
-    limit: t("warnings.kpi.bandLimit", { band: bandId })
+    overflow: () => t("warnings.kpi.bandOverflow", { band: bandId }),
+    limit: () => t("warnings.kpi.bandLimit", { band: bandId })
   };
-}
-
-// Conditions already reported, tracked apart from whether their toast has
-// timed out into the bell's panel. state.warnings alone can't tell "the
-// condition just came back" from "it never went away and the toast timed
-// out". Without this, any unrelated re-render (e.g. removing a different KPI)
-// would pop the toast back up. With it, a message is only added when the
-// condition goes from false to true.
-const activeConditions = new Set();
-
-function syncWarning(condition, msg, type) {
-  // Already handled only if our tracking AND state.warnings both have it. If
-  // something else wiped state.warnings (e.g. Reset Layout), the message is
-  // added again.
-  const trackedActive = activeConditions.has(msg) && state.warnings.includes(msg);
-
-  if (condition && !trackedActive) {
-    addWarning(msg, type);
-    activeConditions.add(msg);
-  } else if (!condition) {
-    if (state.warnings.includes(msg)) {
-      state.setWarnings(state.warnings.filter(w => w !== msg));
-    }
-    activeConditions.delete(msg);
-  }
-  // condition && trackedActive: already reported and still true. Do nothing.
 }
 
 const lockedWidthSum = row =>
@@ -107,28 +81,24 @@ function rowFits(widths, count, availableWidth) {
 }
 
 // Header-style layout: up to two rows, capped at MAX_KPIS / SECOND_ROW_MAX_ITEMS.
-function computeTwoRowLayout(v, bandId, top, cards) {
-  syncWarning(cards.length === state.MAX_KPIS, MAX_PER_ROW_INFO(), "info");
-  syncWarning(
-    cards.length > state.MAX_KPIS + state.SECOND_ROW_MAX_ITEMS,
-    HARD_LIMIT_ERROR(),
-    "error"
-  );
+function computeTwoRowLayout(v, bandId, top, cards, diag) {
+  report(diag, cards.length === state.MAX_KPIS, "kpi.maxPerRow", "info", MAX_PER_ROW_INFO);
+  report(diag, cards.length > state.MAX_KPIS + state.SECOND_ROW_MAX_ITEMS, "kpi.hardLimit", "error", HARD_LIMIT_ERROR);
 
   const n = cards.length;
   if (n === 0) {
-    syncWarning(false, SECOND_ROW_LIMIT_WARNING(), "warning");
-    syncWarning(false, ROW1_MANUAL_WIDTH_SUM_ERROR(), "error");
-    syncWarning(false, ROW1_OVERFLOW_ERROR(), "error");
-    syncWarning(false, ROW2_MANUAL_WIDTH_SUM_ERROR(), "error");
-    syncWarning(false, ROW2_OVERFLOW_ERROR(), "error");
+    report(diag, false, "kpi.secondRowLimit", "warning", SECOND_ROW_LIMIT_WARNING);
+    report(diag, false, "kpi.row1ManualWidthSum", "error", ROW1_MANUAL_WIDTH_SUM_ERROR);
+    report(diag, false, "kpi.row1Overflow", "error", ROW1_OVERFLOW_ERROR);
+    report(diag, false, "kpi.row2ManualWidthSum", "error", ROW2_MANUAL_WIDTH_SUM_ERROR);
+    report(diag, false, "kpi.row2Overflow", "error", ROW2_OVERFLOW_ERROR);
     return [];
   }
 
   const row1 = cards.slice(0, state.MAX_KPIS);
   const row2 = cards.slice(state.MAX_KPIS, state.MAX_KPIS + state.SECOND_ROW_MAX_ITEMS);
 
-  syncWarning(row2.length > state.MAX_KPIS, SECOND_ROW_LIMIT_WARNING(), "warning");
+  report(diag, row2.length > state.MAX_KPIS, "kpi.secondRowLimit", "warning", SECOND_ROW_LIMIT_WARNING);
 
   const totalGaps1 = (row1.length - 1) * state.GAP_SMALL;
   const totalGaps2 = (row2.length - 1) * state.GAP_SMALL;
@@ -136,20 +106,20 @@ function computeTwoRowLayout(v, bandId, top, cards) {
   const solved1 = kpiRowWidths(row1, v.contentWidth);
   const widths1 = solved1.widths;
 
-  syncWarning(solved1.manualSumExceeded, ROW1_MANUAL_WIDTH_SUM_ERROR(), "error");
+  report(diag, solved1.manualSumExceeded, "kpi.row1ManualWidthSum", "error", ROW1_MANUAL_WIDTH_SUM_ERROR);
   if (solved1.manualSumExceeded) {
-    syncWarning(false, ROW1_OVERFLOW_ERROR(), "error");
-    syncWarning(false, ROW2_MANUAL_WIDTH_SUM_ERROR(), "error");
-    syncWarning(false, ROW2_OVERFLOW_ERROR(), "error");
+    report(diag, false, "kpi.row1Overflow", "error", ROW1_OVERFLOW_ERROR);
+    report(diag, false, "kpi.row2ManualWidthSum", "error", ROW2_MANUAL_WIDTH_SUM_ERROR);
+    report(diag, false, "kpi.row2Overflow", "error", ROW2_OVERFLOW_ERROR);
     return [];
   }
 
   const totalWidthRow1 = widths1.reduce((s, w) => s + w, 0) + totalGaps1;
   const row1Overflows = totalWidthRow1 > v.contentWidth;
-  syncWarning(row1Overflows, ROW1_OVERFLOW_ERROR(), "error");
+  report(diag, row1Overflows, "kpi.row1Overflow", "error", ROW1_OVERFLOW_ERROR);
   if (row1Overflows) {
-    syncWarning(false, ROW2_MANUAL_WIDTH_SUM_ERROR(), "error");
-    syncWarning(false, ROW2_OVERFLOW_ERROR(), "error");
+    report(diag, false, "kpi.row2ManualWidthSum", "error", ROW2_MANUAL_WIDTH_SUM_ERROR);
+    report(diag, false, "kpi.row2Overflow", "error", ROW2_OVERFLOW_ERROR);
     return [];
   }
 
@@ -193,11 +163,11 @@ function computeTwoRowLayout(v, bandId, top, cards) {
     }
   }
 
-  syncWarning(row2ManualWidthSumExceeded, ROW2_MANUAL_WIDTH_SUM_ERROR(), "error");
+  report(diag, row2ManualWidthSumExceeded, "kpi.row2ManualWidthSum", "error", ROW2_MANUAL_WIDTH_SUM_ERROR);
 
   const totalWidthRow2 = widths2.reduce((s, w) => s + w, 0) + totalGaps2;
   const row2Overflows = totalWidthRow2 > v.contentWidth;
-  syncWarning(row2Overflows, ROW2_OVERFLOW_ERROR(), "error");
+  report(diag, row2Overflows, "kpi.row2Overflow", "error", ROW2_OVERFLOW_ERROR);
   if (row2Overflows) return [];
 
   const ordinal = state.kpiBandIds().indexOf(bandId);
@@ -262,22 +232,22 @@ function computeTwoRowLayout(v, bandId, top, cards) {
 // A band with no second row. It breaks up the chart area or sits away from
 // the header. Uses the header band's width rule, so both look like the same
 // component.
-function computeSingleRowLayout(v, bandId, top, cards) {
+function computeSingleRowLayout(v, bandId, top, cards, diag) {
   const msgs = singleRowMessages(bandId);
 
   if (cards.length === 0) {
-    syncWarning(false, msgs.overflow, "error");
-    syncWarning(false, msgs.limit, "warning");
+    report(diag, false, `kpi.bandOverflow:${bandId}`, "error", msgs.overflow);
+    report(diag, false, `kpi.bandLimit:${bandId}`, "warning", msgs.limit);
     return [];
   }
 
   const row = cards;
-  syncWarning(row.length > state.MAX_KPIS, msgs.limit, "warning");
+  report(diag, row.length > state.MAX_KPIS, `kpi.bandLimit:${bandId}`, "warning", msgs.limit);
 
   const solved = kpiRowWidths(row, v.contentWidth);
   const fits = !solved.manualSumExceeded && rowFits(solved.widths, row.length, v.contentWidth);
 
-  syncWarning(!fits, msgs.overflow, "error");
+  report(diag, !fits, `kpi.bandOverflow:${bandId}`, "error", msgs.overflow);
   if (!fits) return [];
 
   const ordinal = state.kpiBandIds().indexOf(bandId);
@@ -309,9 +279,10 @@ function computeSingleRowLayout(v, bandId, top, cards) {
  * allowSecondRow.
  *
  * Returns the same [row, ...] shape for every band, so renderers and the
- * exporter treat them alike.
+ * exporter treat them alike. `diag` is an optional diagnostics collector
+ * (see diagnostics.js).
  */
-export function computeKpiLayoutForBand(v, bandId) {
+export function computeKpiLayoutForBand(v, bandId, diag) {
   const cards = state.getKpiBand(bandId);
   // The walk drops a section with zero cards, so `section` is undefined only
   // for an empty band. Both layouts below return [] before reading `top`, so
@@ -321,6 +292,6 @@ export function computeKpiLayoutForBand(v, bandId) {
   const top = section ? section.top : 0;
 
   return allowSecondRow
-    ? computeTwoRowLayout(v, bandId, top, cards)
-    : computeSingleRowLayout(v, bandId, top, cards);
+    ? computeTwoRowLayout(v, bandId, top, cards, diag)
+    : computeSingleRowLayout(v, bandId, top, cards, diag);
 }

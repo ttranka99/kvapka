@@ -23,9 +23,7 @@ function getCanvasRect() {
 }
 
 // Collects snap targets: right edges (in unscaled canvas px, relative to
-// #canvas) of the rendered slicer/KPI elements. Reads the DOM instead of
-// calling computeSlicersLayout()/computeKpiLayout(), which also drive
-// warnings as a side effect (see warnings.js).
+// #canvas) of the rendered slicer/KPI elements, read from the DOM.
 //
 // Only right edges are used, because the dragged handle is the right edge of
 // "current" and the left edge of "next".
@@ -129,10 +127,10 @@ function finishResize() {
   document.body.style.cursor = "default";
   document.body.classList.remove("is-resizing-chart");
   updateSnapGuide(null);
-  // No state.setWarnings([]) here on purpose. The layout solvers own the
-  // warning lifecycle (see syncWarning in computeKpiLayout.js /
-  // computeSlicersLayout.js / computeSlicerRowWidths.js). Wiping the array
-  // would make still-true warnings look new and pop their toasts again.
+  // No state.setWarnings([]) here on purpose. Layout conditions are raised
+  // and cleared by syncLayoutDiagnostics() (ui/warnings.js) on each render.
+  // Wiping the array would make still-true warnings look new and pop their
+  // toasts again.
   activeResize = null;
 }
 

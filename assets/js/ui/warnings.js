@@ -2,6 +2,7 @@ import * as state from "../state/state.js";
 import { icon } from "./icon.js";
 import { leave } from "./motion.js";
 import { t, onLocaleChange } from "../i18n/i18n.js";
+import { settleDiagnostics } from "../layout/diagnostics.js";
 
 
 // Sprite icon per notification type (see the <defs> block in index.html).
@@ -49,7 +50,7 @@ function startTimeout(msg) {
 //
 // A persistent condition (e.g. "second row is over the limit") calls this on
 // every render while it holds, and clears the message from state.warnings
-// when it stops (see computeSlicersLayout.js / computeKpiLayout.js). So the
+// when it stops (see syncLayoutDiagnostics below). So the
 // same message can recur after it already moved into the panel (true, false,
 // true again). The recurrence must bring the toast back, even though the
 // string is still in state.warnings from before.
@@ -74,6 +75,39 @@ export function addWarning(msg, type = "warning") {
     renderWarnings();
     ringBell();
   }
+}
+
+// Layout conditions already reported, tracked apart from whether their toast
+// has timed out into the bell's panel. state.warnings alone can't tell "the
+// condition just came back" from "it never went away and the toast timed
+// out". Without this, any unrelated re-render (e.g. removing a different KPI)
+// would pop the toast back up. With it, a message is only added when the
+// condition goes from false to true. Keyed by message, like state.warnings.
+const activeConditions = new Set();
+
+// The one place layout conditions become warnings: renderLayout() calls it
+// once per render with the diagnostics its solvers collected (see
+// layout/diagnostics.js). It only touches the messages of conditions checked
+// in that pass, so export results, user-action refusals and the like are
+// left alone.
+export function syncLayoutDiagnostics(diag) {
+  settleDiagnostics(diag).forEach(({ message, severity, active }) => {
+    // Already handled only if our tracking AND state.warnings both have it.
+    // If something else wiped state.warnings (e.g. Reset Layout), the
+    // message is added again.
+    const trackedActive = activeConditions.has(message) && state.warnings.includes(message);
+
+    if (active && !trackedActive) {
+      addWarning(message, severity);
+      activeConditions.add(message);
+    } else if (!active) {
+      if (state.warnings.includes(message)) {
+        state.setWarnings(state.warnings.filter(w => w !== message));
+      }
+      activeConditions.delete(message);
+    }
+    // active && trackedActive: already reported and still true. Do nothing.
+  });
 }
 
 // One swing of the bell each time a toast surfaces, to draw the eye to where

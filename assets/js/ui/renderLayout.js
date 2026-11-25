@@ -36,7 +36,7 @@ import {
   attachKpiBandResizeHandle
 } from "../events/bandHeightResizeEvents.js";
 import { setSelected, syncSelectionLockState } from "../ui/selection.js";
-import { renderWarnings } from "../ui/warnings.js";
+import { renderWarnings, syncLayoutDiagnostics } from "../ui/warnings.js";
 import { syncSlicerFill } from "./slicerFill.js";
 import { icon } from "../ui/icon.js";
 import { t } from "../i18n/i18n.js";
@@ -299,7 +299,10 @@ export function renderLayout(opts) {
   canvas.appendChild(title);
 
   const verticalSlicers = state.isVerticalSlicers();
-  const slicerRowsLayout = computeSlicersLayout(v);
+  // Conditions the solvers check this pass, raised or cleared once at the end
+  // (see syncLayoutDiagnostics).
+  const diag = [];
+  const slicerRowsLayout = computeSlicersLayout(v, diag);
 
   slicerRowsLayout.forEach(row => {
     row.forEach(item => {
@@ -410,7 +413,7 @@ export function renderLayout(opts) {
   // Every KPI band renders in the same pass. Bands past the first differ only
   // in position (typically inside the chart area) and in their item list,
   // which computeKpiLayoutForBand has already resolved.
-  const kpiRows = state.kpiBandIds().flatMap(id => computeKpiLayoutForBand(v, id));
+  const kpiRows = state.kpiBandIds().flatMap(id => computeKpiLayoutForBand(v, id, diag));
 
   kpiRows.forEach(row => {
     row.forEach(item => {
@@ -971,6 +974,7 @@ export function renderLayout(opts) {
     }
   }
 
+  syncLayoutDiagnostics(diag);
   renderWarnings();
   syncSelectionLockState();
   syncSlicerFill();

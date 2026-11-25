@@ -1,5 +1,5 @@
 import * as state from "../state/state.js";
-import { addWarning } from "../ui/warnings.js";
+import { report } from "./diagnostics.js";
 import { distributeInSteps } from "./sizeStep.js";
 import { COMPACT_ROW_SHARE } from "./rowFit.js";
 import { t } from "../i18n/i18n.js";
@@ -9,25 +9,8 @@ const TIGHT_FIT_WARNING = () => t("warnings.slicer.tightFit");
 
 const COMPACT_SLICER_WIDTH = 350;
 
-// Conditions already reported, tracked apart from the toast's 5s timeout.
-// Same as in computeKpiLayout.js / computeSlicersLayout.js.
-const activeConditions = new Set();
-
-function syncWarning(condition, msg, type) {
-  const trackedActive = activeConditions.has(msg) && state.warnings.includes(msg);
-
-  if (condition && !trackedActive) {
-    addWarning(msg, type);
-    activeConditions.add(msg);
-  } else if (!condition) {
-    if (state.warnings.includes(msg)) {
-      state.setWarnings(state.warnings.filter(w => w !== msg));
-    }
-    activeConditions.delete(msg);
-  }
-}
-
-export function computeSlicerRowWidths(rowSlicers) {
+// `diag`: optional diagnostics collector (see diagnostics.js).
+export function computeSlicerRowWidths(rowSlicers, diag) {
   const n = rowSlicers.length;
   if (n === 0) return [];
 
@@ -41,8 +24,8 @@ export function computeSlicerRowWidths(rowSlicers) {
     const compactTotal = compact.reduce((sum, w) => sum + w, 0) + totalGaps;
     const anyLocked = rowSlicers.some(s => s.locked);
     if (!anyLocked || compactTotal <= COMPACT_ROW_SHARE * state.USABLE_WIDTH) {
-      syncWarning(false, MANUAL_WIDTH_SUM_ERROR(), "error");
-      syncWarning(false, TIGHT_FIT_WARNING(), "warning");
+      report(diag, false, "slicer.manualWidthSum", "error", MANUAL_WIDTH_SUM_ERROR);
+      report(diag, false, "slicer.tightFit", "warning", TIGHT_FIT_WARNING);
       return compact;
     }
   }
@@ -54,7 +37,7 @@ export function computeSlicerRowWidths(rowSlicers) {
   let remaining = state.USABLE_WIDTH - totalGaps - lockedSum;
 
   const manualWidthSumExceeded = remaining < 0;
-  syncWarning(manualWidthSumExceeded, MANUAL_WIDTH_SUM_ERROR(), "error");
+  report(diag, manualWidthSumExceeded, "slicer.manualWidthSum", "error", MANUAL_WIDTH_SUM_ERROR);
   if (manualWidthSumExceeded) {
     remaining = 0;
   }
@@ -63,11 +46,11 @@ export function computeSlicerRowWidths(rowSlicers) {
   const m = unlocked.length;
 
   if (m === 0) {
-    syncWarning(false, TIGHT_FIT_WARNING(), "warning");
+    report(diag, false, "slicer.tightFit", "warning", TIGHT_FIT_WARNING);
     return rowSlicers.map(s => s.width);
   }
 
-  syncWarning(remaining < m * state.MIN_SLICER_WIDTH, TIGHT_FIT_WARNING(), "warning");
+  report(diag, remaining < m * state.MIN_SLICER_WIDTH, "slicer.tightFit", "warning", TIGHT_FIT_WARNING);
 
   // Symmetric when nothing is locked, as in KPI rows (computeKpiLayout.js)
   // and chart rows, so rows with the same count line up column for column.
