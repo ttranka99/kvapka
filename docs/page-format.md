@@ -66,7 +66,9 @@ The slicer band (horizontal placement) and every KPI section.
 
 `rows` is a list of rows, each a list of ids, left to right. A row is never empty (an empty zone is `"rows": []`). `rowHeight` is a number above 0 or `null` for the theme default; every row shares it.
 
-**Spans.** The same id in consecutive rows means the element spans those rows. In the example `region` spans both rows. A span must cover consecutive rows, with no gap, and two spans may not cross, that is, A before B in one row but B before A in another **(validator)**. An id may not appear twice in one row.
+**Rows are explicit.** The rows are the ones the page says: kvapka never moves a card to another row on its own. A new row is made by dropping a card below the band's last row, and a click add goes to the last row while it has room, else into a new row. The only thing that rebuilds a band's rows from reading order is changing a per-row setting (`settings.maxPerRow`), which re-wraps that band. How many rows a band may have, and how many cards each row takes, are theme rules (see [Layout rules](#layout-rules)), not format rules: a page with more is still valid.
+
+**Spans.** The same id in consecutive rows means the element spans those rows. In the example `region` spans both rows. A span must cover consecutive rows, with no gap, and two spans may not cross, that is, A before B in one row but B before A in another **(validator)**. An id may not appear twice in one row. Slicers and KPIs can span; the span counts as a card in every row it covers.
 
 ### column
 
@@ -99,21 +101,47 @@ A **container** is `{ id, dir, size?, lock?, children }`. `size` and `lock` work
 
 | zone | takes |
 |---|---|
-| `slicers` (band or column) | `slicer` |
+| `slicers` (band or column) | `slicer`, `kpi` |
 | a KPI band | `kpi` |
-| a content zone | `chart` |
+| a content zone | `chart`, `kpi` |
 | any zone | an unknown type |
+
+A KPI can go anywhere and takes the rules of the zone it is in (see [Layout rules](#layout-rules)). Slicers stay in the slicer zone and charts in content zones **(validator)**. When `normalize` has to find a zone for an element, it only ever sends a KPI to a KPI band; a theme without KPI bands drops its KPIs.
+
+## Layout rules
+
+These come from the theme and the page settings. They are not checked by `validate`; the layout engine reports them, and kvapka refuses an edit that would break one.
+
+**Band rows.**
+
+- Row 1 takes at most `settings.maxPerRow` of the band's kind: `slicers` for the slicer band, `kpis` for a KPI band.
+- Each later row takes at most the theme's `secondRowMaxItems` ("extra row max items").
+- A spanning card counts in every row it covers.
+- A band has at most the theme's `maxBandRows` rows (1 to 4, default 2). A KPI section without `allowSecondRow` keeps to 1 row.
+- Rows past the limit are not drawn, and the page is reported as not fitting. A page saved by an older kvapka with too many cards keeps the way it looked then.
+
+**Band heights.** Every row of a band is `rowHeight` tall, with the theme's small gap between rows. A card spanning rows *r* to *k* is (k − r + 1) × rowHeight + (k − r) × gap tall. Its width is its locked width, or the narrowest it would get in any of those rows.
+
+**KPIs take the rules of their zone.**
+
+- In the slicer band or column a KPI is slicer-like: the slicer row height and `minSlicerWidth` in the band, and the column's width and fill rules in the column.
+- In a content zone it is chart-like but keeps the KPI minimums: 50 px wide and `kpiMinHeight` tall. A content row's minimum height is the largest minimum among its members, so a row of KPIs can be lower than a row with a chart.
+- In a KPI band the KPI band rules apply.
+
+**Nesting.** Content nests at most three levels (row → col → row). kvapka refuses a drop that would go deeper; it does not move it up a level.
+
+**Export order.** Power BI visuals are written charts first, then slicers, then KPIs. Within each type they follow the page's reading order: zones in theme section order, each zone left to right and top to bottom (a span at its first row; content depth-first). A KPI keeps the KPI z-order range wherever it sits.
 
 ## Validation and normalization
 
 `validate(page)` in `assets/js/model/page.js` is strict and never throws. It returns `{ ok, errors: [{ path, code, message }] }`. `path` is a JSON Pointer such as `/zones/slicers/rows/1/0`; `code` is stable; `message` is English. It needs no theme.
 
-`normalize(page, theme)` repairs a page against a theme. It returns `{ page, fixes: [{ path, code, message }] }`, never changes its input, and its result always passes `validate`. It does not re-wrap or re-split rows; that is a separate step. Running it twice changes nothing the second time. It:
+`normalize(page, theme)` repairs a page against a theme. It returns `{ page, fixes: [{ path, code, message }] }`, never changes its input, and its result always passes `validate`. It does not re-wrap band rows or re-split content rows. Running it twice changes nothing the second time. It:
 
 - makes the zones match the theme (adds missing ones, moves elements out of removed ones, turns the slicer zone into a band or a column to match the placement, keeping reading order);
-- moves a slicer's lock to the axis its placement uses;
+- moves a slicer's lock (and a KPI's in the slicer zone) to the axis the placement uses;
 - removes empty rows and one-child containers, flattens too-deep nesting, keeps the first of a duplicate placement;
-- places orphans: an element placed nowhere goes to the default zone of its type, an unknown type to the last content zone;
+- places orphans: an element placed nowhere goes to the default zone of its type (the slicer zone, a KPI band or a content zone), an unknown type to the last content zone;
 - snaps sizes to the theme step and drops invalid locks;
 - replaces invalid or clashing ids.
 
@@ -179,12 +207,12 @@ A **container** is `{ id, dir, size?, lock?, children }`. `size` and `lock` work
 | `size-dropped` | An invalid size was removed. |
 | `size-snapped` | A size was rounded to the theme step. |
 | `lock-dropped` | A lock that was invalid or had no size was removed. |
-| `lock-axis-changed` | A slicer's lock moved to the axis its placement uses (`w` in a band, `h` in a column). |
+| `lock-axis-changed` | The lock of a slicer, or of a KPI in the slicer zone, moved to the axis the placement uses (`w` in a band, `h` in a column). |
 | `zone-added` | A zone the theme has was missing and was added empty. |
 | `zone-repaired` | A zone's `kind` was guessed or its `rowHeight` reset. |
 | `zone-kind-changed` | A zone changed kind to match the theme (band ↔ column, content). |
 | `zone-removed` | A zone the theme no longer has was removed; its elements were moved. |
-| `element-moved` | An element in the wrong zone, or in a removed zone, moved to the first zone that takes it. |
+| `element-moved` | An element in the wrong zone, or in a removed zone, moved to the first default zone for its type. |
 | `orphan-placed` | An element placed nowhere was added to the default zone for its type. |
 | `placement-dropped` | A placement with no element behind it was removed. |
 | `duplicate-placement-dropped` | A second placement of an element was removed; the first stays. |

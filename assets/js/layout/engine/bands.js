@@ -227,7 +227,11 @@ export function bandRowIds(zone) {
 
 export const distinctCount = rows => new Set(rows.flat()).size;
 
-/** How many of a band's rows are laid out (v1 drew two at most, one for a single-row KPI band). */
+/**
+ * How many of a band's rows are laid out: theme.maxBandRows (default 2, v1's
+ * two), one for a KPI band without allowSecondRow. Rows past it are not drawn
+ * (v1 never drew items past its hard limit) and raise band.maxRows.
+ */
 export function maxRowsOf(c, section) {
   if (section && section.type === "kpi" && section.allowSecondRow !== true) return 1;
   return c.maxBandRows;
@@ -245,6 +249,12 @@ export function measureBand(c, section, zone) {
   const rows = bandRowIds(zone).slice(0, maxRowsOf(c, section));
   const h = bandRowHeight(c, section, zone);
   return { rows, rowHeight: h, height: rows.length ? rows.length * h + (rows.length - 1) * c.gap : 0 };
+}
+
+/** Row r's cap: row 1 the per-row setting of the band's kind, rows 2+ secondRowMaxItems. */
+export function rowCapOf(c, rule, r) {
+  if (r > 0) return c.secondRowMaxItems;
+  return rule === "slicers" ? c.maxSlicers : c.maxKpis;
 }
 
 function itemOf(c, id) {
@@ -268,7 +278,9 @@ export function solveBand(c, { zoneKey, section, zone, rule, left, available, to
   const count = distinctCount(allRows);
   const { rows: idRows, rowHeight } = measureBand(c, section, zone);
   const rows = idRows.map(r => r.map(id => itemOf(c, id)));
-  const minWidth = item => (item.locked ? item.width : typeMin(c, item.type, "band", "w"));
+  // The slicer band makes every card slicer-like, a KPI too (decision 2).
+  const zoneKind = rule === "slicers" ? "slicers" : "band";
+  const minWidth = item => (item.locked ? item.width : typeMin(c, item.type, zoneKind, "w"));
   let invalid = false;
   let laid = { rows: [], rights: [], spanOk: true };
 
@@ -339,6 +351,20 @@ export function solveBand(c, { zoneKey, section, zone, rule, left, available, to
     report(diag, !fits, `kpi.bandOverflow:${zoneKey}`, "error", overflow);
     invalid = !fits;
   }
+
+  // Row caps and the row limit (phase-D §2-3), counting a span in every row
+  // it covers. A legacy page past them keeps v1's drawing (the extra rows are
+  // not drawn) and only gains these engine-only conditions.
+  const maxRows = maxRowsOf(c, section);
+  let capHit = null;
+  allRows.slice(0, maxRows).forEach((row, r) => {
+    const max = rowCapOf(c, rule, r);
+    if (!capHit && row.length > max) capHit = { band: zoneKey, row: r + 1, count: row.length, max };
+  });
+  report(diag, !!capHit, `band.rowCap:${zoneKey}`, "error",
+    MSG.band.rowCap(capHit || { row: 1, max: rowCapOf(c, rule, 0) }), capHit || { band: zoneKey, row: 1, count: 0, max: rowCapOf(c, rule, 0) });
+  report(diag, allRows.length > maxRows, `band.maxRows:${zoneKey}`, "error",
+    MSG.band.maxRows({ name: bandName(c.theme, zoneKey) }), { band: zoneKey, rows: allRows.length, max: maxRows });
 
   // Fit-only checks: each row at its items' minimum widths (v1 rowFitsMin rule), and
   // the spans' placement.

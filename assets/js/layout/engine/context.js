@@ -10,8 +10,7 @@ import { snapToStepOf, distributeInStepsOf } from "../sizeStep.js";
 // KPIs have no theme minimum width (state.MIN_KPI_WIDTH).
 export const MIN_KPI_WIDTH = 50;
 
-// The band row count a theme allows. Phase D adds theme.maxBandRows; until
-// then it is 2, as v1's two-row bands.
+// The band row count a theme allows when it doesn't say (v1's two-row bands).
 export const DEFAULT_MAX_BAND_ROWS = 2;
 
 // normalizeTheme() is not free and a drag solves every frame with the same
@@ -59,10 +58,8 @@ export function makeContext(page, theme) {
     maxSlicers: perRow(t, maxPerRow.slicers),
     maxKpis: perRow(t, maxPerRow.kpis),
     secondRowMaxItems: t.secondRowMaxItems,
-    // normalizeTheme() doesn't know maxBandRows yet (phase D adds the field),
-    // so it is read from the theme as given.
-    maxBandRows: Number.isFinite(t.maxBandRows) ? t.maxBandRows
-      : Number.isFinite(theme && theme.maxBandRows) ? theme.maxBandRows : DEFAULT_MAX_BAND_ROWS,
+    // normalizeTheme() fills theme.maxBandRows (1-4, default 2).
+    maxBandRows: Number.isFinite(t.maxBandRows) ? t.maxBandRows : DEFAULT_MAX_BAND_ROWS,
     elements: page.elements || {}
   };
 }
@@ -81,10 +78,14 @@ export function isLocked(node, axis) {
 }
 
 /**
- * A type's minimum size in a zone kind. Today's values; wave 2 can move them
- * to the registry's minSize(theme, zoneKind).
- *   band:    slicer minSlicerWidth wide, KPI 50; height is the band's.
- *   column:  slicerHeight tall (a KPI kpiMinHeight).
+ * A type's minimum size in a zone kind. A KPI takes the rules of where it
+ * lands (decision 2, phase-D §6).
+ *   slicers: the slicer band: everything is slicer-like, minSlicerWidth wide,
+ *            slicerHeight tall (the band's row height rules anyway).
+ *   band:    a KPI band: a KPI 50 wide, kpiMinHeight tall; anything else
+ *            minSlicerWidth wide.
+ *   column:  the slicer column: columnWidth wide, slicerHeight tall for every
+ *            type (a KPI there is slicer-like).
  *   content: a chart minChartWidth × minChartRowHeight, a KPI 50 × kpiMinHeight
  *            (decision 12); an unknown type is treated as a chart.
  */
@@ -92,11 +93,12 @@ export function typeMin(c, type, zoneKind, axis) {
   const t = c.theme;
   if (axis === "w") {
     if (zoneKind === "column") return c.columnWidth;
+    if (zoneKind === "slicers") return t.minSlicerWidth;
     if (type === "kpi") return MIN_KPI_WIDTH;
     if (type === "slicer") return t.minSlicerWidth;
     return zoneKind === "content" ? t.minChartWidth : t.minSlicerWidth;
   }
-  if (zoneKind === "column") return type === "kpi" ? t.kpiMinHeight : t.slicerHeight;
+  if (zoneKind === "column" || zoneKind === "slicers") return t.slicerHeight;
   if (zoneKind === "content") return type === "kpi" ? t.kpiMinHeight : t.minChartRowHeight;
   return type === "kpi" ? t.kpiMinHeight : t.slicerHeight;
 }

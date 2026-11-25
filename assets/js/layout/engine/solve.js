@@ -13,7 +13,7 @@
 import { walkSections } from "../sectionWalker.js";
 import { settleDiagnostics } from "../diagnostics.js";
 import { getVisual } from "../../visuals/registry.js";
-import { makeContext, isLocked, sizeOf, typeMin } from "./context.js";
+import { makeContext, normalizedTheme, isLocked, sizeOf, typeMin } from "./context.js";
 import { report, MSG, isBlocking, isEngineOnly } from "./diagnostics.js";
 import { solveBand, measureBand, bandRowIds } from "./bands.js";
 import { solveColumn, columnIds } from "./column.js";
@@ -182,7 +182,9 @@ export function solve(page, theme) {
   };
 }
 
-// Export kinds in today's order: charts, slicers, KPIs.
+// Export kinds in today's order: charts, slicers, KPIs (phase-D §8). Within
+// a kind, page reading order: zones in theme section order, each zone in its
+// own order. v1 pages keep their order, since their KPIs sit only in bands.
 const KIND_ORDER = ["chart", "slicer", "kpi"];
 
 /**
@@ -200,8 +202,12 @@ export function pageBoxes(page, theme) {
   if (s.invalid) return { boxes: null, diagnostics, canvas: s.canvas };
 
   const elements = (page && page.elements) || {};
+  const sectionIndex = new Map(normalizedTheme(theme).sections.map((sec, i) => [sec.id, i]));
+  const rank = zone => (sectionIndex.has(zone) ? sectionIndex.get(zone) : Infinity);
+  // A stable sort keeps each zone's own order.
+  const reading = s.order.map((o, i) => ({ ...o, i })).sort((a, b) => rank(a.zone) - rank(b.zone) || a.i - b.i);
   const entries = [];
-  KIND_ORDER.forEach(kind => s.order.forEach(({ id }) => {
+  KIND_ORDER.forEach(kind => reading.forEach(({ id }) => {
     if (elements[id] && elements[id].type === kind) entries.push({ kind, box: s.boxes.get(id) });
   }));
   const boxes = entries.map(({ kind, box }, n) => ({
@@ -273,9 +279,10 @@ export function minSize(page, theme, nodeId, axis) {
     return one(node);
   }
   const { rows, rowHeight } = measureBand(c, section, zone);
+  const kind = section.type === "slicers" ? "slicers" : "band";
   const one = id => {
     const el = c.elements[id] || {};
-    return isLocked(el, "w") ? sizeOf(el, "w") : typeMin(c, el.type, "band", "w");
+    return isLocked(el, "w") ? sizeOf(el, "w") : typeMin(c, el.type, kind, "w");
   };
   if (at.isZone) {
     if (axis === "h") return rows.length ? rows.length * rowHeight + (rows.length - 1) * c.gap : 0;
