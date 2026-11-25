@@ -5,7 +5,7 @@
 // as pure functions of the solve context, plus row spans (page-format §5.1,
 // §7). With no spans a band reduces exactly to today's rules.
 
-import { report, MSG } from "./diagnostics.js";
+import { report, MSG, bandName } from "./diagnostics.js";
 import { isLocked, sizeOf, typeMin } from "./context.js";
 
 // Share of the row a short, partly locked row stays compact in before its
@@ -349,9 +349,9 @@ export function solveBand(c, { zoneKey, section, zone, rule, left, available, to
       need = Math.max(need, n);
     });
     report(diag, need > available, `band.tooNarrow:${zoneKey}`, "error",
-      MSG.band.tooNarrow({ band: zoneKey, need, available }), { band: zoneKey, need, available });
+      MSG.band.tooNarrow({ band: bandName(c.theme, zoneKey), need, available }), { band: zoneKey, need, available });
     report(diag, !laid.spanOk, `band.spanNoFit:${zoneKey}`, "error",
-      MSG.band.spanNoFit({ band: zoneKey }), { band: zoneKey });
+      MSG.band.spanNoFit({ band: bandName(c.theme, zoneKey) }), { band: zoneKey });
   }
 
   // Boxes, a span once at its first row, as tall as the rows it crosses.

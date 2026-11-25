@@ -254,7 +254,13 @@ function emptyBandRect(layout, theme, key) {
     if (p && p.height > 0) { bottom = p.top; break; }
   }
   if (bottom === null) bottom = top + (theme.gapKpiToCharts || theme.gapSmall || 10);
-  return { x: v.contentLeft, y: top, w: v.contentWidth, h: Math.max(0, bottom - top) };
+  // On a full page the strip has no height (or lies at the canvas edge): keep a
+  // thin strip on the boundary, inside the canvas, so it can always be hit.
+  const min = EMPTY_MIN / 0.4;
+  let h = Math.max(0, bottom - top), y = top;
+  if (h < min) { y = top + h / 2 - min / 2; h = min; }
+  y = Math.max(0, Math.min(y, (theme.canvasHeight || Infinity) - h));
+  return { x: v.contentLeft, y, w: v.contentWidth, h };
 }
 
 // --- public ---------------------------------------------------------------------
@@ -385,10 +391,14 @@ export function hitTest(targets, point, prev, opts = {}) {
     if (!best || t.priority < best.priority || (t.priority === best.priority && m.dist < bestM.dist)) { best = t; bestM = m; }
   }
 
-  if (still) {
+  // A no-op slot holds only while the pointer is inside it: it never keeps a
+  // real target (or a nearby gap) from showing.
+  if (still && !still.noop) {
     const pm = measure(still, p, s);
     if (pm.inHold) {
       if (!best || best.key === still.key) return result(still);
+      // A gap or seam under the pointer wins at once over a lower-priority prev.
+      if (best.priority === 0 && still.priority > 0) return result(best);
       if (pm.dist - bestM.dist >= RIVAL_WIN / s) return result(best);
       return result(still);
     }
