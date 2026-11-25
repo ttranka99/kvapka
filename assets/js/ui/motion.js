@@ -42,8 +42,8 @@ export function durationMs(token = "--base") {
 }
 
 /* Plays the exit on `el`, then calls `done` exactly once (the caller removes
-   the node or re-renders there). Under reduced motion the tokens are zeroed
-   in CSS, so the exit still runs and the timing is the same. */
+   the node or re-renders there). Under reduced motion the shift/scale tokens
+   are zeroed in CSS, so the exit is a plain fade with the same timing. */
 export function leave(el, done) {
   let finished = false;
   const finish = () => {
@@ -356,7 +356,8 @@ function fadeIn(el) {
 // label and size intact). `clean` strips what a removed thing shouldn't have:
 // states, controls, and anything the next snapshot would find it by.
 // With `to`, the ghost also eases into that box while it fades (an absorbed
-// card). left/top, not a transform: m-leave's animation owns transform.
+// card). Position by the separate translate property, which composes with the
+// transform m-leave's animation owns; size by width/height, as a card glides.
 function ghost(container, was, clean, to) {
   const el = was.el;
   el.classList.remove("is-moving");
@@ -367,9 +368,11 @@ function ghost(container, was, clean, to) {
   container.appendChild(el);
   leave(el, () => el.remove());
   if (to) {
-    el.style.transition = "left var(--fast) var(--ease-in-out), top var(--fast) var(--ease-in-out), width var(--fast) var(--ease-in-out), height var(--fast) var(--ease-in-out)";
+    el.style.transition = "translate var(--fast) var(--ease-in-out), width var(--fast) var(--ease-in-out), height var(--fast) var(--ease-in-out)";
     void el.offsetWidth;
-    setBox(el, to);
+    el.style.translate = `${to.left - was.left}px ${to.top - was.top}px`;
+    el.style.width = to.width + "px";
+    el.style.height = to.height + "px";
   }
 }
 

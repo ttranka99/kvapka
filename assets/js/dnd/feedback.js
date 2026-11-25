@@ -144,10 +144,20 @@ export function endGhost({ to = null, fromPalette = false } = {}) {
     // The real card is under it by now; let it show through at the end.
     if (to && (fromPalette || g.fromPalette)) g.outer.classList.add("is-fading");
   } else {
-    g.outer.classList.add("is-fading");
+    // Nowhere to land: an exit, so it goes quicker than it lifted.
+    g.outer.classList.add("is-leaving");
+    setTimeout(finish, durationMs("--fast"));
+    return;
   }
   g.outer.addEventListener("transitionend", e => { if (e.target === g.outer && e.propertyName === "transform") finish(); });
   setTimeout(finish, durationMs("--base") + 60);
+}
+
+/** The ghost's screen box as carried (its shrink included, the lift's 3 % not), or null. */
+export function ghostRect() {
+  if (!ghost) return null;
+  const r = ghost.outer.getBoundingClientRect();
+  return { left: r.left, top: r.top, width: r.width, height: r.height };
 }
 
 function dropGhost() {

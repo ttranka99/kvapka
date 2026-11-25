@@ -106,7 +106,7 @@ function finish() {
   window.removeEventListener("pointermove", onMove);
   window.removeEventListener("pointerup", finish);
   window.removeEventListener("pointercancel", finish);
-  document.body.style.cursor = "default";
+  document.body.style.cursor = "";
   document.body.classList.remove("is-resizing-chart");
   updateSnapGuide(null);
   // One warning per drag, not one per tick.
@@ -429,7 +429,7 @@ function endSpan() {
   window.removeEventListener("pointermove", onSpanMove);
   window.removeEventListener("pointerup", endSpan);
   window.removeEventListener("pointercancel", endSpan);
-  document.body.style.cursor = "default";
+  document.body.style.cursor = "";
   document.body.classList.remove("is-resizing-chart");
   spanActive = null;
 }
@@ -448,7 +448,8 @@ export function attachSpanDrag(handle, id, render) {
     window.addEventListener("pointermove", onSpanMove);
     window.addEventListener("pointerup", endSpan);
     window.addEventListener("pointercancel", endSpan);
-    document.body.style.cursor = "ns-resize";
+    // The grip's own cursor (style.css), so the drag reads as a span, not a height.
+    document.body.style.cursor = "row-resize";
     document.body.classList.add("is-resizing-chart");
   });
   handle.addEventListener("click", e => e.stopPropagation());

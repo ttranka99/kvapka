@@ -327,9 +327,14 @@ function swallowClick() {
   setTimeout(() => window.removeEventListener("click", stop, { capture: true }), 0);
 }
 
-// The ghost's box now, relative to the canvas (screen px).
+// The ghost's box now, relative to the canvas (screen px). A big card's ghost
+// is shrunk (feedback.js GHOST_MAX), so its own box is read; the source box
+// moved with the pointer would start the card's glide somewhere the ghost
+// never was.
 function ghostBox(d, p) {
   const c = canvasEl().getBoundingClientRect();
+  const g = feedback.ghostRect();
+  if (g) return { left: g.left - c.left, top: g.top - c.top, width: g.width, height: g.height };
   const r = d.sourceRect;
   return { left: r.left + (p.x - d.start.x) - c.left, top: r.top + (p.y - d.start.y) - c.top, width: r.width, height: r.height };
 }

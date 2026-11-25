@@ -86,7 +86,7 @@ body.section-prvky .main {
   background: var(--pink);
   opacity: 0;
   transform: scale(0.4);
-  transition: opacity var(--base) ease, transform var(--base) var(--ease-out);
+  transition: opacity var(--base) var(--ease-fade), transform var(--base) var(--ease-out);
 }
 
 .elements__type.has-changes .elements__type-dot {
@@ -118,7 +118,7 @@ body.section-prvky .main {
   box-shadow: 0 0 0 2px var(--surface);
   opacity: 0;
   scale: 0.3;
-  transition: opacity var(--base) ease, scale var(--base) var(--ease-out);
+  transition: opacity var(--base) var(--ease-fade), scale var(--base) var(--ease-out);
 }
 
 .elements__save.is-dirty .elements__save-dot {
@@ -182,7 +182,7 @@ body.section-prvky .main {
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--ink);
-  transition: color var(--fast) ease;
+  transition: color var(--fast) var(--ease-fade);
 }
 
 .el-group__toggle:hover .el-group__title {
@@ -196,7 +196,7 @@ body.section-prvky .main {
   background: var(--pink);
   opacity: 0;
   transform: scale(0.4);
-  transition: opacity var(--base) ease, transform var(--base) var(--ease-out);
+  transition: opacity var(--base) var(--ease-fade), transform var(--base) var(--ease-out);
 }
 
 .el-group.has-changes .el-group__dot {
@@ -213,7 +213,7 @@ body.section-prvky .main {
 /* A folded group's rows fade as they close. */
 .el-group__body {
   padding: 4px 10px 2px;
-  transition: opacity var(--slow) ease;
+  transition: opacity var(--slow) var(--ease-fade);
 }
 
 .el-group.is-collapsed .el-group__body {
@@ -227,7 +227,7 @@ body.section-prvky .main {
   margin-left: auto;
   color: var(--ink-3);
   transform: rotate(-90deg);
-  transition: transform var(--slower) var(--ease-panel), color var(--fast) ease;
+  transition: transform var(--slower) var(--ease-panel), color var(--fast) var(--ease-fade);
 }
 
 .el-group__toggle:hover .el-group__chevron {
@@ -242,7 +242,7 @@ body.section-prvky .main {
    editable, just quieter. */
 .el-group.is-off .el-group__body {
   opacity: 0.45;
-  transition: opacity var(--base) ease;
+  transition: opacity var(--base) var(--ease-fade);
 }
 
 /* ----------------------------------------------------
@@ -284,7 +284,7 @@ body.section-prvky .main {
   background: var(--pink);
   opacity: 0;
   transform: scale(0.4);
-  transition: opacity var(--base) ease, transform var(--base) var(--ease-out);
+  transition: opacity var(--base) var(--ease-fade), transform var(--base) var(--ease-out);
 }
 
 .el-field.is-changed .el-field__label::before {
@@ -307,7 +307,7 @@ body.section-prvky .main {
   color: var(--ink-3);
   visibility: hidden;
   opacity: 0;
-  transition: opacity var(--fast) ease, color var(--fast) ease, background var(--fast) ease;
+  transition: opacity var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
 }
 
 .el-field__reset svg {
@@ -399,7 +399,7 @@ body.section-prvky .main {
   inset: 9px;
   border-radius: 3px;
   background: var(--ink-4);
-  transition: background var(--fast) ease;
+  transition: background var(--fast) var(--ease-fade);
 }
 
 .el-preset__cell:hover .el-preset__mark {
@@ -426,7 +426,7 @@ body.section-prvky .main {
   border-radius: var(--r-sm);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line-strong);
-  transition: box-shadow var(--fast) ease;
+  transition: box-shadow var(--fast) var(--ease-fade);
 }
 
 .el-color:hover,
@@ -440,7 +440,7 @@ body.section-prvky .main {
   flex-shrink: 0;
   border-radius: 5px;
   box-shadow: inset 0 0 0 1px var(--line-strong);
-  transition: background var(--fast) ease;
+  transition: background var(--fast) var(--ease-fade);
 }
 
 .el-color__text {
@@ -493,7 +493,7 @@ body.section-prvky .main {
   aspect-ratio: 1;
   border-radius: 5px;
   box-shadow: inset 0 0 0 1px var(--line-strong);
-  transition: transform var(--fast) var(--ease-out), box-shadow var(--fast) ease;
+  transition: transform var(--fast) var(--ease-out), box-shadow var(--fast) var(--ease-fade);
 }
 
 .el-color-panel__slot:hover {
@@ -706,7 +706,7 @@ body.section-prvky .main {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
-  transition: color var(--fast) ease, background var(--fast) ease;
+  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
 }
 
 .elements__zoom-value:hover {
@@ -727,7 +727,7 @@ body.section-prvky .main {
   background: var(--slate);
   opacity: 0;
   transform: translateY(-4px);
-  transition: opacity var(--base) ease, transform var(--base) var(--ease-out);
+  transition: opacity var(--base) var(--ease-fade), transform var(--base) var(--ease-out);
   pointer-events: none;
 }
 
@@ -786,7 +786,7 @@ body.section-prvky .main {
   border-radius: var(--r-md);
   background: var(--sheet-dots), var(--bg);
   box-shadow: inset 0 0 0 1px var(--line);
-  transition: box-shadow var(--fast) ease;
+  transition: box-shadow var(--fast) var(--ease-fade);
 }
 
 .elements__strip-item:hover {
@@ -842,13 +842,13 @@ body.section-prvky .main {
 .el-frame.is-tweening .el-mock,
 .el-frame.is-tweening .el-part {
   transition: border-radius var(--slow) var(--ease-out), padding var(--slow) var(--ease-out),
-    background-color var(--slow) ease, border-color var(--slow) ease, border-width var(--slow) ease,
-    box-shadow var(--slow) ease, color var(--slow) ease, font-size var(--slow) var(--ease-out),
-    outline-color var(--base) ease, letter-spacing var(--slow) ease;
+    background-color var(--slow) var(--ease-fade), border-color var(--slow) var(--ease-fade), border-width var(--slow) var(--ease-fade),
+    box-shadow var(--slow) var(--ease-fade), color var(--slow) var(--ease-fade), font-size var(--slow) var(--ease-out),
+    outline-color var(--base) var(--ease-fade), letter-spacing var(--slow) var(--ease-fade);
 }
 
 .el-frame.is-tweening .el-guide--content {
-  transition: inset var(--slow) var(--ease-out), opacity var(--base) ease;
+  transition: inset var(--slow) var(--ease-out), opacity var(--base) var(--ease-fade);
 }
 
 /* The outline is always present but transparent, so the change highlight
@@ -858,7 +858,7 @@ body.section-prvky .main {
   border-radius: 3px;
   outline: 2px solid transparent;
   outline-offset: 2px;
-  transition: outline-color var(--base) ease, background-color var(--base) ease;
+  transition: outline-color var(--base) var(--ease-fade), background-color var(--base) var(--ease-fade);
 }
 
 .el-mock {
@@ -871,7 +871,7 @@ body.section-prvky .main {
   display: grid;
   grid-template-rows: 1fr;
   flex-shrink: 0;
-  transition: grid-template-rows var(--slow) var(--ease-in-out), opacity var(--base) ease;
+  transition: grid-template-rows var(--slow) var(--ease-in-out), opacity var(--base) var(--ease-fade);
 }
 
 .el-fold__inner {
@@ -913,7 +913,7 @@ body.section-prvky .main {
   gap: 2px;
   color: #605e5c;
   opacity: 0.8;
-  transition: opacity var(--base) ease, translate var(--base) var(--ease-out);
+  transition: opacity var(--base) var(--ease-fade), translate var(--base) var(--ease-out);
 }
 
 .el-chrome svg {
@@ -971,7 +971,7 @@ body.section-prvky .main {
 .el-dropdown,
 .el-list {
   grid-area: 1 / 1;
-  transition: opacity var(--slow) ease, translate var(--slow) var(--ease-out);
+  transition: opacity var(--slow) var(--ease-fade), translate var(--slow) var(--ease-out);
 }
 
 .el-dropdown {
@@ -1122,7 +1122,7 @@ body.section-prvky .main {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
   opacity: 0;
   transform: translateY(4px);
-  transition: opacity var(--fast) ease, transform var(--fast) var(--ease-out);
+  transition: opacity var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out);
   pointer-events: none;
 }
 
@@ -1165,7 +1165,7 @@ body.section-prvky .main {
   position: absolute;
   pointer-events: none;
   opacity: 0;
-  transition: opacity var(--slow) ease;
+  transition: opacity var(--slow) var(--ease-fade);
 }
 
 /* Corner radius: a dashed arc on each corner, the size of the radius. */
@@ -1279,7 +1279,7 @@ body.section-prvky .main {
   transform: translate(-50%, 0) scale(calc(1 / var(--zoom, 1)));
   transform-origin: 50% 0;
   opacity: 0;
-  transition: opacity var(--slow) ease;
+  transition: opacity var(--slow) var(--ease-fade);
   pointer-events: none;
 }
 
@@ -1333,7 +1333,7 @@ body.section-prvky .main {
   box-shadow: 0 0 0 2px #fff;
   opacity: 0;
   scale: 0.4;
-  transition: opacity var(--base) ease, scale var(--base) var(--ease-out);
+  transition: opacity var(--base) var(--ease-fade), scale var(--base) var(--ease-out);
   pointer-events: none;
 }
 
@@ -1360,7 +1360,7 @@ body.section-prvky .main {
   position: absolute;
   z-index: 2;
   opacity: 0;
-  transition: opacity var(--fast) ease;
+  transition: opacity var(--fast) var(--ease-fade);
   touch-action: none;
 }
 
@@ -1395,7 +1395,7 @@ body.section-prvky .main {
   border: var(--px) dashed rgba(251, 73, 163, 0.7);
   border-radius: calc(3 * var(--px));
   opacity: 0;
-  transition: opacity var(--base) ease;
+  transition: opacity var(--base) var(--ease-fade);
   pointer-events: none;
 }
 
@@ -1411,7 +1411,7 @@ body.section-prvky .main {
   box-shadow: 0 0 0 calc(2 * var(--px)) #fff, 0 calc(1 * var(--px)) calc(4 * var(--px)) rgba(0, 0, 0, 0.25);
   pointer-events: auto;
   touch-action: none;
-  transition: scale var(--fast) var(--ease-out), background var(--fast) ease;
+  transition: scale var(--fast) var(--ease-out), background var(--fast) var(--ease-fade);
 }
 
 /* A generous invisible hit area around the small pill. */

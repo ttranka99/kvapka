@@ -53,11 +53,18 @@
        --ease-out     entering things and small UI
        --ease-in-out  things moving from one place to another
        --ease-panel   large surfaces: sections, popovers
+       --ease-fade    opacity and colour, nothing that travels
+       --ease-in      a release that lets go slowly (the m-flash halo)
+     linear is kept for what is a clock, not a motion: a toast's countdown,
+     a scroll-linked fade, a visibility flip at the end of a fade.
+     Exits run one step quicker than their entry (--slow in, --fast out).
      Reduced motion zeroes the shift/scale tokens, so fades stay and only
      movement goes. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-panel: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-fade: ease;
+  --ease-in: ease-in;
   --fast: 120ms;
   --base: 180ms;
   --slow: 240ms;
@@ -167,7 +174,7 @@ svg {
 }
 
 .m-reveal {
-  transition: opacity var(--base) ease;
+  transition: opacity var(--base) var(--ease-fade);
 
   @starting-style {
     opacity: 0;
@@ -176,13 +183,13 @@ svg {
 
 /* A revealed button keeps its hover/press transitions too. */
 button.m-reveal {
-  transition: background var(--fast) ease, color var(--fast) ease,
-    box-shadow var(--fast) ease, transform var(--fast) var(--ease-out),
-    opacity var(--base) ease;
+  transition: background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade),
+    box-shadow var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out),
+    opacity var(--base) var(--ease-fade);
 }
 
 .icon-swap > svg {
-  transition: opacity var(--fast) ease, transform var(--fast) var(--ease-out);
+  transition: opacity var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out);
 
   @starting-style {
     opacity: 0;
@@ -202,7 +209,7 @@ button.m-reveal {
   }
   15% {
     opacity: 1;
-    animation-timing-function: ease-in;
+    animation-timing-function: var(--ease-in);
   }
   100% {
     opacity: 0;
@@ -242,8 +249,8 @@ button {
 
 button,
 [role="tab"] {
-  transition: background var(--fast) ease, color var(--fast) ease,
-    box-shadow var(--fast) ease, transform var(--fast) var(--ease-out);
+  transition: background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade),
+    box-shadow var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out);
 }
 
 button:focus-visible {
@@ -399,7 +406,7 @@ button:active:not(:disabled),
   width: 36px;
   height: 36px;
   color: var(--slate);
-  transition: color var(--base) ease;
+  transition: color var(--base) var(--ease-fade);
 }
 
 .brand:hover .brand-mark {
@@ -531,7 +538,7 @@ button:active:not(:disabled),
      from the scroll position. */
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
   mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
-  transition: --fade-l var(--base) ease, --fade-r var(--base) ease;
+  transition: --fade-l var(--base) var(--ease-fade), --fade-r var(--base) var(--ease-fade);
 }
 
 .tab-viewport::-webkit-scrollbar {
@@ -562,7 +569,7 @@ button:active:not(:disabled),
   --icon-size: 26px;
   --icon-glyph: 16px;
   color: var(--ink-3);
-  transition: color var(--fast) ease, background var(--fast) ease, opacity var(--fast) ease;
+  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), opacity var(--fast) var(--ease-fade);
 }
 
 /* A class-level `display` outranks the UA's `[hidden] { display: none }`, so
@@ -603,8 +610,8 @@ button:active:not(:disabled),
   box-shadow: inset 0 0 0 1px var(--line-strong);
   /* padding: the active pill gives up room for its ×. A switch mustn't jump that
      width while everything else eases. */
-  transition: color var(--fast) ease, background var(--fast) ease, box-shadow var(--fast) ease,
-    padding var(--fast) ease, transform var(--fast) var(--ease-out);
+  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade),
+    padding var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out);
 }
 
 /* Only a pill that shows its × gives up the right padding. A lone page has no
@@ -653,7 +660,7 @@ button:active:not(:disabled),
   /* Invisible must also mean unclickable. Without this, the right 20px of every
      inactive tab silently closes it instead of selecting it. */
   pointer-events: none;
-  transition: opacity var(--fast) ease, background var(--fast) ease, color var(--fast) ease;
+  transition: opacity var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
 }
 
 .tab:hover .tab-close,
@@ -805,7 +812,7 @@ button:active:not(:disabled),
   box-shadow: 0 0 0 2px var(--surface);
   opacity: 0;
   scale: 0.3;
-  transition: opacity var(--base) ease, scale var(--base) var(--ease-out);
+  transition: opacity var(--base) var(--ease-fade), scale var(--base) var(--ease-out);
   pointer-events: none;
 }
 
@@ -829,7 +836,7 @@ button:active:not(:disabled),
   width: var(--sidebar);
   min-height: 0;
   padding: var(--gutter) 0 var(--gutter) var(--gutter);
-  transition: width var(--slow) var(--ease-in-out), opacity var(--base) ease;
+  transition: width var(--slow) var(--ease-in-out), opacity var(--base) var(--ease-fade);
 }
 
 .sidebar-panels {
@@ -937,7 +944,7 @@ button:active:not(:disabled),
   height: 16px;
   color: var(--ink-3);
   transform: rotate(-90deg);
-  transition: transform var(--slower) var(--ease-panel), color var(--fast) ease;
+  transition: transform var(--slower) var(--ease-panel), color var(--fast) var(--ease-fade);
 }
 
 .panel-head:hover .panel-head-chevron {
@@ -961,7 +968,7 @@ button:active:not(:disabled),
   background: var(--surface-2);
   box-shadow: inset 0 0 0 1px transparent;
   cursor: pointer;
-  transition: box-shadow var(--fast) ease;
+  transition: box-shadow var(--fast) var(--ease-fade);
 }
 
 .spec-sheet:hover {
@@ -1165,7 +1172,7 @@ button:active:not(:disabled),
 }
 
 .has-thumb > button {
-  transition: color var(--slow) ease, transform var(--fast) var(--ease-out);
+  transition: color var(--slow) var(--ease-fade), transform var(--fast) var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1185,7 +1192,7 @@ button:active:not(:disabled),
   height: 20px;
   border-radius: var(--r-pill);
   background: var(--ink-4);
-  transition: background var(--fast) ease;
+  transition: background var(--fast) var(--ease-fade);
 }
 
 .switch__thumb {
@@ -1259,7 +1266,7 @@ select {
   appearance: none;
   -webkit-appearance: none;
   cursor: pointer;
-  transition: box-shadow var(--fast) ease;
+  transition: box-shadow var(--fast) var(--ease-fade);
 }
 
 .panel-row select:hover:not(:disabled),
@@ -1338,7 +1345,7 @@ select {
 .add-elements .btn svg,
 .band2-btn svg {
   color: var(--ink-3);
-  transition: color var(--fast) ease;
+  transition: color var(--fast) var(--ease-fade);
 }
 
 .add-elements .btn:hover svg,
@@ -1376,7 +1383,7 @@ select {
   color: var(--ink-3);
   -webkit-mask: var(--glyph-kpi) center / contain no-repeat;
   mask: var(--glyph-kpi) center / contain no-repeat;
-  transition: color var(--fast) ease;
+  transition: color var(--fast) var(--ease-fade);
 }
 
 .band2-btn:hover {
@@ -1472,7 +1479,7 @@ select {
 
 .editable-value.is-editable span:first-child {
   border-bottom: 1.5px dotted var(--ink-4);
-  transition: color var(--fast) ease, border-color var(--fast) ease;
+  transition: color var(--fast) var(--ease-fade), border-color var(--fast) var(--ease-fade);
 }
 
 .editable-value.is-editable:hover span:first-child {
@@ -1581,7 +1588,7 @@ select {
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line-strong);
   cursor: pointer;
-  transition: box-shadow var(--fast) ease, background var(--fast) ease, opacity var(--base) ease;
+  transition: box-shadow var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade);
 }
 
 /* The canvas is patched by element id (see renderLayout), so motion.js
@@ -1592,7 +1599,7 @@ select {
    handles and "+" controls sit on higher z-indexes, so the transform's
    stacking context can't cover them. */
 .canvas-element.is-moving {
-  transition: box-shadow var(--fast) ease, background var(--fast) ease, opacity var(--base) ease,
+  transition: box-shadow var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade),
     transform var(--base) var(--ease-in-out),
     width var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
 }
@@ -1754,7 +1761,7 @@ select {
   position: absolute;
   z-index: 40;
   border-radius: 4px;
-  transition: background var(--fast) ease;
+  transition: background var(--fast) var(--ease-fade);
 }
 
 .chart-resize-handle {
@@ -1794,7 +1801,7 @@ select {
   border-radius: 1px;
   background: var(--pink);
   opacity: 0;
-  transition: opacity var(--fast) ease;
+  transition: opacity var(--fast) var(--ease-fade);
 }
 
 .chart-resize-handle::before,
@@ -1833,7 +1840,9 @@ select {
 
 /* The span grip (phase D): a short grip centred on a band card's bottom
    edge, above the band-height handle that runs along the same edge. It
-   shows while a band card is hovered, and fully on its own hover. */
+   shows while a band card is hovered, and fully on its own hover. Its
+   cursor is row-resize (an arrow pair with a bar: "across rows"), so it
+   reads differently from the band-height handle's plain ns-resize. */
 .span-handle {
   position: absolute;
   z-index: 41;
@@ -1841,8 +1850,8 @@ select {
   height: 12px;
   transform: translate(-50%, -50%);
   border-radius: 6px;
-  cursor: ns-resize;
-  transition: background var(--fast) ease;
+  cursor: row-resize;
+  transition: background var(--fast) var(--ease-fade);
 }
 
 .span-handle::before {
@@ -1858,7 +1867,7 @@ select {
   border-bottom: 2px solid var(--pink);
   box-sizing: border-box;
   opacity: 0;
-  transition: opacity var(--fast) ease;
+  transition: opacity var(--fast) var(--ease-fade);
 }
 
 #canvas:has(.canvas-element.slicer:hover, .canvas-element.kpi:hover) .span-handle::before {
@@ -1933,7 +1942,7 @@ body.is-dnd-dragging .span-handle {
   border-radius: 6px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--fast) ease;
+  transition: opacity var(--fast) var(--ease-fade);
 }
 
 .canvas-add-btn:hover + .canvas-add-scope {
@@ -2027,8 +2036,8 @@ body.is-resizing-chart .element-controls {
   box-shadow: 0 2px 6px -1px rgba(28, 33, 40, 0.35);
   opacity: 0;
   /* Spacing is a margin, not the cluster's gap, so it can fold with the ×. */
-  transition: background var(--fast) ease, transform var(--fast) var(--ease-out),
-    opacity var(--fast) ease, width var(--base) var(--ease-out), margin-left var(--base) var(--ease-out);
+  transition: background var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out),
+    opacity var(--fast) var(--ease-fade), width var(--base) var(--ease-out), margin-left var(--base) var(--ease-out);
 }
 
 .element-controls button + button {
@@ -2123,7 +2132,7 @@ body.is-resizing-chart .element-controls {
 
 /* One swing when a toast surfaces, hinged at the top of the bell. */
 .notification-bell.ringing svg {
-  animation: bell-ring 600ms var(--ease-out);
+  animation: bell-ring calc(var(--fast) * 5) var(--ease-out);
   transform-origin: 50% 15%;
 }
 
@@ -2153,7 +2162,7 @@ body.is-resizing-chart .element-controls {
   pointer-events: none;
   opacity: 0;
   transform: scale(0.6);
-  transition: opacity var(--fast) ease, transform var(--fast) var(--ease-out), background var(--fast) ease;
+  transition: opacity var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out), background var(--fast) var(--ease-fade);
 }
 
 .notification-badge[data-severity="warning"] {
@@ -2187,13 +2196,15 @@ body.is-resizing-chart .element-controls {
   transform: translateY(var(--motion-shift)) scale(var(--motion-scale));
   transform-origin: top right;
   pointer-events: none;
-  transition: opacity var(--slow) var(--ease-panel), transform var(--slow) var(--ease-panel);
+  /* Closing is the exit, one step quicker than the opening below. */
+  transition: opacity var(--fast) var(--ease-panel), transform var(--fast) var(--ease-panel);
 }
 
 .notification-panel.open {
   opacity: 1;
   transform: none;
   pointer-events: auto;
+  transition: opacity var(--slow) var(--ease-panel), transform var(--slow) var(--ease-panel);
 }
 
 .notification-panel-header {
@@ -2246,12 +2257,13 @@ body.is-resizing-chart .element-controls {
   --motion-shift: -4px;
   opacity: 0;
   /* Hidden, not just transparent, so a closed menu's items leave the tab order.
-     visibility flips at the end of the fade-out. */
+     visibility flips at the end of the fade-out, which is quicker than the
+     opening (.open below). */
   visibility: hidden;
   transform: translateY(var(--motion-shift)) scale(var(--motion-scale));
   transform-origin: top right;
   pointer-events: none;
-  transition: opacity var(--slow) var(--ease-panel), transform var(--slow) var(--ease-panel), visibility 0s linear var(--slow);
+  transition: opacity var(--fast) var(--ease-panel), transform var(--fast) var(--ease-panel), visibility 0s linear var(--fast);
 }
 
 .project-menu.open {
@@ -2424,7 +2436,7 @@ body.is-resizing-chart .element-controls {
 .toast-error:not(.m-leave) {
   animation:
     m-in var(--slow) var(--ease-out),
-    toast-shake 360ms ease-in-out var(--slow);
+    toast-shake calc(var(--fast) * 3) var(--ease-in-out) var(--slow);
 }
 
 @keyframes toast-shake {
@@ -2628,8 +2640,8 @@ body.is-resizing-chart .element-controls {
   height: 32px;
   font-weight: 500;
   text-decoration: none;
-  transition: background var(--fast) ease, color var(--fast) ease,
-    box-shadow var(--fast) ease;
+  transition: background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade),
+    box-shadow var(--fast) var(--ease-fade);
 }
 
 .about__github-btn:focus-visible {
@@ -3026,7 +3038,7 @@ html.legal-page body {
     overflow: visible;
     /* A change of layout, not a move: the panels go from beside the sheet to above
        it. Only the reveal fade stays. */
-    transition: opacity var(--base) ease;
+    transition: opacity var(--base) var(--ease-fade);
   }
 
   .rail {
@@ -3269,7 +3281,7 @@ body.is-dnd-dragging * {
   border-radius: 6px;
   box-shadow: var(--shadow-pop);
   transform-origin: center;
-  transition: transform var(--fast) var(--ease-out), opacity var(--base) ease;
+  transition: transform var(--fast) var(--ease-out), opacity var(--base) var(--ease-fade);
 }
 
 .dnd-ghost.is-lifted .dnd-ghost-inner {
@@ -3299,11 +3311,17 @@ body.is-dnd-dragging * {
 }
 
 .dnd-ghost.is-landing .dnd-ghost-inner {
-  transition: transform var(--base) var(--ease-in-out), opacity var(--base) ease;
+  transition: transform var(--base) var(--ease-in-out), opacity var(--base) var(--ease-fade);
 }
 
 .dnd-ghost.is-fading .dnd-ghost-inner {
   opacity: 0;
+}
+
+/* Nowhere to land (a tile drag cancelled): an exit, so quicker than the lift. */
+.dnd-ghost.is-leaving .dnd-ghost-inner {
+  opacity: 0;
+  transition: transform var(--fast) var(--ease-out), opacity var(--fast) var(--ease-fade);
 }
 
 /* Hover chrome is noise while a card is carried. */
@@ -3366,7 +3384,7 @@ body.is-dnd-dragging .canvas-add-scope {
   box-sizing: border-box;
   border-radius: 3px;
   background: var(--dnd-accent);
-  transition: background var(--fast) ease, border-color var(--fast) ease;
+  transition: background var(--fast) var(--ease-fade), border-color var(--fast) var(--ease-fade);
 }
 
 /* An insertion bar: a gap, or a row seam across the zone. */
@@ -3412,8 +3430,13 @@ body.is-dnd-dragging .canvas-add-scope {
   border: 2px dashed var(--dnd-accent);
   border-radius: 6px;
   background: var(--dnd-accent-soft);
-  transition: left var(--base) var(--ease-in-out), top var(--base) var(--ease-in-out),
-    width var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
+  /* Made anew for each projection, so it only ever enters: a fade in step
+     with the neighbours' glide (--base). It never moves while shown. */
+  transition: opacity var(--base) var(--ease-fade);
+
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 .dnd-placeholder-label {
@@ -3451,16 +3474,31 @@ body.is-dnd-dragging .canvas-add-scope {
   pointer-events: none;
 }
 
-/* Reduced motion: no shake, no glide. The red, the bars and the reason stay. */
+/* Reduced motion: no shake, no glide, no fade. The ghost lifts and lands at
+   once (feedback.js drops it on release), the placeholder and its outside
+   pill appear at once, and the carried / dimmed cards change at once. The
+   red, the bars, the placeholder and the reason all still show. The canvas
+   glides are skipped in motion.js. */
 @media (prefers-reduced-motion: reduce) {
   .dnd-ghost-inner,
   .dnd-ghost.is-landing,
-  .dnd-placeholder {
+  .dnd-ghost.is-landing .dnd-ghost-inner,
+  .dnd-ghost.is-leaving .dnd-ghost-inner,
+  .dnd-placeholder,
+  .dnd-indicator,
+  .span-handle,
+  .span-handle::before {
     transition: none;
   }
 
   .dnd-ghost-inner.dnd-shake,
   .canvas-element.dnd-shake {
     animation: none;
+  }
+
+  /* Only the hover ring and fill keep their colour change. */
+  .canvas-element,
+  .canvas-element.is-moving {
+    transition: box-shadow var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
   }
 }
