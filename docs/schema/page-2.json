@@ -1,0 +1,368 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kvapka.app/docs/schema/page-2.json",
+  "title": "kvapka page, format version 2",
+  "description": "One report page. The JSON Schema covers shapes, literals, unknown keys, id pattern, nesting depth and direction alternation. It cannot express these rules, which kvapka's validate() checks and docs/page-format.md lists: every element is placed exactly once; ids are unique across elements and containers; a lock needs a size on the same axis; band spans cover consecutive rows and do not cross; a row holds no id twice; element types match the zone (slicer in the slicers zone, kpi in a KPI band, chart in a content zone; unknown types go anywhere); the zone kind matches its key (column and content cannot swap the slicers key).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "theme",
+    "settings",
+    "elements",
+    "zones",
+    "groups",
+    "meta"
+  ],
+  "properties": {
+    "format": {
+      "const": "kvapka/page"
+    },
+    "version": {
+      "const": 2
+    },
+    "theme": {
+      "type": "string",
+      "pattern": "^.+$"
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxPerRow",
+        "slicerColumnWidth",
+        "slicerColumnFill"
+      ],
+      "properties": {
+        "maxPerRow": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "slicers",
+            "kpis"
+          ],
+          "properties": {
+            "slicers": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "kpis": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            }
+          }
+        },
+        "slicerColumnWidth": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0
+            }
+          ]
+        },
+        "slicerColumnFill": {
+          "type": "boolean"
+        }
+      }
+    },
+    "elements": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z][a-z0-9_-]{0,39}$": {
+          "$ref": "#/$defs/element"
+        }
+      }
+    },
+    "zones": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^.+$": {
+          "$ref": "#/$defs/zone"
+        }
+      }
+    },
+    "groups": {
+      "type": "array",
+      "maxItems": 0
+    },
+    "meta": {
+      "type": "object",
+      "description": "Free-form. The only place unknown keys are allowed."
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,39}$"
+    },
+    "size": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "w": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "h": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "lock": {
+      "description": "A subset of [\"w\",\"h\"] in that order. Each locked axis needs a size on that axis (validator rule).",
+      "oneOf": [
+        {
+          "type": "array",
+          "maxItems": 0
+        },
+        {
+          "const": [
+            "w"
+          ]
+        },
+        {
+          "const": [
+            "h"
+          ]
+        },
+        {
+          "const": [
+            "w",
+            "h"
+          ]
+        }
+      ]
+    },
+    "element": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "pattern": "^.+$",
+          "description": "slicer, kpi, chart, or any other string (kept and shown as a placeholder)."
+        },
+        "size": {
+          "$ref": "#/$defs/size"
+        },
+        "lock": {
+          "$ref": "#/$defs/lock"
+        },
+        "props": {
+          "type": "object"
+        },
+        "styleOverrides": {
+          "type": "object",
+          "additionalProperties": false
+        }
+      }
+    },
+    "zone": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/band"
+        },
+        {
+          "$ref": "#/$defs/column"
+        },
+        {
+          "$ref": "#/$defs/content"
+        }
+      ]
+    },
+    "rowHeight": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      ]
+    },
+    "band": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "rows"
+      ],
+      "properties": {
+        "kind": {
+          "const": "band"
+        },
+        "rowHeight": {
+          "$ref": "#/$defs/rowHeight"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        }
+      }
+    },
+    "column": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "items"
+      ],
+      "properties": {
+        "kind": {
+          "const": "column"
+        },
+        "rowHeight": {
+          "$ref": "#/$defs/rowHeight"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        }
+      }
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "rows"
+      ],
+      "properties": {
+        "kind": {
+          "const": "content"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/row1"
+          }
+        }
+      }
+    },
+    "row1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "dir",
+        "children"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "dir": {
+          "const": "row"
+        },
+        "size": {
+          "$ref": "#/$defs/size"
+        },
+        "lock": {
+          "$ref": "#/$defs/lock"
+        },
+        "children": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/id"
+              },
+              {
+                "$ref": "#/$defs/col2"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "col2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "dir",
+        "children"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "dir": {
+          "const": "col"
+        },
+        "size": {
+          "$ref": "#/$defs/size"
+        },
+        "lock": {
+          "$ref": "#/$defs/lock"
+        },
+        "children": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/id"
+              },
+              {
+                "$ref": "#/$defs/row3"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "row3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "dir",
+        "children"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "dir": {
+          "const": "row"
+        },
+        "size": {
+          "$ref": "#/$defs/size"
+        },
+        "lock": {
+          "$ref": "#/$defs/lock"
+        },
+        "children": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        }
+      }
+    }
+  }
+}
