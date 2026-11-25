@@ -9,19 +9,14 @@
 //                                                       one per slicer, KPI and chart
 //
 // Styling is visualTemplates.js plus the project's element styles
-// (styleToPbir.js). Positions come from the same pure layout functions the
-// renderer uses. The header/title element is intentionally not exported.
-//
-// The layout functions read live state, which is current only for the active
-// tab. Other tabs live in snapshots (state/tabs.js), so each snapshot is
-// loaded in turn to compute its geometry, then the live state is restored.
+// (styleToPbir.js). Positions come from collectPageBoxes() (layout/pageBoxes.js),
+// which solves each page's snapshot with the renderer's layout functions and
+// leaves the live state as it was. The header/title element is intentionally
+// not exported.
 
 import * as state from "../state/state.js";
-import { getTabs, getActiveTabIndex, captureSnapshot, loadSnapshot } from "../state/tabs.js";
-import { computeVerticalLayout } from "../layout/computeVerticalLayout.js";
-import { computeSlicersLayout } from "../layout/computeSlicersLayout.js";
-import { computeKpiLayoutForBand } from "../layout/computeKpiLayout.js";
-import { computeChartsLayout } from "../layout/computeChartsLayout.js";
+import { getTabs, getActiveTabIndex, captureSnapshot } from "../state/tabs.js";
+import { collectPageBoxes } from "../layout/pageBoxes.js";
 import { VISUAL_SCHEMA, PAGE_SCHEMA, PAGES_SCHEMA } from "./visualTemplates.js";
 import { buildVisual } from "./styleToPbir.js";
 import { getElementStyles } from "../elements/elementStyles.js";
@@ -39,51 +34,21 @@ function genHash() {
   return [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
-// z-index bands mirroring the demo export: charts at the bottom (0+),
-// slicers above them (1000+), KPI cards on top (8000+).
-const Z_BASE = { chart: 0, slicer: 1000, kpi: 8000 };
-
-function collectVisuals() {
-  const v = computeVerticalLayout();
-
-  const charts = computeChartsLayout(v).flat().flatMap(item => item.subCharts ?? [item]);
-  const slicers = computeSlicersLayout(v).flat();
-
-  const kpiBandIds = state.kpiBandIds();
-  const kpiLayouts = kpiBandIds.map(id => computeKpiLayoutForBand(v, id).flat());
-  const kpis = kpiLayouts.flat();
-
-  // The slicer/KPI layouts return [] when a row overflows the usable width.
-  // The on-screen layout is then invalid, and so would be the export.
-  const anyKpiBandInvalid = kpiBandIds.some(
-    (id, i) => state.getKpiBand(id).length > 0 && kpiLayouts[i].length === 0
-  );
-  if ((state.slicers.length > 0 && slicers.length === 0) || anyKpiBandInvalid) {
-    return null;
-  }
-
-  return [
-    ...charts.map(item => ({ kind: "chart", item })),
-    ...slicers.map(item => ({ kind: "slicer", item })),
-    ...kpis.map(item => ({ kind: "kpi", item }))
-  ];
-}
-
 // Styling (element styles over the templates) is the same for every page, so
 // it is built once per export.
-function buildVisualJson({ kind, item }, n, visuals) {
+function buildVisualJson(box, visuals) {
   return {
     $schema: VISUAL_SCHEMA,
     name: genHash(),
     position: {
-      x: Math.round(item.x),
-      y: Math.round(item.y),
-      z: Z_BASE[kind] + n,
-      height: Math.round(item.height),
-      width: Math.round(item.width),
-      tabOrder: n * 1000
+      x: box.x,
+      y: box.y,
+      z: box.z,
+      height: box.height,
+      width: box.width,
+      tabOrder: box.tabOrder
     },
-    visual: structuredClone(visuals[kind])
+    visual: structuredClone(visuals[box.kind])
   };
 }
 
@@ -101,16 +66,12 @@ function downloadBlob(blob, filename) {
 // A refused or failed export shows an error toast, never alert(), which a
 // browser may suppress and hide the reason.
 export function exportPowerBILayout() {
-  const liveSnap = captureSnapshot(); // active tab's true current state
   let result;
   try {
-    result = buildExport(liveSnap);
+    result = buildExport(captureSnapshot()); // active tab's true current state
   } catch (err) {
     console.error("[export]", err);
     result = { error: t("export.failed") };
-  } finally {
-    // Always return to the active tab's state, not the failed page's.
-    loadSnapshot(liveSnap);
   }
 
   // The bell holds only the latest attempt's outcome. The same error is kept,
@@ -133,8 +94,7 @@ export function exportPowerBILayout() {
 }
 
 // The zip for every page, or { error } for the first page that can't be
-// exported. Loads each tab's snapshot in turn; the caller restores the live
-// one.
+// exported. The active tab's stored snapshot is stale, so it uses liveSnap.
 function buildExport(liveSnap) {
   const tabs = getTabs();
   const activeIndex = getActiveTabIndex();
@@ -151,9 +111,7 @@ function buildExport(liveSnap) {
   let activePageName = null;
 
   for (let i = 0; i < tabs.length; i++) {
-    loadSnapshot(i === activeIndex ? liveSnap : tabs[i].snapshot);
-
-    const visuals = collectVisuals();
+    const { boxes: visuals, canvas } = collectPageBoxes(i === activeIndex ? liveSnap : tabs[i].snapshot);
 
     if (visuals === null) return { error: t("export.pageInvalid", { page: tabs[i].name }) };
     if (visuals.length === 0) return { error: t("export.pageEmpty", { page: tabs[i].name }) };
@@ -167,14 +125,14 @@ function buildExport(liveSnap) {
       name: pageName,
       displayName: tabs[i].name,
       displayOption: "FitToPage",
-      height: state.CANVAS_HEIGHT,
-      width: state.CANVAS_WIDTH
+      height: canvas.height,
+      width: canvas.width
     };
 
     files.push({ path: `${PAGES_ROOT}/${pageName}/page.json`, data: JSON.stringify(page, null, 2) });
 
-    visuals.forEach((entry, n) => {
-      const visualJson = buildVisualJson(entry, n, styledVisuals);
+    visuals.forEach(box => {
+      const visualJson = buildVisualJson(box, styledVisuals);
       files.push({
         path: `${PAGES_ROOT}/${pageName}/visuals/${visualJson.name}/visual.json`,
         data: JSON.stringify(visualJson, null, 2)
