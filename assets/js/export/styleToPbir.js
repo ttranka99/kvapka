@@ -2,7 +2,7 @@
 //
 // Turns a type's element styles (elements/elementStyleModel.js) into the
 // `visual` block of a PBIR visual.json. The base is the fixed template from
-// visualTemplates.js, which also holds what the editor doesn't expose
+// visualTemplates.js (reached through the visual registry), which also holds what the editor doesn't expose
 // (pendingChangesIcon, stylePreset, drillFilterOtherVisuals…).
 //
 // Only changed objects are written over it. If any field of an object is off
@@ -11,10 +11,8 @@
 // stays as in the template, so an uncustomized project exports byte-for-byte
 // as before.
 
-import { SLICER_TEMPLATE, KPI_TEMPLATE, CHART_TEMPLATE } from "./visualTemplates.js";
+import { getVisual } from "../visuals/registry.js";
 import { fieldsFor, CONTAINER_OBJECTS, sameValue } from "../elements/elementStyleModel.js";
-
-const TEMPLATES = { slicer: SLICER_TEMPLATE, kpi: KPI_TEMPLATE, chart: CHART_TEMPLATE };
 
 const literal = value => ({ expr: { Literal: { Value: value } } });
 
@@ -35,12 +33,15 @@ function encode(field, value) {
 }
 
 /**
- * The `visual` block for one element type.
+ * The `visual` block for one element type, or null for a type the registry
+ * doesn't know.
  * @param {"slicer"|"kpi"|"chart"} type
  * @param {object} styles  the whole style set (every type)
  */
 export function buildVisual(type, styles) {
-  const visual = structuredClone(TEMPLATES[type]);
+  const descriptor = getVisual(type);
+  if (!descriptor) return null;
+  const visual = structuredClone(descriptor.pbir.template);
   const values = styles[type];
 
   // The fields, grouped by the PBIR object they belong to.

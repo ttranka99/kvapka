@@ -19,6 +19,7 @@ import { getTabs, getActiveTabIndex, captureSnapshot } from "../state/tabs.js";
 import { collectPageBoxes } from "../layout/pageBoxes.js";
 import { VISUAL_SCHEMA, PAGE_SCHEMA, PAGES_SCHEMA } from "./visualTemplates.js";
 import { buildVisual } from "./styleToPbir.js";
+import { visualTypes } from "../visuals/registry.js";
 import { getElementStyles } from "../elements/elementStyles.js";
 import { createZip } from "./zip.js";
 import { addWarning, renderWarnings } from "../ui/warnings.js";
@@ -100,11 +101,7 @@ function buildExport(liveSnap) {
   const activeIndex = getActiveTabIndex();
 
   const styles = getElementStyles();
-  const styledVisuals = {
-    slicer: buildVisual("slicer", styles),
-    kpi: buildVisual("kpi", styles),
-    chart: buildVisual("chart", styles)
-  };
+  const styledVisuals = Object.fromEntries(visualTypes().map(type => [type, buildVisual(type, styles)]));
 
   const pageOrder = [];
   const files = [];
@@ -132,6 +129,7 @@ function buildExport(liveSnap) {
     files.push({ path: `${PAGES_ROOT}/${pageName}/page.json`, data: JSON.stringify(page, null, 2) });
 
     visuals.forEach(box => {
+      if (!styledVisuals[box.kind]) return;     // a type this build has no descriptor for
       const visualJson = buildVisualJson(box, styledVisuals);
       files.push({
         path: `${PAGES_ROOT}/${pageName}/visuals/${visualJson.name}/visual.json`,

@@ -16,10 +16,11 @@ import { computeSlicersLayout } from "./computeSlicersLayout.js";
 import { computeKpiLayoutForBand } from "./computeKpiLayout.js";
 import { computeChartsLayout } from "./computeChartsLayout.js";
 import { activeDiagnostics } from "./diagnostics.js";
+import { allVisuals } from "../visuals/registry.js";
 
 // z-index bands mirroring the demo export: charts at the bottom (0+),
 // slicers above them (1000+), KPI cards on top (8000+).
-export const Z_BASE = { chart: 0, slicer: 1000, kpi: 8000 };
+export const Z_BASE = Object.fromEntries(allVisuals().map(v => [v.id, v.pbir.zBase]));
 
 /**
  * Pure with respect to app state: it leaves state.* (including

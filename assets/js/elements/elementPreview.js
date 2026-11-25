@@ -18,130 +18,27 @@
 //
 // Guides sit outside .el-mock so its rounded, clipped box can't cut them off.
 
-import { FONTS, resolveColor, rgba, shadowCss, shadowDirection } from "./elementStyleModel.js";
+import { shadowCss, shadowDirection } from "./elementStyleModel.js";
+import { getVisual } from "../visuals/registry.js";
+import { el, chrome, colorOf, fill, textVars } from "../visuals/previewDom.js";
 import { t } from "../i18n/i18n.js";
 
-// Each mock's size in Power BI px.
-const SIZES = {
-  slicer: { Dropdown: [240, 92], Basic: [240, 188] },
-  kpi: [240, 130],
-  chart: [440, 260]
-};
-
+/** The mock's frame size in Power BI px; null for an unknown type. */
 export function frameSize(type, values) {
-  const size = SIZES[type];
-  return Array.isArray(size) ? size : size[values["data.mode"]] || size.Dropdown;
+  const visual = getVisual(type);
+  return visual ? visual.preview.size(values) : null;
 }
-
-const el = (tag, className, text) => {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text != null) node.textContent = text;
-  return node;
-};
-
-const part = (tag, className, name, text) => {
-  const node = el(tag, `el-part ${className}`, text);
-  node.dataset.part = name;
-  return node;
-};
-
-// A part that can be switched off sits in a fold, so the rest of the mock
-// slides up instead of jumping. data-fold names the switch (see CSS).
-const fold = (name, node) => {
-  const outer = el("div", "el-fold");
-  outer.dataset.fold = name;
-  const inner = el("div", "el-fold__inner");
-  inner.appendChild(node);
-  outer.appendChild(inner);
-  return outer;
-};
-
-const svg = markup => {
-  const wrap = document.createElement("span");
-  wrap.innerHTML = markup;
-  return wrap.firstElementChild;
-};
-
-const CHEVRON = '<svg class="el-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
-// Power BI's visual header: the icons shown over a visual on hover.
-function chrome() {
-  const node = part("div", "el-chrome", "chrome");
-  node.innerHTML =
-    '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v7M5 7l3 3 3-3M4 13h8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-    '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>' +
-    '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4" cy="8" r="1.1" fill="currentColor"/><circle cx="8" cy="8" r="1.1" fill="currentColor"/><circle cx="12" cy="8" r="1.1" fill="currentColor"/></svg>';
-  return node;
-}
-
-function buildSlicer(mock) {
-  mock.appendChild(fold("header", part("div", "el-slicer__header", "header", t("elements.sample.slicerHeader"))));
-
-  const items = part("div", "el-slicer__items", "items");
-
-  const dropdown = el("div", "el-dropdown");
-  dropdown.appendChild(el("span", null, t("elements.sample.all")));
-  dropdown.appendChild(svg(CHEVRON));
-  items.appendChild(dropdown);
-
-  const list = el("div", "el-list");
-  ["europe", "americas", "asia", "africa"].forEach((key, i) => {
-    const row = el("div", "el-list__item" + (i === 0 ? " is-checked" : ""));
-    row.appendChild(el("span", "el-list__box"));
-    row.appendChild(el("span", null, t(`elements.sample.${key}`)));
-    list.appendChild(row);
-  });
-  items.appendChild(list);
-
-  mock.appendChild(items);
-}
-
-function buildKpi(mock) {
-  mock.appendChild(fold("title", part("div", "el-title", "title", t("elements.sample.kpiTitle"))));
-  const body = el("div", "el-kpi__body");
-  body.appendChild(part("div", "el-kpi__value", "value", "1.24M"));
-  body.appendChild(fold("category", part("div", "el-kpi__category", "category", t("elements.sample.kpiCategory"))));
-  mock.appendChild(body);
-}
-
-// A small line chart in the first theme data color, with a point tooltip.
-function buildChart(mock) {
-  mock.appendChild(fold("title", part("div", "el-title", "title", t("elements.sample.chartTitle"))));
-  const plot = part("div", "el-chart__plot", "plot");
-  const points = [[0, 62], [1, 48], [2, 55], [3, 36], [4, 42], [5, 24], [6, 30], [7, 14]];
-  const x = i => 30 + i * 52;
-  const y = v => v * 1.6 + 8;
-  const line = points.map(([i, v], n) => `${n ? "L" : "M"}${x(i)},${y(v)}`).join(" ");
-  const grid = [0, 1, 2, 3].map(n => `<line x1="30" x2="394" y1="${8 + n * 40}" y2="${8 + n * 40}" />`).join("");
-  const labels = ["J", "F", "M", "A", "M", "J", "J", "A"]
-    .map((m, i) => `<text x="${x(i)}" y="178" text-anchor="middle">${m}</text>`).join("");
-  plot.innerHTML =
-    `<svg viewBox="0 0 400 184" preserveAspectRatio="none" aria-hidden="true">
-      <g class="el-chart__grid">${grid}</g>
-      <path class="el-chart__area" d="${line} L${x(7)},128 L${x(0)},128 Z" />
-      <path class="el-chart__line" d="${line}" />
-      <circle class="el-chart__dot" cx="${x(5)}" cy="${y(24)}" r="4" />
-      <g class="el-chart__axis">${labels}</g>
-    </svg>`;
-  mock.appendChild(plot);
-
-  const tip = part("div", "el-tooltip", "tooltip");
-  tip.appendChild(el("span", "el-tooltip__label", t("elements.sample.tooltipLabel")));
-  tip.appendChild(el("strong", null, "84.2K"));
-  mock.appendChild(tip);
-}
-
-const BUILDERS = { slicer: buildSlicer, kpi: buildKpi, chart: buildChart };
 
 /** A fresh mock frame for `type`. Style it with applyStyles(). */
 export function buildFrame(type) {
+  const visual = getVisual(type);
+  if (!visual) return el("div", "el-frame");
   const frame = el("div", `el-frame el-frame--${type}`);
   frame.dataset.type = type;
 
   const mock = el("div", "el-mock");
   mock.dataset.part = "container";
-  BUILDERS[type](mock);
+  visual.preview.build(mock);
   mock.appendChild(chrome());
   frame.appendChild(mock);
 
@@ -166,27 +63,15 @@ export function buildFrame(type) {
   return frame;
 }
 
-const colorOf = value => resolveColor(value);
-
-function fill(show, color, transparency = 0) {
-  return show ? rgba(colorOf(color), 1 - transparency / 100) : "transparent";
-}
-
-function textVars(style, prefix, values, key, { sizeKey = "fontSize", colorKey = "color" } = {}) {
-  style.setProperty(`--${prefix}-font`, FONTS[values[`${key}.fontFamily`]] || "inherit");
-  style.setProperty(`--${prefix}-size`, `${values[`${key}.${sizeKey}`]}pt`);
-  style.setProperty(`--${prefix}-color`, colorOf(values[`${key}.${colorKey}`]));
-  const bold = values[`${key}.bold`];
-  if (bold !== undefined) style.setProperty(`--${prefix}-weight`, bold ? "700" : "400");
-}
-
 /**
  * Writes one type's values onto a mock frame. Only custom properties and
  * data attributes, so it is safe on every slider frame.
  */
 export function applyStyles(frame, type, values) {
+  const visual = getVisual(type);
+  if (!visual) return;
   const s = frame.style;
-  const [w, h] = frameSize(type, values);
+  const [w, h] = visual.preview.size(values);
   s.setProperty("--w", `${w}px`);
   s.setProperty("--h", `${h}px`);
 
@@ -214,21 +99,7 @@ export function applyStyles(frame, type, values) {
     s.setProperty("--title-align", values["title.alignment"]);
   }
 
-  if (type === "slicer") {
-    frame.dataset.mode = values["data.mode"] === "Basic" ? "basic" : "dropdown";
-    frame.dataset.header = values["header.show"] ? "on" : "off";
-    textVars(s, "header", values, "header", { sizeKey: "textSize", colorKey: "fontColor" });
-    s.setProperty("--header-bg", colorOf(values["header.background"]));
-    textVars(s, "items", values, "items", { sizeKey: "textSize", colorKey: "fontColor" });
-    s.setProperty("--items-bg", colorOf(values["items.background"]));
-  }
-
-  if (type === "kpi") {
-    textVars(s, "value", values, "labels");
-    frame.dataset.category = values["categoryLabels.show"] ? "on" : "off";
-    frame.dataset.wrap = values["wordWrap.show"] ? "on" : "off";
-    textVars(s, "category", values, "categoryLabels");
-  }
+  visual.preview.applyStyles(frame, values);
 }
 
 // --- Guides -----------------------------------------------------------------
@@ -275,7 +146,7 @@ function boxIn(frame, node) {
  */
 export function showGuide(frame, field, values, part) {
   const guide = guideFor(field.key);
-  const [w, h] = frameSize(frame.dataset.type, values);
+  const [w, h] = frameSize(frame.dataset.type, values) || [0, 0];
   const value = values[field.key];
 
   frame.classList.remove(...GUIDE_CLASSES.filter(c => c !== `show-${guide}`));

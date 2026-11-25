@@ -64,7 +64,7 @@ import { addWarning } from "../ui/warnings.js";
 import { t, onLocaleChange } from "../i18n/i18n.js";
 
 let root = null;
-let activeType = "slicer";
+let activeType = ELEMENT_TYPES[0];
 let zoomMode = "fit";              // "fit" | one of ZOOM_STEPS
 let showChanges = false;
 let comparing = false;
@@ -192,7 +192,7 @@ function buildHead() {
   heading.appendChild(el("p", "elements__lead", t("elements.lead")));
   head.appendChild(heading);
 
-  const types = el("div", "segmented segmented--3 elements__types");
+  const types = el("div", `segmented segmented--${ELEMENT_TYPES.length} elements__types`);
   types.setAttribute("role", "tablist");
   types.setAttribute("aria-label", t("elements.typesLabel"));
   ELEMENT_TYPES.forEach(type => {
@@ -411,7 +411,7 @@ function fitZoom() {
   if (!stageFrame) return;
   const viewport = root.querySelector(".elements__viewport");
   const box = root.querySelector(".elements__zoom-box");
-  const [w, h] = frameSize(activeType, values());
+  const [w, h] = frameSize(activeType, values()) || [0, 0];
   let zoom = zoomMode;
   if (zoomMode === "fit") {
     // Room for the guides' tags, the shadow and the zoom pill.
