@@ -3209,6 +3209,7 @@ body.is-dnd-dragging * {
   position: fixed;
   left: 0;
   top: 0;
+  transform-origin: 0 0;
   z-index: 90;
   pointer-events: none;
   will-change: transform;
@@ -3255,6 +3256,18 @@ body.is-dnd-dragging * {
 
 .dnd-ghost.is-fading .dnd-ghost-inner {
   opacity: 0;
+}
+
+/* Hover chrome is noise while a card is carried. */
+body.is-dnd-dragging .element-controls,
+body.is-dnd-dragging .chart-resize-handle,
+body.is-dnd-dragging .row-resize-handle,
+body.is-dnd-dragging .stack-resize-handle,
+body.is-dnd-dragging .canvas-add-zone,
+body.is-dnd-dragging .canvas-add-btn,
+body.is-dnd-dragging .canvas-add-scope {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* The refusal: one shake of about 300ms, run once by feedback.js. */

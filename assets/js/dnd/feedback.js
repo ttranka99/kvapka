@@ -18,6 +18,10 @@ import { t } from "../i18n/i18n.js";
 const LIFT = 1.03;          // the ghost's scale while carried
 const BAR = 4;              // the insertion / seam bar's thickness, screen px
 const TIP_GAP = 14;         // tooltip offset from the pointer
+const TIP_EDGE = 8;         // the tooltip stays this far inside the viewport
+const TIP_MS = 2500;        // a keyboard denial's tooltip goes after this
+const GHOST_MAX = 280;      // the ghost's longest side, screen px, at most
+const GHOST_ALPHA = 0.85;
 
 let layer = null;
 let ghost = null;           // { outer, inner, source, dx, dy, w, h, fromPalette }
@@ -28,6 +32,8 @@ let veils = [];
 let dimmedCards = [];
 let lastDeniedKey = null;   // the target a denial already shook for
 let pointer = { x: 0, y: 0 };
+let tipAnchor = null;       // a card's screen rect when the tip belongs to a keyboard move
+let tipTimer = 0;
 
 const px = p => ({ x: p.x ?? p.clientX ?? 0, y: p.y ?? p.clientY ?? 0 });
 const canvasEl = () => document.getElementById("canvas");
@@ -85,8 +91,11 @@ export function startGhost(sourceEl, p, { fromPalette = false } = {}) {
   inner.appendChild(clone);
   outer.style.width = r.width + "px";
   outer.style.height = r.height + "px";
+  outer.style.opacity = String(GHOST_ALPHA);
   document.body.appendChild(outer);
-  ghost = { outer, inner, source: sourceEl, dx: pointer.x - r.left, dy: pointer.y - r.top, fromPalette };
+  // A big card would hide its own target: shrink it, keeping the grab point.
+  const scale = Math.min(1, GHOST_MAX / (Math.max(r.width, r.height) || 1));
+  ghost = { outer, inner, source: sourceEl, scale, dx: (pointer.x - r.left) * scale, dy: (pointer.y - r.top) * scale, fromPalette };
   moveGhost(pointer);
   if (!fromPalette) sourceEl.classList.add("dnd-source");
   void outer.offsetWidth;
@@ -96,7 +105,7 @@ export function startGhost(sourceEl, p, { fromPalette = false } = {}) {
 /** Follows the pointer with no lag: a transform, never a transition. */
 export function moveGhost(p) {
   pointer = px(p);
-  if (ghost) ghost.outer.style.transform = `translate(${pointer.x - ghost.dx}px, ${pointer.y - ghost.dy}px)`;
+  if (ghost) ghost.outer.style.transform = `translate(${pointer.x - ghost.dx}px, ${pointer.y - ghost.dy}px) scale(${ghost.scale})`;
   if (tip && tip.classList.contains("is-on")) placeTip();
 }
 
@@ -127,7 +136,8 @@ export function endGhost({ to = null, fromPalette = false } = {}) {
   }
   g.outer.classList.add("is-landing");
   if (box) {
-    g.outer.style.transform = `translate(${box.x}px, ${box.y}px)`;
+    g.outer.style.transform = `translate(${box.x}px, ${box.y}px) scale(1)`;
+    g.outer.style.opacity = "1";
     g.outer.style.width = box.w + "px";
     g.outer.style.height = box.h + "px";
     g.outer.classList.remove("is-lifted");
@@ -225,7 +235,12 @@ export function deny(target, { reason = null, blockers = [], pointer: p = null, 
     shake(el || (ghost && ghost.inner));
     flashAll(blockers);
   }
-  if (reason) showTip(t(reason.key, reason.params));
+  if (reason) showTip(t(reason.key, reason.params), !target && el ? el : null);
+}
+
+/** A shake of `el` with no tooltip: "nowhere to go". */
+export function nudge(el) {
+  shake(el);
 }
 
 function shake(el) {
@@ -238,7 +253,18 @@ function shake(el) {
   setTimeout(done, durationMs("--slower") + 60);
 }
 
-function showTip(text) {
+// A keyboard denial has no pointer to follow and no drag to end it, so its tip
+// sits by the card and goes on a timer or the next key / press.
+function showTip(text, anchorEl = null) {
+  clearTimeout(tipTimer);
+  document.removeEventListener("keydown", hideTip, true);
+  document.removeEventListener("pointerdown", hideTip, true);
+  tipAnchor = anchorEl ? anchorEl.getBoundingClientRect() : null;
+  if (tipAnchor) {
+    tipTimer = setTimeout(hideTip, TIP_MS);
+    document.addEventListener("keydown", hideTip, true);
+    document.addEventListener("pointerdown", hideTip, true);
+  }
   if (!tip || !tip.isConnected) {
     tip = document.createElement("div");
     tip.className = "dnd-tip";
@@ -251,10 +277,33 @@ function showTip(text) {
 }
 
 function placeTip() {
-  tip.style.transform = `translate(${pointer.x + TIP_GAP}px, ${pointer.y + TIP_GAP}px)`;
+  const vw = document.documentElement?.clientWidth || globalThis.innerWidth || Infinity;
+  const vh = document.documentElement?.clientHeight || globalThis.innerHeight || Infinity;
+  const w = tip.offsetWidth || 260;
+  const h = tip.offsetHeight || 32;
+  let x, y;
+  if (tipAnchor) {
+    // Above the card, or below it when there is no room above.
+    x = tipAnchor.left;
+    y = tipAnchor.top - h - TIP_GAP / 2;
+    if (y < TIP_EDGE) y = tipAnchor.bottom + TIP_GAP / 2;
+  } else {
+    // Right of and below the pointer; flipped left / above when that overflows.
+    x = pointer.x + TIP_GAP;
+    y = pointer.y + TIP_GAP;
+    if (x + w + TIP_EDGE > vw) x = pointer.x - TIP_GAP - w;
+    if (y + h + TIP_EDGE > vh) y = pointer.y - TIP_GAP - h;
+  }
+  x = Math.max(TIP_EDGE, Math.min(x, vw - w - TIP_EDGE));
+  y = Math.max(TIP_EDGE, Math.min(y, vh - h - TIP_EDGE));
+  tip.style.transform = `translate(${x}px, ${y}px)`;
 }
 
 function hideTip() {
+  clearTimeout(tipTimer);
+  document.removeEventListener("keydown", hideTip, true);
+  document.removeEventListener("pointerdown", hideTip, true);
+  tipAnchor = null;
   if (tip) { tip.remove(); tip = null; }
 }
 

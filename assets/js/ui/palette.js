@@ -46,6 +46,8 @@ function bind(tile, type, onClick) {
   tile.addEventListener("pointerdown", e => {
     if (e.button !== 0 || !e.isPrimary) return;
     press = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    // Captured, so a fast flick out of the tile still reaches us and starts the drag.
+    try { tile.setPointerCapture(e.pointerId); } catch { /* no capture: moves over the tile still count */ }
     dragged = false;
     loadController();   // warm, so the drag starts without a wait
   });
@@ -55,6 +57,7 @@ function bind(tile, type, onClick) {
     if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG_PX) return;
     press = null;
     dragged = true;
+    try { tile.releasePointerCapture(e.pointerId); } catch { /* already released */ }
     loadController().then(c => c.beginPaletteDrag(type, e, tile));
   });
 
@@ -62,9 +65,12 @@ function bind(tile, type, onClick) {
   tile.addEventListener("pointerup", release);
   tile.addEventListener("pointercancel", release);
 
-  tile.addEventListener("click", () => {
+  tile.addEventListener("click", e => {
     // The click that ends a drag isn't an add.
     if (dragged) { dragged = false; return; }
     if (onClick) onClick();
+    // A mouse click lets go of the tile so the arrow keys work on the new card at
+    // once. Enter / Space (detail 0) keep the focus: that is the keyboard rule.
+    if (e.detail > 0) tile.blur();
   });
 }

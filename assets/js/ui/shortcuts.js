@@ -109,6 +109,7 @@ function onKeydown(e) {
 
 function onModifiedKey(e) {
   if (e.shiftKey) return;
+  if (DIRECTIONS[e.key]) { moveByKey(e); return; }
   const letter = letterOf(e);
   if (letter !== "s" && letter !== "e") return;
   e.preventDefault();
@@ -131,7 +132,13 @@ function moveByKey(e) {
   if (active && active !== document.body && active !== document.documentElement && !canvas?.contains(active)) return;
   if (!locate(state.selectedElement.id)) return;
   e.preventDefault();
-  moveSelectedBy(DIRECTIONS[e.key]);
+  const id = state.selectedElement.id;
+  moveSelectedBy(DIRECTIONS[e.key]).then(async moved => {
+    // Nowhere to go (the page edge): a shake of the card, no tooltip.
+    if (moved) return;
+    const card = cardEl(id);
+    if (card) (await import("../dnd/feedback.js")).nudge(card);
+  });
 }
 
 // Removes the selected element through the handler its × button calls. The
