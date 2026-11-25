@@ -213,7 +213,27 @@ export function showPlaceholder(box, label) {
   }
   const s = state.EFFECTIVE_SCALE;
   place(placeholder, box.x * s, box.y * s, box.w * s, box.h * s);
-  placeholder.firstChild.textContent = label ?? "";
+  const tag = placeholder.firstChild;
+  tag.textContent = label ?? "";
+  fitLabel(tag, box.x * s, box.y * s, box.w * s, box.h * s, L);
+}
+
+// The label sits inside the placeholder while it fits there (one line, always).
+// Otherwise it is a small pill outside the box: above it, or below when there is
+// no room above, kept inside the canvas.
+function fitLabel(tag, x, y, w, h, L) {
+  const B = 2, MARGIN = 6;   // the placeholder's border, the pill's distance from the box
+  tag.classList.remove("is-outside");
+  tag.style.left = tag.style.top = "";
+  const lw = tag.offsetWidth, lh = tag.offsetHeight;
+  if (lw + 8 <= w && lh + 4 <= h) return;
+  const canvasW = parseFloat(L.style.width) || 0, canvasH = parseFloat(L.style.height) || 0;
+  let top = y - lh - MARGIN;
+  if (top < 0) top = Math.min(y + h + MARGIN, Math.max(0, canvasH - lh));
+  const left = Math.max(0, Math.min(x + w / 2 - lw / 2, canvasW - lw));
+  tag.classList.add("is-outside");
+  tag.style.left = left - x - B + "px";
+  tag.style.top = top - y - B + "px";
 }
 
 export function hidePlaceholder() {

@@ -3417,6 +3417,7 @@ body.is-dnd-dragging .canvas-add-scope {
 }
 
 .dnd-placeholder-label {
+  white-space: nowrap;
   padding: 2px 8px;
   border-radius: var(--r-pill);
   font-size: var(--fs-sm);
@@ -3425,6 +3426,12 @@ body.is-dnd-dragging .canvas-add-scope {
   color: var(--ink-2);
   background: var(--surface);
   box-shadow: 0 0 0 1px var(--line-strong);
+}
+
+/* A label that doesn't fit inside its placeholder: a pill outside the box
+   (left and top are set from the script). */
+.dnd-placeholder-label.is-outside {
+  position: absolute;
 }
 
 /* The reason a drop is refused, next to the pointer. */

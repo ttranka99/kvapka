@@ -11,7 +11,7 @@ import { addWarning, renderWarnings } from "../ui/warnings.js";
 import { flashAll } from "../ui/motion.js";
 import { t } from "../i18n/i18n.js";
 import * as ops from "../model/ops.js";
-import { reflow } from "../model/reflow.js";
+import { reflow, bandLimits } from "../model/reflow.js";
 import { capProblem } from "../dnd/project.js";
 import { bandName } from "../layout/engine/diagnostics.js";
 
@@ -96,10 +96,35 @@ export function kpiWidthMessage(diagnostics) {
   return d ? d.message : null;
 }
 
+/**
+ * The text for a KPI add the engine refused when no width message applies.
+ * "Second row" is only right while the band has at most one row: with two or
+ * more, the add opens row 3+ (or lands in a full later row), so it is the row
+ * limit when that is the cause, else the generic no-fit.
+ */
+export function kpiNoFitText(page, theme, bandId) {
+  const rows = page.zones?.[bandId]?.rows?.length ?? 0;
+  if (rows < 2) return t("warnings.kpi.secondRowNoFit");
+  const lim = bandLimits(page, theme, bandId);
+  if (lim && rows >= lim.maxRows) return t("dnd.deny.maxRows", { max: lim.maxRows });
+  return t("dnd.deny.noFit");
+}
+
+// The last refusal toast and when it was raised: the same refusal clicked again
+// in a row is one toast, not one per click (addWarning alone brings a toast
+// back from the bell's panel once its 5 s are up).
+let lastRefusal = { message: null, at: 0 };
+const REFUSAL_REPEAT_MS = 8000;
+
 /** Shows a refused action: one error toast, and a pulse on what blocked it. */
 export function refuse(message, blockers = []) {
-  addWarning(message, "error");
-  renderWarnings();
+  const now = Date.now();
+  const repeat = lastRefusal.message === message && now - lastRefusal.at < REFUSAL_REPEAT_MS;
+  if (!repeat) {
+    addWarning(message, "error");
+    renderWarnings();
+    lastRefusal = { message, at: now };
+  }
   flashAll(blockers);
 }
 

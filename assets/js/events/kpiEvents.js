@@ -13,7 +13,7 @@ import { flash } from "../ui/motion.js";
 import { t, isFrom } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
 import { bandIds } from "../model/reflow.js";
-import { isLocked, blockersOf, kpiWidthMessage, refuse, sizeNow, tryAdd, afterInRow, newBandRow } from "./edit.js";
+import { isLocked, blockersOf, kpiWidthMessage, refuse, kpiNoFitText, sizeNow, tryAdd, afterInRow, newBandRow } from "./edit.js";
 
 function sectionFor(bandId) {
   return state.activeTheme.sections.find(s => s.type === "kpi" && s.id === bandId);
@@ -37,7 +37,7 @@ export function kpiLimitMessage(bandId, diagnostics = []) {
     ?? (diagnostics || []).find(d => String(d.code).split(":")[0] === "band.tooNarrow")?.message;
   if (width) return width;
   if (section && !section.allowSecondRow) return t("warnings.kpi.bandFull", { band: bandId });
-  return t("warnings.kpi.secondRowNoFit");
+  return kpiNoFitText(state.getPage(), state.activeTheme, bandId);
 }
 
 // Adds a KPI to band `bandId` at ops `target`, or refuses with the reason.

@@ -200,8 +200,37 @@ function bandTargets(out, page, layout, theme, key, zone, fn, draggedId, gap) {
   // A new row below the last one, while the band may have more than one.
   if (maxRows > 1 && drawn === zone.rows.length) {
     const rect = { x: zr.x, y: geo.bottom, w: zr.w, h: gap };
-    make(out, { key: "row:" + key, kind: "newRow", zone: key, refId: null, op: { fn, target: { zone: key, row: after.count, index: 0 } }, rect, strip: { y: geo.bottom, x: zr.x, w: zr.w } });
+    // The strip stops at the next section below (its cards or band): it never
+    // covers another zone's targets. Where the gap is smaller than the strip,
+    // the gap is the strip.
+    const limit = nextTop(layout, theme, key, geo.bottom);
+    make(out, { key: "row:" + key, kind: "newRow", zone: key, refId: null, op: { fn, target: { zone: key, row: after.count, index: 0 } }, rect, strip: { y: geo.bottom, x: zr.x, w: zr.w, limit } });
   }
+}
+
+// The top of the nearest placed section that starts at or below y, or null.
+function nextTop(layout, theme, key, y) {
+  const placed = layout.layout.sectionById || {};
+  let top = null;
+  (theme.sections || []).forEach(s => {
+    const p = placed[s.id];
+    if (s.id === key || !p || !(p.height > 0) || p.top < y - 0.5) return;
+    if (top === null || p.top < top) top = p.top;
+  });
+  return top;
+}
+
+// A strip under a band and the content seam in the same gap share it: the strip
+// takes the upper half, the seam the lower half (and its reach into the content).
+function splitStripSeams(out) {
+  out.forEach(n => {
+    if (n.kind !== "newRow" || n.strip.limit === null) return;
+    const st = n.strip;
+    const seam = out.find(t => t.kind === "seam" && Math.abs(t.rect.y + t.rect.h - st.limit) < 1);
+    if (!seam) return;
+    st.cap = (st.limit - st.y) / 2;
+    seam.minY = st.y + st.cap;
+  });
 }
 
 function columnTargets(out, layout, key, zone, fn, draggedId, gap) {
@@ -368,6 +397,8 @@ export function buildTargets(page, layout, theme, dragged) {
     else if (zone.kind === "content") contentTargets(out, layout, s.id, zone, fn, draggedId, gap);
   });
 
+  splitStripSeams(out);
+
   if (draggedId) {
     const here = shapeOf(page, theme);
     out.forEach(t => {
@@ -411,7 +442,10 @@ function measure(t, p, s) {
   if (t.tall) return measureTall(t, p, s, hold);
   if (t.strip) {
     // The new-row strip: NEW_ROW_PX screen px below the band; nearest by its centre line.
-    const st = t.strip, h = NEW_ROW_PX / s;
+    const st = t.strip;
+    let h = NEW_ROW_PX / s;
+    if (st.limit !== null) h = Math.min(h, st.limit - st.y);
+    if (st.cap !== undefined) h = Math.min(h, st.cap);
     const inX = pad => p.x >= st.x - pad && p.x <= st.x + st.w + pad;
     const inY = pad => p.y >= st.y - pad && p.y <= st.y + h + pad;
     return { inArea: inX(0) && inY(0), inHold: inX(hold) && inY(hold), dist: Math.abs(p.y - (st.y + h / 2)) };
@@ -424,6 +458,8 @@ function measure(t, p, s) {
     const half = (x ? r.w : r.h) / 2 + pad;
     const a = x ? p.y : p.x, lo = x ? r.y : r.x, hi = lo + (x ? r.h : r.w);
     const d = Math.abs((x ? p.x : p.y) - c);
+    // A seam that shares its gap with a new-row strip starts below the strip.
+    if (t.minY !== undefined && p.y < t.minY) return { inArea: false, inHold: p.y >= t.minY - hold && a >= lo - hold && a <= hi + hold && d <= half + hold, dist: d };
     return { inArea: a >= lo && a <= hi && d <= half, inHold: a >= lo - hold && a <= hi + hold && d <= half + hold, dist: d };
   }
   if (t.card) {
