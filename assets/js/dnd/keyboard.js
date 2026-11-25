@@ -1,0 +1,279 @@
+// assets/js/dnd/keyboard.js
+//
+// Keyboard moves (Ctrl+Arrow on the selected card). adjacentTarget() picks
+// where the element would go one step in a direction, as the same Target a
+// pointer drag produces (phase C contract), and moveSelectedBy() runs it
+// through the drag's own validation and feedback, without a ghost.
+//
+// adjacentTarget is pure (no DOM, no store): page, solved layout and theme in,
+// a Target or null out. It never returns a slot that leaves the page as it is:
+// each candidate is tried on a copy (ops.move, then reflow) and one that
+// changes nothing, or that the ops refuse, is skipped for the next one.
+//
+// The rules, per zone kind:
+//   band     (slicers, KPI bands; rows are derived from reading order)
+//            left / right  one step in reading order (a move past the end of a
+//                          row lands in the next row, as reflow wraps it)
+//            up / down     into the row above / below at the nearest x; past
+//                          the first / last row, into the previous / next zone
+//                          that takes the type (KPI bands), else null
+//   column   (vertical slicers) up / down reorder; left / right null
+//   content  left / right  beside the neighbour in the row; with none, out of
+//                          the stack or row to the neighbour of the container,
+//                          then to the end of the next / previous row
+//            up / down     beside the neighbour in the stack; with none, out
+//                          to the top-level row and into the row above /
+//                          below at the nearest x; with no row there, a new
+//                          row of its own (only if that changes something)
+
+import * as state from "../state/state.js";
+import * as ops from "../model/ops.js";
+import { reflow, bandIds, bandCaps } from "../model/reflow.js";
+import { zoneAccepts } from "../model/page.js";
+
+const DIRS = {
+  left: { axis: "x", sign: -1, side: "left" },
+  right: { axis: "x", sign: 1, side: "right" },
+  up: { axis: "y", sign: -1, side: "top" },
+  down: { axis: "y", sign: 1, side: "bottom" }
+};
+
+const nodeId = node => (typeof node === "string" ? node : node.id);
+
+// --- geometry (canvas px, from the solved layout) ---------------------------
+
+const boxOf = (layout, id) => layout?.boxes?.get(id) ?? layout?.containers?.get(id) ?? null;
+const centreX = (layout, id) => {
+  const b = boxOf(layout, id);
+  return b ? b.x + b.w / 2 : 0;
+};
+const BAR = 6;
+
+// The indicator rect for a slot beside `refId` on `side`, in canvas px.
+function rectBeside(layout, refId, side, kind) {
+  const b = boxOf(layout, refId) ?? { x: 0, y: 0, w: 0, h: 0 };
+  if (kind === "edge") {
+    if (side === "left") return { x: b.x, y: b.y, w: b.w / 2, h: b.h };
+    if (side === "right") return { x: b.x + b.w / 2, y: b.y, w: b.w / 2, h: b.h };
+    if (side === "top") return { x: b.x, y: b.y, w: b.w, h: b.h / 2 };
+    return { x: b.x, y: b.y + b.h / 2, w: b.w, h: b.h / 2 };
+  }
+  if (side === "left") return { x: b.x - BAR / 2, y: b.y, w: BAR, h: b.h };
+  if (side === "right") return { x: b.x + b.w - BAR / 2, y: b.y, w: BAR, h: b.h };
+  if (side === "top") return { x: b.x, y: b.y - BAR / 2, w: b.w, h: BAR };
+  return { x: b.x, y: b.y + b.h - BAR / 2, w: b.w, h: BAR };
+}
+
+// --- targets ----------------------------------------------------------------
+
+// A slot beside an element or container: the op is the `beside` form.
+function besideTarget(layout, zone, refId, side, kind = "gap") {
+  return {
+    key: `kb:${kind}:${zone}:${refId}:${side}`,
+    kind,
+    zone,
+    edge: side,
+    refId,
+    op: { fn: "move", target: { beside: refId, side } },
+    rect: rectBeside(layout, refId, side, kind)
+  };
+}
+
+// A slot at a band or column index (the index counts the page after the
+// element left, as ops.move does).
+function indexTarget(layout, zone, index, refId, kind = "gap") {
+  const b = refId ? boxOf(layout, refId) : null;
+  return {
+    key: `kb:${kind}:${zone}:${index}`,
+    kind,
+    zone,
+    edge: null,
+    refId: refId ?? null,
+    op: { fn: "move", target: { zone, index } },
+    rect: b ? { x: b.x, y: b.y, w: b.w, h: b.h } : { x: 0, y: 0, w: 0, h: 0 }
+  };
+}
+
+// --- no-op and refusal check --------------------------------------------------
+
+const zonesOf = (page, theme) => JSON.stringify(reflow(page, theme).page.zones);
+
+// The page after the move, or null if the ops refuse it or it changes nothing.
+function trial(page, theme, id, target) {
+  let moved;
+  try {
+    moved = ops.move(page, id, target.op.target).page;
+  } catch (error) {
+    if (error && error.name === "OpError") return null;
+    throw error;
+  }
+  return zonesOf(moved, theme) === zonesOf(page, theme) ? null : moved;
+}
+
+// --- band / column ----------------------------------------------------------
+
+// The reading-order index ranges of a band's rows, as reflow wraps them.
+function rowRanges(page, theme, zoneKey, count) {
+  const caps = bandCaps(page, theme, zoneKey);
+  if (!caps || caps.cap2 == null) return [[0, count]];
+  const first = Math.max(1, caps.cap1);
+  const second = Math.max(0, caps.cap2);
+  // Rows that hold nothing (after the element left) are not rows to move into.
+  return [[0, first], [first, first + second], [first + second, count]]
+    .map(([a, b]) => [a, Math.min(b, count)])
+    .filter(([a, b], n) => n === 0 || b > a);
+}
+
+// The insert index for an element at `x` among `ids`, which sit at `from`.
+function nearestIndex(layout, ids, from, x) {
+  let n = 0;
+  ids.forEach(id => { if (centreX(layout, id) < x) n++; });
+  return from + n;
+}
+
+function bandCandidates(page, layout, theme, id, at, dir) {
+  const d = DIRS[dir];
+  const all = bandIds(at.zone);
+  const i = all.indexOf(id);
+  const rest = all.filter(x => x !== id);
+  if (d.axis === "x") {
+    const j = i + d.sign;
+    if (j < 0 || j >= all.length) return [];
+    return [indexTarget(layout, at.zoneKey, j, all[j])];
+  }
+  const ranges = rowRanges(page, theme, at.zoneKey, rest.length);
+  const row = ranges[Math.min(at.row, ranges.length - 1) + d.sign];
+  if (row) {
+    const [a, b] = row;
+    const ids = rest.slice(a, b);
+    return [indexTarget(layout, at.zoneKey, nearestIndex(layout, ids, a, centreX(layout, id)), ids[0] ?? null)];
+  }
+  return hopZone(page, layout, theme, id, at.zoneKey, d.sign);
+}
+
+// Past the first / last row: the previous / next zone of the same kind that takes the type.
+function hopZone(page, layout, theme, id, zoneKey, sign) {
+  const type = page.elements[id]?.type;
+  const keys = (theme.sections || []).map(s => s.id)
+    .filter(k => page.zones[k] && zoneAccepts(type, k, page.zones[k].kind) && page.zones[k].kind === "band");
+  const next = keys[keys.indexOf(zoneKey) + sign];
+  if (!next) return [];
+  const ids = bandIds(page.zones[next]);
+  if (ids.length === 0) return [indexTarget(layout, next, 0, null, "empty")];
+  const ranges = rowRanges(page, theme, next, ids.length);
+  const [a, b] = sign > 0 ? ranges[0] : ranges[ranges.length - 1];
+  const row = ids.slice(a, b);
+  return [indexTarget(layout, next, nearestIndex(layout, row, a, centreX(layout, id)), row[0] ?? null)];
+}
+
+function columnCandidates(layout, id, at, dir) {
+  const d = DIRS[dir];
+  if (d.axis === "x") return [];
+  const j = at.index + d.sign;
+  if (j < 0 || j >= at.list.length) return [];
+  return [indexTarget(layout, at.zoneKey, j, at.list[j])];
+}
+
+// --- content ----------------------------------------------------------------
+
+// Every top-level row of every content zone, in reading order.
+const allRows = (page, theme) => (theme.sections || [])
+  .map(s => page.zones[s.id])
+  .filter(z => z && z.kind === "content")
+  .flatMap(z => z.rows);
+
+const zoneOfRow = (page, rowId) => ops.locate(page, rowId)?.zoneKey;
+
+function contentCandidates(page, layout, theme, id, dir) {
+  const d = DIRS[dir];
+  const rows = allRows(page, theme);
+  let cur = id;
+  for (;;) {
+    const at = ops.locate(page, cur);
+    if (!at) return [];
+    if (at.parent === null) {
+      // `cur` is a top-level row: hop to a neighbouring row.
+      const k = rows.findIndex(r => r.id === cur) + d.sign;
+      const row = rows[k];
+      if (d.axis === "x") {
+        if (!row) return [];
+        const kids = row.children;
+        // Right: the start of the next row. Left: the end of the previous one.
+        return d.sign > 0
+          ? [besideTarget(layout, zoneOfRow(page, row.id), nodeId(kids[0]), "left")]
+          : [besideTarget(layout, zoneOfRow(page, row.id), nodeId(kids[kids.length - 1]), "right")];
+      }
+      const out = [];
+      if (row) {
+        const x = centreX(layout, id);
+        const kids = row.children;
+        const after = kids.find(c => centreX(layout, nodeId(c)) > x);
+        out.push(after
+          ? besideTarget(layout, zoneOfRow(page, row.id), nodeId(after), "left")
+          : besideTarget(layout, zoneOfRow(page, row.id), nodeId(kids[kids.length - 1]), "right"));
+      }
+      // No row there (or it changes nothing): a row of its own.
+      out.push(besideTarget(layout, at.zoneKey, cur, d.side, "gap"));
+      return out;
+    }
+    const along = at.parent.dir === (d.axis === "x" ? "row" : "col");
+    if (along) {
+      const sib = at.parent.children[at.index + d.sign];
+      if (sib !== undefined) {
+        const sibId = nodeId(sib);
+        return [besideTarget(layout, at.zoneKey, sibId, d.side, cur === id ? "edge" : "gap")];
+      }
+    }
+    cur = at.parent.id;
+  }
+}
+
+// --- public -------------------------------------------------------------------
+
+/**
+ * The Target one step from `id` in `dir` ("left" | "right" | "up" | "down"),
+ * or null when there is none (the edge of the page, or every candidate would
+ * change nothing). Shape: the Target of dnd/targets.js, op.fn always "move".
+ */
+export function adjacentTarget(page, layout, theme, id, dir) {
+  const d = DIRS[dir];
+  const at = d && page.elements[id] ? ops.locate(page, id) : null;
+  if (!at) return null;
+  const list = at.kind === "band" ? bandCandidates(page, layout, theme, id, at, dir)
+    : at.kind === "column" ? columnCandidates(layout, id, at, dir)
+    : contentCandidates(page, layout, theme, id, dir);
+  return list.find(target => trial(page, theme, id, target)) ?? null;
+}
+
+/**
+ * Ctrl+Arrow on the selected card: moves it one step. One tryEdit (one undo
+ * step); the selection stays on the element and keyed motion glides it. A
+ * refusal is shown through dnd/feedback.js on the card itself (no ghost).
+ * Resolves true if something moved or was refused, false if there was nowhere to go.
+ */
+export async function moveSelectedBy(dir) {
+  const id = state.selectedElement?.id;
+  const page = state.getPage();
+  if (!id || !page.elements[id]) return false;
+  const target = adjacentTarget(page, state.getLayout(), state.activeTheme, id, dir);
+  if (!target) return false;
+
+  // Loaded here so adjacentTarget works without a DOM, and before C-1 / C-2 land.
+  const [{ project }, feedback, { renderLayout }, { cardEl }] = await Promise.all([
+    import("./project.js"), import("./feedback.js"), import("../ui/renderLayout.js"), import("../ui/motion.js")
+  ]);
+  const verdict = project(page, state.activeTheme, { id }, target, page);
+  const card = cardEl(id);
+  const box = card?.getBoundingClientRect();
+  const pointer = box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : { x: 0, y: 0 };
+  const refuse = v => {
+    feedback.deny(null, { reason: v.reason, blockers: v.blockers || [], pointer, el: card });
+    return true;
+  };
+  if (!verdict.ok) return refuse(verdict);
+
+  const result = state.tryEdit(p => ops.move(p, id, target.op.target));
+  if (!result.ok) return refuse({ reason: { key: "dnd.deny.noFit", params: {} }, blockers: [] });
+  renderLayout();
+  return true;
+}
