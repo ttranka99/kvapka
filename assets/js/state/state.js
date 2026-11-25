@@ -19,6 +19,11 @@ import { getTheme } from "../theme/themeStore.js";
 import { setStep, snapToStep } from "../layout/sizeStep.js";
 import { addWarning } from "../ui/warnings.js";
 import { t } from "../i18n/i18n.js";
+import { solve, fits } from "../layout/engine/solve.js";
+import { reflow as reflowPage } from "../model/reflow.js";
+import { normalize } from "../model/page.js";
+import { migrate } from "../model/migrate.js";
+import { noteLineage, noteAbsorb } from "../ui/motion.js";
 
 export let activeTheme = normalizeTheme(BUILTIN_THEMES[0]);
 export let activeTemplate = activeTheme.id;
@@ -371,3 +376,216 @@ export function resetSizingLocks() {
 // Getters for computeVerticalLayout
 export function getSlicers() { return slicers; }
 export function getChartRows() { return chartRows; }
+
+// --- The live v2 page (.specs/page-format-v2.md) ---------------------------
+//
+// The page being edited, as a v2 page. Treated as immutable: every edit
+// builds a new object (model/ops.js) and stores it with setPage(), so the
+// layout below can be memoized on object identity.
+
+let livePage = null;
+let layoutMemo = { page: null, theme: null, layout: null };
+
+const clonePage = v => JSON.parse(JSON.stringify(v));
+
+// The v1 arrays as a snapshot, for migrate(). Only until the v1 arrays go.
+function v1Snapshot() {
+  return {
+    slicers: clonePage(slicers),
+    kpiBands: clonePage(kpiBands),
+    chartRows: clonePage(chartRows),
+    warnings: [],
+    activeTemplate,
+    theme: clonePage(activeTheme),
+    maxSlicers: MAX_SLICERS,
+    maxKpis: MAX_KPIS,
+    slicerColumnWidth: SLICER_COLUMN_WIDTH,
+    slicerRowHeight: SLICER_ROW_HEIGHT,
+    slicerColumnFill,
+    kpiBandHeights: clonePage(kpiBandHeights)
+  };
+}
+
+/** Rebuilds the live page from the v1 arrays (migrate). */
+export function seedPageFromV1() {
+  livePage = migrate(v1Snapshot()).page;
+  return livePage;
+}
+
+/** The live v2 page. Treat it as immutable. */
+export function getPage() {
+  return livePage ?? seedPageFromV1();
+}
+
+/** Stores `page` as the live page, as is. No render. */
+export function setPage(page) {
+  livePage = page;
+}
+
+/**
+ * solve(getPage(), activeTheme), memoized on the (page, theme) objects, so
+ * the renderer, the handles and the inspector share one solve per change.
+ */
+export function getLayout() {
+  const page = getPage();
+  if (layoutMemo.page !== page || layoutMemo.theme !== activeTheme) {
+    layoutMemo = { page, theme: activeTheme, layout: solve(page, activeTheme) };
+  }
+  return layoutMemo.layout;
+}
+
+// The blocking codes active on a solved page.
+const blockingCodes = layout =>
+  new Set(layout.diagnostics.filter(d => d.active && d.blocking).map(d => d.code));
+
+/**
+ * Runs one edit on the live page: fn(page) -> { page, lineage?, absorb? }
+ * (an op from model/ops.js). Reflows the result for the active theme unless
+ * reflow is false, then asks the engine whether it fits.
+ *
+ *   fits     the page is stored, lineage / absorb go to motion.js, and
+ *            { ok: true, page, result } comes back
+ *   no fit   nothing changes; { ok: false, diagnostics } comes back with the
+ *            blocking conditions, and the caller shows the refusal
+ *
+ * A condition the page already had before the edit (a file that opened over
+ * its limits) doesn't refuse it, or nothing on such a page could be fixed.
+ * An op that throws (an OpError: a target that can't exist) is a refusal
+ * with no diagnostics, and `error` holds it.
+ */
+export function tryEdit(fn, { reflow = true } = {}) {
+  let result;
+  try {
+    result = fn(getPage());
+  } catch (error) {
+    if (error && error.name === "OpError") return { ok: false, diagnostics: [], error };
+    throw error;
+  }
+  const next = reflow ? reflowPage(result.page, activeTheme).page : result.page;
+  const verdict = fits(next, activeTheme);
+  if (!verdict.ok) {
+    const before = blockingCodes(getLayout());
+    const fresh = verdict.diagnostics.filter(d => !before.has(d.code));
+    if (fresh.length > 0) return { ok: false, diagnostics: fresh };
+  }
+  setPage(next);
+  if (result.lineage && Object.keys(result.lineage).length) noteLineage(result.lineage);
+  if (result.absorb && Object.keys(result.absorb).length) noteAbsorb(result.absorb);
+  return { ok: true, page: next, result };
+}
+
+/**
+ * A theme switch (picker, placement switch, "apply to all pages"): applyTheme,
+ * then the live page is carried over to it as v1 did. The page's settings
+ * and band heights go back to the theme's defaults, KPI cards follow the
+ * v1 band rules (reconcileKpiZones), every size and lock is reset (v1
+ * resetSizingLocks: the canvas changed in both axes), and the page is
+ * normalized and reflowed for the new theme.
+ */
+export function adoptTheme(theme) {
+  const oldSections = activeTheme.sections;
+  const page = clonePage(getPage());
+  applyTheme(theme);
+  const t = activeTheme;
+
+  page.theme = t.id;
+  page.settings = {
+    maxPerRow: { slicers: MAX_SLICERS, kpis: MAX_KPIS },
+    slicerColumnWidth: null,
+    slicerColumnFill: false
+  };
+  reconcileKpiZones(page, oldSections, t.sections);
+  Object.values(page.elements).forEach(el => { delete el.size; delete el.lock; });
+  Object.values(page.zones).forEach(zone => {
+    if ("rowHeight" in zone) zone.rowHeight = null;
+    if (zone.kind === "content") zone.rows.forEach(clearContainerSizes);
+  });
+
+  const fixed = normalize(page, t).page;
+  livePage = reflowPage(fixed, t).page;
+  return livePage;
+}
+
+function clearContainerSizes(node) {
+  if (!node || typeof node !== "object") return;
+  delete node.size;
+  delete node.lock;
+  (node.children || []).forEach(clearContainerSizes);
+}
+
+/**
+ * reconcileKpiBands for v2 zones: carries the KPI cards across a theme
+ * switch with the same four rules (id match, positional fallback, seed,
+ * rehome to the nearest band, drop with a warning if the theme has none).
+ * Mutates `page`.
+ */
+function reconcileKpiZones(page, oldSections, newSections) {
+  const oldKpi = oldSections.filter(s => s.type === "kpi");
+  const newKpi = newSections.filter(s => s.type === "kpi");
+  const zones = page.zones || {};
+  const cardsOf = id => {
+    const z = zones[id];
+    if (!z || z.kind !== "band") return undefined;
+    const seen = new Set();
+    const out = [];
+    z.rows.forEach(row => row.forEach(x => { if (!seen.has(x)) { seen.add(x); out.push(x); } }));
+    return out;
+  };
+  const oldCards = {};
+  oldKpi.forEach(s => { oldCards[s.id] = cardsOf(s.id); });
+
+  const next = {};
+  const claimed = new Set();
+  newKpi.forEach(s => {
+    if (oldKpi.some(o => o.id === s.id) && oldCards[s.id] !== undefined) {
+      next[s.id] = oldCards[s.id];
+      claimed.add(s.id);
+    }
+  });
+  const unmatchedOld = oldKpi.filter(o => !claimed.has(o.id));
+  newKpi.filter(s => next[s.id] === undefined).forEach((s, i) => {
+    const donor = unmatchedOld[i];
+    if (donor && oldCards[donor.id] !== undefined) {
+      next[s.id] = oldCards[donor.id];
+      claimed.add(donor.id);
+    }
+  });
+  const taken = new Set([...Object.keys(page.elements)]);
+  const freshKpi = () => {
+    let id;
+    do {
+      let s = "";
+      for (let i = 0; i < 6; i++) s += Math.floor(Math.random() * 36).toString(36);
+      id = "el_" + s;
+    } while (taken.has(id));
+    taken.add(id);
+    page.elements[id] = { type: "kpi" };
+    return id;
+  };
+  newKpi.forEach(s => {
+    if (next[s.id] !== undefined) return;
+    next[s.id] = s.defaultCount > 0 ? Array.from({ length: s.defaultCount }, freshKpi) : [];
+  });
+  oldKpi.filter(o => !claimed.has(o.id)).forEach(o => {
+    const cards = oldCards[o.id];
+    if (!cards || cards.length === 0) return;
+    if (newKpi.length === 0) {
+      addWarning(t("warnings.kpi.cardsDropped", { count: cards.length }), "warning");
+      cards.forEach(id => { delete page.elements[id]; });
+      return;
+    }
+    const oldIndex = oldSections.indexOf(o);
+    let nearest = newKpi[0];
+    let nearestDist = Infinity;
+    newKpi.forEach(s => {
+      const dist = Math.abs(newSections.indexOf(s) - oldIndex);
+      if (dist < nearestDist) { nearestDist = dist; nearest = s; }
+    });
+    next[nearest.id] = [...(next[nearest.id] || []), ...cards];
+  });
+
+  // Old KPI zones go; the new ones hold one row each until reflow wraps them.
+  oldKpi.forEach(o => { delete zones[o.id]; });
+  newKpi.forEach(s => { zones[s.id] = { kind: "band", rowHeight: null, rows: next[s.id].length ? [next[s.id]] : [] }; });
+  page.zones = zones;
+}
