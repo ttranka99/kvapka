@@ -34,7 +34,9 @@ export function kpiBandCapacity(bandId) {
 export function kpiLimitMessage(bandId, diagnostics = []) {
   const section = sectionFor(bandId);
   // Locked widths that leave no room say so (the engine's own message).
-  const width = kpiWidthMessage(diagnostics);
+  // A band without a second row reports it as band.tooNarrow instead.
+  const width = kpiWidthMessage(diagnostics)
+    ?? (diagnostics || []).find(d => String(d.code).split(":")[0] === "band.tooNarrow")?.message;
   if (width) return width;
   if (section && !section.allowSecondRow) return t("warnings.kpi.bandFull", { band: bandId });
   // Below the count cap, only the second-row fit can refuse.

@@ -25,6 +25,7 @@ import { exportPowerBILayout } from "../export/exportPowerBI.js";
 import { removeElement } from "./renderLayout.js";
 import { cardEl } from "./motion.js";
 import { locate } from "../state/ids.js";
+import { moveSelectedBy } from "../dnd/keyboard.js";
 import { isTextField, letterOf, MOD_LABEL } from "./keys.js";
 
 /** Rows of the Help modal's shortcut table: key combos and what they do. */
@@ -36,6 +37,7 @@ export const SHORTCUTS = [
   { keys: [["Delete"], ["Backspace"]], text: "help.keys.delete" },
   { keys: [["Esc"]], text: "help.keys.deselect" },
   { keys: [["←"], ["↑"], ["→"], ["↓"]], text: "help.keys.arrows" },
+  { keys: [[MOD_LABEL, "←"], [MOD_LABEL, "↑"], [MOD_LABEL, "→"], [MOD_LABEL, "↓"]], text: "shortcuts.move" },
   { keys: [["F2"]], text: "help.keys.rename" },
   { keys: [["?"]], text: "help.keys.help" },
 ];
@@ -49,6 +51,8 @@ const ARROWS = {
   ArrowUp: { axis: "y", sign: -1 },
   ArrowDown: { axis: "y", sign: 1 },
 };
+
+const DIRECTIONS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 
 let openHelp = () => {};
 
@@ -114,6 +118,20 @@ function onModifiedKey(e) {
   if (isTextField(active)) active.blur();
   if (letter === "s") saveProject();
   else exportPowerBILayout();
+}
+
+// Ctrl/Cmd+Arrow: moves the selected card one step. Ignored while typing, on
+// a hidden canvas, in a page tab, or with another control focused (as the
+// plain arrows are); with no selection the keys keep their browser meaning.
+function moveByKey(e) {
+  const active = document.activeElement;
+  if (isTextField(e.target) || isTextField(active) || !canvasShown() || !state.selectedElement?.id) return;
+  if (active && active.closest?.('[role="tablist"]')) return;
+  const canvas = document.getElementById("canvas");
+  if (active && active !== document.body && active !== document.documentElement && !canvas?.contains(active)) return;
+  if (!locate(state.selectedElement.id)) return;
+  e.preventDefault();
+  moveSelectedBy(DIRECTIONS[e.key]);
 }
 
 // Removes the selected element through the handler its × button calls. The
