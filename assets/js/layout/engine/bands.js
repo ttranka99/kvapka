@@ -296,7 +296,9 @@ export function solveBand(c, { zoneKey, section, zone, rule, left, available, to
     report(diag, laterOverflow, "slicer.secondRowOverflow", "error", MSG.slicer.secondRowOverflow);
     invalid = laterOverflow;
   } else if (rule === "kpi2") {
-    report(diag, count === c.maxKpis, "kpi.maxPerRow", "info", MSG.kpi.maxPerRow);
+    // Only KPIs of this band count; a KPI in the slicer band belongs to its rules.
+    const kpiCount = new Set(rows.flat().filter(it => it.type === "kpi").map(it => it.id)).size;
+    report(diag, kpiCount === c.maxKpis, "kpi.maxPerRow", "info", MSG.kpi.maxPerRow);
     report(diag, count > c.maxKpis + c.secondRowMaxItems, "kpi.hardLimit", "error", MSG.kpi.hardLimit);
     if (count === 0) {
       report(diag, false, "kpi.secondRowLimit", "warning", MSG.kpi.secondRowLimit);
@@ -365,6 +367,15 @@ export function solveBand(c, { zoneKey, section, zone, rule, left, available, to
     MSG.band.rowCap(capHit || { row: 1, max: rowCapOf(c, rule, 0) }), capHit || { band: zoneKey, row: 1, count: 0, max: rowCapOf(c, rule, 0) });
   report(diag, allRows.length > maxRows, `band.maxRows:${zoneKey}`, "error",
     MSG.band.maxRows({ name: bandName(c.theme, zoneKey) }), { band: zoneKey, rows: allRows.length, max: maxRows });
+
+  // A KPI in the slicer band is slicer-like, minimum width included: a locked
+  // KPI narrower than that blocks, as the inspector refuses it. Only KPIs, so
+  // pages from before flexible zones keep their layout.
+  if (rule === "slicers") {
+    const narrow = rows.flat().find(it => it.type === "kpi" && it.locked && it.width < typeMin(c, it.type, zoneKind, "w"));
+    report(diag, !!narrow, `band.itemTooNarrow:${zoneKey}`, "error",
+      MSG.band.itemTooNarrow({ min: typeMin(c, "kpi", zoneKind, "w") }), { band: zoneKey, id: narrow ? narrow.id : null });
+  }
 
   // Fit-only checks: each row at its items' minimum widths (v1 rowFitsMin rule), and
   // the spans' placement.

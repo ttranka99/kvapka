@@ -387,6 +387,13 @@ function buildField(field) {
   };
   range.addEventListener("input", () => commit(range.value));
   number.addEventListener("input", () => commit(number.value));
+  // While typing, an out-of-range value is stored clamped but left as typed (so
+  // "1" can become "12"). On blur or Enter, show what the theme stores.
+  number.addEventListener("change", () => {
+    if (!Number.isFinite(Number(number.value))) { number.value = String(displayValue(field)); return; }
+    commit(number.value);
+    number.value = String(displayValue(field));
+  });
 
   row.appendChild(controls);
   if (hint) row.appendChild(el("p", "theme-field__hint", hint));

@@ -293,4 +293,18 @@ export function minSize(page, theme, nodeId, axis) {
   return spanned * rowHeight + (spanned - 1) * c.gap;
 }
 
+/**
+ * An element's own minimum width by the zone it sits in (not its lock): what
+ * the inspector checks a typed width against. One source with the solver, so a
+ * KPI in the slicer band needs a slicer's width. null for an id not placed.
+ */
+export function typeMinWidth(page, theme, nodeId) {
+  const at = locate(page, theme, nodeId);
+  if (!at || at.isZone) return null;
+  const { c, section, node } = at;
+  const el = c.elements[node] || {};
+  const kind = section.type === "charts" ? "content" : section.type === "slicers" ? (c.vertical ? "column" : "slicers") : "band";
+  return typeMin(c, el.type, kind, "w");
+}
+
 export { softPolicy } from "./content.js";
