@@ -451,6 +451,13 @@ export default {
   "warnings.size.invalidNumber": "Zadejte platné číslo.",
   "warnings.copyFailed": "Kopírování se nezdařilo.",
 
+  // Layout engine fit checks (layout/engine/): why a page or a projected drop doesn't fit.
+  "diagnostics.content.squeezed": "Grafy se nevejdou v minimální výšce; {rows} řad grafů se zmenší pod {min} px.",
+  "diagnostics.content.tooTall": "Grafy se nevejdou ani v absolutní minimální výšce; potřebují {need} px z {available} px.",
+  "diagnostics.content.tooWide": "Grafy se vedle sebe nevejdou; potřebují aspoň {need} px z {available} px. Odemkněte šířky nebo odeberte graf.",
+  "diagnostics.band.tooNarrow": "Prvky v pásu „{band}“ se nevejdou ani v minimální šířce; potřebují {need} px z {available} px.",
+  "diagnostics.band.spanNoFit": "Prvek přes více řad v pásu „{band}“ nejde umístit tak, aby se vešly všechny řady.",
+
   // --- Notifications: templates -----------------------------------------
   "warnings.theme.deleted": "Šablona byla smazána.",
   "warnings.theme.saved": "Šablona „{label}\" byla použita a uložena.",
