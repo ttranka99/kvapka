@@ -477,6 +477,7 @@ export default {
   "band.name.slicers": "slicers",
   "band.name.kpi": "KPI band",
   "band.name.kpiN": "KPI band {n}",
+  "diagnostics.band.itemTooNarrow": "A card in this band can't be narrower than {min}px.",
   "diagnostics.band.tooNarrow": "Items in band “{band}” won't fit at their minimum width; they need {need}px of {available}px.",
   "diagnostics.band.spanNoFit": "An item spanning several rows of band “{band}” can't be placed so that every row fits.",
 

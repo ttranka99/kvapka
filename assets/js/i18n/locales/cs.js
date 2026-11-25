@@ -476,6 +476,7 @@ export default {
   "band.name.slicers": "slicerů",
   "band.name.kpi": "pás KPI",
   "band.name.kpiN": "{n}. pás KPI",
+  "diagnostics.band.itemTooNarrow": "Karta v tomto pásu nemůže být užší než {min} px.",
   "diagnostics.band.tooNarrow": "Prvky se nevejdou ani v minimální šířce, potřebují {need} px z {available} px. Týká se: {band}.",
   "diagnostics.band.spanNoFit": "Prvek přes více řad nejde umístit tak, aby se vešly všechny řady. Týká se: {band}.",
 

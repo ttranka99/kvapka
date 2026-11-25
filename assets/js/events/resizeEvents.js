@@ -8,7 +8,7 @@
 
 import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
-import { minSize } from "../layout/engine/solve.js";
+import { minSize, typeMinWidth } from "../layout/engine/solve.js";
 import { renderLayout } from "../ui/renderLayout.js";
 import { flash } from "../ui/motion.js";
 import { renderWarnings, addWarning } from "../ui/warnings.js";
@@ -80,7 +80,9 @@ function applyWidthValue(info, val) {
   }
 
   // A slicer or KPI in a band.
-  const minWidth = info.type === "kpi" ? state.MIN_KPI_WIDTH : state.MIN_SLICER_WIDTH;
+  // By zone kind, so a KPI in the slicer band needs a slicer's width.
+  const minWidth = typeMinWidth(state.getPage(), state.activeTheme, info.id)
+    ?? (info.type === "kpi" ? state.MIN_KPI_WIDTH : state.MIN_SLICER_WIDTH);
   if (isNaN(val) || val < minWidth) {
     warn2("warnings.size.minWidth", { min: minWidth });
     return;

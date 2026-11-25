@@ -38,6 +38,7 @@ export const MSG = {
   },
   band: {
     tooNarrow: p => () => t("diagnostics.band.tooNarrow", p),
+    itemTooNarrow: p => () => t("diagnostics.band.itemTooNarrow", p),
     spanNoFit: p => () => t("diagnostics.band.spanNoFit", p),
     // Phase-D §2-3: a row past its cap, a band past its row limit. Engine-only
     // texts in the words a refused drop uses; a drop maps the codes to its own
@@ -66,7 +67,7 @@ const BLOCKING = new Set([
   "kpi.hardLimit", "kpi.row1ManualWidthSum", "kpi.row1Overflow",
   "kpi.row2ManualWidthSum", "kpi.row2Overflow", "kpi.bandOverflow",
   "content.squeezed", "content.tooTall", "content.tooWide",
-  "band.tooNarrow", "band.spanNoFit", "band.rowCap", "band.maxRows"
+  "band.tooNarrow", "band.itemTooNarrow", "band.spanNoFit", "band.rowCap", "band.maxRows"
 ]);
 
 /**
