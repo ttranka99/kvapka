@@ -121,6 +121,10 @@ export const FIELDS = [
     get hint() { return t("themeField.secondRowMaxItems.hint"); },
     get verticalLabel() { return t("themeField.secondRowMaxItems.verticalLabel"); },
     get verticalHint() { return t("themeField.secondRowMaxItems.verticalHint"); } },
+  // How many rows a slicer or KPI band may grow to by dragging (decision 8).
+  // A KPI section without allowSecondRow stays at one.
+  { key: "maxBandRows", group: "limits", get label() { return t("themeField.maxBandRows.label"); }, min: 1, max: 4, step: 1, region: null,
+    get hint() { return t("themeField.maxBandRows.hint"); } },
   { key: "defaultSlicersPerRow", group: "limits", get label() { return t("themeField.defaultSlicersPerRow.label"); }, min: 1, max: 12, step: 1, region: "slicer",
     scope: "horizontal",
     get hint() { return t("themeField.defaultSlicersPerRow.hint"); } },
@@ -219,6 +223,7 @@ const BASE = {
   minPerRow: 4,
   maxPerRow: 7,
   secondRowMaxItems: 7,
+  maxBandRows: 2,
   defaultSlicersPerRow: 7,
   defaultKpisPerRow: 6,
   // Which shape this layout is: its identity, not a default. Changing it makes

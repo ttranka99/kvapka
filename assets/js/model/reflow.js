@@ -1,13 +1,13 @@
 // assets/js/model/reflow.js
 //
-// Page format v2, phase B: band rows and content rows are still *derived from
-// reading order*, as in v1. reflow() re-derives them, so the app can call it
-// after any op or any change to the per-row caps. Pure: no state, DOM or
-// timers; it never mutates its input.
+// Page format v2. Band rows are explicit (phase D, decision 8): they are what
+// the user made, and reflow() only drops empty ones. Content rows are still
+// derived from reading order: reflow() re-splits them across the theme's
+// charts sections. Pure: no state, DOM or timers; it never mutates its input.
 //
-// The wrap rule below is today's: what v1's slicer-band and KPI
-// solvers render, written once so migrate() and ops share it.
-// Phase D replaces auto-reflow with explicit rows (decision 8).
+// The band wrap rule below is today's (what v1's slicer-band and KPI solvers
+// render). It runs only through rewrapBand(): at migration, and when a
+// per-row cap select changes.
 
 import { computeChartGroups } from "../layout/chartGroups.js";
 
@@ -86,35 +86,62 @@ export function bandIds(zone) {
   return out;
 }
 
-const hasSpan = zone => {
-  const seen = new Set();
-  for (const row of zone.rows || []) {
-    for (const id of row) {
-      if (seen.has(id)) return true;
-    }
-    row.forEach(id => seen.add(id));
-  }
-  return false;
-};
+/**
+ * The row limits of band zone `zoneKey` (.specs phase-D §2-3), or null if
+ * the theme has no such band section:
+ *   caps[r]   row r's cap: row 1 the zone kind's per-row setting (slicers or
+ *             kpis), rows 2+ theme.secondRowMaxItems. A span counts in every
+ *             row it covers.
+ *   maxRows   theme.maxBandRows (default 2); 1 for a KPI section without
+ *             allowSecondRow.
+ * `capOf(r)` reads a cap for any row index.
+ */
+export function bandLimits(page, theme, zoneKey) {
+  const caps = bandCaps(page, theme, zoneKey);
+  if (!caps) return null;
+  const section = (theme.sections || []).find(s => s.id === zoneKey);
+  const limit = Number.isInteger(theme.maxBandRows) && theme.maxBandRows >= 1 ? theme.maxBandRows : DEFAULT_MAX_BAND_ROWS;
+  const maxRows = section.type === "kpi" && section.allowSecondRow !== true ? 1 : limit;
+  // Clamped to the theme's per-row bounds, as the engine reads the setting.
+  const lo = num(theme.minPerRow, 1), hi = num(theme.maxPerRow, 12);
+  const cap1 = Math.max(1, Math.min(hi, Math.max(lo, caps.cap1)));
+  const cap2 = Math.max(0, num(theme.secondRowMaxItems, 0));
+  return { cap1, cap2, maxRows, capOf: r => (r === 0 ? cap1 : cap2) };
+}
+
+/** The band row limit when a theme doesn't set maxBandRows (v1's two rows). */
+export const DEFAULT_MAX_BAND_ROWS = 2;
+
+/**
+ * Re-wraps band zone `zoneKey` from its reading order by today's rule
+ * (wrapBand with bandCaps). Spans are lost: each id lands once. Runs at
+ * migration and when a per-row cap select changes; nothing else re-wraps a
+ * band. A zone that is not a band, or a band the theme has no section for,
+ * comes back unchanged. Returns { page }.
+ */
+export function rewrapBand(page, theme, zoneKey) {
+  const out = clone(page);
+  const zone = out.zones?.[zoneKey];
+  if (!zone || zone.kind !== "band") return { page: out };
+  const caps = bandCaps(out, theme, zoneKey);
+  if (!caps) return { page: out };
+  zone.rows = wrapBand(bandIds(zone), caps.cap1, caps.cap2);
+  return { page: out };
+}
 
 // --- reflow ------------------------------------------------------------
 
 /**
- * Re-wraps every band from reading order and re-splits the content rows
- * across the theme's charts sections by computeChartGroups(). Idempotent.
- *
- * A band that holds a row span is left alone: wrapping would undo the span,
- * and phase B has no UI that makes one.
+ * Keeps every band's rows as they are, dropping only empty ones, and
+ * re-splits the content rows across the theme's charts sections by
+ * computeChartGroups(). Idempotent.
  */
 export function reflow(page, theme) {
   const out = clone(page);
   const zones = out.zones || {};
 
-  Object.entries(zones).forEach(([key, zone]) => {
-    if (zone.kind !== "band" || hasSpan(zone)) return;
-    const caps = bandCaps(out, theme, key);
-    if (!caps) return;
-    zone.rows = wrapBand(bandIds(zone), caps.cap1, caps.cap2);
+  Object.values(zones).forEach(zone => {
+    if (zone.kind === "band" && Array.isArray(zone.rows)) zone.rows = zone.rows.filter(row => row.length > 0);
   });
 
   // Content rows, in section order, as one list, then back out by group.

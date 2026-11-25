@@ -12,7 +12,7 @@
 // Where today's code decides something, this mirrors it:
 //   - the per-row caps are what setMaxSlicers()/setMaxKpis() would hold after
 //     loadSnapshot() (state.js clampComponentsPerRow);
-//   - band rows are today's wrap (reflow.js wrapBand), over-limit pages too;
+//   - band rows are today's wrap (reflow.js rewrapBand), over-limit pages too;
 //   - chart rows go to charts sections by computeChartGroups();
 //   - sizes: a v1 size counts only where today's solver reads it. A slicer or
 //     KPI width is read only while locked (but a band's first card keeps an
@@ -24,7 +24,7 @@
 //     as free), so it is dropped.
 
 import { computeChartGroups } from "../layout/chartGroups.js";
-import { clone, makeId, bandCaps, wrapBand } from "./reflow.js";
+import { clone, makeId, rewrapBand } from "./reflow.js";
 
 const ID_PATTERN = /^[a-z][a-z0-9_-]{0,39}$/;
 const isStacked = item => Array.isArray(item?.stack) && item.stack.length >= 2;
@@ -206,21 +206,21 @@ export function migrate(v1snapshot) {
   };
 
   // --- zones, in theme order ---
+  // Bands start as one row in reading order; rewrapBand() below splits them.
   const groups = computeChartGroups(sections, contentRows.length);
-  const wrapCaps = key => bandCaps(page, theme, key);
+  const oneRow = ids => (ids.length ? [ids] : []);
   sections.forEach(sec => {
     if (sec.type === "slicers") {
       const ids = snap.slicers.map(s => s.id);
       zones[sec.id] = vertical
         ? { kind: "column", rowHeight: slicerRowHeight, items: ids }
-        : { kind: "band", rowHeight: slicerRowHeight, rows: wrapBand(ids, wrapCaps(sec.id).cap1, wrapCaps(sec.id).cap2) };
+        : { kind: "band", rowHeight: slicerRowHeight, rows: oneRow(ids) };
     } else if (sec.type === "kpi") {
       const ids = (snap.kpiBands[sec.id] || []).map(k => k.id);
-      const caps = wrapCaps(sec.id);
       const h = Object.prototype.hasOwnProperty.call(bandHeights, sec.id) && Number.isFinite(bandHeights[sec.id])
         ? Math.max(kpiMin, snap1(bandHeights[sec.id]))
         : null;
-      zones[sec.id] = { kind: "band", rowHeight: h, rows: wrapBand(ids, caps.cap1, caps.cap2) };
+      zones[sec.id] = { kind: "band", rowHeight: h, rows: oneRow(ids) };
     } else if (sec.type === "charts") {
       const g = groups.find(x => x.sectionId === sec.id);
       zones[sec.id] = { kind: "content", rows: g ? contentRows.slice(g.startRow, g.startRow + g.count) : [] };
@@ -231,6 +231,10 @@ export function migrate(v1snapshot) {
     zones[slicersKey] = { kind: vertical ? "column" : "band", rowHeight: slicerRowHeight, ...(vertical ? { items: [] } : { rows: [] }) };
   }
 
-  return { page, theme: clone(theme) };
+  let out = page;
+  Object.keys(zones).forEach(key => {
+    if (zones[key].kind === "band") out = rewrapBand(out, theme, key).page;
+  });
+  return { page: out, theme: clone(theme) };
 }
 

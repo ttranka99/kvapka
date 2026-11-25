@@ -18,16 +18,26 @@ export const PAGE_VERSION = 2;
 export const ID_PATTERN = /^[a-z][a-z0-9_-]{0,39}$/;
 
 // The three zone kinds, and which element types each zone takes. Data, not
-// code, so phase D can widen KPI by adding rows. "slicers" says whether the
-// zone is the slicer zone (key "slicers") or any other zone of that kind.
-// A type that is not listed here (an unknown type) goes anywhere.
+// code. "slicers" says whether the zone is the slicer zone (key "slicers") or
+// any other zone of that kind. A type that is not listed here (an unknown
+// type) goes anywhere.
+//
+// `home` marks the zones a type is placed in when it has nowhere else to go
+// (an orphan, or a zone the theme dropped). A KPI may sit in the slicer band,
+// the slicer column and content too (decision 2), but it is only ever *sent*
+// to a KPI band, so a theme without KPI bands still drops its KPIs (v1 parity).
 export const ZONE_RULES = Object.freeze({
   slicer: Object.freeze([
-    Object.freeze({ kind: "band", slicers: true }),
-    Object.freeze({ kind: "column", slicers: true })
+    Object.freeze({ kind: "band", slicers: true, home: true }),
+    Object.freeze({ kind: "column", slicers: true, home: true })
   ]),
-  kpi: Object.freeze([Object.freeze({ kind: "band", slicers: false })]),
-  chart: Object.freeze([Object.freeze({ kind: "content", slicers: false })])
+  kpi: Object.freeze([
+    Object.freeze({ kind: "band", slicers: false, home: true }),
+    Object.freeze({ kind: "band", slicers: true }),
+    Object.freeze({ kind: "column", slicers: true }),
+    Object.freeze({ kind: "content", slicers: false })
+  ]),
+  chart: Object.freeze([Object.freeze({ kind: "content", slicers: false, home: true })])
 });
 
 /** May an element of this type sit in the zone with this key and kind? */
@@ -36,6 +46,14 @@ export function zoneAccepts(type, zoneKey, kind) {
   if (!rules) return true;
   const isSlicers = zoneKey === "slicers";
   return rules.some(r => r.kind === kind && r.slicers === isSlicers);
+}
+
+/** Is this zone one an element of this type is sent to when it has no place (ZONE_RULES home)? */
+export function zoneIsHome(type, zoneKey, kind) {
+  const rules = ZONE_RULES[type];
+  if (!rules) return true;
+  const isSlicers = zoneKey === "slicers";
+  return rules.some(r => r.home && r.kind === kind && r.slicers === isSlicers);
 }
 
 const codes = list => Object.freeze(Object.fromEntries(list.map(c => [c.toUpperCase().replace(/-/g, "_"), c])));
@@ -656,7 +674,7 @@ export function normalize(input, theme) {
   for (const o of orphans) {
     if (placed.has(o.id)) continue;
     const type = elements[o.id].type;
-    let target = wanted.find(z => zoneAccepts(type, z.key, z.kind));
+    let target = wanted.find(z => zoneIsHome(type, z.key, z.kind));
     if (!ZONE_RULES[type]) target = [...wanted].reverse().find(z => z.kind === "content") || wanted[0];
     if (!target) {
       fix(o.path, "element-dropped", 'Dropped "' + o.id + '": the theme has no zone for it.');
@@ -674,14 +692,15 @@ export function normalize(input, theme) {
     fix(o.path, o.fresh ? "orphan-placed" : "element-moved", 'Placed "' + o.id + '" in "' + target.key + '".');
   }
 
-  // a slicer's lock axis follows the placement
+  // a slicer's lock axis follows the placement, and so does a KPI's in the
+  // slicer zone (it is slicer-like there)
   const slicerZone = zones.slicers;
   if (slicerZone) {
     const right = slicerZone.kind === "column" ? "h" : "w";
     const wrong = right === "w" ? "h" : "w";
     for (const id of zoneIds(slicerZone)) {
       const el = elements[id];
-      if (!el || el.type !== "slicer" || !el.lock || !el.lock.includes(wrong)) continue;
+      if (!el || (el.type !== "slicer" && el.type !== "kpi") || !el.lock || !el.lock.includes(wrong)) continue;
       const size = { ...(el.size || {}) };
       if (size[wrong] !== undefined && size[right] === undefined) size[right] = size[wrong];
       delete size[wrong];
