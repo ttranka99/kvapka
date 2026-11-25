@@ -10,8 +10,8 @@
 //
 // Styling is visualTemplates.js plus the project's element styles
 // (styleToPbir.js). Positions come from collectPageBoxes() (layout/pageBoxes.js),
-// which solves each page's snapshot with the renderer's layout functions and
-// leaves the live state as it was. The header/title element is intentionally
+// which solves each page's snapshot (page + theme) with the layout engine, the
+// same one the canvas uses, and never touches the live state. The header/title element is intentionally
 // not exported.
 
 import * as state from "../state/state.js";

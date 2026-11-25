@@ -1,7 +1,7 @@
 // assets/js/state/history.js
 //
 // Undo / redo for the page being edited. Each page keeps its own snapshots
-// (state/tabs.js captureSnapshot), recorded after every render that changed
+// (state/tabs.js captureSnapshot: the v2 page and its theme), recorded after every render that changed
 // something: renderLayout() calls noteChange() where it asks for an autosave.
 //
 // Memory only: never stored, sent or read from a file, so everything it
@@ -33,8 +33,9 @@ const activeTab = () => getTabs()[getActiveTabIndex()];
 let delegate = null;
 const delegated = () => delegate !== null && delegate.active();
 
-// Warnings belong to the moment they were raised, not the page. They never
-// make a step and undo doesn't bring them back.
+// A step is the v2 snapshot: { page, theme }. Warnings belong to the moment
+// they were raised, not the page. They never make a step and undo doesn't
+// bring them back.
 const serialize = () => JSON.stringify({ ...captureSnapshot(), warnings: undefined });
 
 function historyFor(tab, snapshot) {

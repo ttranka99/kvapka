@@ -11,7 +11,8 @@ import {
 import { t, onLocaleChange } from "../i18n/i18n.js";
 import { getElementStyles, replaceElementStyles } from "../elements/elementStyles.js";
 import { defaultElementStyles, normalizeElementStyles } from "../elements/elementStyleModel.js";
-import { ID_PATTERN, ensureSnapshotIds } from "./ids.js";
+import { ID_PATTERN, validate, normalize, containersOf, PAGE_FORMAT } from "../model/page.js";
+import { migrate } from "../model/migrate.js";
 
 export const MAX_TABS = 12;
 
@@ -25,47 +26,28 @@ export function getActiveTabIndex() { return activeTabIndex; }
 
 const clone = v => JSON.parse(JSON.stringify(v));
 
+// The tab snapshot (page-format-v2.md §1): the live v2 page, the theme by
+// value, and the warnings of the moment.
 export function captureSnapshot() {
   return {
-    slicers: clone(state.slicers),
-    kpiBands: clone(state.kpiBands),
-    chartRows: clone(state.chartRows),
-    warnings: clone(state.warnings),
-    activeTemplate: state.activeTemplate,
-    // The theme is stored by value as well as by id, so a page keeps
-    // rendering as authored if its custom theme is later renamed, edited or
-    // deleted. The id alone would re-point the page at something else.
+    page: clone(state.getPage()),
+    // The theme is stored by value as well as by id (page.theme), so a page
+    // keeps rendering as authored if its custom theme is later renamed,
+    // edited or deleted. The id alone would re-point the page at something
+    // else.
     theme: clone(state.activeTheme),
-    maxSlicers: state.MAX_SLICERS,
-    maxKpis: state.MAX_KPIS,
-    // Orientation and side are not stored: they come from the theme's
-    // placement, and the theme is stored above.
-    slicerColumnWidth: state.SLICER_COLUMN_WIDTH,
-    slicerRowHeight: state.SLICER_ROW_HEIGHT,
-    slicerColumnFill: state.slicerColumnFill,
-    kpiBandHeights: clone(state.kpiBandHeights),
+    warnings: clone(state.warnings)
   };
 }
 
 export function loadSnapshot(snap) {
-  // applyTheme resets the column width, band height and per-row limits to the
-  // theme's defaults, so restore the page's own values after it.
-  state.applyTheme(snap.theme ?? getTheme(snap.activeTemplate) ?? normalizeTheme({}));
-  state.setSlicerColumnWidth(snap.slicerColumnWidth);
-  state.setSlicerRowHeight(snap.slicerRowHeight);
-  state.setSlicerColumnFill(snap.slicerColumnFill);
-  state.setMaxSlicers(snap.maxSlicers);
-  state.setMaxKpis(snap.maxKpis);
-  state.setSlicers(clone(snap.slicers));
-
-  // Stored snapshots go through sanitizeSnapshot(), which always rebuilds
-  // `kpiBands`. A snapshot without them can only be an old in-memory one, so
-  // keeping what applyTheme() seeded is just defensive.
-  if (snap.kpiBands) state.setKpiBands(clone(snap.kpiBands));
-  state.setKpiBandHeights(snap.kpiBandHeights);
-
-  state.setChartRows(clone(snap.chartRows));
-  state.setWarnings(clone(snap.warnings));
+  // applyTheme() sets every theme-derived constant. The page's own values
+  // (settings, band heights, sizes) live in the page, so nothing is restored
+  // after it. normalize() makes the page fit this theme (a theme edited since
+  // the snapshot was taken, an in-memory snapshot).
+  state.applyTheme(snap.theme ?? normalizeTheme({}));
+  state.setPage(normalize(snap.page, snap.theme).page);
+  state.setWarnings(clone(snap.warnings ?? []));
 }
 
 /**
@@ -75,7 +57,7 @@ export function loadSnapshot(snap) {
  */
 export function retargetTabsToTheme(themeId, theme) {
   tabs.forEach(tab => {
-    if (tab.snapshot && tab.snapshot.activeTemplate === themeId) {
+    if (tab.snapshot && tab.snapshot.theme?.id === themeId) {
       tab.snapshot.theme = theme ? clone(theme) : tab.snapshot.theme;
     }
   });
@@ -84,7 +66,7 @@ export function retargetTabsToTheme(themeId, theme) {
 /** Every theme id currently in use by a page, including the live one. */
 export function themeIdsInUse() {
   const ids = tabs
-    .map((tab, i) => (i === activeTabIndex ? state.activeTemplate : tab.snapshot?.activeTemplate))
+    .map((tab, i) => (i === activeTabIndex ? state.activeTemplate : tab.snapshot?.theme?.id))
     .filter(Boolean);
   return [...new Set(ids)];
 }
@@ -130,10 +112,6 @@ export function newPageTheme(base) {
 
 // Seeds live state with fresh-page defaults (reuses initState)
 function loadDefaults(theme) {
-  // The live KPI bands belong to the page just left, and applyTheme() carries
-  // bands across a switch. Drop them first so only the theme's seed counts
-  // remain.
-  state.setKpiBands({});
   state.applyTheme(theme);
   initState();
 }
@@ -177,7 +155,9 @@ export function serializeBlankTabs() {
 
 // Shared by the autosave (state/persist.js) and project files
 // (state/projectFile.js): both are this same serialized page list.
-export const SESSION_VERSION = 1;
+export const SESSION_VERSION = 2;
+// Files from before the v2 page format. They are upgraded on read.
+const V1_SESSION_VERSION = 1;
 // Generous limits no real layout reaches. Anything past them wasn't written
 // by this app.
 const MAX_ITEMS = 100;
@@ -191,7 +171,7 @@ const THEME_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 // stored snapshot is stale by design, so it is captured fresh here. Element
 // styles (Customize Elements) belong to the project, not a page, so they sit
 // beside the pages. They are optional on read (a file saved before they
-// existed opens with defaults), so the version stays the same.
+// existed opens with defaults).
 export function serializeTabs() {
   return {
     version: SESSION_VERSION,
@@ -203,7 +183,7 @@ export function serializeTabs() {
       named: tab.named,
       // Warnings are dropped on read (sanitizeSnapshot) and may quote a file
       // name. A saved project holds layout data only.
-      snapshot: { ...(i === activeTabIndex ? captureSnapshot() : tab.snapshot), warnings: [] }
+      snapshot: { ...(i === activeTabIndex ? captureSnapshot() : clone(tab.snapshot)), warnings: [] }
     })),
     elementStyles: JSON.parse(JSON.stringify(getElementStyles()))
   };
@@ -216,7 +196,7 @@ const list = (v, map) => {
   return v.map(map);
 };
 // An element id (state/ids.js), kept only if it has the shape the app writes.
-// A missing, invalid or duplicated one is replaced by ensureSnapshotIds().
+// A missing, invalid or duplicated one is replaced by migrate().
 // Older builds drop the key, so files with ids still open there.
 const withId = (out, v) => {
   if (typeof v?.id === "string" && ID_PATTERN.test(v.id)) out.id = v.id;
@@ -263,7 +243,7 @@ function sanitizeTheme(raw) {
 // Stored data is untrusted (anything with access to the browser's storage can
 // rewrite it), so a snapshot is rebuilt field by field from an allow-list.
 // Throws on a shape it can't use.
-function sanitizeSnapshot(snap) {
+function sanitizeSnapshotV1(snap) {
   if (!isObject(snap)) throw new Error("bad snapshot");
   const theme = sanitizeTheme(snap.theme);
   const kpiBands = {};
@@ -287,7 +267,9 @@ function sanitizeSnapshot(snap) {
     if (height !== null) kpiBandHeights[id] = height;
   });
 
-  return ensureSnapshotIds({
+  // Ids are not repaired here: migrate() gives every element a valid, unique
+  // one, as ensureSnapshotIds() did.
+  return {
     slicers: list(snap.slicers, sized),
     kpiBands,
     kpiBandHeights,
@@ -307,7 +289,80 @@ function sanitizeSnapshot(snap) {
     slicerRowHeight: size(snap.slicerRowHeight) ?? theme.slicerHeight,
     // Missing in files saved before the Fill switch existed: off.
     slicerColumnFill: snap.slicerColumnFill === true
+  };
+}
+
+// --- v2 snapshots ------------------------------------------------------------
+
+const MAX_ELEMENTS = 400;     // 12 pages of a few dozen elements is a lot already
+
+function capAxes(obj) {
+  if (!isObject(obj)) return;
+  if (isObject(obj.size)) {
+    for (const axis of Object.keys(obj.size)) {
+      if (!(Number.isFinite(obj.size[axis]) && obj.size[axis] <= MAX_SIZE)) delete obj.size[axis];
+    }
+    if (Array.isArray(obj.lock)) obj.lock = obj.lock.filter(a => obj.size[a] !== undefined);
+    if (Object.keys(obj.size).length === 0) delete obj.size;
+    if (Array.isArray(obj.lock) && obj.lock.length === 0) delete obj.lock;
+  }
+}
+
+// A page read from storage or a file. Same stance as the v1 sanitizer: what
+// this app could not have written is repaired or refused, never trusted.
+// validate() accepts it as is, or normalize() repairs what it can; the
+// result must pass validate(). A value that is not a page at all throws.
+function sanitizePage(raw, theme) {
+  if (!isObject(raw) || raw.format !== PAGE_FORMAT || !isObject(raw.elements) || !isObject(raw.zones)) {
+    throw new Error("bad page");
+  }
+  if (Object.keys(raw.elements).length > MAX_ELEMENTS) throw new Error("too many elements");
+  const page = clone(raw);
+  // The theme by value (snapshot.theme) is the truth; the id follows it.
+  page.theme = theme.id;
+  Object.values(page.elements).forEach(capAxes);
+  containersOf(page).forEach(({ node }) => capAxes(node));
+  Object.values(page.zones).forEach(zone => {
+    if (isObject(zone) && "rowHeight" in zone && !(Number.isFinite(zone.rowHeight) && zone.rowHeight <= MAX_SIZE)) zone.rowHeight = null;
   });
+  if (isObject(page.settings) && !(Number.isFinite(page.settings.slicerColumnWidth) && page.settings.slicerColumnWidth <= MAX_SIZE)) {
+    page.settings.slicerColumnWidth = null;
+  }
+  if (validate(page).ok) return page;
+  const repaired = normalize(page, theme).page;
+  if (!validate(repaired).ok) throw new Error("unrepairable page");
+  return repaired;
+}
+
+// Stored data is untrusted, so a snapshot is rebuilt from an allow-list:
+// the theme as in v1, the page through validate() / normalize(). Warnings
+// belong to the moment they were raised, not the page.
+function sanitizeSnapshot(snap) {
+  if (!isObject(snap)) throw new Error("bad snapshot");
+  const theme = sanitizeTheme(snap.theme);
+  return { page: sanitizePage(snap.page, theme), theme, warnings: [] };
+}
+
+// The step migrator for stored files. A v1 snapshot's lists go through the
+// v1 allow-list, then migrate() builds the v2 page from them.
+function v1ToV2Snapshot(snap) {
+  const v1 = sanitizeSnapshotV1(snap);
+  const { page, theme } = migrate(v1);
+  return { page, theme, warnings: [] };
+}
+
+// Runs before the version check: a v1 file becomes a v2 one. Anything it
+// can't convert is left for the checks below to refuse (or throws, which
+// restoreTabs() also treats as a refusal). A file newer than this app is
+// not touched.
+function upgradeSession(data) {
+  if (!isObject(data) || data.version !== V1_SESSION_VERSION) return data;
+  if (!Array.isArray(data.tabs) || data.tabs.length > MAX_TABS) return data;
+  return {
+    ...data,
+    version: SESSION_VERSION,
+    tabs: data.tabs.map(tab => (isObject(tab) ? { ...tab, snapshot: v1ToV2Snapshot(tab.snapshot) } : tab))
+  };
 }
 
 /**
@@ -315,8 +370,9 @@ function sanitizeSnapshot(snap) {
  * live state. Returns false, changing nothing, if this app couldn't have
  * written the data.
  */
-export function restoreTabs(data) {
+export function restoreTabs(input) {
   try {
+    const data = upgradeSession(input);
     if (!isObject(data) || data.version !== SESSION_VERSION) return false;
     if (!Array.isArray(data.tabs) || data.tabs.length === 0 || data.tabs.length > MAX_TABS) return false;
     const active = data.activeTabIndex;
@@ -420,8 +476,9 @@ export function applyThemeToAllTabs(theme) {
   tabs.forEach((tab, i) => {
     if (i === activeTabIndex || !tab.snapshot) return;
     loadSnapshot(tab.snapshot);
-    state.applyTheme(theme);
-    state.resetSizingLocks();
+    // The whole v1 theme switch: sizes and locks reset, KPI cards carried,
+    // page normalized and reflowed for the theme.
+    state.adoptTheme(theme);
     state.setWarnings([]);
     tab.snapshot = captureSnapshot();
   });

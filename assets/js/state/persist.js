@@ -15,6 +15,9 @@
 
 import { serializeTabs, restoreTabs } from "./tabs.js";
 
+// The key keeps its v1 name so an autosave from an older build is found; the
+// data inside says which version it is (state/tabs.js upgrades a v1 one on
+// read, and the next save writes v2).
 const STORAGE_KEY = "kvapka-session-v1";
 const PROBE_KEY = "kvapka-probe";
 const SAVE_DELAY_MS = 300;

@@ -236,11 +236,11 @@ export function syncTemplateSummary() {
 
   const placement = state.activeTheme.placement;
   const where = placementLabel(placement);
-  set("sum-placement", state.isVerticalSlicers() ? where : t("template.summary.placementPerRow", { placement: where, count: state.MAX_SLICERS }));
+  set("sum-placement", state.isVerticalSlicers() ? where : t("template.summary.placementPerRow", { placement: where, count: state.getPage().settings.maxPerRow.slicers }));
   const glyph = document.getElementById("sum-placement-glyph");
   if (glyph) {
     glyph.innerHTML = `<svg viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3.25" width="13.5" height="10.5" rx="1.75" stroke="currentColor" stroke-width="1.5"/>${PLACEMENT_GLYPHS[placement] || PLACEMENT_GLYPHS.horizontal}</svg>`;
   }
 
-  set("sum-kpi", t("template.summary.perRow", { count: state.MAX_KPIS }));
+  set("sum-kpi", t("template.summary.perRow", { count: state.getPage().settings.maxPerRow.kpis }));
 }
