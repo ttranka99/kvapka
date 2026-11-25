@@ -30,6 +30,7 @@ import { initElementsSection } from "./elements/elementsSection.js";
 import { onStylesChange } from "./elements/elementStyles.js";
 import { initAbout } from "./ui/about.js";
 import { initHelp, openHelp, maybeShowWelcome } from "./ui/help.js";
+import { rewrapBand } from "./model/reflow.js";
 import { initShortcuts } from "./ui/shortcuts.js";
 import { initStackedCover } from "./ui/stackedCover.js";
 import { initThumb, syncThumb } from "./ui/thumb.js";
@@ -136,6 +137,10 @@ function setPerRow(kind, value) {
     state.activeTheme.sections.filter(s => s.type === "charts").forEach(s => {
       (page.zones[s.id]?.rows || []).forEach(row => { delete row.size; delete row.lock; });
     });
+    // Band rows are explicit now; a changed cap re-wraps them from reading order.
+    state.activeTheme.sections
+      .filter(s => s.type === (kind === "slicers" ? "slicers" : "kpi") && page.zones[s.id])
+      .forEach(s => { page = rewrapBand(page, state.activeTheme, s.id).page; });
     return page;
   });
   state.setWarnings([]);
