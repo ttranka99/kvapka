@@ -9,7 +9,13 @@ export function setStep(v) {
 }
 
 export function snapToStep(v) {
-  return Math.round(v / STEP) * STEP;
+  return snapToStepOf(STEP, v);
+}
+
+// The same with the step passed in, for the pure engine (layout/engine/),
+// which reads the step from the theme instead of the module-level STEP.
+export function snapToStepOf(step, v) {
+  return Math.round(v / step) * step;
 }
 
 // Picks `k` of `n` slots to get one extra STEP, spread evenly and mirrored
@@ -50,6 +56,11 @@ function evenlySpacedIndices(n, k) {
 // Otherwise they go left to right (used when part of the row is locked). The
 // last element takes the leftover px that don't divide by STEP.
 export function distributeInSteps(total, count, symmetric = true) {
+  return distributeInStepsOf(STEP, total, count, symmetric);
+}
+
+// distributeInSteps with the step passed in (see snapToStepOf).
+export function distributeInStepsOf(STEP, total, count, symmetric = true) {
   if (count <= 0) return [];
 
   const units = Math.floor(Math.max(0, total) / STEP);

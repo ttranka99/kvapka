@@ -52,7 +52,10 @@ function measureKpiHeight(theme, kpisPerRow, cards, allowSecondRow, rowHeight) {
 // is built once in walkSections() so row assignment is consistent across the
 // two slices this is called on (prefix and chart region).
 function buildEffectiveStack(theme, sectionsSlice, ctx) {
-  const { vertical, slicerCount, hasRow2, slicerRowHeight, kpisPerRow, kpiCardsBySectionId, kpiBandHeights, chartGroupBySectionId } = ctx;
+  const { vertical, slicerCount, hasRow2, slicerRowHeight, kpisPerRow, kpiCardsBySectionId, kpiBandHeights, chartGroupBySectionId, sectionHeights } = ctx;
+  // A band the caller already measured (the engine's bands can have any row
+  // count) takes that height instead of the count-based one below.
+  const measured = id => (sectionHeights ? sectionHeights.get(id) : undefined);
   const out = [];
   sectionsSlice.forEach(s => {
     if (s.type === "title") {
@@ -61,7 +64,7 @@ function buildEffectiveStack(theme, sectionsSlice, ctx) {
     }
     if (s.type === "slicers") {
       if (vertical || slicerCount === 0) return;
-      const height = hasRow2 ? slicerRowHeight * 2 + theme.gapSmall : slicerRowHeight;
+      const height = measured(s.id) ?? (hasRow2 ? slicerRowHeight * 2 + theme.gapSmall : slicerRowHeight);
       out.push({ ...s, height });
       return;
     }
@@ -69,7 +72,8 @@ function buildEffectiveStack(theme, sectionsSlice, ctx) {
       const cards = kpiCardsBySectionId.get(s.id) || [];
       if (cards.length === 0) return;
       const rowHeight = kpiBandHeights[s.id] ?? theme.kpiMinHeight;
-      out.push({ ...s, height: measureKpiHeight(theme, kpisPerRow, cards, s.allowSecondRow, rowHeight), cards });
+      const height = measured(s.id) ?? measureKpiHeight(theme, kpisPerRow, cards, s.allowSecondRow, rowHeight);
+      out.push({ ...s, height, cards });
       return;
     }
     if (s.type === "charts") {
@@ -138,6 +142,9 @@ function placeStack(theme, effectiveStack, startY, vertical, rowHeights, rowTops
  *   slicer height. Defaults to the theme's slicerHeight (the editor preview).
  * @param {Object<string, number>} [content.kpiBandHeights] - a `kpi`
  *   section's id -> its cards' shared height. A missing id gets kpiMinHeight.
+ * @param {Map<string, number>} [content.sectionHeights] - a slicers or `kpi`
+ *   section's id -> its measured band height, overriding the count-based
+ *   one (the pure engine, whose bands can have any number of rows).
  * @param {(v: {chartsHeight:number, chartRowGapCount:number}) => number[]} content.rowHeightSolver
  */
 export function walkSections(theme, content) {
@@ -203,7 +210,7 @@ export function walkSections(theme, content) {
   const chartGroupBySectionId = new Map(content.chartGroups.map(g => [g.sectionId, g]));
 
   const kpiBandHeights = content.kpiBandHeights ?? {};
-  const ctx = { vertical, slicerCount, hasRow2, slicerRowHeight, kpisPerRow, kpiCardsBySectionId, kpiBandHeights, chartGroupBySectionId };
+  const ctx = { vertical, slicerCount, hasRow2, slicerRowHeight, kpisPerRow, kpiCardsBySectionId, kpiBandHeights, chartGroupBySectionId, sectionHeights: content.sectionHeights };
 
   // The stack splits at the first charts section (normalizeSections()
   // guarantees one). Above it is the prefix (title, slicers, header KPI),
