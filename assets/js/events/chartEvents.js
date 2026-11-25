@@ -47,8 +47,11 @@ export function handleAddChartBeside(id, side) {
     refuse(allLockedRowMessage(at.parent), lockedCards(page, at.parent, at.parent.children.map(idOf)));
     return;
   }
-  const r = state.tryEdit(p => ops.insert(p, { type: "chart" }, { beside: id, side }));
+  // A "+" next to a KPI in content adds a KPI; next to charts, a chart.
+  const type = page.elements[id]?.type === "kpi" ? "kpi" : "chart";
+  const r = state.tryEdit(p => ops.insert(p, { type }, { beside: id, side }));
   if (!r.ok) {
+    if (type === "kpi") { refuse(t("dnd.deny.noFit"), blockersOf(r.diagnostics, page)); return; }
     refuse(t(side === "left" ? "warnings.chart.noSpace" : "warnings.chart.tooSmall"), blockersOf(r.diagnostics, page));
     return;
   }

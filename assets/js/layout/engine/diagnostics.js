@@ -20,13 +20,15 @@ export const MSG = {
     tightFit: () => t("warnings.slicer.tightFit")
   },
   kpi: {
-    maxPerRow: () => t("warnings.kpi.maxPerRow"),
-    hardLimit: () => t("warnings.kpi.hardLimit"),
-    secondRowLimit: () => t("warnings.kpi.secondRowLimit"),
-    row1ManualWidthSum: () => t("warnings.kpi.row1ManualWidthSum"),
-    row1Overflow: () => t("warnings.kpi.row1Overflow"),
-    row2ManualWidthSum: () => t("warnings.kpi.row2ManualWidthSum"),
-    row2Overflow: () => t("warnings.kpi.row2Overflow"),
+    // The two-row KPI band's messages take the band's tag (see kpiBandTag),
+    // so each band has its own text and its own code.
+    maxPerRow: tag => () => t("warnings.kpi.maxPerRow") + tag,
+    hardLimit: tag => () => t("warnings.kpi.hardLimit") + tag,
+    secondRowLimit: tag => () => t("warnings.kpi.secondRowLimit") + tag,
+    row1ManualWidthSum: tag => () => t("warnings.kpi.row1ManualWidthSum") + tag,
+    row1Overflow: tag => () => t("warnings.kpi.row1Overflow") + tag,
+    row2ManualWidthSum: tag => () => t("warnings.kpi.row2ManualWidthSum") + tag,
+    row2Overflow: tag => () => t("warnings.kpi.row2Overflow") + tag,
     bandOverflow: band => () => t("warnings.kpi.bandOverflow", { band }),
     bandLimit: band => () => t("warnings.kpi.bandLimit", { band })
   },
@@ -71,7 +73,17 @@ const BLOCKING = new Set([
 ]);
 
 /**
- * A band's name for people: "slicers", "KPI band" or "KPI band 2" (the
+ * " Affects: KPI band 2." for a KPI band when the theme has more than one, so
+ * two bands never share a message (the warning list clears a condition by its
+ * text). A theme with one KPI band gets "", which keeps its text as it was.
+ */
+export function kpiBandTag(theme, zoneKey) {
+  const kpis = ((theme && theme.sections) || []).filter(s => s.type === "kpi");
+  return kpis.length > 1 ? " " + t("warnings.affects", { band: bandName(theme, zoneKey) }) : "";
+}
+
+/**
+ * A band's name for people: "Slicer band", "KPI band" or "KPI band 2" (the
  * ordinal counts KPI bands in theme order). Zone ids like kpi-2 are internal
  * and must not reach a message.
  */
