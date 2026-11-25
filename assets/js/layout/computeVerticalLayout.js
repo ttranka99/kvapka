@@ -11,14 +11,18 @@ export function contentBoxFor(columnWidth, side) {
 
 // Feeds the live state to sectionWalker.js. The solvers and renderers
 // downstream read the returned shape as-is.
-export function computeVerticalLayout() {
-  const slicers = state.getSlicers();
-  const chartRows = state.getChartRows();
+//
+// `overrides` (optional) replaces parts of the live state for a "what if"
+// check, without writing to state: { slicers, kpiBands, chartRows }.
+export function computeVerticalLayout(overrides = {}) {
+  const slicers = overrides.slicers ?? state.getSlicers();
+  const chartRows = overrides.chartRows ?? state.getChartRows();
+  const kpiBand = id => (overrides.kpiBands ? overrides.kpiBands[id] || [] : state.getKpiBand(id));
   const vertical = state.isVerticalSlicers();
   const sections = state.activeTheme.sections;
 
   const kpiCardsBySectionId = new Map(
-    sections.filter(s => s.type === "kpi").map(s => [s.id, state.getKpiBand(s.id)])
+    sections.filter(s => s.type === "kpi").map(s => [s.id, kpiBand(s.id)])
   );
 
   const chartsSections = sections.filter(s => s.type === "charts");
@@ -36,6 +40,6 @@ export function computeVerticalLayout() {
     columnWidth: state.SLICER_COLUMN_WIDTH,
     slicerRowHeight: state.SLICER_ROW_HEIGHT,
     kpiBandHeights: state.kpiBandHeights,
-    rowHeightSolver: v => computeChartRowHeights(v)
+    rowHeightSolver: v => computeChartRowHeights(v, chartRows)
   });
 }

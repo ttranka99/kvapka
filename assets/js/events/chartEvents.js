@@ -74,6 +74,9 @@ export function handleAddChartLeft(rowIndex, itemIndex) {
   simulatedRow.items.splice(itemIndex, 0, { width: null, locked: false });
 
   if (!canAddChart(simulated)) {
+    // A refused add starts the bell afresh, as canAddChart() used to do as a
+    // side effect (kept so the bell behaves as before).
+    state.setWarnings([]);
     addWarning(t("warnings.chart.noSpace"), "error");
     return;
   }
@@ -111,6 +114,9 @@ export function handleAddChartRight(rowIndex, itemIndex) {
   simulatedRow.items.splice(itemIndex + 1, 0, { width: null, locked: false });
 
   if (!canAddChart(simulated)) {
+    // A refused add starts the bell afresh, as canAddChart() used to do as a
+    // side effect (kept so the bell behaves as before).
+    state.setWarnings([]);
     addWarning(t("warnings.chart.tooSmall"), "error");
     return;
   }
@@ -139,6 +145,9 @@ export function handleAddChartRow(rowIndex) {
   simulated.splice(rowIndex + 1, 0, { height: null, locked: false, items: [{}] });
 
   if (!canAddChart(simulated)) {
+    // A refused add starts the bell afresh, as canAddChart() used to do as a
+    // side effect (kept so the bell behaves as before).
+    state.setWarnings([]);
     addWarning(t("warnings.chart.adjustRowHeights"), "error");
     return;
   }

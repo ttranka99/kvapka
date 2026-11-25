@@ -17,16 +17,6 @@ import { flash, flashAll } from "../ui/motion.js";
 import { renderWarnings } from "../ui/warnings.js";
 import { t } from "../i18n/i18n.js";
 
-// Row heights for a simulated `rows`. computeChartRowHeights reads the live
-// state.chartRows, so `rows` is swapped in temporarily (as in canAddChart.js).
-function computeHeightsForRows(rows, v) {
-  const original = state.chartRows;
-  state.setChartRows(rows);
-  const heights = computeChartRowHeights(v);
-  state.setChartRows(original);
-  return heights;
-}
-
 // Whether the sidebar "Graf" split button is offered: only for a chart cell
 // that isn't a stack and isn't width-locked, since splitting is a structural
 // change that should start from a flexible cell.
@@ -86,7 +76,7 @@ export function handleAddStackChart(rowIndex, itemIndex, stackIndex) {
   const gaps = (stack.length - 1) * state.GAP_SMALL;
   const needed = lockedSum + unlockedCount * state.MIN_CHART_ROW_HEIGHT + gaps;
 
-  const heights = computeHeightsForRows(rowsCopy, v);
+  const heights = computeChartRowHeights(v, rowsCopy);
   const n = rowsCopy.length;
   const totalGaps = (v.chartRowGapCount ?? n - 1) * state.GAP_SMALL;
   const totalHeight = heights.reduce((s, h) => s + h, 0) + totalGaps;

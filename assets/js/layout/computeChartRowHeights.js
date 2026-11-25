@@ -20,8 +20,8 @@ function clampUnlockedRows(result, unlockedIndices, remaining) {
   }
 }
 
-export function computeChartRowHeights(v) {
-  const rows = state.chartRows;
+// `rows` defaults to the live chart rows; canAddChart passes simulated ones.
+export function computeChartRowHeights(v, rows = state.chartRows) {
   const n = rows.length;
   if (n === 0) return [];
 

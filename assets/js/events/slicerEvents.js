@@ -9,7 +9,7 @@ import {
   computeSlicerColumnHeights,
   slicerColumnFits
 } from "../layout/computeSlicerColumnHeights.js";
-import { chartRowsFit } from "../layout/canAddChart.js";
+import { chartRowsFitWith } from "../layout/canAddChart.js";
 import { t, isFrom } from "../i18n/i18n.js";
 
 // Whether one more slicer can be added. In vertical mode there is no count
@@ -29,11 +29,7 @@ export function canAddSlicer() {
   // the charts below must still fit it (the band can be taller than the
   // theme's default, see SLICER_ROW_HEIGHT).
   if (state.slicers.length === state.MAX_SLICERS) {
-    const original = state.slicers;
-    state.setSlicers([...original, { width: null, height: null, locked: false }]);
-    const fits = chartRowsFit();
-    state.setSlicers(original);
-    return fits;
+    return chartRowsFitWith({ slicers: [...state.slicers, { width: null, height: null, locked: false }] });
   }
   return true;
 }

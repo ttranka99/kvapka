@@ -5,7 +5,7 @@ import { renderLayout } from "../ui/renderLayout.js";
 import { computeVerticalLayout } from "../layout/computeVerticalLayout.js";
 import { computeKpiLayoutForBand } from "../layout/computeKpiLayout.js";
 import { flash } from "../ui/motion.js";
-import { chartRowsFit } from "../layout/canAddChart.js";
+import { chartRowsFitWith } from "../layout/canAddChart.js";
 import { t, isFrom } from "../i18n/i18n.js";
 
 // All KPI bands share these handlers, addressed by the id of the `kpi`
@@ -32,10 +32,9 @@ export function canAddKpi(bandId) {
   // charts must still fit it (the band can be taller than the theme's
   // minimum). Mirrors canAddSlicer in slicerEvents.js.
   if (section.allowSecondRow && cards.length === state.MAX_KPIS) {
-    state.setKpiBand(bandId, [...cards, { height: null, locked: false }]);
-    const fits = chartRowsFit();
-    state.setKpiBand(bandId, cards);
-    return fits;
+    return chartRowsFitWith({
+      kpiBands: { ...state.kpiBands, [bandId]: [...cards, { height: null, locked: false }] }
+    });
   }
   return true;
 }

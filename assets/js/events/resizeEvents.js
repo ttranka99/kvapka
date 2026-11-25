@@ -125,6 +125,9 @@ function applyWidthValue(info, val) {
     });
 
     if (!canAddChart(rowsCopy)) {
+      // A refused width starts the bell afresh, as canAddChart() used to do
+      // as a side effect (kept so the bell behaves as before).
+      state.setWarnings([]);
       addWarning(t("warnings.size.widthNoFit"), "error");
       renderWarnings();
       return;

@@ -14,9 +14,8 @@ let activeResize = null;
 
 // Whether the content box still fits at `contentWidth`. Mirrors canAddChart's
 // horizontal test (a stored width is reserved even if unlocked) as plain
-// arithmetic. canAddChart isn't reused because it swaps state.chartRows and
-// calls setWarnings([]), which would flicker the warning panel on every
-// pointermove.
+// arithmetic, since canAddChart checks the live content width, not a
+// candidate one.
 function contentFits(contentWidth) {
   for (const row of state.chartRows) {
     const gaps = (row.items.length - 1) * state.GAP_SMALL;
