@@ -13,7 +13,8 @@ import { computeChartsLayout } from "../layout/computeChartsLayout.js";
 import { computeChartRowHeights } from "../layout/computeChartRowHeights.js";
 import { stackMinHeight } from "../layout/computeStackHeights.js";
 import { renderLayout } from "../ui/renderLayout.js";
-import { flash, flashAll } from "../ui/motion.js";
+import { flash, flashAll, noteLineage } from "../ui/motion.js";
+import { locate, newId } from "../state/ids.js";
 import { renderWarnings } from "../ui/warnings.js";
 import { t } from "../i18n/i18n.js";
 
@@ -41,14 +42,21 @@ export function handleSplitChart(rowIndex, itemIndex) {
     return;
   }
 
-  item.stack = [{ height: null, locked: false }, { height: null, locked: false }];
+  // The cell becomes a container. The top half is the chart that was split
+  // (it keeps the id and shrinks); the bottom half is new and glides out of
+  // the chart's old box (motion.js lineage).
+  const chartId = item.id ?? newId();
+  const second = newId();
+  item.stack = [{ id: chartId, height: null, locked: false }, { id: second, height: null, locked: false }];
+  delete item.id;
+  noteLineage({ [second]: chartId });
 
   state.setChartRows([...state.chartRows]);
   state.setWarnings([]);
   renderLayout();
   renderWarnings();
 
-  handleSelectStackChart(rowIndex, itemIndex, 0, `chart-${rowIndex}-${itemIndex}-0`);
+  selectStackChartById(chartId);
 }
 
 export function handleAddStackChart(rowIndex, itemIndex, stackIndex) {
@@ -64,7 +72,7 @@ export function handleAddStackChart(rowIndex, itemIndex, stackIndex) {
   const currentRowHeight = computeChartRowHeights(v)[rowIndex];
 
   const allExistingLocked = stack.length > 0 && stack.every(s => s.locked);
-  const existingIds = stack.map((_, s) => `chart-${rowIndex}-${itemIndex}-${s}`);
+  const existingIds = stack.map(s => s.id);
 
   stack.splice(stackIndex + 1, 0, { height: null, locked: false });
   stack.forEach(s => {
@@ -111,7 +119,7 @@ export function handleRemoveStackChart(rowIndex, itemIndex, stackIndex) {
   if (target.locked) {
     addWarning(t("warnings.chart.removeLocked"), "error");
     renderWarnings();
-    flash(`chart-${rowIndex}-${itemIndex}-${stackIndex}`);
+    flash(target.id);
     return;
   }
 
@@ -119,7 +127,7 @@ export function handleRemoveStackChart(rowIndex, itemIndex, stackIndex) {
   if (!remaining.some(s => !s.locked)) {
     addWarning(t("warnings.chart.removeUnlockStack"), "error");
     renderWarnings();
-    flashAll(stack.map((_, s) => `chart-${rowIndex}-${itemIndex}-${s}`).filter((_, s) => s !== stackIndex));
+    flashAll(stack.filter((_, s) => s !== stackIndex).map(s => s.id));
     return;
   }
 
@@ -132,22 +140,18 @@ export function handleRemoveStackChart(rowIndex, itemIndex, stackIndex) {
   item.locked = stack.some(s => s.locked);
 
   // A single remaining chart is a normal cell again. It is always unlocked
-  // here (the checks above refuse the removal otherwise).
+  // here (the checks above refuse the removal otherwise). It keeps its id, so
+  // it grows into the cell while the removed one fades.
   if (stack.length === 1) {
+    item.id = stack[0].id;
     delete item.stack;
   }
 
   state.setChartRows(rowsCopy);
   state.setWarnings([]);
+  // The selection follows its element (renderLayout drops it if the removed
+  // chart was selected, and re-reads it if the survivor is now a plain cell).
   renderLayout();
-
-  // After the splice the selected index may point at another chart or none,
-  // so clear the selection.
-  const selected = state.selectedElement;
-  if (selected?.kind === "stackChart" && selected.rowIndex === rowIndex && selected.itemIndex === itemIndex) {
-    setSelected(null);
-  }
-
   renderWarnings();
 }
 
@@ -187,10 +191,10 @@ export function handleToggleStackLock(rowIndex, itemIndex, stackIndex) {
   state.setWarnings([]);
   renderLayout();
   renderWarnings();
-  if (entry.locked) flash(`chart-${rowIndex}-${itemIndex}-${stackIndex}`);   // locking only; unlocking is quiet
+  if (entry.locked) flash(entry.id);   // locking only; unlocking is quiet
 }
 
-export function handleSelectStackChart(rowIndex, itemIndex, stackIndex, domId, opts = {}) {
+export function handleSelectStackChart(rowIndex, itemIndex, stackIndex, id, opts = {}) {
   const v = computeVerticalLayout();
   const chartsLayout = computeChartsLayout(v);
   const sub = chartsLayout[rowIndex]?.[itemIndex]?.subCharts?.[stackIndex];
@@ -204,19 +208,24 @@ export function handleSelectStackChart(rowIndex, itemIndex, stackIndex, domId, o
     y: sub.y,
     width: sub.width,
     height: sub.height,
-    domId,
+    id,
     rowIndex,
     itemIndex,
     stackIndex
   }, opts);
 }
 
+// Selects the stacked chart `id` (a click on its card).
+export function selectStackChartById(id, opts = {}) {
+  const at = locate(id);
+  if (!at || at.kind !== "stackChart") return;
+  handleSelectStackChart(at.rowIndex, at.itemIndex, at.stackIndex, id, opts);
+}
+
 // Re-syncs the selection panel to the selected sub-chart mid-drag or after
 // Apply. Stack counterpart of refreshSelectedChartAfterResize (chartEvents.js).
 export function refreshSelectedStackChartAfterEdit(preservePending = false) {
   const selected = state.selectedElement;
-  if (!selected || selected.kind !== "stackChart" || !selected.domId) return;
-
-  const { rowIndex, itemIndex, stackIndex, domId } = selected;
-  handleSelectStackChart(rowIndex, itemIndex, stackIndex, domId, { preservePending });
+  if (!selected || selected.kind !== "stackChart" || !selected.id) return;
+  selectStackChartById(selected.id, { preservePending });
 }

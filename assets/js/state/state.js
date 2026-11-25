@@ -339,12 +339,14 @@ export function resetChartWidthLocks() {
   chartRows = chartRows.map(row => ({
     ...row,
     items: row.items.map(item => ({
+      // Ids survive: the element is the same, only its size is reset.
+      ...("id" in item ? { id: item.id } : {}),
       width: null,
       locked: false,
       // Stacks survive a width reset (only their sizing is reset), since
       // its triggers (per-row slicer/KPI count changes, theme switches) can't
       // invalidate a vertical stack.
-      ...(item.stack ? { stack: item.stack.map(() => ({ height: null, locked: false })) } : {})
+      ...(item.stack ? { stack: item.stack.map(s => ({ ...("id" in s ? { id: s.id } : {}), height: null, locked: false })) } : {})
     }))
   }));
 }

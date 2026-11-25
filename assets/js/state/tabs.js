@@ -11,6 +11,7 @@ import {
 import { t, onLocaleChange } from "../i18n/i18n.js";
 import { getElementStyles, replaceElementStyles } from "../elements/elementStyles.js";
 import { defaultElementStyles, normalizeElementStyles } from "../elements/elementStyleModel.js";
+import { ID_PATTERN, ensureSnapshotIds } from "./ids.js";
 
 export const MAX_TABS = 12;
 
@@ -214,11 +215,18 @@ const list = (v, map) => {
   if (!Array.isArray(v) || v.length > MAX_ITEMS) throw new Error("bad list");
   return v.map(map);
 };
+// An element id (state/ids.js), kept only if it has the shape the app writes.
+// A missing, invalid or duplicated one is replaced by ensureSnapshotIds().
+// Older builds drop the key, so files with ids still open there.
+const withId = (out, v) => {
+  if (typeof v?.id === "string" && ID_PATTERN.test(v.id)) out.id = v.id;
+  return out;
+};
 // Slicers have both sizes, KPI cards only a height, so a size is kept only
 // where the stored element had one.
 const sized = v => {
   if (!isObject(v)) throw new Error("bad element");
-  const out = {};
+  const out = withId({}, v);
   if ("width" in v) out.width = size(v.width);
   if ("height" in v) out.height = size(v.height);
   out.locked = v.locked === true;
@@ -226,13 +234,13 @@ const sized = v => {
 };
 
 function sanitizeChartItem(v) {
-  const item = {};
+  const item = withId({}, v);
   if (size(v?.width) !== null) item.width = v.width;
   if (typeof v?.locked === "boolean") item.locked = v.locked;
   // A stack has two charts or more (stackEvents.js unstacks one that drops
   // to a single chart), so a shorter one is read as no stack.
   if (v?.stack !== undefined) {
-    const stack = list(v.stack, s => ({ height: size(s?.height), locked: s?.locked === true }));
+    const stack = list(v.stack, s => withId({ height: size(s?.height), locked: s?.locked === true }, s));
     if (stack.length >= 2) item.stack = stack;
   }
   return item;
@@ -279,7 +287,7 @@ function sanitizeSnapshot(snap) {
     if (height !== null) kpiBandHeights[id] = height;
   });
 
-  return {
+  return ensureSnapshotIds({
     slicers: list(snap.slicers, sized),
     kpiBands,
     kpiBandHeights,
@@ -299,7 +307,7 @@ function sanitizeSnapshot(snap) {
     slicerRowHeight: size(snap.slicerRowHeight) ?? theme.slicerHeight,
     // Missing in files saved before the Fill switch existed: off.
     slicerColumnFill: snap.slicerColumnFill === true
-  };
+  });
 }
 
 /**

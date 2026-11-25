@@ -22,10 +22,9 @@ import { isGestureActive } from "../state/history.js";
 import { setSelected } from "./selection.js";
 import { saveProject } from "./projectMenu.js";
 import { exportPowerBILayout } from "../export/exportPowerBI.js";
-import { handleRemoveSlicer } from "../events/slicerEvents.js";
-import { handleRemoveKpi } from "../events/kpiEvents.js";
-import { handleRemoveChart } from "../events/chartEvents.js";
-import { handleRemoveStackChart } from "../events/stackEvents.js";
+import { removeElement } from "./renderLayout.js";
+import { cardEl } from "./motion.js";
+import { locate } from "../state/ids.js";
 import { isTextField, letterOf, MOD_LABEL } from "./keys.js";
 
 /** Rows of the Help modal's shortcut table: key combos and what they do. */
@@ -121,26 +120,11 @@ function onModifiedKey(e) {
 // selection is cleared only if something was removed. A refusal (rest of the
 // row locked) keeps it.
 function removeSelected() {
-  const domId = state.selectedElement?.domId || "";
-  const el = document.getElementById(domId);
-  const count = () => document.querySelectorAll(CARDS).length;
-  const before = count();
-
-  let m;
-  if ((m = /^slicer-(\d+)$/.exec(domId))) {
-    handleRemoveSlicer(Number(m[1]));
-  } else if (/^kpi-/.test(domId) && el?.dataset.kpi) {
-    const split = el.dataset.kpi.lastIndexOf(":");
-    handleRemoveKpi(Number(el.dataset.kpi.slice(split + 1)), el.dataset.kpi.slice(0, split));
-  } else if ((m = /^chart-(\d+)-(\d+)-(\d+)$/.exec(domId))) {
-    handleRemoveStackChart(Number(m[1]), Number(m[2]), Number(m[3]));
-  } else if ((m = /^chart-(\d+)-(\d+)$/.exec(domId))) {
-    handleRemoveChart(Number(m[1]), Number(m[2]));
-  } else {
-    return;                       // the header can't be removed
-  }
-
-  if (count() < before) setSelected(null);
+  const id = state.selectedElement?.id;
+  if (!locate(id)) return;        // the header (no element id) can't be removed
+  removeElement(id);
+  // Gone means removed; a refusal leaves the element and its selection.
+  if (!locate(id)) setSelected(null);
 }
 
 // Selects the nearest card in the pressed direction. Only cards wholly past
@@ -150,7 +134,8 @@ function removeSelected() {
 // to the page and scroll it. Selecting uses the card's own click handler.
 function selectNeighbour({ axis, sign }) {
   const cards = [...document.querySelectorAll(CARDS)];
-  const current = document.getElementById(state.selectedElement?.domId || "");
+  const info = state.selectedElement;
+  const current = info?.kind === "title" ? document.getElementById("title-bar") : cardEl(info?.id);
   if (!current || !cards.includes(current)) return false;
 
   const TOLERANCE = 2;

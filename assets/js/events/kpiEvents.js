@@ -7,6 +7,7 @@ import { computeKpiLayoutForBand } from "../layout/computeKpiLayout.js";
 import { flash } from "../ui/motion.js";
 import { chartRowsFitWith } from "../layout/canAddChart.js";
 import { t, isFrom } from "../i18n/i18n.js";
+import { locate } from "../state/ids.js";
 
 // All KPI bands share these handlers, addressed by the id of the `kpi`
 // section. They differ only in allowSecondRow (by convention, only the
@@ -107,9 +108,8 @@ export function handleToggleKpiLock(index, bandId) {
 
   state.setKpiBand(bandId, [...state.getKpiBand(bandId)]);
   renderLayout();
-  // Flash on lock only. The dom id has the band ordinal, not its id, so find
-  // the card by the data-kpi tag from renderLayout.
-  if (k.locked) flash(document.querySelector(`.canvas-element.kpi[data-kpi="${bandId}:${index}"]`)?.id);
+  // Flash on lock only.
+  if (k.locked) flash(k.id);
 }
 
 // Select KPI
@@ -117,7 +117,7 @@ export function handleToggleKpiLock(index, bandId) {
 // `item.band` is the section's ordinal in the theme's band list. The label
 // uses it because a theme can have any number of bands, so "middle band"
 // would be wrong for most.
-export function handleSelectKpi(item, domId, opts = {}) {
+export function handleSelectKpi(item, id, opts = {}) {
   const band = item.band ?? 0;
   setSelected({
     kind: "kpi",
@@ -128,23 +128,25 @@ export function handleSelectKpi(item, domId, opts = {}) {
     y: item.y,
     width: item.width,
     height: item.height,
-    domId,
+    id,
     stateRef: item.stateRef,
     // The height Apply changes is this band's.
     bandId: item.bandId
   }, opts);
 }
 
+// Selects KPI `id` (a click on its card), from the layout as it is now.
+export function selectKpiById(id, opts = {}) {
+  const at = locate(id);
+  if (!at || at.kind !== "kpi") return;
+  const item = computeKpiLayoutForBand(computeVerticalLayout(), at.bandId).flat().find(i => i.stateRef === at.ref);
+  if (item) handleSelectKpi(item, id, opts);
+}
+
 // Re-syncs the selection panel to a KPI's current geometry after an edit.
 // Mirrors refreshSelectedSlicerAfterEdit in slicerEvents.js.
 export function refreshSelectedKpiAfterEdit(preservePending = false) {
   const selected = state.selectedElement;
-  if (!selected || selected.kind !== "kpi" || !selected.domId) return;
-
-  const v = computeVerticalLayout();
-  const rows = state.kpiBandIds().flatMap(id => computeKpiLayoutForBand(v, id));
-  const item = rows.flat().find(i => i.stateRef === selected.stateRef);
-  if (!item) return;
-
-  handleSelectKpi(item, selected.domId, { preservePending });
+  if (!selected || selected.kind !== "kpi" || !selected.id) return;
+  selectKpiById(selected.id, { preservePending });
 }

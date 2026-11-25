@@ -9,12 +9,12 @@ import { renderLayout } from "../ui/renderLayout.js";
 import { flash, flashAll } from "../ui/motion.js";
 import { renderWarnings } from "../ui/warnings.js";
 import { t } from "../i18n/i18n.js";
+import { locate } from "../state/ids.js";
 
-// DOM ids of the locked cards among `itemIndexes`, used to point at what
-// blocked a refused action. A row height lock (from Apply) locks every card
-// in the row. A stacked cell's chart-r-i id is an invisible anchor
-// (renderLayout.js), so its sub-charts are returned instead: the locked
-// ones, or all of them if the row is locked.
+// Element ids of the locked cards among `itemIndexes`, used to point at
+// what blocked a refused action. A row height lock (from Apply) locks every
+// card in the row. A stacked cell has no card of its own, so its sub-charts
+// are returned instead: the locked ones, or all of them if the row is locked.
 export function lockedChartCardIds(rowIndex, itemIndexes) {
   const row = state.chartRows[rowIndex];
   if (!row) return [];
@@ -23,11 +23,11 @@ export function lockedChartCardIds(rowIndex, itemIndexes) {
     const item = row.items[i];
     if (!item) return;
     if (item.stack && item.stack.length >= 2) {
-      item.stack.forEach((s, si) => {
-        if (row.locked || s.locked) ids.push(`chart-${rowIndex}-${i}-${si}`);
+      item.stack.forEach(s => {
+        if (row.locked || s.locked) ids.push(s.id);
       });
     } else if (row.locked || item.locked) {
-      ids.push(`chart-${rowIndex}-${i}`);
+      ids.push(item.id);
     }
   });
   return ids;
@@ -236,11 +236,11 @@ export function handleToggleChartLock(rowIndex, itemIndex) {
   renderLayout();
   renderWarnings();
   // Flash on lock only (dashed ring appears); unlocking stays quiet.
-  if (item.locked) flash(`chart-${rowIndex}-${itemIndex}`);
+  if (item.locked) flash(item.id);
 }
 
-// Select chart row
-export function handleSelectChart(item, rowIndex, domId, heights, opts = {}) {
+// Select chart row. `id` is the chart's element id.
+export function handleSelectChart(item, rowIndex, id, heights, opts = {}) {
   setSelected({
     kind: "chartRow",
     labelType: t("selection.kind.chartRow"),
@@ -249,29 +249,28 @@ export function handleSelectChart(item, rowIndex, domId, heights, opts = {}) {
     y: item.y,
     width: item.width,
     height: heights[rowIndex],
-    domId,
+    id,
     rowIndex
   }, opts);
 }
 
+// Selects the unstacked chart `id` (a click on its card), from the layout
+// as it is now.
+export function selectChartById(id, opts = {}) {
+  const at = locate(id);
+  if (!at || at.kind !== "chartRow") return;
+  const v = computeVerticalLayout();
+  const item = computeChartsLayout(v)[at.rowIndex]?.[at.itemIndex];
+  if (!item) return;
+  handleSelectChart(item, at.rowIndex, id, computeChartRowHeights(v), opts);
+}
+
 // Re-syncs the selection panel to the selected chart's current geometry
-// mid-drag. Resize handlers call it after re-rendering. It uses the selected
-// domId, so it works for both width and row-height drags.
+// mid-drag. Resize handlers call it after re-rendering. It finds the chart by
+// its element id, so it works for both width and row-height drags, and
+// after an insert or removal before it.
 export function refreshSelectedChartAfterResize(preservePending = false) {
   const selected = state.selectedElement;
-  if (!selected || selected.kind !== "chartRow" || !selected.domId) return;
-
-  const match = /^chart-(\d+)-(\d+)$/.exec(selected.domId);
-  if (!match) return;
-
-  const rowIndex = Number(match[1]);
-  const itemIndex = Number(match[2]);
-
-  const v = computeVerticalLayout();
-  const chartsLayout = computeChartsLayout(v);
-  const heights = computeChartRowHeights(v);
-  const item = chartsLayout[rowIndex]?.[itemIndex];
-  if (!item) return;
-
-  handleSelectChart(item, rowIndex, selected.domId, heights, { preservePending });
+  if (!selected || selected.kind !== "chartRow" || !selected.id) return;
+  selectChartById(selected.id, { preservePending });
 }

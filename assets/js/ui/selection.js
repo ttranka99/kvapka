@@ -2,6 +2,8 @@ import * as state from "../state/state.js";
 import { addWarning, renderWarnings } from "./warnings.js";
 import { icon } from "./icon.js";
 import { t, onLocaleChange } from "../i18n/i18n.js";
+import { locate } from "../state/ids.js";
+import { cardEl } from "./motion.js";
 
 // Unsaved width/height edits typed into the panel, not yet applied to app
 // state. Seeded from the selected element's values on each fresh selection
@@ -177,12 +179,9 @@ function updateSplitChartButtonVisibility(info) {
   if (!btn) return;
 
   let show = false;
-  if (info?.kind === "chartRow" && info.domId) {
-    const match = /^chart-(\d+)-(\d+)$/.exec(info.domId);
-    if (match) {
-      const item = state.chartRows[Number(match[1])]?.items?.[Number(match[2])];
-      show = !!item && !item.stack && !item.locked;
-    }
+  if (info?.kind === "chartRow") {
+    const at = locate(info.id);
+    show = at?.kind === "chartRow" && !at.ref.locked;
   }
 
   btn.classList.toggle("hidden", !show);
@@ -255,14 +254,18 @@ export function setSelected(info, opts = {}) {
   selHeightEl.textContent = pending.height;
 
   document.querySelectorAll(".canvas-element").forEach(el => el.classList.remove("selected"));
-  if (info.domId) {
-    const el = document.getElementById(info.domId);
-    if (el) el.classList.add("selected");
-  }
+  selectedCard(info)?.classList.add("selected");
 
   updateApplyButtonState();
   updateSplitChartButtonVisibility(info);
   syncSelectionLockState();
+}
+
+// The canvas node of a selection: the element's card, or the title bar
+// (which isn't an element and has no id).
+export function selectedCard(info = state.selectedElement) {
+  if (!info) return null;
+  return info.kind === "title" ? document.getElementById("title-bar") : cardEl(info.id);
 }
 
 // A language switch keeps the selection. Only its type label (stored as
@@ -280,7 +283,7 @@ onLocaleChange(convert => {
    button doesn't re-select. */
 export function syncSelectionLockState() {
   const info = state.selectedElement;
-  const lock = info && info.domId ? document.getElementById(info.domId)?.dataset.lock : undefined;
+  const lock = selectedCard(info)?.dataset.lock;
   document.getElementById("sel-row-width")?.classList.toggle("is-locked", lock === "width" || lock === "both");
   document.getElementById("sel-row-height")?.classList.toggle("is-locked", lock === "height" || lock === "both");
 }

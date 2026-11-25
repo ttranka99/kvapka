@@ -11,6 +11,7 @@ import {
 } from "../layout/computeSlicerColumnHeights.js";
 import { chartRowsFitWith } from "../layout/canAddChart.js";
 import { t, isFrom } from "../i18n/i18n.js";
+import { locate } from "../state/ids.js";
 
 // Whether one more slicer can be added. In vertical mode there is no count
 // cap: the column must have room for every slicer at its minimum height.
@@ -80,7 +81,7 @@ export function handleToggleSlicerLock(globalIndex) {
   }
 
   renderLayout();
-  if (s.locked) flash(`slicer-${globalIndex}`);   // locking only; unlocking is quiet
+  if (s.locked) flash(s.id);   // locking only; unlocking is quiet
 }
 
 // Handle removing a slicer at a specific index
@@ -96,8 +97,8 @@ export function handleRemoveSlicer(globalIndex) {
   renderLayout();
 }
 
-// Handle clicking a slicer (selecting it)
-export function handleSelectSlicer(item, domId, opts = {}) {
+// Handle clicking a slicer (selecting it). `id` is its element id.
+export function handleSelectSlicer(item, id, opts = {}) {
   setSelected({
     kind: "slicer",
     labelType: t("selection.kind.slicer"),
@@ -106,23 +107,25 @@ export function handleSelectSlicer(item, domId, opts = {}) {
     y: item.y,
     width: item.width,
     height: item.height,
-    domId,
+    id,
     stateRef: item.stateRef
   }, opts);
 }
 
+// Selects slicer `id` (a click on its card), from the layout as it is now.
+export function selectSlicerById(id, opts = {}) {
+  const at = locate(id);
+  if (!at || at.kind !== "slicer") return;
+  const item = computeSlicersLayout(computeVerticalLayout()).flat().find(i => i.stateRef === at.ref);
+  if (item) handleSelectSlicer(item, id, opts);
+}
+
 // Re-syncs the selection panel to the selected slicer after an edit (e.g.
 // Apply changes its width and neighbors redistribute). Mirrors
-// refreshSelectedChartAfterResize in chartEvents.js. Finds the slicer by
-// stateRef, since an edit never adds or removes slicers.
+// refreshSelectedChartAfterResize in chartEvents.js. Finds the slicer by its
+// element id.
 export function refreshSelectedSlicerAfterEdit(preservePending = false) {
   const selected = state.selectedElement;
-  if (!selected || selected.kind !== "slicer" || !selected.domId) return;
-
-  const v = computeVerticalLayout();
-  const rows = computeSlicersLayout(v);
-  const item = rows.flat().find(i => i.stateRef === selected.stateRef);
-  if (!item) return;
-
-  handleSelectSlicer(item, selected.domId, { preservePending });
+  if (!selected || selected.kind !== "slicer" || !selected.id) return;
+  selectSlicerById(selected.id, { preservePending });
 }

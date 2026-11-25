@@ -3,7 +3,8 @@ import { computeChartsLayout } from "../layout/computeChartsLayout.js";
 import { computeVerticalLayout } from "../layout/computeVerticalLayout.js";
 import { refreshSelectedChartAfterResize } from "./chartEvents.js";
 import { snapToStep } from "../layout/sizeStep.js";
-import { settleCanvas } from "../ui/motion.js";
+import { computeSlicersLayout } from "../layout/computeSlicersLayout.js";
+import { computeKpiLayoutForBand } from "../layout/computeKpiLayout.js";
 
 let activeResize = null;
 
@@ -17,13 +18,9 @@ let activeResize = null;
 // preview scale.
 const STRONG_SNAP_SCREEN_PX = 8;
 
-function getCanvasRect() {
-  const canvas = document.getElementById("canvas");
-  return canvas ? canvas.getBoundingClientRect() : null;
-}
-
-// Collects snap targets: right edges (in unscaled canvas px, relative to
-// #canvas) of the rendered slicer/KPI elements, read from the DOM.
+// Collects snap targets: right edges (in unscaled canvas px) of every
+// slicer and KPI, from the solved layout. Solved boxes, not rendered ones,
+// so a card still gliding can't give a wrong edge.
 //
 // Only right edges are used, because the dragged handle is the right edge of
 // "current" and the left edge of "next".
@@ -31,27 +28,20 @@ function getCanvasRect() {
 // Charts in other rows add their boundaries too (each cell's right edge
 // except the row's last), so columns line up across rows. The gap is the same
 // in every row, so matching a right edge lines up the whole gap. The dragged
-// row is skipped because its boundaries are moving. Stacked cells work as is:
-// their `chart-r-i` anchor covers the full cell.
+// row is skipped because its boundaries are moving. A stacked cell counts by
+// its outer box.
 function collectSnapEdgeTargets(rowIndex) {
   const targets = new Set();
-  const canvasRect = getCanvasRect();
-  if (!canvasRect) return [];
-  const scale = state.EFFECTIVE_SCALE || 1;
+  const v = computeVerticalLayout();
 
-  document.querySelectorAll("#canvas .canvas-element.slicer, #canvas .canvas-element.kpi").forEach(el => {
-    const rect = el.getBoundingClientRect();
-    targets.add((rect.right - canvasRect.left) / scale);
+  computeSlicersLayout(v).flat().forEach(item => targets.add(item.x + item.width));
+  state.kpiBandIds().forEach(id => {
+    computeKpiLayoutForBand(v, id).flat().forEach(item => targets.add(item.x + item.width));
   });
 
-  state.chartRows.forEach((row, r) => {
+  computeChartsLayout(v).forEach((row, r) => {
     if (r === rowIndex) return;
-    for (let i = 0; i < row.items.length - 1; i++) {
-      const el = document.getElementById(`chart-${r}-${i}`);
-      if (!el) continue;
-      const rect = el.getBoundingClientRect();
-      targets.add((rect.right - canvasRect.left) / scale);
-    }
+    for (let i = 0; i < row.length - 1; i++) targets.add(row[i].x + row[i].width);
   });
 
   return Array.from(targets);
@@ -74,7 +64,7 @@ function findNearestSnapEdge(boundaryX, targets, tolerancePx) {
 
 // Shows or hides the vertical alignment guide at a screen px value relative
 // to #canvas (no scale conversion here). It is re-created on every call,
-// because renderLayout() rebuilds #canvas on every width change.
+// because renderLayout() rebuilds the canvas chrome on every width change.
 //
 // The line is snapped to whole device pixels and is at least one device
 // pixel wide. A plain 1px line is narrower than a device pixel under browser
@@ -100,22 +90,16 @@ function updateSnapGuide(screenLeftPx) {
   canvas.appendChild(guide);
 }
 
-// Guide position in screen px, read from the rendered bounding boxes of the
-// current/next chart elements rather than derived from a GAP_SMALL formula.
+// Guide position in screen px relative to #canvas: the middle of the gap
+// between the current and next cells, from the solved layout at canvas
+// scale (as renderLayout places the handle) rather than a GAP_SMALL formula.
 function computeGapMidpointScreen(rowIndex, itemIndex) {
-  const canvasRect = getCanvasRect();
-  if (!canvasRect) return null;
-
-  const currentEl = document.getElementById(`chart-${rowIndex}-${itemIndex}`);
-  const nextEl = document.getElementById(`chart-${rowIndex}-${itemIndex + 1}`);
-  if (!currentEl || !nextEl) return null;
-
-  const currentRect = currentEl.getBoundingClientRect();
-  const nextRect = nextEl.getBoundingClientRect();
-  const currentRight = currentRect.right - canvasRect.left;
-  const nextLeft = nextRect.left - canvasRect.left;
-
-  return (currentRight + nextLeft) / 2;
+  const row = computeChartsLayout(computeVerticalLayout())[rowIndex];
+  const current = row?.[itemIndex];
+  const next = row?.[itemIndex + 1];
+  if (!current || !next) return null;
+  const scale = state.EFFECTIVE_SCALE;
+  return ((current.x + current.width) * scale + next.x * scale) / 2;
 }
 
 function finishResize() {
@@ -169,9 +153,7 @@ function handlePointerMove(event) {
   let isStrongSnapped = false;
 
   if (snappedEdge !== null) {
-    // Rounded because snappedEdge comes from DOM measurements divided by
-    // EFFECTIVE_SCALE, which can leave a float remainder (e.g.
-    // 710.0000762939453) that would end up in state.
+    // Rounded so a fractional solved edge can't end up in state.
     newCurrentWidth = Math.round(snappedEdge - activeResize.itemStartX);
     isStrongSnapped = true;
   } else {
@@ -236,9 +218,6 @@ export function attachChartResizeHandle(handle, rowIndex, itemIndex, onResize) {
     if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
-    // Snap targets are measured from the cards, so let any glide finish.
-    settleCanvas(document.getElementById("canvas"));
-
     const v = computeVerticalLayout();
     const rowsLayout = computeChartsLayout(v);
     const rowLayout = rowsLayout[rowIndex];
@@ -267,8 +246,8 @@ export function attachChartResizeHandle(handle, rowIndex, itemIndex, onResize) {
     window.addEventListener("pointerup", activeResize.upHandler);
     window.addEventListener("pointercancel", activeResize.upHandler);
     document.body.style.cursor = "ew-resize";
-    // #canvas is rebuilt on every tick of the drag, which would make the
-    // hover controls flicker. This class hides them for the whole drag (see
+    // The canvas chrome is rebuilt on every tick of the drag, which would
+    // make the hover controls flicker. This class hides them for the whole drag (see
     // .is-resizing-chart in style.css).
     document.body.classList.add("is-resizing-chart");
   });

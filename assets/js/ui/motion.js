@@ -56,10 +56,17 @@ export function leave(el, done) {
   setTimeout(finish, durationMs("--fast"));
 }
 
-/* R7. The class goes on the node that exists after a render, so flash by id
-   once renderLayout() has returned. */
+/* The canvas card of element `id` (state/ids.js), or null. Cards carry
+   their element id as data-id; the title bar isn't an element. */
+export function cardEl(id) {
+  if (typeof id !== "string" || !id) return null;
+  return document.querySelector(`#canvas > .canvas-element[data-id="${CSS.escape(id)}"]`);
+}
+
+/* R7. The class goes on the node that exists after a render, so flash by
+   element id once renderLayout() has returned. */
 export function flash(id) {
-  flashEl(document.getElementById(id));
+  flashEl(cardEl(id));
 }
 
 /* R7 on a node the caller already holds (a control row, a field). */
@@ -79,24 +86,152 @@ export function flashAll(ids) {
 }
 
 /* ----------------------------------------------------
-   Canvas — R1/R2/R3 over a from-scratch rebuild.
+   Canvas — R1/R2/R3 over a keyed patch.
 
-   renderLayout() clears #canvas and recreates every card, so nothing can
-   transition on its own. The caller snapshots the cards by id before the
-   rebuild and plays the difference after: survivors glide from the old box
-   to the new one (inline geometry is eased, not a transform, see
-   .canvas-element.is-moving), newcomers fade in, and a card whose id is gone
-   stays as a ghost that fades out. Ids are index-based, so on a removal the
-   last card is the ghost while the others slide into place.
+   renderLayout() reconciles the cards by element id (data-id): survivors
+   are patched in place, new ids get new nodes, gone ids lose theirs. The
+   caller snapshots every card's visual box before the patch and plays the
+   difference after it:
+     - a survivor that moved glides: position by a transform (FLIP), size by
+       a width/height transition, so its label and glyph never stretch;
+     - a new id fades in, or glides out of its lineage source's old box
+       (noteLineage, e.g. the second half of a split chart);
+     - a gone id stays as a ghost (its old node) and fades out.
+   The snapshot reads getBoundingClientRect(), so a glide still running
+   continues from where it is instead of jumping.
 -----------------------------------------------------*/
-const CARD = ".canvas-element[id]";
+const CARD = "#canvas > .canvas-element[data-id], #title-bar";
+// The title bar isn't an element, so it has no data-id. Its key can't clash
+// with an element id (ids never start with "#").
+const cardKey = el => el.dataset.id ?? "#title";
 
-export function snapshotCanvas(canvas) {
-  return snapshotBoxes(canvas, CARD);
+let lineage = {};
+
+/* R1a. `map` is { newId: fromId }: the new card glides out of the old one's
+   box. A handler calls it right before it renders; the next play uses it up. */
+export function noteLineage(map) {
+  lineage = { ...lineage, ...map };
 }
 
-/* The same snapshot for absolutely placed boxes inside `container`, keyed by
-   `keyOf`: the canvas uses card ids, the Custom Layout preview data-key. */
+export function snapshotCanvas(canvas) {
+  const rect = canvas.getBoundingClientRect();
+  const items = new Map();
+  canvas.querySelectorAll(CARD).forEach(el => {
+    const r = el.getBoundingClientRect();
+    items.set(cardKey(el), { left: r.left - rect.left, top: r.top - rect.top, width: r.width, height: r.height, el });
+  });
+  // Seen where they are; now land every glide, so the patch that follows
+  // writes onto settled cards (a stale _motionFinal would undo its sizes).
+  items.forEach(({ el }) => {
+    el._motionFinal = null;
+    stopGlide(el);
+  });
+  return { rect, items };
+}
+
+export function playCanvas(canvas, snap, opts) {
+  const motion = opts && opts.motion;
+  const from = lineage;
+  lineage = {};
+  // Whatever happens below, nothing from an earlier glide may keep easing
+  // toward a box the patch has since replaced.
+  const cards = Array.from(canvas.querySelectorAll(CARD));
+  cards.forEach(stopGlide);
+  if (motion === false || !snap || reducedMotion()) return;
+  // R5: a drag patches every tick, so nothing may ease behind the pointer.
+  if (document.body.classList.contains("is-resizing-chart")) return;
+  const rect = canvas.getBoundingClientRect();
+  // The sheet was hidden (rail section) or resized (window, another theme's
+  // canvas): everything moved, so don't animate card by card.
+  if (snap.rect.width === 0 || rect.width === 0) return;
+  if (Math.abs(rect.width - snap.rect.width) > 0.5 || Math.abs(rect.height - snap.rect.height) > 0.5) return;
+
+  if (motion === "swap") {
+    cards.forEach(el => fadeIn(el));
+    return;
+  }
+
+  // Measured once for all cards, after stopGlide() cleared the transforms.
+  const now = cards.map(el => {
+    const r = el.getBoundingClientRect();
+    return { left: r.left - rect.left, top: r.top - rect.top, width: r.width, height: r.height };
+  });
+
+  const seen = new Set();
+  const sources = new Set();
+  cards.forEach((el, i) => {
+    const key = cardKey(el);
+    seen.add(key);
+    let was = snap.items.get(key);
+    if (!was && from[key] && snap.items.has(from[key])) {
+      was = snap.items.get(from[key]);
+      sources.add(from[key]);
+    }
+    if (!was) { fadeIn(el); return; }
+    if (!same(was, now[i])) flip(el, was, now[i]);
+  });
+
+  snap.items.forEach((was, key) => {
+    // A source another card grew out of has become that card.
+    if (seen.has(key) || sources.has(key)) return;
+    if (was.el.isConnected) return;
+    ghost(canvas, was, cleanCard);
+  });
+}
+
+// FLIP: the card already sits at its new box. A transform puts it back where
+// it was seen, and its width/height start at the old size; then both ease to
+// the new box (.canvas-element.is-moving in style.css).
+function flip(el, was, now) {
+  const final = { width: el.style.width, height: el.style.height };
+  el._motionFinal = final;
+  el.style.transition = "none";
+  el.style.transform = `translate(${was.left - now.left}px, ${was.top - now.top}px)`;
+  el.style.width = was.width + "px";
+  el.style.height = was.height + "px";
+  void el.offsetWidth;
+  el.style.transition = "";
+  el.classList.add("is-moving");
+  el.style.transform = "";
+  el.style.width = final.width;
+  el.style.height = final.height;
+
+  const token = (el._motionToken = {});
+  const finish = () => {
+    if (el._motionToken !== token) return;
+    el._motionToken = null;
+    el.classList.remove("is-moving");
+    el._motionFinal = null;
+  };
+  el.addEventListener("transitionend", e => {
+    if (e.target === el && /^(transform|width|height)$/.test(e.propertyName)) finish();
+  });
+  setTimeout(finish, durationMs("--base"));
+}
+
+// Lands a card on its patched box at once.
+function stopGlide(el) {
+  el._motionToken = null;
+  el.classList.remove("is-moving", "m-enter--fade");
+  el.style.transform = "";
+  el.style.transition = "";
+  if (el._motionFinal) {
+    el.style.width = el._motionFinal.width;
+    el.style.height = el._motionFinal.height;
+    el._motionFinal = null;
+  }
+}
+
+/* Strips every in-flight card animation so a measurement taken right after
+   sees settled geometry. */
+export function settleCanvas(canvas) {
+  canvas.querySelectorAll(".canvas-element.is-ghost").forEach(el => el.remove());
+  canvas.querySelectorAll(CARD).forEach(stopGlide);
+}
+
+/* A snapshot of absolutely placed boxes inside `container`, keyed by
+   `keyOf` (the Custom Layout preview uses data-key). The canvas has its own
+   id-keyed snapshotCanvas above. */
 export function snapshotBoxes(container, selector, keyOf = el => el.id) {
   const rect = container.getBoundingClientRect();
   const items = new Map();
@@ -111,48 +246,6 @@ export function snapshotBoxes(container, selector, keyOf = el => el.id) {
     });
   });
   return { rect, items };
-}
-
-export function playCanvas(canvas, snap, opts) {
-  const motion = opts && opts.motion;
-  if (motion === false || !snap || reducedMotion()) return;
-  // R5: a drag rebuilds every tick, so nothing may ease behind the pointer.
-  if (document.body.classList.contains("is-resizing-chart")) return;
-  const rect = canvas.getBoundingClientRect();
-  // The sheet was hidden (rail section) or resized (window, another theme's
-  // canvas): everything moved, so don't animate card by card.
-  if (snap.rect.width === 0 || rect.width === 0) return;
-  if (Math.abs(rect.width - snap.rect.width) > 0.5 || Math.abs(rect.height - snap.rect.height) > 0.5) return;
-
-  const cards = Array.from(canvas.querySelectorAll(CARD));
-
-  if (motion === "swap") {
-    cards.forEach(el => fadeIn(el));
-    return;
-  }
-
-  const seen = new Set();
-  cards.forEach(el => {
-    seen.add(el.id);
-    // R1a: a card born from another (a split, or a stack collapsing into one
-    // chart) glides out of its origin's box.
-    const was = snap.items.get(el.id) || originOf(el.id, snap.items);
-    if (!was) { fadeIn(el); return; }
-    const r = el.getBoundingClientRect();
-    const now = { left: r.left - rect.left, top: r.top - rect.top, width: r.width, height: r.height };
-    if (same(was, now)) return;
-    glide(el, was);
-  });
-
-  snap.items.forEach((was, id) => {
-    if (seen.has(id)) return;
-    // Split: its halves glide out of it, so no ghost.
-    if ([...seen].some(s => s.startsWith(id + "-"))) return;
-    // Collapsed into its parent: the parent grows out of the first half, so
-    // only the other halves fade as ghosts.
-    if (seen.has(parentId(id)) && /-0$/.test(id)) return;
-    ghost(canvas, was, cleanCard);
-  });
 }
 
 /* R1/R2/R3 for a container of plain boxes with no lineage (the Custom Layout
@@ -187,24 +280,6 @@ export function playBoxes(container, snap, { selector, keyOf = el => el.id, moti
   snap.items.forEach((was, key) => {
     if (!seen.has(key)) ghost(container, was, clean);
   });
-}
-
-/* Ids carry lineage: chart-0-0-1 is the second sub-chart of chart-0-0. */
-function parentId(id) {
-  return id.replace(/-\d+$/, "");
-}
-
-// Where a new card came from: its parent's box (a split) or its first
-// child's box (a stack collapsing into one chart). Only real cards count:
-// slicer-1's "parent" would be "slicer", which is no card.
-function originOf(id, items) {
-  return (parentId(id) !== id && items.get(parentId(id))) || items.get(id + "-0") || null;
-}
-
-/* Strips every in-flight card animation so a measurement taken right after
-   (a drag's snap targets, for one) sees settled geometry. */
-export function settleCanvas(canvas) {
-  settleBoxes(canvas, ".canvas-element");
 }
 
 export function settleBoxes(container, selector) {
@@ -266,7 +341,7 @@ function fadeIn(el) {
   el.classList.remove("m-enter--fade");
 }
 
-// The rebuild detached the old node, so it is reused as its own ghost (glyph,
+// The render detached the old node, so it is reused as its own ghost (glyph,
 // label and size intact). `clean` strips what a removed thing shouldn't have:
 // states, controls, and anything the next snapshot would find it by.
 function ghost(container, was, clean) {
@@ -281,6 +356,8 @@ function ghost(container, was, clean) {
 }
 
 function cleanCard(el) {
+  stopGlide(el);
+  el.removeAttribute("data-id");
   el.classList.remove("selected", "split-target-highlight", "width-locked", "height-locked");
   el.querySelectorAll(".element-controls").forEach(c => c.remove());
 }

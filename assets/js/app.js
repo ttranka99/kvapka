@@ -1,5 +1,6 @@
 // assets/js/app.js
-import { setSelected, initSelectionCopyButtons, initSelectionInlineEditing } from "./ui/selection.js";
+import { setSelected, selectedCard, initSelectionCopyButtons, initSelectionInlineEditing } from "./ui/selection.js";
+import { locate } from "./state/ids.js";
 import { addWarning, renderWarnings } from "./ui/warnings.js";
 import { initResizeEvents } from "./events/resizeEvents.js";
 import { handleSplitChart } from "./events/stackEvents.js";
@@ -65,9 +66,9 @@ addSlicerBtn.addEventListener("click", addSlicer);
 // updateSplitChartButtonVisibility in ui/selection.js), so a click can
 // assume state.selectedElement is one.
 addChartSplitBtn.addEventListener("click", () => {
-  const match = /^chart-(\d+)-(\d+)$/.exec(state.selectedElement?.domId || "");
-  if (!match) return;
-  handleSplitChart(Number(match[1]), Number(match[2]));
+  const at = locate(state.selectedElement?.id);
+  if (!at || at.kind !== "chartRow") return;
+  handleSplitChart(at.rowIndex, at.itemIndex);
 });
 
 // Hovering the split button tints the chart it would split
@@ -75,14 +76,10 @@ addChartSplitBtn.addEventListener("click", () => {
 // buttons). Toggled on the DOM node directly, not by re-render, since
 // hovering changes no state.
 addChartSplitBtn.addEventListener("mouseenter", () => {
-  const domId = state.selectedElement?.domId;
-  const el = domId && document.getElementById(domId);
-  if (el) el.classList.add("split-target-highlight");
+  selectedCard()?.classList.add("split-target-highlight");
 });
 addChartSplitBtn.addEventListener("mouseleave", () => {
-  const domId = state.selectedElement?.domId;
-  const el = domId && document.getElementById(domId);
-  if (el) el.classList.remove("split-target-highlight");
+  selectedCard()?.classList.remove("split-target-highlight");
 });
 
 function syncTemplateControls() {
@@ -206,11 +203,9 @@ function initLocaleSwitch() {
     syncKpiBandControls();
     syncRowLimitControls();
     renderTabBar();
+    // The cards are patched in place, so the selection mark stays, and the
+    // selection itself survived (ui/selection.js relabelled it).
     renderLayout({ motion: false });
-    // The rebuilt canvas has no selection mark, but the selection survived
-    // (ui/selection.js relabelled it). Put the mark back.
-    const domId = state.selectedElement?.domId;
-    if (domId) document.getElementById(domId)?.classList.add("selected");
     renderWarnings();
   });
 }

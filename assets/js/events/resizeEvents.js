@@ -16,6 +16,7 @@ import { refreshSelectedSlicerAfterEdit } from "./slicerEvents.js";
 import { refreshSelectedKpiAfterEdit } from "./kpiEvents.js";
 import { refreshSelectedStackChartAfterEdit } from "./stackEvents.js";
 import { t } from "../i18n/i18n.js";
+import { locate } from "../state/ids.js";
 
 const resetBtn = document.getElementById("reset-layout");
 const applySelectionBtn = document.getElementById("apply-selection");
@@ -103,10 +104,9 @@ function applyWidthValue(info, val) {
       return;
     }
 
-    const match = /^chart-(\d+)-(\d+)$/.exec(info.domId);
-    if (!match) return;
-    const rowIndex = Number(match[1]);
-    const itemIndex = Number(match[2]);
+    const at = locate(info.id);
+    if (!at || at.kind !== "chartRow") return;
+    const { rowIndex, itemIndex } = at;
 
     const rowsCopy = JSON.parse(JSON.stringify(state.chartRows));
     const row = rowsCopy[rowIndex];
@@ -215,7 +215,9 @@ function applyHeightValue(info, val) {
       return;
     }
 
-    const { rowIndex, itemIndex, stackIndex } = info;
+    const at = locate(info.id);
+    if (!at || at.kind !== "stackChart") return;
+    const { rowIndex, itemIndex, stackIndex } = at;
     const rowsCopy = JSON.parse(JSON.stringify(state.chartRows));
     const stack = rowsCopy[rowIndex]?.items?.[itemIndex]?.stack;
     if (!stack) return;
@@ -224,11 +226,11 @@ function applyHeightValue(info, val) {
     if (!otherEntries.some(s => !s.locked)) {
       addWarning(t("warnings.chart.heightUnlockStack"), "error");
       renderWarnings();
-      flashAll(stack.map((_, s) => `chart-${rowIndex}-${itemIndex}-${s}`).filter((_, s) => s !== stackIndex));
+      flashAll(otherEntries.map(s => s.id));
       return;
     }
 
-    stack[stackIndex] = { height: val, locked: true };
+    stack[stackIndex] = { ...stack[stackIndex], height: val, locked: true };
     stack.forEach((s, i) => {
       if (i !== stackIndex && !s.locked) s.height = null;
     });
@@ -255,7 +257,11 @@ function applyHeightValue(info, val) {
   }
 
   if (info.kind === "chartRow") {
-    const rowMin = rowEffectiveMinHeight(state.chartRows[info.rowIndex]);
+    // The row the chart is in now, not when it was selected.
+    const at = locate(info.id);
+    if (!at || at.kind !== "chartRow") return;
+    const rowIndex = at.rowIndex;
+    const rowMin = rowEffectiveMinHeight(state.chartRows[rowIndex]);
     if (isNaN(val) || val < rowMin) {
       const msg = rowMin > state.MIN_CHART_ROW_HEIGHT
         ? t("warnings.chart.rowMinHeightStack", { min: rowMin })
@@ -265,7 +271,7 @@ function applyHeightValue(info, val) {
       return;
     }
 
-    const otherRows = state.chartRows.filter((_, i) => i !== info.rowIndex);
+    const otherRows = state.chartRows.filter((_, i) => i !== rowIndex);
 
     if (otherRows.length === 0) {
       addWarning(t("warnings.chart.singleRow"), "error");
@@ -277,13 +283,13 @@ function applyHeightValue(info, val) {
       addWarning(t("warnings.chart.rowUnlockOther"), "error");
       renderWarnings();
       state.chartRows.forEach((r, ri) => {
-        if (ri !== info.rowIndex) flashAll(lockedChartCardIds(ri, r.items.map((_, i) => i)));
+        if (ri !== rowIndex) flashAll(lockedChartCardIds(ri, r.items.map((_, i) => i)));
       });
       return;
     }
 
     const rowsCopy = JSON.parse(JSON.stringify(state.chartRows));
-    const row = rowsCopy[info.rowIndex];
+    const row = rowsCopy[rowIndex];
     const originalHeight = row.height;
     const originalLocked = row.locked;
 
@@ -349,7 +355,7 @@ export function handleApplySelection() {
   // Only if a value landed (a rejected one warns instead): the card is now
   // locked to it.
   const now = state.selectedElement;
-  if (now && (now.width !== info.width || now.height !== info.height)) flash(info.domId);
+  if (now && (now.width !== info.width || now.height !== info.height)) flash(info.id);
 }
 
 // Reset layout

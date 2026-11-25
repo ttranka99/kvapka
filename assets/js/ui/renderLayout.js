@@ -3,27 +3,26 @@ import { computeVerticalLayout } from "../layout/computeVerticalLayout.js";
 import { computeSlicersLayout } from "../layout/computeSlicersLayout.js";
 import { computeKpiLayoutForBand } from "../layout/computeKpiLayout.js";
 import { computeChartsLayout } from "../layout/computeChartsLayout.js";
-import { computeChartRowHeights } from "../layout/computeChartRowHeights.js";
 import {
   handleAddSlicer,
   handleRemoveSlicer,
-  handleSelectSlicer,
+  selectSlicerById,
   handleToggleSlicerLock
 } from "../events/slicerEvents.js";
-import { handleAddKpi, handleRemoveKpi, handleSelectKpi, handleToggleKpiLock } from "../events/kpiEvents.js";
+import { handleAddKpi, handleRemoveKpi, selectKpiById, handleToggleKpiLock } from "../events/kpiEvents.js";
 import {
   handleAddChartLeft,
   handleAddChartRight,
   handleAddChartRow,
   handleRemoveChart,
-  handleSelectChart,
+  selectChartById,
   handleToggleChartLock
 } from "../events/chartEvents.js";
 import {
   handleAddStackChart,
   handleRemoveStackChart,
   handleToggleStackLock,
-  handleSelectStackChart
+  selectStackChartById
 } from "../events/stackEvents.js";
 import { attachChartResizeHandle } from "../events/chartResizeEvents.js";
 import { attachRowResizeHandle } from "../events/rowResizeEvents.js";
@@ -42,46 +41,52 @@ import { icon } from "../ui/icon.js";
 import { t } from "../i18n/i18n.js";
 import { scheduleSave } from "../state/persist.js";
 import { noteChange } from "../state/history.js";
+import { ensureIds, locate } from "../state/ids.js";
 import { getElementStyles } from "../elements/elementStyles.js";
 import { resolveColor, rgba, shadowCss } from "../elements/elementStyleModel.js";
 
 const canvas = document.getElementById("canvas");
 
-// The canvas is rebuilt on every render, so a clicked button is replaced by a
-// new one under the resting cursor. Tracking the last pointer position lets
-// a new button see that the cursor is already on it and suppress its hover
-// state until the mouse leaves and returns, instead of flashing straight to
-// the hover-preview icon.
+// A card is patched in place, so a clicked lock button usually stays under
+// the resting cursor while its icon flips. Tracking the last pointer
+// position lets a new (or just flipped) button see that the cursor is
+// already on it and suppress its hover state until the mouse leaves and
+// returns, instead of flashing straight to the hover-preview icon.
 let lastPointer = { x: -Infinity, y: -Infinity };
 window.addEventListener("pointermove", (e) => {
   lastPointer = { x: e.clientX, y: e.clientY };
 });
 
 // Clicking the empty canvas background deselects. Registered once here, not
-// in renderLayout, because #canvas persists across renders (only its
-// children are rebuilt).
+// in renderLayout, because #canvas persists across renders.
 canvas.addEventListener("click", () => setSelected(null));
+
+function setVar(el, name, value) {
+  if (value == null) el.style.removeProperty(name);
+  else el.style.setProperty(name, value);
+}
 
 // The project's element styles (Customize Elements) drawn lightly on the
 // card: corner radius, background, border and shadow, at canvas scale.
 // style.css reads the variables and falls back to the plain card. Selection
-// and hover rings still draw over them.
+// and hover rings still draw over them. A card is reused across renders, so
+// a style that is switched off removes its variable.
 function styleCard(el, type) {
   const v = getElementStyles()[type];
   const s = state.EFFECTIVE_SCALE;
-  el.style.setProperty("--el-radius", `${Math.max(2, v["border.radius"] * s)}px`);
-  if (v["background.show"]) {
-    el.style.setProperty("--el-bg", rgba(resolveColor(v["background.color"]), 1 - v["background.transparency"] / 100));
-  }
+  setVar(el, "--el-radius", `${Math.max(2, v["border.radius"] * s)}px`);
+  setVar(el, "--el-bg", v["background.show"]
+    ? rgba(resolveColor(v["background.color"]), 1 - v["background.transparency"] / 100)
+    : null);
+  let ring = null;
   if (v["border.show"]) {
     // A border matching the sheet (the default white) would vanish, so the
     // plain card's line stays.
     const color = resolveColor(v["border.color"]);
-    if (color !== "#FFFFFF") el.style.setProperty("--el-ring", `inset 0 0 0 ${Math.max(1, v["border.width"] * s)}px ${color}`);
+    if (color !== "#FFFFFF") ring = `inset 0 0 0 ${Math.max(1, v["border.width"] * s)}px ${color}`;
   }
-  if (v["dropShadow.show"] && v["dropShadow.position"] !== "Inner") {
-    el.style.setProperty("--el-shadow", shadowCss(v, s) + ",");
-  }
+  setVar(el, "--el-ring", ring);
+  setVar(el, "--el-shadow", v["dropShadow.show"] && v["dropShadow.position"] !== "Inner" ? shadowCss(v, s) + "," : null);
 }
 
 function scale(v) {
@@ -96,11 +101,11 @@ function scale(v) {
 // The always-on mark is the card's lock button (.icon-btn.is-on), which the
 // CSS keeps visible on a locked card and slides aside on hover.
 function markLocked(el, width, height) {
-  if (!width && !height) return;
-  el.classList.add("is-locked");
-  if (width) el.classList.add("width-locked");
-  if (height) el.classList.add("height-locked");
-  el.dataset.lock = width && height ? "both" : width ? "width" : "height";
+  el.classList.toggle("is-locked", !!(width || height));
+  el.classList.toggle("width-locked", !!width);
+  el.classList.toggle("height-locked", !!height);
+  if (width || height) el.dataset.lock = width && height ? "both" : width ? "width" : "height";
+  else delete el.dataset.lock;
 }
 
 // Every card's lock/× cluster sits in the top-right corner. A card too short
@@ -115,18 +120,116 @@ function placeControls(el, renderedHeight) {
   el.classList.toggle("is-compact", renderedHeight < COMPACT_HEIGHT);
 }
 
-function buildLockButton(locked, onClick, lockedTitle, unlockedTitle) {
-  const lockBtn = document.createElement("button");
-  lockBtn.className = "icon-btn" + (locked ? " is-on" : "");
-  lockBtn.innerHTML = locked
+// Suppresses a button's hover-preview swap if the cursor already rests on
+// it. Must run once the button is in the document: getBoundingClientRect()
+// on a detached button returns a zero rect.
+function suppressHoverIfCursorOver(btn) {
+  const rect = btn.getBoundingClientRect();
+  const cursorIsOver =
+    lastPointer.x >= rect.left && lastPointer.x <= rect.right &&
+    lastPointer.y >= rect.top && lastPointer.y <= rect.bottom;
+  if (cursorIsOver && !btn.classList.contains("suppress-hover")) {
+    btn.classList.add("suppress-hover");
+    btn.addEventListener("mouseleave", () => {
+      btn.classList.remove("suppress-hover");
+    }, { once: true });
+  }
+}
+
+// The lock button shows the current state and swaps to a preview of the
+// click on hover (unlocked shows the lock icon, locked the unlock icon).
+// Both icons are always in the DOM and toggled by CSS (.icon-btn:hover).
+// Returns whether the state flipped, which is when the cursor, still on the
+// button after the click, needs suppressHoverIfCursorOver.
+function syncLockButton(btn, locked, title) {
+  btn.title = title;
+  if (btn._locked === locked) return false;
+  btn._locked = locked;
+  btn.classList.toggle("is-on", locked);
+  btn.innerHTML = locked
     ? `<span class="icon-default">${icon("lock")}</span><span class="icon-hover">${icon("unlock")}</span>`
     : `<span class="icon-default">${icon("unlock")}</span><span class="icon-hover">${icon("lock")}</span>`;
-  lockBtn.title = locked ? lockedTitle : unlockedTitle;
+  return true;
+}
+
+// --- Actions by element id -------------------------------------------------
+// A card's listeners are bound once, with its element id. They resolve the
+// id at event time (state/ids.js locate) and call today's handlers with the
+// current indices, so a card that moved still acts on itself.
+
+/** Selects element `id` as a click on its card does. */
+export function selectElement(id) {
+  const at = locate(id);
+  if (!at) return;
+  if (at.kind === "slicer") selectSlicerById(id);
+  else if (at.kind === "kpi") selectKpiById(id);
+  else if (at.kind === "chartRow") selectChartById(id);
+  else selectStackChartById(id);
+}
+
+/** Removes element `id` through the handler its × button calls. */
+export function removeElement(id) {
+  const at = locate(id);
+  if (!at) return;
+  if (at.kind === "slicer") handleRemoveSlicer(at.globalIndex);
+  else if (at.kind === "kpi") handleRemoveKpi(at.index, at.bandId);
+  else if (at.kind === "chartRow") handleRemoveChart(at.rowIndex, at.itemIndex);
+  else handleRemoveStackChart(at.rowIndex, at.itemIndex, at.stackIndex);
+}
+
+function toggleElementLock(id) {
+  const at = locate(id);
+  if (!at) return;
+  if (at.kind === "slicer") handleToggleSlicerLock(at.globalIndex);
+  else if (at.kind === "kpi") handleToggleKpiLock(at.index, at.bandId);
+  else if (at.kind === "chartRow") handleToggleChartLock(at.rowIndex, at.itemIndex);
+  else handleToggleStackLock(at.rowIndex, at.itemIndex, at.stackIndex);
+}
+
+const REMOVE_TITLE = { slicer: "canvas.removeSlicer", kpi: "canvas.removeKpi", chart: "canvas.removeChart" };
+
+// A new card for element `id`: the label, then the top-right cluster with
+// only lock and remove (adding uses the hover "+" on the relevant edge).
+// renderLayout patches everything that can change; this builds the parts
+// that can't.
+function buildCard(id, type) {
+  const el = document.createElement("div");
+  el.className = `canvas-element ${type}`;
+  el.dataset.id = id;
+
+  const label = document.createElement("div");
+  label.className = "canvas-element-label";
+  el.appendChild(label);
+
+  const controls = document.createElement("div");
+  controls.className = "element-controls";
+
+  const lockBtn = document.createElement("button");
+  lockBtn.className = "icon-btn";
   lockBtn.addEventListener("click", (e) => {
     e.stopPropagation();
-    onClick();
+    toggleElementLock(id);
   });
-  return lockBtn;
+  controls.appendChild(lockBtn);
+
+  // Remove is always the last (rightmost) control.
+  const removeBtn = document.createElement("button");
+  removeBtn.className = "icon-btn";
+  removeBtn.innerHTML = icon("close");
+  removeBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    removeElement(id);
+  });
+  controls.appendChild(removeBtn);
+  el.appendChild(controls);
+
+  el.addEventListener("click", (e) => {
+    e.stopPropagation();
+    selectElement(id);
+  });
+
+  el._parts = { label, lockBtn, removeBtn, fresh: true };
+  return el;
 }
 
 // Fits the canvas to the .main content area (width and height) instead of
@@ -185,10 +288,6 @@ function computeEffectiveScale() {
   return Math.max(0.12, Math.min(fitScaleW, fitScaleH));
 }
 
-function clearCanvas() {
-  while (canvas.firstChild) canvas.removeChild(canvas.firstChild);
-}
-
 // Appends a hover-activated "+" control at an element edge or gap. Three
 // pieces, always in this order so the CSS adjacent-sibling selectors
 // (canvas-add-zone:hover + canvas-add-btn, canvas-add-btn:hover +
@@ -208,7 +307,8 @@ function clearCanvas() {
 // edge. So never fold positional nudges into `scope`.
 //
 // Coordinates are final canvas-relative px (already scaled by the caller),
-// like every other #canvas child.
+// like every other #canvas child. The trio holds no state, so it is rebuilt
+// on every render.
 function appendEdgeAddControl({ zone, btnPos, scope, onClick, title }) {
   if (zone) {
     const zoneEl = document.createElement("div");
@@ -245,13 +345,69 @@ function appendEdgeAddControl({ zone, btnPos, scope, onClick, title }) {
 }
 
 // `opts.motion`: undefined replays the change as movement (motion.js R1/R2),
-// "swap" fades the new content in (R3, page/theme switch), false rebuilds
+// "swap" fades the new content in (R3, page/theme switch), false patches
 // silently. app.js passes a resize Event, which reads as undefined; the size
 // gate in playCanvas() skips it anyway.
+//
+// The cards are reconciled by element id (state/ids.js), not rebuilt: a
+// survivor keeps its node and is patched in place (box, styles, classes,
+// lock, label), a new id gets a new node, and a gone id's node is removed
+// (motion.js keeps it as a fading ghost). A drag tick therefore creates no
+// card nodes. The chrome between the cards (resize handles, hover "+"
+// controls) holds no state and is rebuilt on every render. It is placed from
+// the solved layout × EFFECTIVE_SCALE, never from a card's rendered box,
+// which may be mid-glide.
 export function renderLayout(opts) {
+  // Every element gets its id before anything is keyed by it.
+  ensureIds();
   const before = snapshotCanvas(canvas);
   state.setEffectiveScale(computeEffectiveScale());
-  clearCanvas();
+
+  // The cards there now, by id, and everything else except fading ghosts and
+  // the title bar: the chrome, rebuilt below.
+  const existing = new Map();
+  Array.from(canvas.children).forEach(child => {
+    if (child.classList.contains("canvas-element")) {
+      if (child.dataset.id) existing.set(child.dataset.id, child);
+    } else {
+      child.remove();
+    }
+  });
+  const placed = [];          // cards in reading order
+  const lockButtons = [];     // lock buttons to check for hover suppression
+
+  // Reuses the card of element `id` (or builds one) and records its place.
+  function card(id, type) {
+    let el = existing.get(id);
+    existing.delete(id);
+    // An id reused by another kind (only possible across pages) gets a new
+    // card; the old one goes without a ghost.
+    if (el && !el.classList.contains(type)) {
+      el.remove();
+      el = null;
+    }
+    if (!el) el = buildCard(id, type);
+    placed.push(el);
+    return el;
+  }
+
+  // The parts every card kind patches the same way. `box` is in canvas px.
+  function patch(el, type, box, labelText, lock, removeTitle) {
+    styleCard(el, type);
+    el.style.left = scale(box.x) + "px";
+    el.style.top = scale(box.y) + "px";
+    el.style.width = scale(box.width) + "px";
+    el.style.height = scale(box.height) + "px";
+    placeControls(el, scale(box.height));
+    markLocked(el, lock.width, lock.height);
+    const parts = el._parts;
+    parts.label.textContent = labelText;
+    parts.removeBtn.title = removeTitle;
+    const flipped = syncLockButton(parts.lockBtn, lock.button, lock.title);
+    if (flipped || parts.fresh) lockButtons.push(parts.lockBtn);
+    parts.fresh = false;
+  }
+
   // Floored so fractional scale math can't round the box up past the space
   // computeEffectiveScale() measured.
   canvas.style.width = Math.floor(scale(state.CANVAS_WIDTH)) + "px";
@@ -264,134 +420,103 @@ export function renderLayout(opts) {
 
   const v = computeVerticalLayout();
 
-  const titleId = "title-bar";
-  const title = document.createElement("div");
-  title.className = "canvas-element title";
-  title.id = titleId;
+  // The title bar isn't an element (it has no element id), so it keeps its
+  // own DOM id. Built once, patched on every render.
+  let title = document.getElementById("title-bar");
+  if (!title) {
+    title = document.createElement("div");
+    title.className = "canvas-element title";
+    title.id = "title-bar";
+    const titleLabel = document.createElement("div");
+    titleLabel.className = "canvas-element-label";
+    title.appendChild(titleLabel);
+    title.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const lv = computeVerticalLayout();
+      setSelected({
+        kind: "title",
+        labelType: t("selection.kind.header"),
+        x: state.MARGIN,
+        y: lv.TITLE_Y,
+        width: state.USABLE_WIDTH,
+        height: state.TITLE_HEIGHT,
+        id: null
+      });
+    });
+    canvas.prepend(title);
+  }
   title.style.left = scale(state.MARGIN) + "px";
   title.style.top = scale(v.TITLE_Y) + "px";
   title.style.width = scale(state.USABLE_WIDTH) + "px";
   title.style.height = scale(state.TITLE_HEIGHT) + "px";
-
-  const titleLabel = document.createElement("div");
-  titleLabel.className = "canvas-element-label";
+  const titleLabel = title.firstChild;
   titleLabel.textContent = t("canvas.header", { width: state.USABLE_WIDTH, height: state.TITLE_HEIGHT });
   // Scales like other labels, but is also capped by the title box's height
   // (which shrinks with the template, e.g. HD), so at extreme zoom-out the
   // text can't outgrow the box.
-  const titleFontSize = Math.min(labelFontSize, Math.max(6, scale(state.TITLE_HEIGHT) * 0.45));
-  titleLabel.style.fontSize = titleFontSize + "px";
-  title.appendChild(titleLabel);
-
-  title.addEventListener("click", (e) => {
-    e.stopPropagation();
-    setSelected({
-      kind: "title",
-      labelType: t("selection.kind.header"),
-      x: state.MARGIN,
-      y: v.TITLE_Y,
-      width: state.USABLE_WIDTH,
-      height: state.TITLE_HEIGHT,
-      domId: titleId
-    });
-  });
-
-  canvas.appendChild(title);
+  titleLabel.style.fontSize = Math.min(labelFontSize, Math.max(6, scale(state.TITLE_HEIGHT) * 0.45)) + "px";
 
   const verticalSlicers = state.isVerticalSlicers();
   // Conditions the solvers check this pass, raised or cleared once at the end
   // (see syncLayoutDiagnostics).
   const diag = [];
   const slicerRowsLayout = computeSlicersLayout(v, diag);
+  // The chrome, in the order it is appended after the cards. Each entry is a
+  // function, so it runs once every card is in place.
+  const chrome = [];
 
   slicerRowsLayout.forEach(row => {
     row.forEach(item => {
-      const domId = `slicer-${item.globalIndex}`;
-      const el = document.createElement("div");
-      el.id = domId;
-      el.className = "canvas-element slicer";
-      styleCard(el, "slicer");
-      el.style.left = scale(item.x) + "px";
-      el.style.top = scale(item.y) + "px";
-      el.style.width = scale(item.width) + "px";
-      el.style.height = scale(item.height) + "px";
-      placeControls(el, scale(item.height));
-
-      const label = document.createElement("div");
-      label.className = "canvas-element-label";
-      label.textContent = t("canvas.slicer", { n: item.globalIndex });
-      el.appendChild(label);
-
-      const controls = document.createElement("div");
-      controls.className = "element-controls";
-
+      const el = card(item.stateRef.id, "slicer");
       // A horizontal slicer locks its width, a vertical one its height: the
       // one dimension it owns (the other comes from the row or column).
-      markLocked(el, !verticalSlicers && item.stateRef.locked, verticalSlicers && item.stateRef.locked);
-      const slicerLockBtn = buildLockButton(
-        item.stateRef.locked,
-        () => handleToggleSlicerLock(item.globalIndex),
-        verticalSlicers ? t("canvas.unlockSlicerHeight") : t("canvas.unlockSlicerWidth"),
-        verticalSlicers ? t("canvas.lockSlicerHeight") : t("canvas.lockSlicerWidth")
-      );
-      controls.appendChild(slicerLockBtn);
+      const locked = item.stateRef.locked;
+      patch(el, "slicer", item, t("canvas.slicer", { n: item.globalIndex }), {
+        width: !verticalSlicers && locked,
+        height: verticalSlicers && locked,
+        button: locked,
+        title: locked
+          ? (verticalSlicers ? t("canvas.unlockSlicerHeight") : t("canvas.unlockSlicerWidth"))
+          : (verticalSlicers ? t("canvas.lockSlicerHeight") : t("canvas.lockSlicerWidth"))
+      }, t("canvas.removeSlicer"));
 
-      const removeBtn = document.createElement("button");
-      removeBtn.className = "icon-btn";
-      removeBtn.innerHTML = icon("close");
-      removeBtn.title = t("canvas.removeSlicer");
-      removeBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        handleRemoveSlicer(item.globalIndex);
-      });
+      chrome.push(() => {
+        // In a vertical column, each slicer's bottom edge drags its own height.
+        // The handle also triggers the "+" below (it must come right before it).
+        if (verticalSlicers) {
+          const heightHandle = document.createElement("div");
+          heightHandle.className = "row-resize-handle";
+          heightHandle.style.left = scale(item.x) + "px";
+          heightHandle.style.width = scale(item.width) + "px";
+          heightHandle.style.top = scale(item.y + item.height) + "px";
+          attachSlicerHeightResizeHandle(heightHandle, item.globalIndex, renderLayout);
+          canvas.appendChild(heightHandle);
+        }
 
-      controls.appendChild(removeBtn);
-      el.appendChild(controls);
-
-      el.addEventListener("click", (e) => {
-        e.stopPropagation();
-        handleSelectSlicer(item, domId);
-      });
-
-      canvas.appendChild(el);
-      // Must run after the button is in the document (see the helper).
-      if (slicerLockBtn) suppressHoverIfCursorOver(slicerLockBtn);
-
-      // In a vertical column, each slicer's bottom edge drags its own height.
-      // The handle also triggers the "+" below (it must come right before it).
-      if (verticalSlicers) {
-        const heightHandle = document.createElement("div");
-        heightHandle.className = "row-resize-handle";
-        heightHandle.style.left = scale(item.x) + "px";
-        heightHandle.style.width = scale(item.width) + "px";
-        heightHandle.style.top = scale(item.y + item.height) + "px";
-        attachSlicerHeightResizeHandle(heightHandle, item.globalIndex, renderLayout);
-        canvas.appendChild(heightHandle);
-      }
-
-      // Hover "+" is the only way to add another slicer. It sits on the edge
-      // the slicers grow toward: right in a row, bottom in a vertical column.
-      appendEdgeAddControl({
-        zone: verticalSlicers
-          ? null
-          : {
-              left: scale(item.x + item.width) - 8,
-              top: scale(item.y),
-              width: 16,
-              height: scale(item.height)
-            },
-        btnPos: verticalSlicers
-          ? { x: scale(item.x + item.width / 2), y: scale(item.y + item.height) }
-          : { x: scale(item.x + item.width), y: scale(item.y + item.height / 2) },
-        scope: {
-          left: scale(item.x),
-          top: scale(item.y),
-          width: scale(item.width),
-          height: scale(item.height),
-          edge: verticalSlicers ? "bottom" : "right"
-        },
-        onClick: () => handleAddSlicer(item.globalIndex),
-        title: t("canvas.addSlicer")
+        // Hover "+" is the only way to add another slicer. It sits on the edge
+        // the slicers grow toward: right in a row, bottom in a vertical column.
+        appendEdgeAddControl({
+          zone: verticalSlicers
+            ? null
+            : {
+                left: scale(item.x + item.width) - 8,
+                top: scale(item.y),
+                width: 16,
+                height: scale(item.height)
+              },
+          btnPos: verticalSlicers
+            ? { x: scale(item.x + item.width / 2), y: scale(item.y + item.height) }
+            : { x: scale(item.x + item.width), y: scale(item.y + item.height / 2) },
+          scope: {
+            left: scale(item.x),
+            top: scale(item.y),
+            width: scale(item.width),
+            height: scale(item.height),
+            edge: verticalSlicers ? "bottom" : "right"
+          },
+          onClick: () => handleAddSlicer(item.globalIndex),
+          title: t("canvas.addSlicer")
+        });
       });
     });
   });
@@ -400,14 +525,16 @@ export function renderLayout(opts) {
   // the height, so the handle spans the band, not a single slicer.
   const lastSlicerRow = slicerRowsLayout[slicerRowsLayout.length - 1];
   if (!verticalSlicers && lastSlicerRow && lastSlicerRow.length) {
-    const bottom = lastSlicerRow[0].y + lastSlicerRow[0].height;
-    const bandHandle = document.createElement("div");
-    bandHandle.className = "row-resize-handle";
-    bandHandle.style.left = scale(state.MARGIN) + "px";
-    bandHandle.style.width = scale(state.USABLE_WIDTH) + "px";
-    bandHandle.style.top = scale(bottom) + "px";
-    attachSlicerBandResizeHandle(bandHandle, renderLayout);
-    canvas.appendChild(bandHandle);
+    chrome.push(() => {
+      const bottom = lastSlicerRow[0].y + lastSlicerRow[0].height;
+      const bandHandle = document.createElement("div");
+      bandHandle.className = "row-resize-handle";
+      bandHandle.style.left = scale(state.MARGIN) + "px";
+      bandHandle.style.width = scale(state.USABLE_WIDTH) + "px";
+      bandHandle.style.top = scale(bottom) + "px";
+      attachSlicerBandResizeHandle(bandHandle, renderLayout);
+      canvas.appendChild(bandHandle);
+    });
   }
 
   // Every KPI band renders in the same pass. Bands past the first differ only
@@ -417,59 +544,19 @@ export function renderLayout(opts) {
 
   kpiRows.forEach(row => {
     row.forEach(item => {
-      const band = item.band ?? 0;
-      const domId = band === 0 ? `kpi-${item.index}` : `kpi-b${band}-${item.index}`;
-      const el = document.createElement("div");
-      el.id = domId;
-      el.className = "canvas-element kpi";
-      styleCard(el, "kpi");
-      el.style.left = scale(item.x) + "px";
-      el.style.top = scale(item.y) + "px";
-      el.style.width = scale(item.width) + "px";
-      el.style.height = scale(item.height) + "px";
-      placeControls(el, scale(item.height));
-
-      const label = document.createElement("div");
-      label.className = "canvas-element-label";
-      // Numbering restarts at 1 in each band.
-      label.textContent = t("canvas.kpi", { n: item.index + 1 });
-      el.appendChild(label);
-      // A KPI locks only its width. The height is its band's (kpiBandHeights).
-      markLocked(el, item.stateRef.locked, false);
-      el.dataset.kpi = `${item.bandId}:${item.index}`;
-
-      const controls = document.createElement("div");
-      controls.className = "element-controls";
-
-      const kpiLockBtn = buildLockButton(
-        item.stateRef.locked,
-        () => handleToggleKpiLock(item.index, item.bandId),
-        t("canvas.unlockKpiWidth"),
-        t("canvas.lockKpiWidth")
-      );
-      controls.appendChild(kpiLockBtn);
-
-      const removeBtn = document.createElement("button");
-      removeBtn.className = "icon-btn";
-      removeBtn.innerHTML = icon("close");
-      removeBtn.title = t("canvas.removeKpi");
-      removeBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        handleRemoveKpi(item.index, item.bandId);
-      });
-
-      controls.appendChild(removeBtn);
-      el.appendChild(controls);
-
-      el.addEventListener("click", (e) => {
-        e.stopPropagation();
-        handleSelectKpi(item, domId);
-      });
-
-      canvas.appendChild(el);
+      const el = card(item.stateRef.id, "kpi");
+      // Numbering restarts at 1 in each band. A KPI locks only its width; the
+      // height is its band's (kpiBandHeights).
+      const locked = item.stateRef.locked;
+      patch(el, "kpi", item, t("canvas.kpi", { n: item.index + 1 }), {
+        width: locked,
+        height: false,
+        button: locked,
+        title: locked ? t("canvas.unlockKpiWidth") : t("canvas.lockKpiWidth")
+      }, t("canvas.removeKpi"));
 
       // Right-edge hover "+" is the only way to add another KPI.
-      appendEdgeAddControl({
+      chrome.push(() => appendEdgeAddControl({
         zone: {
           left: scale(item.x + item.width) - 8,
           top: scale(item.y),
@@ -486,7 +573,7 @@ export function renderLayout(opts) {
         },
         onClick: () => handleAddKpi(item.index, item.bandId),
         title: t("canvas.addKpi")
-      });
+      }));
     });
   });
 
@@ -500,114 +587,37 @@ export function renderLayout(opts) {
     kpiRowsByBand.set(id, [...(kpiRowsByBand.get(id) || []), row]);
   });
   kpiRowsByBand.forEach((rows, bandId) => {
-    const last = rows[rows.length - 1][0];
-    const bandHandle = document.createElement("div");
-    bandHandle.className = "row-resize-handle";
-    bandHandle.style.left = scale(v.contentLeft) + "px";
-    bandHandle.style.width = scale(v.contentWidth) + "px";
-    bandHandle.style.top = scale(last.y + last.height) + "px";
-    attachKpiBandResizeHandle(bandHandle, bandId, rows.length, renderLayout);
-    canvas.appendChild(bandHandle);
+    chrome.push(() => {
+      const last = rows[rows.length - 1][0];
+      const bandHandle = document.createElement("div");
+      bandHandle.className = "row-resize-handle";
+      bandHandle.style.left = scale(v.contentLeft) + "px";
+      bandHandle.style.width = scale(v.contentWidth) + "px";
+      bandHandle.style.top = scale(last.y + last.height) + "px";
+      attachKpiBandResizeHandle(bandHandle, bandId, rows.length, renderLayout);
+      canvas.appendChild(bandHandle);
+    });
   });
 
   const chartsLayout = computeChartsLayout(v);
 
-  // Suppresses a new icon button's hover-preview swap if the cursor already
-  // rests on it (see the lock button comment in the chart loop below).
-  // Shared by the cell width-lock button and every stack height-lock button.
-  // Must run after the button is attached to the document.
-  function suppressHoverIfCursorOver(btn) {
-    const rect = btn.getBoundingClientRect();
-    const cursorIsOver =
-      lastPointer.x >= rect.left && lastPointer.x <= rect.right &&
-      lastPointer.y >= rect.top && lastPointer.y <= rect.bottom;
-    if (cursorIsOver) {
-      btn.classList.add("suppress-hover");
-      btn.addEventListener("mouseleave", () => {
-        btn.classList.remove("suppress-hover");
-      }, { once: true });
-    }
-  }
-
   chartsLayout.forEach((row, rowIndex) => {
     row.forEach((item, i) => {
-      const domId = `chart-${rowIndex}-${i}`;
       const chartStateItem = state.chartRows[rowIndex].items[i];
 
       if (chartStateItem.stack && chartStateItem.stack.length >= 2) {
-        // Invisible anchor at the cell's full box, with the plain
-        // `chart-${rowIndex}-${i}` id. The chart-width and row-height handle
-        // passes below look charts up by that id, and only need the cell's
-        // outer box, so they work unchanged for stacked cells.
-        const anchor = document.createElement("div");
-        anchor.id = domId;
-        anchor.style.position = "absolute";
-        anchor.style.left = scale(item.x) + "px";
-        anchor.style.top = scale(item.y) + "px";
-        anchor.style.width = scale(item.width) + "px";
-        anchor.style.height = scale(item.height) + "px";
-        anchor.style.pointerEvents = "none";
-        anchor.style.visibility = "hidden";
-        canvas.appendChild(anchor);
-
         item.subCharts.forEach((sub, s) => {
-          const subDomId = `chart-${rowIndex}-${i}-${s}`;
           const stackEntry = chartStateItem.stack[s];
-
-          const el = document.createElement("div");
-          el.id = subDomId;
-          el.className = "canvas-element chart";
-          styleCard(el, "chart");
+          const el = card(stackEntry.id, "chart");
           // Use only the sub-chart's own lock. The cell's item.locked is
           // derived from the sub-charts (see handleToggleStackLock in
           // stackEvents.js), so mirroring it would double-apply the lock.
-          markLocked(el, false, stackEntry.locked);
-          el.style.left = scale(sub.x) + "px";
-          el.style.top = scale(sub.y) + "px";
-          el.style.width = scale(sub.width) + "px";
-          el.style.height = scale(sub.height) + "px";
-          placeControls(el, scale(sub.height));
-
-          const label = document.createElement("div");
-          label.className = "canvas-element-label";
-          label.textContent = t("canvas.stackChart", { row: rowIndex + 1, col: i + 1, stack: s + 1 });
-          el.appendChild(label);
-
-          const controls = document.createElement("div");
-          controls.className = "element-controls";
-
-          // The top-right cluster has only lock and remove. Adding a chart or
-          // stacked chart uses the hover "+" on the relevant edge (see the
-          // add-control passes below).
-          const stackLockBtn = buildLockButton(
-            stackEntry.locked,
-            () => handleToggleStackLock(rowIndex, i, s),
-            t("canvas.unlockChartHeight"),
-            t("canvas.lockChartHeight")
-          );
-          controls.appendChild(stackLockBtn);
-
-          // Remove is always the last (rightmost) control.
-          const stackRemoveBtn = document.createElement("button");
-          stackRemoveBtn.className = "icon-btn";
-          stackRemoveBtn.innerHTML = icon("close");
-          stackRemoveBtn.title = t("canvas.removeChart");
-          stackRemoveBtn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            handleRemoveStackChart(rowIndex, i, s);
-          });
-          controls.appendChild(stackRemoveBtn);
-
-          el.appendChild(controls);
-
-          el.addEventListener("click", (e) => {
-            e.stopPropagation();
-            handleSelectStackChart(rowIndex, i, s, subDomId);
-          });
-
-          canvas.appendChild(el);
-
-          suppressHoverIfCursorOver(stackLockBtn);
+          patch(el, "chart", sub, t("canvas.stackChart", { row: rowIndex + 1, col: i + 1, stack: s + 1 }), {
+            width: false,
+            height: stackEntry.locked,
+            button: stackEntry.locked,
+            title: stackEntry.locked ? t("canvas.unlockChartHeight") : t("canvas.lockChartHeight")
+          }, t("canvas.removeChart"));
         });
 
         // Bottom-edge hover "+" that adds another stacked chart to this
@@ -620,7 +630,7 @@ export function renderLayout(opts) {
         // row-add preview at the same Y (a one-column bar, not full width).
         const lastSub = item.subCharts[item.subCharts.length - 1];
         const stackBtnY = scale(item.y + item.height) - 10;
-        appendEdgeAddControl({
+        chrome.push(() => appendEdgeAddControl({
           zone: {
             left: scale(item.x),
             top: stackBtnY - 7,
@@ -637,84 +647,25 @@ export function renderLayout(opts) {
           },
           onClick: () => handleAddStackChart(rowIndex, i, item.subCharts.length - 1),
           title: t("canvas.addChartBelow")
-        });
-
+        }));
         return;
       }
 
-      const el = document.createElement("div");
-      el.id = domId;
-      el.className = "canvas-element chart";
-      styleCard(el, "chart");
+      const el = card(chartStateItem.id, "chart");
       // Width is the chart's own lock. Height is the row's (set by Apply).
-      markLocked(el, chartStateItem.locked, state.chartRows[rowIndex].locked);
-      el.style.left = scale(item.x) + "px";
-      el.style.top = scale(item.y) + "px";
-      el.style.width = scale(item.width) + "px";
-      el.style.height = scale(item.height) + "px";
-      placeControls(el, scale(item.height));
-
-      const label = document.createElement("div");
-      label.className = "canvas-element-label";
-      label.textContent = t("canvas.chart", { row: rowIndex + 1, col: i + 1 });
-      el.appendChild(label);
-
-      const controls = document.createElement("div");
-      controls.className = "element-controls";
-
-      // The top-right cluster has only lock and remove. Adding a chart uses
-      // the hover "+" on the relevant edge (see the add-control passes below).
-
-      // Lock/unlock the chart's width. Locking freezes the current width so
-      // sibling add/remove doesn't redistribute it. Height stays auto unless
-      // the row's height is locked via the sidebar height editor.
-      //
-      // The button shows the current state and swaps to a preview of the
-      // click on hover (unlocked shows the lock icon, locked the unlock
-      // icon). Both icons are always in the DOM and toggled by CSS
-      // (.icon-btn:hover), so no re-render is needed.
+      // Locking freezes the current width so sibling add/remove doesn't
+      // redistribute it. The button looks engaged if either is locked, and
+      // clicking it releases both.
       const rowLocked = state.chartRows[rowIndex].locked;
-      const lockBtn = buildLockButton(
-        chartStateItem.locked || rowLocked,
-        () => handleToggleChartLock(rowIndex, i),
-        rowLocked ? (chartStateItem.locked ? t("canvas.unlockChartWidthAndRow") : t("canvas.unlockRowHeight")) : t("canvas.unlockChartWidth"),
-        t("canvas.lockChartWidth")
-      );
-      controls.appendChild(lockBtn);
-
-      const removeBtn = document.createElement("button");
-      removeBtn.className = "icon-btn";
-      removeBtn.innerHTML = icon("close");
-      removeBtn.title = t("canvas.removeChart");
-      removeBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        handleRemoveChart(rowIndex, i);
-      });
-
-      controls.appendChild(removeBtn);
-      el.appendChild(controls);
-
-      // The resize handle for this pair is created in a later pass, once
-      // every chart exists in the DOM. It is a direct child of #canvas, not
-      // of the chart div, so its position doesn't have to account for the
-      // chart's border/padding.
-
-      el.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const heights = computeChartRowHeights(v);
-        handleSelectChart(item, rowIndex, domId, heights);
-      });
-
-      canvas.appendChild(el);
-
-      // If the cursor is already on the lock button when it is (re)created
-      // (e.g. right after a click re-rendered the canvas), suppress the
-      // hover-preview icon swap until the cursor leaves and returns.
-      // Otherwise the icon flips to the opposite state at once and the click
-      // looks like it did nothing (see .icon-btn.suppress-hover in
-      // style.css). Must run after canvas.appendChild(el) above:
-      // getBoundingClientRect() on a detached button returns a zero rect.
-      suppressHoverIfCursorOver(lockBtn);
+      const anyLock = chartStateItem.locked || rowLocked;
+      patch(el, "chart", item, t("canvas.chart", { row: rowIndex + 1, col: i + 1 }), {
+        width: chartStateItem.locked,
+        height: rowLocked,
+        button: !!anyLock,
+        title: anyLock
+          ? (rowLocked ? (chartStateItem.locked ? t("canvas.unlockChartWidthAndRow") : t("canvas.unlockRowHeight")) : t("canvas.unlockChartWidth"))
+          : t("canvas.lockChartWidth")
+      }, t("canvas.removeChart"));
     });
   });
 
@@ -728,199 +679,148 @@ export function renderLayout(opts) {
     row.forEach((item, i) => {
       if (!item.subCharts) return;
       const chartStateItem = state.chartRows[rowIndex].items[i];
-      const canvasRect = canvas.getBoundingClientRect();
 
       for (let s = 0; s < item.subCharts.length - 1; s++) {
-        const currentEl = document.getElementById(`chart-${rowIndex}-${i}-${s}`);
-        const nextEl = document.getElementById(`chart-${rowIndex}-${i}-${s + 1}`);
-        if (!currentEl || !nextEl) continue;
-
-        const currentRect = currentEl.getBoundingClientRect();
-        const nextRect = nextEl.getBoundingClientRect();
-        const midScreenY = (currentRect.bottom + nextRect.top) / 2;
-        const left = currentRect.left - canvasRect.left;
-        const top = midScreenY - canvasRect.top;
-        const width = currentRect.width;
+        const current = item.subCharts[s];
+        const next = item.subCharts[s + 1];
+        const left = scale(current.x);
+        const top = (scale(current.y + current.height) + scale(next.y)) / 2;
+        const width = scale(current.width);
 
         const draggable = !chartStateItem.stack[s].locked && !chartStateItem.stack[s + 1].locked;
-        let handle = null;
-        if (draggable) {
-          handle = document.createElement("div");
-          handle.className = "stack-resize-handle";
-          handle.style.left = left + "px";
-          handle.style.width = width + "px";
-          handle.style.top = top + "px";
+        chrome.push(() => {
+          let handle = null;
+          if (draggable) {
+            handle = document.createElement("div");
+            handle.className = "stack-resize-handle";
+            handle.style.left = left + "px";
+            handle.style.width = width + "px";
+            handle.style.top = top + "px";
 
-          attachStackResizeHandle(handle, rowIndex, i, s, renderLayout);
-          canvas.appendChild(handle);
-        }
+            attachStackResizeHandle(handle, rowIndex, i, s, renderLayout);
+            canvas.appendChild(handle);
+          }
 
-        appendEdgeAddControl({
-          zone: handle ? null : { left, top: top - 7, width, height: 14 },
-          btnPos: { x: left + width / 2, y: top },
-          // Scoped to the sub-chart above the gap: the new chart lands
-          // directly below it.
-          scope: {
-            left,
-            top: currentRect.top - canvasRect.top,
-            width,
-            height: currentRect.height,
-            edge: "bottom"
-          },
-          onClick: () => handleAddStackChart(rowIndex, i, s),
-          title: t("canvas.addChartBelow")
+          appendEdgeAddControl({
+            zone: handle ? null : { left, top: top - 7, width, height: 14 },
+            btnPos: { x: left + width / 2, y: top },
+            // Scoped to the sub-chart above the gap: the new chart lands
+            // directly below it.
+            scope: {
+              left,
+              top: scale(current.y),
+              width,
+              height: scale(current.height),
+              edge: "bottom"
+            },
+            onClick: () => handleAddStackChart(rowIndex, i, s),
+            title: t("canvas.addChartBelow")
+          });
         });
       }
     });
   });
 
-  // Each row's resize handles are direct children of #canvas (the same
-  // coordinate system as the snap guide), not nested in a chart div. They are
-  // positioned from each pair's rendered bounding boxes relative to the
-  // canvas, so every chart must already be in the DOM. Hence a separate pass
-  // after the loop above.
-  const canvasRect = canvas.getBoundingClientRect();
-
   // The vertical column's right-edge drag handle: one for the whole column
-  // (its slicers share a width), spanning top to bottom, positioned from real
-  // rendered rects like the other handles.
+  // (its slicers share a width), spanning top to bottom.
   if (v.hasColumn) {
-    const firstEl = document.getElementById("slicer-1");
-    const lastEl = document.getElementById(`slicer-${state.slicers.length}`);
-    if (firstEl && lastEl) {
-      const firstRect = firstEl.getBoundingClientRect();
-      const lastRect = lastEl.getBoundingClientRect();
+    const columnSlicers = slicerRowsLayout.flat();
+    const first = columnSlicers[0];
+    const last = columnSlicers[columnSlicers.length - 1];
+    if (first && last) {
+      chrome.push(() => {
+        const handleX = state.SLICER_SIDE === "right" ? first.x : first.x + first.width;
 
-      const handleX = state.SLICER_SIDE === "right" ? firstRect.left : firstRect.right;
+        const columnHandle = document.createElement("div");
+        columnHandle.className = "chart-resize-handle";
+        columnHandle.style.left = scale(handleX) + "px";
+        columnHandle.style.top = scale(first.y) + "px";
+        columnHandle.style.height = (scale(last.y + last.height) - scale(first.y)) + "px";
 
-      const columnHandle = document.createElement("div");
-      columnHandle.className = "chart-resize-handle";
-      columnHandle.style.left = (handleX - canvasRect.left) + "px";
-      columnHandle.style.top = (firstRect.top - canvasRect.top) + "px";
-      columnHandle.style.height = (lastRect.bottom - firstRect.top) + "px";
-
-      attachSlicerColumnResizeHandle(columnHandle, renderLayout);
-      canvas.appendChild(columnHandle);
+        attachSlicerColumnResizeHandle(columnHandle, renderLayout);
+        canvas.appendChild(columnHandle);
+      });
     }
   }
 
+  // Chart-width handles and the "+" on each row's outer edges and gaps. A
+  // stacked cell counts by its outer box, like any other cell.
   chartsLayout.forEach((row, rowIndex) => {
     row.forEach((item, i) => {
+      const left = scale(item.x);
+      const top = scale(item.y);
+      const width = scale(item.width);
+      const height = scale(item.height);
+
       // Left edge of the first chart: a "+" here adds a chart to its left.
       // There is nothing to drag against, so it always gets its own hover
       // zone, not a resize handle.
       if (i === 0) {
-        const el = document.getElementById(`chart-${rowIndex}-0`);
-        if (el) {
-          const rect = el.getBoundingClientRect();
-          const left = rect.left - canvasRect.left;
-          const top = rect.top - canvasRect.top;
-          appendEdgeAddControl({
-            zone: { left: left - 8, top, width: 16, height: rect.height },
-            btnPos: { x: left, y: top + rect.height / 2 },
-            scope: { left, top, width: rect.width, height: rect.height, edge: "left" },
-            onClick: () => handleAddChartLeft(rowIndex, 0),
-            title: t("canvas.addChartLeft")
-          });
-        }
+        chrome.push(() => appendEdgeAddControl({
+          zone: { left: left - 8, top, width: 16, height },
+          btnPos: { x: left, y: top + height / 2 },
+          scope: { left, top, width, height, edge: "left" },
+          onClick: () => handleAddChartLeft(rowIndex, 0),
+          title: t("canvas.addChartLeft")
+        }));
       }
 
       // Right edge of the last chart: the same, mirrored. A single-chart row
       // hits both branches for the same chart and correctly gets a "+" on each
       // edge.
       if (i === row.length - 1) {
-        const el = document.getElementById(`chart-${rowIndex}-${i}`);
-        if (el) {
-          const rect = el.getBoundingClientRect();
-          const left = rect.right - canvasRect.left;
-          const top = rect.top - canvasRect.top;
-          appendEdgeAddControl({
-            zone: { left: left - 8, top, width: 16, height: rect.height },
-            btnPos: { x: left, y: top + rect.height / 2 },
-            scope: {
-              left: rect.left - canvasRect.left,
-              top,
-              width: rect.width,
-              height: rect.height,
-              edge: "right"
-            },
-            onClick: () => handleAddChartRight(rowIndex, i),
-            title: t("canvas.addChartRight")
-          });
-        }
+        const right = scale(item.x + item.width);
+        chrome.push(() => appendEdgeAddControl({
+          zone: { left: right - 8, top, width: 16, height },
+          btnPos: { x: right, y: top + height / 2 },
+          scope: { left, top, width, height, edge: "right" },
+          onClick: () => handleAddChartRight(rowIndex, i),
+          title: t("canvas.addChartRight")
+        }));
       }
 
       if (i >= row.length - 1) return;
 
-      const currentEl = document.getElementById(`chart-${rowIndex}-${i}`);
-      const nextEl = document.getElementById(`chart-${rowIndex}-${i + 1}`);
-      if (!currentEl || !nextEl) return;
+      const next = row[i + 1];
+      const mid = (scale(item.x + item.width) + scale(next.x)) / 2;
 
-      const currentRect = currentEl.getBoundingClientRect();
-      const nextRect = nextEl.getBoundingClientRect();
-      const midScreen = (currentRect.right + nextRect.left) / 2;
+      chrome.push(() => {
+        const handle = document.createElement("div");
+        handle.className = "chart-resize-handle";
+        handle.style.left = mid + "px";
+        handle.style.top = top + "px";
+        handle.style.height = height + "px";
 
-      const handle = document.createElement("div");
-      handle.className = "chart-resize-handle";
-      // Relative to #canvas like every other canvas child, so no chart
-      // border or padding to account for.
-      handle.style.left = (midScreen - canvasRect.left) + "px";
-      handle.style.top = (currentRect.top - canvasRect.top) + "px";
-      handle.style.height = currentRect.height + "px";
+        attachChartResizeHandle(handle, rowIndex, i, renderLayout);
+        canvas.appendChild(handle);
 
-      attachChartResizeHandle(handle, rowIndex, i, renderLayout);
-      canvas.appendChild(handle);
-
-      // One shared "+" for the gap between the two charts, using the resize
-      // handle above as its hover trigger (see appendEdgeAddControl).
-      appendEdgeAddControl({
-        zone: null,
-        btnPos: { x: midScreen - canvasRect.left, y: (currentRect.top + currentRect.bottom) / 2 - canvasRect.top },
-        // Scoped to the chart left of the gap: the new chart lands to its
-        // right and pushes the rest of the row along.
-        scope: {
-          left: currentRect.left - canvasRect.left,
-          top: currentRect.top - canvasRect.top,
-          width: currentRect.width,
-          height: currentRect.height,
-          edge: "right"
-        },
-        onClick: () => handleAddChartRight(rowIndex, i),
-        title: t("canvas.addChartRight")
+        // One shared "+" for the gap between the two charts, using the resize
+        // handle above as its hover trigger (see appendEdgeAddControl).
+        appendEdgeAddControl({
+          zone: null,
+          btnPos: { x: mid, y: top + height / 2 },
+          // Scoped to the chart left of the gap: the new chart lands to its
+          // right and pushes the rest of the row along.
+          scope: { left, top, width, height, edge: "right" },
+          onClick: () => handleAddChartRight(rowIndex, i),
+          title: t("canvas.addChartRight")
+        });
       });
     });
   });
 
   // Row-height resize handles: one per adjacent pair of chart rows
-  // (chartsLayout.length - 1, so none for a single row). Same canvas-sibling
-  // and real-DOM-rect approach as the chart-width handles, on the vertical
-  // axis. The handle spans the full usable width, and its CSS centres the
-  // grip dots horizontally, like the chart-width handle's grip.
+  // (chartsLayout.length - 1, so none for a single row), on the boundary
+  // between each row's first cells. The handle spans the content width, and
+  // its CSS centres the grip dots horizontally, like the chart-width handle's.
   for (let rowIndex = 0; rowIndex < chartsLayout.length - 1; rowIndex++) {
     const rowA = chartsLayout[rowIndex];
     const rowB = chartsLayout[rowIndex + 1];
     if (!rowA.length || !rowB.length) continue;
 
-    const aEl = document.getElementById(`chart-${rowIndex}-0`);
-    const bEl = document.getElementById(`chart-${rowIndex + 1}-0`);
-    if (!aEl || !bEl) continue;
-
-    const aRect = aEl.getBoundingClientRect();
-    const bRect = bEl.getBoundingClientRect();
-    const midScreenY = (aRect.bottom + bRect.top) / 2;
-
-    const rowHandle = document.createElement("div");
-    rowHandle.className = "row-resize-handle";
-    // The content box, not the whole canvas: a row boundary lies between
-    // charts, so in a vertical layout it must stop where the charts do, not
-    // run through the slicer column. In the default layout contentLeft /
-    // contentWidth equal MARGIN / USABLE_WIDTH.
-    rowHandle.style.left = scale(v.contentLeft) + "px";
-    rowHandle.style.width = scale(v.contentWidth) + "px";
-    rowHandle.style.top = (midScreenY - canvasRect.top) + "px";
-
-    attachRowResizeHandle(rowHandle, rowIndex, renderLayout);
-    canvas.appendChild(rowHandle);
+    const a = rowA[0];
+    const b = rowB[0];
+    const midY = (scale(a.y + a.height) + scale(b.y)) / 2;
 
     // If a stacked cell in the row above is roughly centred on the row's
     // midpoint, its bottom-edge "+" (added above) would sit almost on top of
@@ -931,21 +831,36 @@ export function renderLayout(opts) {
     );
     const btnX = scale(rowCenterX) + (hasCenteredStack ? -40 : 0);
 
-    appendEdgeAddControl({
-      zone: null,
-      btnPos: { x: btnX, y: midScreenY - canvasRect.top },
-      // Scoped to the whole row above the boundary. That distinguishes it
-      // from a stacked cell's bottom-edge "+" on the same boundary, whose bar
-      // spans one column.
-      scope: {
-        left: scale(v.contentLeft),
-        top: aRect.top - canvasRect.top,
-        width: scale(v.contentWidth),
-        height: aRect.height,
-        edge: "bottom"
-      },
-      onClick: () => handleAddChartRow(rowIndex),
-      title: t("canvas.addChartRowBelow")
+    chrome.push(() => {
+      const rowHandle = document.createElement("div");
+      rowHandle.className = "row-resize-handle";
+      // The content box, not the whole canvas: a row boundary lies between
+      // charts, so in a vertical layout it must stop where the charts do, not
+      // run through the slicer column. In the default layout contentLeft /
+      // contentWidth equal MARGIN / USABLE_WIDTH.
+      rowHandle.style.left = scale(v.contentLeft) + "px";
+      rowHandle.style.width = scale(v.contentWidth) + "px";
+      rowHandle.style.top = midY + "px";
+
+      attachRowResizeHandle(rowHandle, rowIndex, renderLayout);
+      canvas.appendChild(rowHandle);
+
+      appendEdgeAddControl({
+        zone: null,
+        btnPos: { x: btnX, y: midY },
+        // Scoped to the whole row above the boundary. That distinguishes it
+        // from a stacked cell's bottom-edge "+" on the same boundary, whose bar
+        // spans one column.
+        scope: {
+          left: scale(v.contentLeft),
+          top: scale(a.y),
+          width: scale(v.contentWidth),
+          height: scale(a.height),
+          edge: "bottom"
+        },
+        onClick: () => handleAddChartRow(rowIndex),
+        title: t("canvas.addChartRowBelow")
+      });
     });
   }
 
@@ -954,32 +869,61 @@ export function renderLayout(opts) {
   // to drag against, so it gets its own hover zone.
   const lastRowIndex = chartsLayout.length - 1;
   if (lastRowIndex >= 0 && chartsLayout[lastRowIndex].length) {
-    const el = document.getElementById(`chart-${lastRowIndex}-0`);
-    if (el) {
-      const rect = el.getBoundingClientRect();
-      const top = rect.bottom - canvasRect.top;
-      appendEdgeAddControl({
-        zone: { left: scale(v.contentLeft), top: top - 7, width: scale(v.contentWidth), height: 14 },
-        btnPos: { x: scale(v.contentLeft + v.contentWidth / 2), y: top },
-        scope: {
-          left: scale(v.contentLeft),
-          top: rect.top - canvasRect.top,
-          width: scale(v.contentWidth),
-          height: rect.height,
-          edge: "bottom"
-        },
-        onClick: () => handleAddChartRow(lastRowIndex),
-        title: t("canvas.addChartRowBelow")
-      });
-    }
+    const a = chartsLayout[lastRowIndex][0];
+    const top = scale(a.y + a.height);
+    chrome.push(() => appendEdgeAddControl({
+      zone: { left: scale(v.contentLeft), top: top - 7, width: scale(v.contentWidth), height: 14 },
+      btnPos: { x: scale(v.contentLeft + v.contentWidth / 2), y: top },
+      scope: {
+        left: scale(v.contentLeft),
+        top: scale(a.y),
+        width: scale(v.contentWidth),
+        height: scale(a.height),
+        edge: "bottom"
+      },
+      onClick: () => handleAddChartRow(lastRowIndex),
+      title: t("canvas.addChartRowBelow")
+    }));
+  }
+
+  // Gone ids: their nodes leave now. motion.js reuses each as a fading ghost.
+  existing.forEach(el => el.remove());
+
+  // Cards in reading order right after the title (ghosts don't count), so
+  // the tab order through their buttons follows the page. A card already in
+  // place isn't touched.
+  let prev = title;
+  placed.forEach(el => {
+    let next = prev.nextElementSibling;
+    while (next && next.classList.contains("is-ghost")) next = next.nextElementSibling;
+    if (next !== el) prev.after(el);
+    prev = el;
+  });
+
+  // The chrome goes after every card, in the order the passes above queued
+  // it (a handle right before the "+" it triggers).
+  chrome.forEach(add => add());
+
+  // A lock button that is new or just flipped may be under the cursor that
+  // clicked it. Without this its icon would flip to the opposite state at
+  // once and the click would look like it did nothing (see
+  // .icon-btn.suppress-hover in style.css).
+  lockButtons.forEach(suppressHoverIfCursorOver);
+
+  // The selection follows its element across inserts and removals. If the
+  // element is gone, nothing is selected; if it changed kind (a stack that
+  // collapsed to this chart, a chart that was split), it is read again.
+  const selected = state.selectedElement;
+  if (selected?.id) {
+    const at = locate(selected.id);
+    if (!at) setSelected(null);
+    else if (at.kind !== selected.kind) selectElement(selected.id);
   }
 
   syncLayoutDiagnostics(diag);
   renderWarnings();
   syncSelectionLockState();
   syncSlicerFill();
-  // Last: the handle and "+" passes above measured the cards at final
-  // geometry, so a card mid-glide must not give them a moving box.
   playCanvas(canvas, before, opts);
   // Every page change ends in a render, so this is the one place that saves
   // the session (state/persist.js) and records undo (state/history.js).

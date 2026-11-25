@@ -1568,15 +1568,16 @@ select {
   transition: box-shadow var(--fast) ease, background var(--fast) ease, opacity var(--base) ease;
 }
 
-/* The canvas is rebuilt on every change (see renderLayout), so motion.js
-   replays what happened to each card by id: a survivor glides from its old
-   box to its new one, a newcomer fades in, a removed card stays as a ghost
-   and fades out. Geometry is eased directly, not via a transform, which would
-   lift the card into its own stacking context above its handles and squash
-   the glyph and rings. */
+/* The canvas is patched by element id (see renderLayout), so motion.js
+   replays what happened to each card: a survivor glides from its old box to
+   its new one, a newcomer fades in, a removed card stays as a ghost and fades
+   out. Position eases as a translate (FLIP) and size as width/height, never
+   as a scale, so the glyph, label and rings keep their proportions. The
+   handles and "+" controls sit on higher z-indexes, so the transform's
+   stacking context can't cover them. */
 .canvas-element.is-moving {
   transition: box-shadow var(--fast) ease, background var(--fast) ease, opacity var(--base) ease,
-    left var(--base) var(--ease-in-out), top var(--base) var(--ease-in-out),
+    transform var(--base) var(--ease-in-out),
     width var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
 }
 
