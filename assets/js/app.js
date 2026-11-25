@@ -154,7 +154,7 @@ function initRowLimitControls() {
 }
 
 // `motion` is renderLayout's: a page or theme switch fades in ("swap"); undo /
-// redo passes undefined, so the change plays as movement.
+// redo passes "move", so the change plays as movement.
 function refreshUIFromState({ motion = "swap" } = {}) {
   setSelected(null);
   // A new page opens the Šablona panel; one already worked on stays folded.
@@ -248,7 +248,7 @@ function start() {
   initResizeEvents();
   initExportEvents();
   initProjectMenu({ refreshUI: refreshUIFromState });
-  initHistory({ refreshUI: () => refreshUIFromState({ motion: undefined }) });
+  initHistory({ refreshUI: () => refreshUIFromState({ motion: "move" }) });
   initSelectionCopyButtons();
   initSelectionInlineEditing();
   initShortcuts({ openHelp });

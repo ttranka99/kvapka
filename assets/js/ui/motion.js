@@ -106,11 +106,19 @@ const CARD = "#canvas > .canvas-element[data-id], #title-bar";
 const cardKey = el => el.dataset.id ?? "#title";
 
 let lineage = {};
+let absorbed = {};
 
 /* R1a. `map` is { newId: fromId }: the new card glides out of the old one's
    box. A handler calls it right before it renders; the next play uses it up. */
 export function noteLineage(map) {
   lineage = { ...lineage, ...map };
+}
+
+/* R1a in reverse. `map` is { goneId: intoId }: the removed card glides into
+   the survivor's new box while it fades (a stack that collapsed). Used up by
+   the next play, like noteLineage. */
+export function noteAbsorb(map) {
+  absorbed = { ...absorbed, ...map };
 }
 
 export function snapshotCanvas(canvas) {
@@ -132,7 +140,9 @@ export function snapshotCanvas(canvas) {
 export function playCanvas(canvas, snap, opts) {
   const motion = opts && opts.motion;
   const from = lineage;
+  const into = absorbed;
   lineage = {};
+  absorbed = {};
   // Whatever happens below, nothing from an earlier glide may keep easing
   // toward a box the patch has since replaced.
   const cards = Array.from(canvas.querySelectorAll(CARD));
@@ -175,7 +185,8 @@ export function playCanvas(canvas, snap, opts) {
     // A source another card grew out of has become that card.
     if (seen.has(key) || sources.has(key)) return;
     if (was.el.isConnected) return;
-    ghost(canvas, was, cleanCard);
+    const target = into[key] && seen.has(into[key]) ? now[cards.findIndex(el => cardKey(el) === into[key])] : null;
+    ghost(canvas, was, cleanCard, target);
   });
 }
 
@@ -344,7 +355,9 @@ function fadeIn(el) {
 // The render detached the old node, so it is reused as its own ghost (glyph,
 // label and size intact). `clean` strips what a removed thing shouldn't have:
 // states, controls, and anything the next snapshot would find it by.
-function ghost(container, was, clean) {
+// With `to`, the ghost also eases into that box while it fades (an absorbed
+// card). left/top, not a transform: m-leave's animation owns transform.
+function ghost(container, was, clean, to) {
   const el = was.el;
   el.classList.remove("is-moving");
   if (clean) clean(el);
@@ -353,6 +366,11 @@ function ghost(container, was, clean) {
   setBox(el, was);
   container.appendChild(el);
   leave(el, () => el.remove());
+  if (to) {
+    el.style.transition = "left var(--fast) var(--ease-in-out), top var(--fast) var(--ease-in-out), width var(--fast) var(--ease-in-out), height var(--fast) var(--ease-in-out)";
+    void el.offsetWidth;
+    setBox(el, to);
+  }
 }
 
 function cleanCard(el) {

@@ -158,13 +158,22 @@ function syncLockButton(btn, locked, title) {
 // current indices, so a card that moved still acts on itself.
 
 /** Selects element `id` as a click on its card does. */
-export function selectElement(id) {
+export function selectElement(id, opts) {
   const at = locate(id);
   if (!at) return;
-  if (at.kind === "slicer") selectSlicerById(id);
-  else if (at.kind === "kpi") selectKpiById(id);
-  else if (at.kind === "chartRow") selectChartById(id);
-  else selectStackChartById(id);
+  if (at.kind === "slicer") selectSlicerById(id, opts);
+  else if (at.kind === "kpi") selectKpiById(id, opts);
+  else if (at.kind === "chartRow") selectChartById(id, opts);
+  else selectStackChartById(id, opts);
+}
+
+// An inspector width/height field is open for typing. Re-reading the
+// selection would close it and drop the caret, so the render leaves it be.
+function inspectorFieldOpen() {
+  return ["input-width", "input-height"].some(id => {
+    const input = document.getElementById(id);
+    return input && !input.classList.contains("hidden");
+  });
 }
 
 /** Removes element `id` through the handler its × button calls. */
@@ -344,7 +353,7 @@ function appendEdgeAddControl({ zone, btnPos, scope, onClick, title }) {
   canvas.appendChild(preview);
 }
 
-// `opts.motion`: undefined replays the change as movement (motion.js R1/R2),
+// `opts.motion`: undefined (or "move") replays the change as movement (motion.js R1/R2),
 // "swap" fades the new content in (R3, page/theme switch), false patches
 // silently. app.js passes a resize Event, which reads as undefined; the size
 // gate in playCanvas() skips it anyway.
@@ -918,6 +927,7 @@ export function renderLayout(opts) {
     const at = locate(selected.id);
     if (!at) setSelected(null);
     else if (at.kind !== selected.kind) selectElement(selected.id);
+    else if (!inspectorFieldOpen()) selectElement(selected.id, { preservePending: true });
   }
 
   syncLayoutDiagnostics(diag);

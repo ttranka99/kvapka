@@ -13,7 +13,7 @@ import { computeChartsLayout } from "../layout/computeChartsLayout.js";
 import { computeChartRowHeights } from "../layout/computeChartRowHeights.js";
 import { stackMinHeight } from "../layout/computeStackHeights.js";
 import { renderLayout } from "../ui/renderLayout.js";
-import { flash, flashAll, noteLineage } from "../ui/motion.js";
+import { flash, flashAll, noteLineage, noteAbsorb } from "../ui/motion.js";
 import { locate, newId } from "../state/ids.js";
 import { renderWarnings } from "../ui/warnings.js";
 import { t } from "../i18n/i18n.js";
@@ -145,6 +145,8 @@ export function handleRemoveStackChart(rowIndex, itemIndex, stackIndex) {
   if (stack.length === 1) {
     item.id = stack[0].id;
     delete item.stack;
+    // The removed half glides into the survivor's new box as it fades.
+    noteAbsorb({ [target.id]: item.id });
   }
 
   state.setChartRows(rowsCopy);
