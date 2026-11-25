@@ -7,8 +7,7 @@
 // slicer count, KPI cards, chart rows).
 
 // The KPI/chart content box left beside a vertical slicer column of the given
-// width and side. Shared by computeVerticalLayout() (live width) and
-// slicerColumnResizeEvents.js (uncommitted width, mid-drag).
+// width and side. Used by the walk below (the live width).
 export function contentBoxFor(theme, columnWidth, side) {
   const right = side === "right";
   const contentLeft = right ? theme.margin : theme.margin + columnWidth + theme.gapKpiToCharts;
@@ -206,7 +205,7 @@ export function walkSections(theme, content) {
   // --- shared bookkeeping ---------------------------------------------
   //
   // computeChartGroups is not imported here on purpose. The caller
-  // (computeVerticalLayout or the preview) already has it.
+  // (the engine or the preview) already has it.
   const chartGroupBySectionId = new Map(content.chartGroups.map(g => [g.sectionId, g]));
 
   const kpiBandHeights = content.kpiBandHeights ?? {};
@@ -273,7 +272,7 @@ export function walkSections(theme, content) {
 
   // `slicersTop` above is *nominal*: where the band sits in the default
   // title, slicers, kpi, charts order. A band can be dragged elsewhere, so it
-  // can differ from where the walk placed it. computeSlicersLayout reads
+  // can differ from where the walk placed it. The slicer band solver reads
   // slicersTop, so this is the one place that reconciles the two.
   // A horizontal slicers section with slicers is always in `sectionById`.
   // The vertical column has no placed box (buildEffectiveStack() drops it,

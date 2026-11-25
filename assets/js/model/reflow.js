@@ -5,8 +5,8 @@
 // after any op or any change to the per-row caps. Pure: no state, DOM or
 // timers; it never mutates its input.
 //
-// The wrap rule below is today's: what computeSlicersLayout.js and
-// computeKpiLayout.js render, written once so migrate() and ops share it.
+// The wrap rule below is today's: what v1's slicer-band and KPI
+// solvers render, written once so migrate() and ops share it.
 // Phase D replaces auto-reflow with explicit rows (decision 8).
 
 import { computeChartGroups } from "../layout/chartGroups.js";

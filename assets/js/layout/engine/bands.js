@@ -1,7 +1,7 @@
 // assets/js/layout/engine/bands.js
 //
 // Slicer and KPI bands: rows of cards sharing one height. Today's row rules
-// (computeSlicerRowWidths.js, computeKpiLayout.js, computeSlicersLayout.js)
+// (v1's slicer row-width, KPI and slicer-band solvers)
 // as pure functions of the solve context, plus row spans (page-format §5.1,
 // §7). With no spans a band reduces exactly to today's rules.
 
@@ -9,7 +9,7 @@ import { report, MSG } from "./diagnostics.js";
 import { isLocked, sizeOf, typeMin } from "./context.js";
 
 // Share of the row a short, partly locked row stays compact in before its
-// unlocked items fill the rest (rowFit.js COMPACT_ROW_SHARE; that module
+// unlocked items fill the rest (v1's row-fit helper, COMPACT_ROW_SHARE rule; that module
 // reads state, so the value is repeated here until wave 2 deletes it).
 export const COMPACT_ROW_SHARE = 0.65;
 const COMPACT_SLICER_WIDTH = 350;
@@ -19,7 +19,7 @@ const COMPACT_KPI_WIDTH = 250;
 // Each takes the row's items ({ id, locked, width }) and the width they
 // share, and returns one width per item.
 
-/** computeSlicerRowWidths, with the usable width passed in. */
+/** v1's slicer row-width rule, with the usable width passed in. */
 export function slicerRowWidths(c, row, available, diag) {
   const n = row.length;
   if (n === 0) return [];
@@ -70,7 +70,7 @@ function widthsWithLocked(c, row, remaining) {
 }
 
 /**
- * computeKpiLayout's kpiRowWidths: a band's first row. Cases in order:
+ * v1's KPI solver, kpiRowWidths rule: a band's first row. Cases in order:
  * three or fewer unlocked stay COMPACT_KPI_WIDTH; two with one locked stay
  * compact within COMPACT_ROW_SHARE; any locked share the rest (a negative
  * remainder is `manualSumExceeded`, fatal for the band); else an even split.
@@ -340,7 +340,7 @@ export function solveBand(c, { zoneKey, section, zone, rule, left, available, to
     invalid = !fits;
   }
 
-  // Fit-only checks: each row at its items' minimum widths (rowFitsMin), and
+  // Fit-only checks: each row at its items' minimum widths (v1 rowFitsMin rule), and
   // the spans' placement.
   if (rows.length) {
     let need = 0;

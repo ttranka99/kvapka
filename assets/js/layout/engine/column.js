@@ -1,7 +1,7 @@
 // assets/js/layout/engine/column.js
 //
-// The vertical slicer column (computeSlicersLayout's column branch and
-// computeSlicerColumnHeights.js), pure. Heights are recomputed every solve
+// The vertical slicer column (v1's slicer solver, column branch, and its
+// column-heights rule), pure. Heights are recomputed every solve
 // and never written back; only a locked item keeps a height.
 
 import { report, MSG } from "./diagnostics.js";
@@ -29,7 +29,7 @@ export function columnRequiredHeight(c, items) {
   return items.reduce((s, it) => s + (it.locked ? it.height : it.min), 0) + (items.length - 1) * c.gap;
 }
 
-/** computeSlicerColumnHeights: fill past the theme's threshold or with the page's Fill switch. */
+/** v1's column-heights rule: fill past the theme's threshold or with the page's Fill switch. */
 export function columnHeights(c, items, columnHeight) {
   const n = items.length;
   if (n === 0) return [];

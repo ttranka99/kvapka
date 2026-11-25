@@ -2,18 +2,18 @@
 //
 // Content zones: trees of rows and cols holding charts (page-format §5.3),
 // any depth the format allows (row → col → row). Generalizes
-// computeChartRowHeights.js, computeChartsLayout.js, computeStackHeights.js
-// and the fit checks of canAddChart.js.
+// v1's chart row-height, chart-width and stack-height solvers and its
+// add-chart fit checks.
 //
 // Sizes without a lock follow softPolicy, today's three behaviours:
 //   root: "ignore"       a top-level row's soft height is ignored; unlocked rows
-//                        share the chart region (computeChartRowHeights);
+//                        share the chart region (v1 chart row-height rule);
 //   row:  "fixed"        a soft width in a row is kept as is, like a lock
 //                        (v1 keeps an unlocked chart's stored width so it
-//                        doesn't jump, computeChartsLayout);
+//                        doesn't jump, v1 chart-width rule);
 //   col:  "proportional" soft heights in a col scale with the cell, so a
 //                        row-height change keeps dragged proportions
-//                        (computeStackHeights).
+//                        (v1 stack-height rule).
 export const softPolicy = Object.freeze({ root: "ignore", row: "fixed", col: "proportional" });
 
 import { isLocked, sizeOf, typeMin } from "./context.js";
@@ -89,7 +89,7 @@ function clampTowardHardMin(c, sizes, idx, remaining) {
 
 /**
  * Heights of every top-level row across all content zones at once
- * (computeChartRowHeights). `chartsHeight` and `gapCount` come from the
+ * (v1 chart row-height rule). `chartsHeight` and `gapCount` come from the
  * section walk, which already took the interior KPI bands out as fixed blocks.
  */
 export function rootRowHeights(c, rows, chartsHeight, gapCount) {
@@ -136,7 +136,7 @@ export function rootRowHeights(c, rows, chartsHeight, gapCount) {
 }
 
 /**
- * Widths of a row's children (computeChartsLayout): nothing fixed splits
+ * Widths of a row's children (v1 chart-width rule): nothing fixed splits
  * evenly and mirrored; otherwise fixed children keep theirs (softPolicy.row)
  * and the rest share what is left, left to right, each at least its minimum.
  */
@@ -171,7 +171,7 @@ function fitTo(c, heights, idx, target) {
 }
 
 /**
- * Heights of a col's children in a cell (computeStackHeights): locked keep
+ * Heights of a col's children in a cell (v1 stack-height rule): locked keep
  * theirs; unlocked with soft heights all round scale proportionally
  * (softPolicy.col), else split evenly; each at least its minimum, then
  * squeezed toward the hard floor if the cell is short.

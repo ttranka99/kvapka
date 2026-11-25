@@ -4,7 +4,7 @@
 // messages and their active/inactive semantics (layout/diagnostics.js: every
 // check reports, the last report per code wins). The engine adds a few
 // fit-only codes (content.*, band.*) for what today's add/resize handlers
-// check before they act (canAddChart, rowFitsMin, slicerColumnFits). Those
+// check before they act (v1 chartRowsFit, rowFitsMin, slicerColumnFits). Those
 // never reached the warning list, so pageBoxes() leaves them out.
 
 import { t } from "../../i18n/i18n.js";
