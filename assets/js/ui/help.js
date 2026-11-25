@@ -16,6 +16,7 @@ import { t } from "../i18n/i18n.js";
 const WELCOME_KEY = "kvapka-onboarded-v1";
 
 const STEPS = ["help.step1", "help.step2", "help.step3"];
+const DND_TOPICS = ["add", "move", "spots", "rows", "refuse", "keys"].map(k => `help.dnd.${k}`);
 const IMPORT_STEPS = ["help.import.step1", "help.import.step2", "help.import.step3", "help.import.step4", "help.import.step5"];
 
 export function initHelp() {
@@ -52,6 +53,20 @@ function stepList() {
     list.appendChild(li);
   }
   return list;
+}
+
+// The drag-and-drop topics: a bold title, then what to know.
+function dndList() {
+  // Plain paragraphs, so no extra CSS (style.css belongs to another task).
+  const wrap = document.createElement("div");
+  for (const key of DND_TOPICS) {
+    const p = rich("p", t(`${key}.text`));
+    const title = document.createElement("strong");
+    title.textContent = t(`${key}.title`) + ". ";
+    p.prepend(title);
+    wrap.appendChild(p);
+  }
+  return wrap;
 }
 
 function keyCombo(combo) {
@@ -122,6 +137,8 @@ export function openHelp({ section, returnFocus } = {}) {
     heading("help.how.title"),
     stepList(),
     rich("p", t("help.how.note"), "help-note"),
+    heading("help.dnd.title"),
+    dndList(),
     importHeading,
     rich("p", t("help.import.intro")),
     importSteps,
@@ -202,7 +219,8 @@ export function maybeShowWelcome({ restored }) {
 
   const card = document.createElement("div");
   card.className = "app-dialog__card welcome-card";
-  card.append(title, intro, stepList(), note, actions);
+  const dndLine = rich("p", t("welcome.dnd"), "app-dialog__message help-note");
+  card.append(title, intro, stepList(), dndLine, note, actions);
 
   const { close } = openModal({
     card,

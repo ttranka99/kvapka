@@ -36,13 +36,13 @@ kvapka is a static web app that helps you plan the grid of a Power BI report pag
 ## Features
 
 - **Layout templates** for common resolutions, with slicers in a band at the top or in a column on the left or right.
-- **Slicers, KPI cards and charts.** Add, remove and arrange them, with per-row limits and clear warnings when a layout doesn't fit.
+- **Slicers, KPI cards and charts.** Add them by click or drag, move them by dragging, with per-row limits and clear reasons when a layout doesn't fit. See [Drag and drop](#drag-and-drop).
 - **Precise resizing.** Chart widths and row heights snap to a 5 px grid, to neighbouring edges and to chart columns in other rows.
 - **Size locks** on every card. Cards that block an action pulse to show where the conflict is.
 - **Custom template editor** for canvas size, margins, gaps, header and KPI bands, with drag-and-drop band reordering that also works from the keyboard. Templates can be imported and exported as JSON.
 - **Multiple pages** in tabs, each with its own template.
 - **Export to Power BI.** One zip holds every page as a PBIR `definition/pages` folder.
-- **Project files.** Save and open all your pages as a `.kvapka.json` file.
+- **Project files.** Save and open all your pages as a `.kvapka.json` file. Pages use the documented [v2 page format](docs/page-format.md).
 - **Autosave** to the browser, so your work survives a refresh.
 - **Undo / redo**, keyboard shortcuts and a notifications panel.
 - **Czech and English** UI.
@@ -50,8 +50,24 @@ kvapka is a static web app that helps you plan the grid of a Power BI report pag
 ## How it works
 
 1. **Pick a template.** In Studio, use the Template panel to choose the page resolution, where the slicers go and how many fit in a row, or build your own layout.
-2. **Add and arrange elements.** Add slicers and KPIs from the sidebar, or hover over a card's edge and click **+**. Drag the handles between cards to resize, lock a size with the lock icon, and click a card to see its exact position and size.
+2. **Add and arrange elements.** Add slicers, KPIs and charts from the Add panel (click, or drag onto the canvas), or hover over a card's edge and click **+**. Drag cards to move them, drag the handles between cards to resize, lock a size with the lock icon, and click a card to see its exact position and size.
 3. **Export to Power BI.** **Export Layout** downloads a zip with every page, ready to go into a Power BI project.
+
+## Drag and drop
+
+Press a card and drag it (it lifts after 4 px). A placeholder shows where it will land and its exact size, and the neighbours slide aside. Release to drop. Esc, or releasing off the canvas, cancels. Every drop is one undo step.
+
+- **Add.** Drag a Slicer, KPI or Chart tile from the Add panel onto the canvas. A click still adds at the default spot.
+- **Drop spots.** The left or right edge of a chart puts two cards side by side, the top or bottom edge stacks them, a gap inserts between cards, and a strip below a band or between rows starts a new row. Content nests up to three levels: row, stack, side by side.
+- **Band rows and spans.** Slicers and KPIs sit in bands. A band keeps the rows you add, up to *Max band rows* in the template editor. A tall slot, or the grip on a card's bottom edge, spans a card across several rows.
+- **KPIs anywhere.** A KPI follows the rules of where it lands: under the slicers it joins the KPI band, among the charts it acts like a chart, in the slicer row or column it acts like a slicer.
+- **Sizes.** A locked size travels with the card. An unlocked size resets to auto.
+- **Refusals.** If a drop can't fit, the placeholder turns red, the card shakes, blocking cards pulse and a tooltip gives the reason.
+- **Keyboard.** <kbd>Ctrl</kbd>+<kbd>Arrow</kbd> moves the selected card one step, with the same checks.
+
+## Page format
+
+A page is stored as plain JSON (version 2): which visuals exist and how they nest, with no pixel positions, because the layout engine works those out. Read the [page format guide](docs/page-format.md) or use the [JSON Schema](docs/schema/page-2.json) to write or validate pages by hand or with an LLM.
 
 ## Importing into Power BI (PBIR)
 
@@ -75,8 +91,9 @@ The export contains the `definition/pages` folder of a Power BI project in PBIR 
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo |
 | <kbd>Ctrl</kbd>+<kbd>Y</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> | Redo |
 | <kbd>Delete</kbd> / <kbd>Backspace</kbd> | Remove the selected element |
-| <kbd>Esc</kbd> | Clear the selection |
+| <kbd>Esc</kbd> | Clear the selection, or cancel a move in progress |
 | <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> | Select the neighbouring element |
+| <kbd>Ctrl</kbd>+<kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> | Move the selected element |
 | <kbd>F2</kbd> | Rename the focused page tab |
 | <kbd>?</kbd> | Open Help |
 
@@ -96,7 +113,9 @@ assets/
   js/
     app.js            entry point
     version.js        the running version (single source of truth)
+    dnd/              drag-and-drop: drop targets, validation, feedback, keyboard moves
     events/           drag, resize and add/remove handlers per element type
+    model/            page model (v2): ops, reflow, migration
     export/           Power BI PBIR export and the zip writer
     i18n/             translation runtime and locale files (cs, en)
     layout/           pure layout maths: rows, columns, bands, snapping

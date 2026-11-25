@@ -2,6 +2,8 @@
 
 A **page** is one report page as plain JSON. It says which visuals exist and where they sit. It holds no pixel positions: kvapka's layout engine works those out from the page and the theme. You can write a page by hand, or have an LLM write one, and then check it with `validate()` (see [Validation](#validation-and-normalization)).
 
+For how to build pages in the app by dragging, see the [Drag and drop section of the README](../README.md#drag-and-drop).
+
 The machine-readable part is [`schema/page-2.json`](schema/page-2.json) (JSON Schema, draft 2020-12). The schema covers shapes, literals and nesting. Some rules are beyond what a schema can say; they are marked **(validator)** below.
 
 ## The shape of a page
