@@ -1,0 +1,231 @@
+# The kvapka page format (version 2)
+
+A **page** is one report page as plain JSON. It says which visuals exist and where they sit. It holds no pixel positions: kvapka's layout engine works those out from the page and the theme. You can write a page by hand, or have an LLM write one, and then check it with `validate()` (see [Validation](#validation-and-normalization)).
+
+The machine-readable part is [`schema/page-2.json`](schema/page-2.json) (JSON Schema, draft 2020-12). The schema covers shapes, literals and nesting. Some rules are beyond what a schema can say; they are marked **(validator)** below.
+
+## The shape of a page
+
+```json
+{
+  "format": "kvapka/page",
+  "version": 2,
+  "theme": "FULL_HD",
+  "settings": { "maxPerRow": { "slicers": 7, "kpis": 6 }, "slicerColumnWidth": 290, "slicerColumnFill": false },
+  "elements": { },
+  "zones": { },
+  "groups": [],
+  "meta": {}
+}
+```
+
+| key | rule |
+|---|---|
+| `format` | exactly `"kvapka/page"` |
+| `version` | exactly `2` |
+| `theme` | the id of the theme the page uses (a non-empty string). Zone keys are that theme's section ids. |
+| `settings.maxPerRow.slicers`, `.kpis` | whole numbers from 1 to 12: how many fit in a band row |
+| `settings.slicerColumnWidth` | a number ≥ 0, or `null` for the theme default |
+| `settings.slicerColumnFill` | `true` or `false` |
+| `groups` | always `[]` (reserved) |
+| `meta` | any JSON object. The **only** place where unknown keys are allowed (plus inside an element's `props`). |
+
+Every other unknown key, at any level, is an error.
+
+## Ids
+
+Elements and containers share one id space. An id matches `^[a-z][a-z0-9_-]{0,39}$`: lower-case, starting with a letter, up to 40 characters. Every id is unique on the page **(validator)**. kvapka generates `el_xxxxxx` for elements and `ct_xxxxxx` for containers, but hand-written ids such as `revenue` or `region-filter` are fine. Zone keys are theme section ids and are not bound by the pattern.
+
+## Elements
+
+`elements` maps an id to what the visual is:
+
+```json
+"product": { "type": "slicer", "size": { "w": 400 }, "lock": ["w"], "props": {}, "styleOverrides": {} }
+```
+
+- **`type`** (required): a non-empty string. Known types are `slicer`, `kpi` and `chart`. Any other string is a valid **unknown type**: kvapka keeps it, saves it again and shows a labelled placeholder.
+- **`size`** (optional): `{ "w": …, "h": … }` in canvas pixels. Each is a number above 0, or left out (`null` is not allowed in a saved page). A size without a lock is a *soft* size: a preference the layout may bend.
+- **`lock`** (optional): a list drawn from `["w","h"]`, in that order, no duplicates. A locked axis is fixed, and must have a size on that axis **(validator)**.
+- **`props`** (optional): an object. Empty for now; later it holds titles. Unknown keys inside are kept.
+- **`styleOverrides`** (optional): `{}` only, reserved.
+
+Every element must be placed in exactly one zone, once **(validator)**. A span (below) counts as one placement.
+
+## Zones
+
+`zones` maps a theme section id to a zone. The slicer section is always `"slicers"`; KPI sections are `kpi-1`, `kpi-2`…, chart sections `charts-1`…. Title sections have no zone. A zone has one of three kinds.
+
+### band
+
+The slicer band (horizontal placement) and every KPI section.
+
+```json
+{ "kind": "band", "rowHeight": 80, "rows": [["region", "date"], ["region", "product"]] }
+```
+
+`rows` is a list of rows, each a list of ids, left to right. A row is never empty (an empty zone is `"rows": []`). `rowHeight` is a number above 0 or `null` for the theme default; every row shares it.
+
+**Spans.** The same id in consecutive rows means the element spans those rows. In the example `region` spans both rows. A span must cover consecutive rows, with no gap, and two spans may not cross, that is, A before B in one row but B before A in another **(validator)**. An id may not appear twice in one row.
+
+### column
+
+The slicer zone when the theme places slicers in a vertical column on the left or right.
+
+```json
+{ "kind": "column", "rowHeight": 80, "items": ["region", "date", "product"] }
+```
+
+`rowHeight` is kept only so switching back to a horizontal theme restores the band height; the column ignores it. The `column` kind is only valid for the key `slicers`.
+
+### content
+
+Every charts section: a list of top-level rows, each a tree of containers.
+
+```json
+{ "kind": "content", "rows": [
+  { "id": "ct_r1", "dir": "row", "size": { "h": 300 }, "lock": ["h"], "children": [
+    "trend",
+    { "id": "ct_c1", "dir": "col", "size": { "w": 600 }, "lock": ["w"], "children": [
+      "mix",
+      { "id": "ct_r2", "dir": "row", "children": ["a", "b"] } ] } ] } ] }
+```
+
+A **container** is `{ id, dir, size?, lock?, children }`. `size` and `lock` work as on elements. Children are element ids or containers.
+
+**Nesting.** `dir` alternates: a top-level row is `"row"`, its container children are `"col"`, theirs `"row"`. At most three levels: row → col → row. Below that, a container with fewer than two children (a top-level row may have one), and an empty top-level row, are errors.
+
+## Which types go where
+
+| zone | takes |
+|---|---|
+| `slicers` (band or column) | `slicer` |
+| a KPI band | `kpi` |
+| a content zone | `chart` |
+| any zone | an unknown type |
+
+## Validation and normalization
+
+`validate(page)` in `assets/js/model/page.js` is strict and never throws. It returns `{ ok, errors: [{ path, code, message }] }`. `path` is a JSON Pointer such as `/zones/slicers/rows/1/0`; `code` is stable; `message` is English. It needs no theme.
+
+`normalize(page, theme)` repairs a page against a theme. It returns `{ page, fixes: [{ path, code, message }] }`, never changes its input, and its result always passes `validate`. It does not re-wrap or re-split rows; that is a separate step. Running it twice changes nothing the second time. It:
+
+- makes the zones match the theme (adds missing ones, moves elements out of removed ones, turns the slicer zone into a band or a column to match the placement, keeping reading order);
+- moves a slicer's lock to the axis its placement uses;
+- removes empty rows and one-child containers, flattens too-deep nesting, keeps the first of a duplicate placement;
+- places orphans: an element placed nowhere goes to the default zone of its type, an unknown type to the last content zone;
+- snaps sizes to the theme step and drops invalid locks;
+- replaces invalid or clashing ids.
+
+### Error codes (`validate`)
+
+| code | meaning |
+|---|---|
+| `not-object` | The page (or a value that must be an object) is not a JSON object. |
+| `unknown-key` | A key that is not part of the format, outside `meta` and `props`. |
+| `missing-key` | A required key is absent. |
+| `bad-format` | `format` is not `"kvapka/page"`. |
+| `bad-version` | `version` is not `2`. |
+| `bad-theme` | `theme` is not a non-empty string. |
+| `bad-settings` | `settings` is not an object. |
+| `bad-max-per-row` | A `maxPerRow` value is not an integer from 1 to 12. |
+| `bad-column-width` | `slicerColumnWidth` is not a number ≥ 0 or `null`. |
+| `bad-column-fill` | `slicerColumnFill` is not a boolean. |
+| `bad-groups` | `groups` is not `[]`. |
+| `bad-meta` | `meta` is not an object. |
+| `bad-elements` | `elements` is not an object. |
+| `bad-id` | An id does not match the id pattern. |
+| `duplicate-id` | A container id repeats another id on the page. |
+| `bad-element` | An element is not an object. |
+| `bad-type` | `type` is not a non-empty string. |
+| `bad-size` | A size is not an object, or `w`/`h` is not a number above 0. |
+| `bad-lock` | `lock` is not a list drawn from `["w","h"]` in that order without duplicates. |
+| `lock-without-size` | A locked axis has no size on that axis. |
+| `bad-props` | `props` is not an object. |
+| `bad-style-overrides` | `styleOverrides` is not `{}`. |
+| `bad-zones` | `zones` is not an object. |
+| `bad-zone-key` | A zone key is empty. |
+| `bad-zone` | A zone is not an object. |
+| `bad-zone-kind` | Unknown `kind`, or a kind that does not fit the key (`column` and `content` cannot use the other's key). |
+| `bad-row-height` | `rowHeight` is not a number above 0 or `null`. |
+| `bad-rows` | `rows` (or a band row) is not a list. |
+| `bad-items` | A column's `items` is not a list. |
+| `empty-row` | A band row or top-level content row has no members. |
+| `bad-ref` | A placement is not an id string (or a top-level content row is a bare id). |
+| `unknown-element` | A placement names an id that has no element. |
+| `duplicate-placement` | An element is placed twice (twice in one row, in two zones, or twice in a column). |
+| `unplaced-element` | An element is placed nowhere. |
+| `span-gap` | A span skips a row. |
+| `span-cross` | Two spans swap order between rows. |
+| `bad-container` | A container is not an object. |
+| `bad-dir` | `dir` is not `"row"` or `"col"`. |
+| `dir-not-alternating` | A top-level row is not `row`, or a container has the same direction as its parent. |
+| `bad-children` | `children` is not a list. |
+| `too-deep` | Containers nest deeper than row → col → row. |
+| `small-container` | A nested container has fewer than 2 children. |
+| `type-not-allowed` | The element's type does not belong in that zone. |
+
+### Fix codes (`normalize`)
+
+| code | meaning |
+|---|---|
+| `unknown-key-dropped` | An unknown key was removed. |
+| `header-repaired` | `format`, `version`, `theme` or `groups` was reset. |
+| `settings-repaired` | `settings` was filled in or clamped (theme defaults for the caps). |
+| `meta-repaired` | `meta` was not an object and became `{}`. |
+| `id-replaced` | An invalid or clashing id was replaced with a generated one. |
+| `element-dropped` | An element with no valid type, or with no zone that takes it, was removed. |
+| `element-repaired` | `props` or `styleOverrides` was reset. |
+| `size-dropped` | An invalid size was removed. |
+| `size-snapped` | A size was rounded to the theme step. |
+| `lock-dropped` | A lock that was invalid or had no size was removed. |
+| `lock-axis-changed` | A slicer's lock moved to the axis its placement uses (`w` in a band, `h` in a column). |
+| `zone-added` | A zone the theme has was missing and was added empty. |
+| `zone-repaired` | A zone's `kind` was guessed or its `rowHeight` reset. |
+| `zone-kind-changed` | A zone changed kind to match the theme (band ↔ column, content). |
+| `zone-removed` | A zone the theme no longer has was removed; its elements were moved. |
+| `element-moved` | An element in the wrong zone, or in a removed zone, moved to the first zone that takes it. |
+| `orphan-placed` | An element placed nowhere was added to the default zone for its type. |
+| `placement-dropped` | A placement with no element behind it was removed. |
+| `duplicate-placement-dropped` | A second placement of an element was removed; the first stays. |
+| `span-repaired` | A span with a gap or a crossing was shortened. |
+| `empty-row-removed` | An empty row was removed. |
+| `container-added` | A bare id at the top of a content zone was wrapped in a row. |
+| `container-removed` | An empty or broken container was removed. |
+| `container-unwrapped` | A container with one child was replaced by that child. |
+| `dir-fixed` | A container's direction was set to the alternating one. |
+| `nesting-flattened` | A container below level 3 was flattened into its parent. |
+
+## A full example
+
+```json
+{
+  "format": "kvapka/page",
+  "version": 2,
+  "theme": "FULL_HD",
+  "settings": { "maxPerRow": { "slicers": 7, "kpis": 6 }, "slicerColumnWidth": 290, "slicerColumnFill": false },
+  "elements": {
+    "region":  { "type": "slicer" },
+    "date":    { "type": "slicer" },
+    "product": { "type": "slicer", "size": { "w": 400 }, "lock": ["w"] },
+    "rev":     { "type": "kpi", "props": {} },
+    "trend":   { "type": "chart" },
+    "mix":     { "type": "chart" },
+    "top10":   { "type": "chart", "size": { "h": 260 } },
+    "map":     { "type": "map" }
+  },
+  "zones": {
+    "slicers":  { "kind": "band", "rowHeight": 80, "rows": [["region", "date"], ["region", "product"]] },
+    "kpi-1":    { "kind": "band", "rowHeight": 90, "rows": [["rev"]] },
+    "charts-1": { "kind": "content", "rows": [
+      { "id": "ct_r1", "dir": "row", "children": [
+        "trend",
+        { "id": "ct_c1", "dir": "col", "children": ["mix", "top10"] } ] },
+      { "id": "ct_r2", "dir": "row", "children": ["map"] } ] }
+  },
+  "groups": [],
+  "meta": { "author": "me" }
+}
+```
+
+Here `region` spans the two slicer rows, `product` has a locked width of 400 px, `top10` has a soft height of 260 px, and `map` is an unknown type, so it shows as a placeholder.
