@@ -84,6 +84,10 @@
   --motion-scale: 0.97;     /* its scale, and the press scale */
   --motion-origin: center;  /* overridden per surface (toasts: top right) */
 
+  /* R5-b: the slow, eased-at-both-ends curve of the stage's large moves (the
+     camera, the docked push). */
+  --ease-cinematic: cubic-bezier(0.65, 0, 0.25, 1);
+
   --topbar: 48px;
   --gutter: 16px;
   /* The left panel (ui/leftPanel.js): expanded and collapsed widths. */
@@ -1794,8 +1798,8 @@ select {
     0 24px 48px -24px rgba(28, 33, 40, 0.28);
   overflow: visible;
   /* No width/height transition: the scale is set on every render, and the
-     camera (ui/camera.js) moves it by re-rendering once per frame, so a CSS
-     transition would only lag behind it. */
+     camera (ui/camera.js) renders a move once at its end scale and eases a
+     transform on #canvas-wrapper, so a CSS transition would only fight it. */
 }
 
 /* ----------------------------------------------------
@@ -3726,7 +3730,7 @@ body.is-dnd-dragging .canvas-add-scope {
   /* The camera's moves: longer than any UI motion and eased at both ends, so
      a zoom reads as a slow push in or pull back. Read by camera.js. */
   --camera: 420ms;
-  --ease-camera: cubic-bezier(0.65, 0, 0.25, 1);
+  --ease-camera: var(--ease-cinematic);
 }
 
 @media (min-width: 901px) {
@@ -3745,10 +3749,11 @@ body.is-dnd-dragging .canvas-add-scope {
     margin: 0;
   }
 
-  /* Customize Elements and the template editor still sit beside the strip. */
+  /* Customize Elements and the template editor sit beside the strip, a
+     gutter from it, in the stage's frame (the R5-b block below). */
   body.section-prvky .app,
   body.theme-editor-open .app {
-    padding-left: calc(var(--gutter) + var(--strip));
+    padding-left: var(--lp-dock-w, calc(var(--gutter) + var(--strip) + var(--gutter)));
   }
 
   /* The camera places the sheet itself: a translate from the viewport's
@@ -3763,10 +3768,12 @@ body.is-dnd-dragging .canvas-add-scope {
     display: block;
   }
 
+  /* translate(x, y) scale(k): the camera's FLIP transform, about the corner. */
   #canvas-wrapper {
     position: absolute;
     top: 0;
     left: 0;
+    transform-origin: 0 0;
     will-change: transform;
   }
 
@@ -3804,5 +3811,48 @@ body.is-dnd-dragging .canvas-add-scope {
 
   :where(.main > .tab-strip) .tab--active {
     box-shadow: 0 2px 6px -2px rgba(28, 33, 40, 0.3);
+  }
+}
+
+/* ----------------------------------------------------
+   R5-b — THE STAGE CARD, THE DOCKED PUSH AND THE SECTION
+   FRAMES. The stage is its own floating card, like the
+   reference's main card: a surface a shade lighter than
+   the app wash, a hairline and the float shadow. Its top
+   is the left panel's top. Customize Elements and Custom
+   Layout use the same frame: same top, a gutter beside
+   the strip, same radius and edge.
+   --lp-dock-w (set once by ui/leftPanel.js on <html>
+   while docked) is the stage's whole left margin, from
+   the window's edge, the gap included; unset, the strip
+   floats over the stage and the sections sit a gutter
+   past it.
+-----------------------------------------------------*/
+:root {
+  /* The section cards' surface and edge (elements.css, theme-editor.css), so
+     the three frames read as one. */
+  --stage-surface: var(--surface-float);
+  --stage-edge: 0 0 0 1px var(--line);
+}
+
+@media (min-width: 901px) {
+  /* The push eases on the camera's own length and curve: the camera refits
+     the sheet in the same move, by transform (ui/camera.js watchPush). */
+  .main {
+    margin-left: var(--lp-dock-w, var(--gutter));
+    background: var(--stage-surface);
+    box-shadow: var(--stage-edge), var(--shadow-float);
+    transition: margin-left var(--camera) var(--ease-camera);
+  }
+
+  body.section-prvky .elements,
+  body.theme-editor-open .theme-editor {
+    padding: 0 var(--gutter) var(--gutter) 0;
+  }
+}
+
+@media (min-width: 901px) and (prefers-reduced-motion: reduce) {
+  .main {
+    transition: none;
   }
 }

@@ -7,17 +7,23 @@
 //     fit; deselecting (or Esc, which deselects) pulls back to the whole sheet;
 //   - the panel opening, closing or morphing (kvapka:occlusion) refits the
 //     current shot into the new free area, so the sheet steps aside and back;
-//   - a drag shows the whole sheet, so every target is reachable, and the
-//     drop frames the selection again;
+//   - a drag shows the whole sheet, so every target is reachable; a drop
+//     selects nothing (dnd/controller.js), so the sheet stays there, and a
+//     cancelled drag frames the selection again;
+//   - the docked panel pushing the stage aside (--lp-dock-w on .main's
+//     margin) moves the sheet with the stage and refits it in the same move;
 //   - a window resize, a page or a template switch cuts straight to the new
 //     shot, with no tween.
 // The camera never reads the panel's DOM: the two events are the contract.
 //
-// The DnD code maps the pointer with the canvas's client rect and
-// EFFECTIVE_SCALE (dnd/controller.js toCanvas). A translate on
-// #canvas-wrapper is safe for that, a CSS scale() is not, so the tween
-// drives the real EFFECTIVE_SCALE and re-renders once per frame, as the
-// panel refit did. Those frames skip card motion (motion: false).
+// The moves are compositor-only (FLIP). A move renders the sheet once, at
+// the scale it ends on (EFFECTIVE_SCALE), and then eases a transform on
+// #canvas-wrapper: translate(x, y) scale(k), k being the scale on screen
+// over the one drawn. k starts away from 1 and ends on it, with no
+// per-frame renderLayout. The panel's occlusion stream retargets a running
+// move by transform only; if the drawn scale is off at the end, one render
+// settles it. DnD maps the pointer with visualScale() (EFFECTIVE_SCALE × k,
+// dnd/controller.js), so a drag that starts mid-move lands right.
 //
 // The stacked layout (≤900px) has no camera: the sheet fits the width and
 // the page scrolls, as before.
@@ -36,35 +42,77 @@ let selectedId = null;       // what kvapka:selection last said
 let wantOverview = true;     // the whole sheet, whatever is selected (deselect, chip, Ctrl+0)
 let dragging = false;
 let view = null;             // the view on screen (viewport px)
+let drawn = null;            // the scale the sheet is rendered at (EFFECTIVE_SCALE); view.scale / drawn is k
 let framed = null;           // the canvas-px region the current shot frames, for the hysteresis
-let tween = null;            // { from, to, start, dur }
+let tween = null;            // { from, to, start, dur }; start is set on the first frame
 let raf = 0;
 let sceneKey = null;         // viewport size, sheet size, page and template: a change cuts
 let active = false;          // false while stacked or hidden
+let push = null;             // { to }: the docked stage moving to margin --lp-dock-w (dock px)
+let deferred = 0;            // the rAF a selection waits for
+let cache = null;            // geometry, read once per task (reads come before writes)
+let rendering = false;       // inside our own render: cameraScale keeps the drawn scale
 
-const stats = { frames: 0, totalMs: 0, maxMs: 0 };
+const stats = { frames: 0, totalMs: 0, maxMs: 0, renders: 0, gapMs: 0, last: 0 };
 
 /** renderLayout registers how to draw one camera frame. */
 export function setCameraRenderer(fn) {
   rerender = fn;
 }
 
-/** The cost of the camera frames so far (ms per render), for a console check at 30+ elements. */
-export function cameraStats() {
-  return { frames: stats.frames, avgMs: stats.frames ? stats.totalMs / stats.frames : 0, maxMs: stats.maxMs };
+/**
+ * The cost of the camera so far, for a console check: frames and their work
+ * (avgMs, maxMs: the camera's own work in one frame, a render included when
+ * there is one), renders (how many renderLayouts the moves took) and gapMs,
+ * the longest time between two frames of a move. reset: true starts over.
+ */
+export function cameraStats({ reset = false } = {}) {
+  const out = { frames: stats.frames, avgMs: stats.frames ? stats.totalMs / stats.frames : 0, maxMs: stats.maxMs, renders: stats.renders, gapMs: stats.gapMs };
+  if (reset) Object.assign(stats, { frames: 0, totalMs: 0, maxMs: 0, renders: 0, gapMs: 0, last: 0 });
+  return out;
+}
+
+/** The scale on screen over the drawn one: 1 at rest, eased to 1 by a move. */
+export function cameraK() {
+  return view && drawn && active ? view.scale / drawn : 1;
+}
+
+/** Whether the docked panel is pushing the stage: app.js leaves the refit to the camera then. */
+export function stageMoving() {
+  return !!push;
 }
 
 const viewportEl = () => document.querySelector(".stage-viewport");
+const mainEl = () => document.querySelector(".main");
 const px = v => parseFloat(v) || 0;
 
 // The stage's geometry in the viewport's own px: its content box, the free
 // rect the panel leaves, and the base one (the strip only) the fit uses.
+// Read once per task: the first read is before anything writes, and the
+// writes of a camera render don't move the viewport.
 function geometry() {
+  if (cache) return cache;
+  const g = measure();
+  if (g) {
+    cache = g;
+    queueMicrotask(() => { cache = null; });
+  }
+  return g;
+}
+
+function measure() {
   const vp = viewportEl();
   if (!vp) return null;
-  const r = vp.getBoundingClientRect();
+  let r = vp.getBoundingClientRect();
   if (r.width <= 0 || r.height <= 0) return null;
   const cs = getComputedStyle(vp);
+  const main = vp.closest(".main");
+  const mainRect = main ? main.getBoundingClientRect() : r;
+  // While the docked panel pushes the stage, everything is measured where
+  // the stage will be at the end of the push: its left edge moves by the
+  // margin still to go, its right edge stays.
+  const shift = push && main ? push.to - px(getComputedStyle(main).marginLeft) : 0;
+  if (shift) r = { left: r.left + shift, top: r.top, right: r.right, bottom: r.bottom, width: r.width - shift, height: r.height };
   // The viewport runs under the page tabs, which float over the sheet, so
   // the free area starts the stage padding below their bottom edge.
   const tabs = document.querySelector(".main > .tab-strip");
@@ -75,11 +123,12 @@ function geometry() {
     right: r.width - px(cs.paddingRight),
     bottom: r.height - px(cs.paddingBottom)
   };
-  // The strip is always there on the desktop. Its width is the token; it
-  // floats at the stage's left edge (the shell block in style.css).
-  const main = vp.closest(".main");
-  const mainLeft = main ? main.getBoundingClientRect().left - r.left : 0;
-  const strip = { left: mainLeft, top: -Infinity, right: mainLeft + px(getComputedStyle(root).getPropertyValue("--strip")), bottom: Infinity };
+  // The strip floats at the stage's left edge (the shell block in
+  // style.css), unless the panel is docked beside the stage: then nothing
+  // floats over it.
+  const docked = document.body.classList.contains("lp-docked");
+  const mainLeft = mainRect.left + shift - r.left;
+  const strip = docked ? null : { left: mainLeft, top: -Infinity, right: mainLeft + px(getComputedStyle(root).getPropertyValue("--strip")), bottom: Infinity };
   const local = occlusion
     ? { left: occlusion.left - r.left, top: occlusion.top - r.top, right: occlusion.right - r.left, bottom: occlusion.bottom - r.top }
     : strip;
@@ -89,7 +138,9 @@ function geometry() {
     base: M.freeRect(content, strip),
     free: M.freeRect(content, local),
     sheet: { w: state.CANVAS_WIDTH, h: state.CANVAS_HEIGHT },
-    local
+    local,
+    // How far what the panel covers reaches into .main (the tab inset).
+    reach: Math.max(10, local ? local.right - mainLeft : 0)
   };
 }
 
@@ -117,13 +168,27 @@ function cameraEase() {
 
 let ease = null;
 
+// Draws the sheet at scale s (once, for a whole move) and puts it where the view says.
+function renderAt(s) {
+  drawn = s;
+  rendering = true;
+  try {
+    rerender();
+  } finally {
+    rendering = false;
+  }
+  stats.renders++;
+}
+
 // Moves the camera to the shot it wants. `animate` tweens from where it is
-// (a running tween is retargeted from its current state); otherwise it cuts.
-// `hold` lets the hysteresis keep a selection shot that is close enough.
-function retarget({ animate = true, hold = true } = {}) {
+// (a running tween is retargeted from its current state, by transform only);
+// otherwise it cuts. `hold` lets the hysteresis keep a selection shot that is
+// close enough. `dur` overrides the move's length (the drag's short one).
+function retarget({ animate = true, hold = true, dur = null } = {}) {
   if (!active) return;
   const g = geometry();
   if (!g) return;
+  syncTabInset(g);
   const shot = targetShot(g);
   if (view && hold && shot.box && M.shouldHold({ current: view, framed, box: shot.box, next: shot.view, free: g.free })) {
     // Kept. A tween still running goes on to the shot that holds it.
@@ -134,10 +199,19 @@ function retarget({ animate = true, hold = true } = {}) {
   if (!view || !animate || reducedMotion()) {
     tween = null;
     view = shot.view;
-  } else {
-    ease = ease || cameraEase();
-    tween = { from: { ...view }, to: shot.view, start: performance.now(), dur: cameraDuration() };
+    renderAt(view.scale);
+    return;
   }
+  ease = ease || cameraEase();
+  const running = !!tween;
+  // A new move starts its clock on its first frame, so the render below
+  // doesn't eat into it; a retarget keeps going from now.
+  tween = { from: { ...view }, to: shot.view, start: running ? performance.now() : null, dur: dur || cameraDuration() };
+  // FLIP: a new move draws the sheet at its end scale now; the transform
+  // starts it where it is on screen. A move retargeted mid-way keeps the
+  // drawn scale (the panel's morph retargets every frame) and settles at the end.
+  if (!running && Math.abs(drawn - shot.view.scale) > 1e-4) renderAt(shot.view.scale);
+  else placeCamera();
   schedule();
 }
 
@@ -148,13 +222,22 @@ function schedule() {
 
 function tick(now) {
   raf = 0;
+  const t0 = performance.now();
   if (tween) {
+    if (tween.start === null) tween.start = now;
+    else if (stats.last) stats.gapMs = Math.max(stats.gapMs, now - stats.last);
+    stats.last = now;
     const p = Math.min(1, (now - tween.start) / tween.dur);
     view = M.interpolate(tween.from, tween.to, ease(Math.max(0, p)));
-    if (p >= 1) tween = null;
+    if (p >= 1) {
+      tween = null;
+      stats.last = 0;
+    }
   }
-  const t0 = performance.now();
-  rerender();
+  // At rest the drawn scale is the one on screen: a move that ended off it
+  // (retargeted mid-way) renders once more, crisp.
+  if (!tween && view && Math.abs(drawn - view.scale) > 1e-4) renderAt(view.scale);
+  else placeCamera();
   const ms = performance.now() - t0;
   stats.frames++;
   stats.totalMs += ms;
@@ -166,20 +249,25 @@ function tick(now) {
  * Called by renderLayout before it draws: the scale to draw at. `fit` is
  * the plain fit (used as is while stacked). A changed scene (window or
  * sheet size, another page or template) cuts to the new shot; otherwise the
- * view stays where the camera put it, so an edit never moves the sheet.
+ * sheet is drawn where the camera put it, so an edit never moves it. Mid-move
+ * that is the move's drawn scale, and the transform keeps the motion going.
  */
 export function cameraScale(fit, { stacked }) {
   if (stacked) {
     active = false;
     view = null;
+    drawn = null;
     tween = null;
     return fit;
   }
+  if (rendering && drawn != null) return drawn;
   const g = geometry();
   // Hidden (another section has the work area): keep what was there.
-  if (!g) return view ? view.scale : fit;
+  if (!g) return drawn != null ? drawn : fit;
   active = true;
-  const key = [Math.round(g.rect.width), Math.round(g.rect.height), g.sheet.w, g.sheet.h, getActiveTabIndex(), state.activeTemplate].join("|");
+  syncTabInset(g);
+  // A push in progress measures the stage where it will end: not a new scene.
+  const key = sceneOf(g);
   if (key !== sceneKey) {
     // A page or template switch starts on the whole sheet.
     const [, , , , tab, template] = (sceneKey || "").split("|");
@@ -189,11 +277,15 @@ export function cameraScale(fit, { stacked }) {
     const shot = targetShot(g);
     view = shot.view;
     framed = shot.region;
+    drawn = view.scale;
   } else if (!view) {
     view = targetShot(g).view;
+    drawn = view.scale;
   }
-  return view.scale;
+  return drawn;
 }
+
+const sceneOf = g => [Math.round(g.rect.width), Math.round(g.rect.height), g.sheet.w, g.sheet.h, getActiveTabIndex(), state.activeTemplate].join("|");
 
 /** The plain fit on the desktop: the sheet in the stage minus the strip. Null when hidden. */
 export function baseFit() {
@@ -201,7 +293,7 @@ export function baseFit() {
   return g ? M.fitScale(g.sheet, g.base) : null;
 }
 
-/** Called by renderLayout once the sheet is sized: puts it where the view says. */
+/** Called by renderLayout once the sheet is sized, and on every frame of a move: puts it where the view says. Writes only. */
 export function placeCamera() {
   const wrapper = document.getElementById("canvas-wrapper");
   if (!wrapper) return;
@@ -209,18 +301,16 @@ export function placeCamera() {
     wrapper.style.transform = "";
     return;
   }
-  wrapper.style.transform = `translate(${view.x}px, ${view.y}px)`;
-  syncTabInset();
+  wrapper.style.transform = M.cssTransform(M.flipTransform(view, drawn || view.scale));
 }
 
 // The page tabs start clear of the panel, wherever it reaches: how far the
 // covered area reaches into .main, as --stage-occluded (style.css).
-function syncTabInset() {
-  const main = document.querySelector(".main");
-  const g = active ? geometry() : null;
+function syncTabInset(g) {
+  const main = mainEl();
   if (!main || !g) return;
-  const reach = Math.max(0, g.local.right - (main.getBoundingClientRect().left - g.rect.left));
-  main.style.setProperty("--stage-occluded", reach + "px");
+  const v = g.reach + "px";
+  if (main.style.getPropertyValue("--stage-occluded") !== v) main.style.setProperty("--stage-occluded", v);
 }
 
 /** The camera model (zoom and pan on top of the fit), for checks in the console. */
@@ -241,25 +331,75 @@ document.addEventListener("kvapka:selection", e => {
   const id = e.detail && e.detail.id ? e.detail.id : null;
   selectedId = id;
   wantOverview = !id;
-  // A drop selects mid-drag; the drag's end frames it.
+  // Mid-drag the drag owns the camera (a drop selects nothing; a cancel reframes).
   if (dragging) return;
-  retarget();
+  // One frame later, so the move's render doesn't share a frame with the
+  // card morph's measurement (ui/leftPanel.js measures on the selection).
+  cancelAnimationFrame(deferred);
+  deferred = requestAnimationFrame(() => {
+    deferred = 0;
+    cache = null;
+    retarget();
+  });
 });
 
 document.addEventListener("kvapka:occlusion", e => {
   occlusion = e.detail || undefined;
-  syncTabInset();
+  cache = null;
   retarget({ hold: true });
 });
 
 // A drag starting (dnd/controller.js marks the body) pulls back to the whole
-// sheet; its end frames the selection again.
+// sheet. The pointer is held, so it doesn't tween the long camera move (rule
+// 14): one render at the overview scale and a short ease. Its end reframes
+// whatever is still selected (nothing, after a drop).
 if (typeof MutationObserver === "function" && document.body) new MutationObserver(() => {
   const now = document.body.classList.contains("is-dnd-dragging");
   if (now === dragging) return;
   dragging = now;
-  retarget({ hold: !now });
+  cache = null;
+  if (now) {
+    tween = null;
+    retarget({ hold: false, dur: durationMs("--base") || 180 });
+  } else {
+    retarget({ hold: true });
+  }
 }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+
+// The docked panel pushes the stage: .main's margin-left eases to
+// --lp-dock-w (style.css). The camera refits into where the stage will be,
+// in the same move, by transform; app.js skips its per-frame refit meanwhile.
+function watchPush() {
+  const main = mainEl();
+  if (!main) return;
+  const isPush = e => e.target === main && e.propertyName === "margin-left";
+  main.addEventListener("transitionrun", e => {
+    if (!isPush(e)) return;
+    // --lp-dock-w is .main's whole margin while docked (from the window's
+    // left edge, R5-a); unset, the margin is the gutter.
+    const rs = getComputedStyle(root);
+    push = { to: px(rs.getPropertyValue("--lp-dock-w")) || px(rs.getPropertyValue("--gutter")) };
+    cache = null;
+    // Renders meanwhile measure the stage where it ends: that is the scene now.
+    const g = geometry();
+    if (g) sceneKey = sceneOf(g);
+    // Exactly the push's own length and ease (style.css), so the sheet rides with the stage.
+    retarget({ hold: false, dur: durationMs("--camera") || DUR_FALLBACK });
+  });
+  const end = e => {
+    if (!isPush(e) || !push) return;
+    push = null;
+    cache = null;
+    // The scene is the stage where it now is; whatever the prediction missed is a small move.
+    const g = geometry();
+    if (g) sceneKey = sceneOf(g);
+    retarget({ hold: true });
+  };
+  main.addEventListener("transitionend", end);
+  main.addEventListener("transitioncancel", end);
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watchPush);
+else watchPush();
 
 // Ctrl+0 / Cmd+0: the whole sheet. Listed in ui/shortcuts.js SHORTCUTS.
 document.addEventListener("keydown", e => {
