@@ -385,7 +385,6 @@ export default {
   "dnd.deny.bandMaxRows": "Počet řad je pro {name} omezen na {max}.",
   "dnd.deny.bandRowHeight": "Na stránce není dost výšky pro další řadu. Týká se: {name}.",
   "dnd.label.newRow": "Nová řada",
-  "dnd.label.span": "{n} řady",
   "canvas.spanHandle": "Tažením prvek natáhnete přes další řady",
   "dnd.deny.bandFull": "Sem se už nic nevejde, {name} je plný.",
   "dnd.deny.minSize": "Je tu málo místa: prvek potřebuje {need} px, volných je jen {available} px.",
@@ -437,7 +436,6 @@ export default {
   "warnings.slicer.secondRowNoFit": "Druhá řada slicerů se nevejde, grafy pod nimi potřebují místo. Nejprve snižte výšku slicerů.",
 
   // --- Notifications: KPI -----------------------------------------------
-  "warnings.kpi.limit": "Bylo dosaženo maximálního počtu KPI.",
   "warnings.kpi.bandFull": "Pás je plný ({band}), zvyšte limit na řádek nebo odeberte KPI.",
   "warnings.kpi.row1ManualWidthSum": "Součet ručně nastavených šířek KPI přesahuje maximální hodnotu.",
   "warnings.kpi.row1Overflow": "KPI se nevejdou do dostupné šířky, upravte šířky nebo odeberte KPI.",
