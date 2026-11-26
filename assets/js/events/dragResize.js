@@ -430,7 +430,7 @@ function endSpan() {
   window.removeEventListener("pointerup", endSpan);
   window.removeEventListener("pointercancel", endSpan);
   document.body.style.cursor = "";
-  document.body.classList.remove("is-resizing-chart");
+  document.body.classList.remove("is-resizing-chart", "is-span-dragging");
   spanActive = null;
 }
 
@@ -450,7 +450,8 @@ export function attachSpanDrag(handle, id, render) {
     window.addEventListener("pointercancel", endSpan);
     // The grip's own cursor (style.css), so the drag reads as a span, not a height.
     document.body.style.cursor = "row-resize";
-    document.body.classList.add("is-resizing-chart");
+    // is-span-dragging lets motion.js glide each row snap (playCanvas, R5).
+    document.body.classList.add("is-resizing-chart", "is-span-dragging");
   });
   handle.addEventListener("click", e => e.stopPropagation());
 }

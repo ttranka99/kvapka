@@ -3379,45 +3379,30 @@ body.is-dnd-dragging .canvas-add-scope {
   background: rgba(244, 245, 247, 0.6);
 }
 
+/* The one line on the target while sweeping. It glides from target to target
+   (position and size, the way a card does), fades in from nothing, and
+   fades out quicker once the placeholder takes the landing (.is-hidden).
+   A dashed box is only ever the placeholder, so it always means "lands here". */
 .dnd-indicator {
   position: absolute;
   box-sizing: border-box;
   border-radius: 3px;
   background: var(--dnd-accent);
-  transition: background var(--fast) var(--ease-fade), border-color var(--fast) var(--ease-fade);
-}
-
-/* An insertion bar: a gap, or a row seam across the zone. */
-.dnd-ind--bar {
   box-shadow: 0 0 0 3px var(--pink-ring);
+  transition: background var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade),
+    opacity var(--base) var(--ease-fade),
+    left var(--base) var(--ease-in-out), top var(--base) var(--ease-in-out),
+    width var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
 }
 
-/* The half of a chart an edge drop would take. */
-.dnd-ind--edge {
-  border: 2px solid var(--dnd-accent);
-  border-radius: 6px;
-  background: var(--dnd-accent-soft);
-}
-
-/* The space after the last item, or an empty KPI band. */
-.dnd-ind--strip {
-  border: 2px dashed var(--dnd-accent);
-  border-radius: 6px;
-  background: var(--dnd-accent-soft);
+.dnd-indicator.is-hidden {
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease-fade);
 }
 
 .dnd-indicator.is-denied {
   background: var(--dnd-denied);
-}
-
-.dnd-ind--bar.is-denied {
   box-shadow: 0 0 0 3px var(--dnd-denied-soft);
-}
-
-.dnd-ind--edge.is-denied,
-.dnd-ind--strip.is-denied {
-  border-color: var(--dnd-denied);
-  background: var(--dnd-denied-soft);
 }
 
 /* The landing box, with its size. */
@@ -3430,13 +3415,21 @@ body.is-dnd-dragging .canvas-add-scope {
   border: 2px dashed var(--dnd-accent);
   border-radius: 6px;
   background: var(--dnd-accent-soft);
-  /* Made anew for each projection, so it only ever enters: a fade in step
-     with the neighbours' glide (--base). It never moves while shown. */
-  transition: opacity var(--base) var(--ease-fade);
+  /* Enters with a fade in step with the neighbours' glide (--base). While it
+     stays up, a new target moves and resizes it the way the cards glide. */
+  transition: opacity var(--base) var(--ease-fade),
+    left var(--base) var(--ease-in-out), top var(--base) var(--ease-in-out),
+    width var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
 
   @starting-style {
     opacity: 0;
   }
+}
+
+/* Leaving (back to the line): an exit, so one step quicker. */
+.dnd-placeholder.is-leaving {
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease-fade);
 }
 
 .dnd-placeholder-label {
@@ -3485,7 +3478,9 @@ body.is-dnd-dragging .canvas-add-scope {
   .dnd-ghost.is-landing .dnd-ghost-inner,
   .dnd-ghost.is-leaving .dnd-ghost-inner,
   .dnd-placeholder,
+  .dnd-placeholder.is-leaving,
   .dnd-indicator,
+  .dnd-indicator.is-hidden,
   .span-handle,
   .span-handle::before {
     transition: none;

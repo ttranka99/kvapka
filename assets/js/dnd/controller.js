@@ -12,8 +12,11 @@
 // says why. After a 150 ms dwell (not started while the pointer moves faster
 // than 1.2 px/ms) an allowed target is projected: renderLayout({ preview })
 // glides the neighbours to the projected layout and the placeholder shows the
-// landing box. Leaving the target reverts it. A target that clears waits 80 ms
-// first, so a pointer crossing a seam doesn't flicker.
+// landing box and the line fades out (one light at a time). Leaving the target
+// reverts it; while projected, the target holds over its own rect and the
+// placeholder, and a calm move to another allowed target glides the
+// placeholder there. A target that clears waits 80 ms first, so a pointer
+// crossing a seam doesn't flicker.
 //
 // The drop is one tryEdit with the same op: one undo step (history.js holds
 // its commit until the pointer is up). Nothing is stored before it, so a
@@ -23,7 +26,7 @@
 
 import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
-import { buildTargets, hitTest, rejectedZones, outsideCanvas } from "./targets.js";
+import { buildTargets, hitTest, rejectedZones, outsideCanvas, HOLD_PAD } from "./targets.js";
 import { project } from "./project.js";
 import * as feedback from "./feedback.js";
 import { renderLayout } from "../ui/renderLayout.js";
@@ -106,6 +109,7 @@ function begin(dragged, sourceEl, event, startPointer, fromPalette) {
     hit: null,            // the hitTest winner (noop ones too): the hysteresis anchor
     target: null,         // the live target (never a noop)
     projected: false,
+    landing: null,        // the placeholder's box (canvas px) while projected
     dwell: null, grace: null, idle: null, raf: null, latest: null
   };
 
@@ -177,7 +181,17 @@ function frame() {
   if (!p) return;
   feedback.moveGhost(p);
 
-  const { hit, target } = hitTest(d.targets, toCanvas(p), d.hit, { scale: state.EFFECTIVE_SCALE, bounds: canvasBounds() });
+  const cp = toCanvas(p);
+  // While a projection is up the neighbours have moved but the targets are
+  // still the drag-start rects: the target holds while the pointer is on its
+  // own rect or on the placeholder, so a stale rect can't steal it.
+  if (d.projected && d.target && holdsPointer(cp, [d.target.rect, d.landing], HOLD_PAD / state.EFFECTIVE_SCALE)) {
+    clearTimeout(d.grace);
+    d.grace = null;
+    pace();
+    return;
+  }
+  const { hit, target } = hitTest(d.targets, cp, d.hit, { scale: state.EFFECTIVE_SCALE, bounds: canvasBounds() });
   if (hit) {
     clearTimeout(d.grace);
     d.grace = null;
@@ -195,6 +209,11 @@ function frame() {
   pace();
 }
 
+/** Whether canvas point p is inside any of the boxes (null ones skipped), each grown by pad. */
+export function holdsPointer(p, boxes, pad = 0) {
+  return boxes.some(b => b && p.x >= b.x - pad && p.x <= b.x + b.w + pad && p.y >= b.y - pad && p.y <= b.y + b.h + pad);
+}
+
 function verdictFor(target) {
   const d = drag;
   let v = d.verdicts.get(target.key);
@@ -210,10 +229,17 @@ function setTarget(target) {
   if ((target && target.key) === (d.target && d.target.key)) return;
   clearTimeout(d.dwell);
   d.dwell = null;
-  if (d.projected) revert();
+  const wasProjected = d.projected;
   d.target = target;
-  if (!target) { feedback.clearIndicator(); return; }
-  const v = verdictFor(target);
+  const v = target ? verdictFor(target) : null;
+  // Already previewing and calm: glide straight to the new landing (no revert,
+  // no second dwell). A fast sweep or a refused target goes back first.
+  if (wasProjected && v && v.ok && d.speed <= DWELL_SPEED) {
+    showProjection(d, v);
+    return;
+  }
+  if (wasProjected) revert();
+  if (!target) { feedback.hideIndicator(); return; }
   if (v.ok) feedback.showIndicator(target, { denied: false });
   else feedback.deny(target, { reason: v.reason, blockers: v.blockers || [], pointer: d.latest });
 }
@@ -240,9 +266,19 @@ function projectNow() {
   if (!d.target) return;
   const v = verdictFor(d.target);
   if (!v.ok) return;
+  showProjection(d, v);
+}
+
+// The neighbours glide to the projected layout and the placeholder takes the
+// landing: one light at a time, so the line fades out.
+function showProjection(d, v) {
   d.projected = true;
+  d.landing = v.landing || null;
   renderLayout({ preview: { page: v.page, layout: v.layout, hideId: d.dragged.id || v.created } });
-  if (v.landing) feedback.showPlaceholder(v.landing, placeholderLabel(d.target, v.landing));
+  if (v.landing) {
+    feedback.hideIndicator();
+    feedback.showPlaceholder(v.landing, placeholderLabel(d.target, v.landing));
+  }
 }
 
 // "420 × 260", led by what is special about the slot: a new band row, or a span.
@@ -254,10 +290,12 @@ function placeholderLabel(target, box) {
 }
 
 // Back to the drag-start page, still as a preview (no chrome, no history).
+// The placeholder fades; the caller brings the line back on whatever target it holds.
 function revert() {
   const d = drag;
   d.projected = false;
-  feedback.hidePlaceholder();
+  d.landing = null;
+  feedback.hidePlaceholder({ fade: true });
   renderLayout({ preview: { page: d.page, layout: d.layout, hideId: null } });
 }
 

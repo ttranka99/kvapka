@@ -149,7 +149,10 @@ export function playCanvas(canvas, snap, opts) {
   cards.forEach(stopGlide);
   if (motion === false || !snap || reducedMotion()) return;
   // R5: a drag patches every tick, so nothing may ease behind the pointer.
-  if (document.body.classList.contains("is-resizing-chart")) return;
+  // The span grip is the exception: it patches once per row it reaches, not
+  // per pixel, so each snap glides (the card's height, its neighbours' reflow).
+  const body = document.body.classList;
+  if (body.contains("is-resizing-chart") && !body.contains("is-span-dragging")) return;
   const rect = canvas.getBoundingClientRect();
   // The sheet was hidden (rail section) or resized (window, another theme's
   // canvas): everything moved, so don't animate card by card.
