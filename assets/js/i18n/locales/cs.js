@@ -20,7 +20,10 @@ export default {
 
   // --- Top bar ----------------------------------------------------------
   "topbar.brand": "kvapka",
-  "stage.fit": "Přizpůsobeno · {pct} %",
+  // The stage's zoom chip (ui/fitChip.js): the real size the sheet is drawn at.
+  "stage.fit": "{pct} %",
+  // Its tooltip, and the Ctrl+0 row in Help (ui/camera.js).
+  "stage.fitAll": "Zobrazit celou stránku",
   "topbar.subtitle": "Návrhář rozložení reportu",
   "topbar.export": "Exportovat rozložení",
   "topbar.notifications": "Oznámení",
