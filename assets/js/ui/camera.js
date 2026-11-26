@@ -157,6 +157,7 @@ function targetShot(g) {
 }
 
 const DUR_FALLBACK = 420;
+const REDRAW_DRIFT = Math.log(1.15);   // a retarget whose end is 15 % off the drawn scale draws again
 
 function cameraDuration() {
   return durationMs("--camera") - 30 || DUR_FALLBACK;
@@ -209,8 +210,11 @@ function retarget({ animate = true, hold = true, dur = null } = {}) {
   tween = { from: { ...view }, to: shot.view, start: running ? performance.now() : null, dur: dur || cameraDuration() };
   // FLIP: a new move draws the sheet at its end scale now; the transform
   // starts it where it is on screen. A move retargeted mid-way keeps the
-  // drawn scale (the panel's morph retargets every frame) and settles at the end.
-  if (!running && Math.abs(drawn - shot.view.scale) > 1e-4) renderAt(shot.view.scale);
+  // drawn scale (the panel's morph retargets every frame) and settles at the
+  // end, unless its end has drifted far from it: then a sheet scaled up
+  // that much would look soft, so it is drawn again at the new end.
+  const drift = Math.abs(Math.log(shot.view.scale / drawn));
+  if ((!running && drift > 1e-4) || drift > REDRAW_DRIFT) renderAt(shot.view.scale);
   else placeCamera();
   schedule();
 }

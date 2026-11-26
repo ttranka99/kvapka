@@ -1438,15 +1438,6 @@ body .lp-card.is-folding {
   border-radius: var(--r-pill);
 }
 
-/* Expanded mode docks the strip and the card, so Customize Elements and the
-   template editor (which sit beside the strip) make room for its width too.
-   --lp-dock-w is set by ui/leftPanel.js (the strip alone in those sections). */
-@media (min-width: 901px) {
-  body.lp-docked.section-prvky .app,
-  body.lp-docked.theme-editor-open .app {
-    padding-left: var(--lp-dock-w);
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .lp-shell,
