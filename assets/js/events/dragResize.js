@@ -254,20 +254,14 @@ export function pairDrag(aId, bId) {
   const scaleB = groupScaler(page, theme, layout, b.ref.children ? b.ref : bId, axis, gap);
   let minA = Math.max(scaleA.least(startA), 1);
   let minB = Math.max(scaleB.least(size(rb)), 1);
-  // Row widths and row heights lock what they set (v1); heights in a col
-  // stay soft, so the col's charts still share a row-height change.
-  const lock = a.parentDir !== "col" ? true : undefined;
   const moving = new Set([...elementsUnder(a.ref.children ? a.ref : aId), ...elementsUnder(b.ref.children ? b.ref : bId)]);
   const origin = axis === "w" ? ra.x : ra.y;
 
   const project = v => {
-    let out = ops.setSize(page, aId, axis, v, lock);
-    out = ops.setSize(out.page, bId, axis, total - v, lock);
+    let out = ops.setSize(page, aId, axis, v, keepLock(page, aId, axis));
+    out = ops.setSize(out.page, bId, axis, total - v, keepLock(page, bId, axis));
     out = scaleA.apply(out, v);
     out = scaleB.apply(out, total - v);
-    // A col whose width gets locked locks its charts' heights too, so each
-    // has a lock to release and the col's lock can clear again (v1).
-    if (axis === "w") [aId, bId].forEach(id => { out = lockColCharts(out, id, layout); });
     return out.page;
   };
   // The card minimums are a lower bound: the engine splits a soft row evenly,
@@ -366,24 +360,20 @@ function groupScaler(page, theme, layout, root, axis, gap) {
   };
 }
 
-function lockColCharts(out, id, layout) {
-  const at = locate(id, out.page);
-  if (!at || at.kind !== "container" || at.ref.dir !== "col") return out;
-  at.ref.children.filter(c => typeof c === "string").forEach(c => {
-    if (isLocked(out.page.elements[c], "h")) return;
-    const h = rectOf(c, layout)?.h;
-    if (h) out = ops.setSize(out.page, c, "h", Math.round(h), true);
-  });
-  return out;
+// A drag never changes lock state (H1): a locked element keeps its lock with
+// the new value, a soft one stays soft. `true` keeps the lock, `undefined` leaves it.
+function keepLock(page, id, axis) {
+  const at = locate(id, page);
+  const holder = at && at.ref?.children ? at.ref : page.elements[id];
+  return isLocked(holder, axis) ? true : undefined;
 }
 
 // --- band edges (G3) -----------------------------------------------------------
 //
 // A horizontal band's cards (slicers, KPIs) resize by their vertical edges, like
 // chart columns: a seam trades width between its two cards, the last card's
-// right edge moves alone. Every width a drag sets is a locked one; how the
-// row then fills (compact or stretched) is the engine's call, so a drag only
-// ever sets locks. A span is one element: its width changes in every row it
+// right edge moves alone. A drag sets a soft width (or updates an
+// existing lock); how the row then fills is the engine's call. A span is one element: its width changes in every row it
 // covers, and a tick that breaks any covered row doesn't fit and falls back.
 
 /** The rows [first, last] a band element covers. */
@@ -452,7 +442,7 @@ function bandRowMates(zone, ids) {
 
 /**
  * The seam between neighbours `aId` and `bId` of a band row: a's width is the
- * drag value, b gets what is left of their total, both locked. The values come
+ * drag value, b gets what is left of their total, a lock kept as it was. The values come
  * from the sizes at drag start, so many ticks don't drift. Snaps to the card
  * edges of the band's other rows (and charts below).
  */
@@ -487,13 +477,13 @@ export function bandSeamDrag(aId, bId) {
     guideAt: v => origin + v + state.GAP_SMALL / 2,
     blockedMessage: "warnings.size.widthNoFit",
     project: v => {
-      const out = ops.setSize(page, aId, "w", v, true);
-      return ops.setSize(out.page, bId, "w", total - v, true).page;
+      const out = ops.setSize(page, aId, "w", v, keepLock(page, aId, "w"));
+      return ops.setSize(out.page, bId, "w", total - v, keepLock(page, bId, "w")).page;
     }
   };
 }
 
-/** A band row's last card's right edge: its own width, locked, up to the band's right edge. */
+/** A band row's last card's right edge: its own width, up to the band's right edge. */
 export function bandEdgeDrag(id) {
   const page = state.getPage();
   const theme = state.activeTheme;
@@ -519,7 +509,7 @@ export function bandEdgeDrag(id) {
     valueAt: edge => edge - origin,
     guideAt: v => origin + v,
     blockedMessage: "warnings.size.widthNoFit",
-    project: v => ops.setSize(page, id, "w", v, true).page
+    project: v => ops.setSize(page, id, "w", v, keepLock(page, id, "w")).page
   };
 }
 
@@ -585,7 +575,7 @@ export function columnDrag() {
   };
 }
 
-/** A column item's bottom edge: its own height, locked; the others share the rest. */
+/** A column item's bottom edge: its own height; the others share the rest. */
 export function itemDrag(id) {
   const page = state.getPage();
   const layout = state.getLayout();
@@ -603,7 +593,7 @@ export function itemDrag(id) {
     valueAt: edge => edge - box.y,
     guideAt: h => box.y + h + state.GAP_SMALL / 2,
     blockedMessage: "warnings.slicer.heightNoFit",
-    project: h => ops.setSize(page, id, "h", h, true).page
+    project: h => ops.setSize(page, id, "h", h, keepLock(page, id, "h")).page
   };
 }
 
