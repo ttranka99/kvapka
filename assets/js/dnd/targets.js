@@ -14,15 +14,16 @@
 // the same at any canvas size.
 //
 // Kinds, per zone kind:
-//   band     gap    between neighbours in a row, and at each row's start / end
-//                   (rows are explicit: { zone, row, index })
-//            edge   left / right half of a card: beside it
-//            end    the free space after a row's last card (at least 40 px)
-//            tall   a gap near the seam under its row: the item spans rows
-//                   r..k, k picked by the pointer's height ({ ..., span })
+//   band     gap    slot i of row r: { zone, row, index }. The row is the one
+//                   under the pointer, the index counts the card centres left
+//                   of it (a span counts in every row it covers); the rect is
+//                   the gap between the neighbours, clamped inside the band
+//            end    the slot after a row's last card, at any free width: the
+//                   free space, or a thin bar at the band's right edge
 //            newRow a 24 px strip below the last row: a row of its own
 //                   (not offered by a band limited to one row)
-//            self   the dragged card's own slot (a no-op)
+//            self   the dragged card's own box (a no-op)
+//            (spans are made with the span grip only, decision F4)
 //            empty  a band with no cards: a strip where it would sit (the
 //                   engine gives an empty band no rect)
 //   column   gap    between items, and above the first / below the last
@@ -49,13 +50,14 @@ export const HOLD_PAD = 6;        // the current target holds this far outside i
 export const RIVAL_WIN = 8;       // a rival must be this much closer to win
 export const DEAD_CENTRE = 0.5;   // a chart card's middle half (each axis) keeps the previous target
 export const NEW_ROW_PX = 24;     // the new-row strip below a band's last row
-export const TALL_SHARE = 0.25;   // a tall slot reaches this share of the row height either side of a seam
 
-// Tall slots win over gaps, gaps and seams over edges, edges over ends.
-// A tall slot sits on the seam part of a band gap, so it beats that gap. An
+// Gaps and seams win over edges, edges over ends. A band's slots (its gaps and
+// row ends) tile the band and rank with the gaps. A new-row strip starts at
+// the band's bottom, so it never overlaps them, and a slot wins over a held
+// strip at once (hitTest): a row's own slots win near its bottom edge. An
 // empty band's strip ranks with the seams: on a full page it lies right on a
 // content seam, and the band is the more specific place.
-const PRIORITY = { tall: -1, gap: 0, seam: 0, newRow: 0, empty: 0, edge: 1, self: 1, end: 2 };
+const PRIORITY = { gap: 0, seam: 0, newRow: 0, empty: 0, edge: 1, self: 1, end: 2 };
 
 const idOf = node => (typeof node === "string" ? node : node.id);
 const boxOf = (layout, id) => layout.boxes.get(id) ?? layout.containers.get(id) ?? null;
@@ -78,7 +80,8 @@ function shapeOf(page, theme) {
 // --- builders -----------------------------------------------------------------
 
 function make(list, t) {
-  list.push({ edge: null, refId: null, noop: false, ...t, priority: PRIORITY[t.kind] });
+  // A band slot ranks with the gaps whatever its kind (its end included).
+  list.push({ edge: null, refId: null, noop: false, ...t, priority: t.slot ? 0 : PRIORITY[t.kind] });
 }
 
 // A move's beside-reference for the gap between siblings a and b: one that
@@ -113,9 +116,16 @@ function afterLeave(rows, draggedId) {
 // Row geometry of a drawn band: every row is rowH tall, gap apart.
 function bandGeometry(zr, drawn, gap) {
   const rowH = (zr.h - (drawn - 1) * gap) / drawn;
-  return { rowH, top: r => zr.y + r * (rowH + gap), seam: r => zr.y + r * (rowH + gap) + rowH + gap / 2, bottom: zr.y + zr.h };
+  return { rowH, top: r => zr.y + r * (rowH + gap), bottom: zr.y + zr.h };
 }
 
+// Band targets are (row, index) slots (decision F2, F4). The row is the one
+// under the pointer: each drawn row owns its height plus half the gap to its
+// neighbours, the last one down to the band's bottom. The index is how many
+// of that row's card centres lie left of the pointer; a span is a member of
+// every row it covers. So each slot's area is the stretch of its row between
+// two card centres, the areas tile the band, and the op is always an explicit
+// { zone, row, index }, never "beside" a card that may sit in another row.
 function bandTargets(out, page, layout, theme, key, zone, fn, draggedId, gap) {
   const zr = layout.zones.get(key);
   const ids = bandIds(zone);
@@ -129,75 +139,59 @@ function bandTargets(out, page, layout, theme, key, zone, fn, draggedId, gap) {
   const maxRows = lim ? lim.maxRows : zone.rows.length;
   const drawn = Math.min(zone.rows.length, maxRows);   // rows past the limit get no boxes
   const geo = bandGeometry(zr, drawn, gap);
-  const right = zr.x + zr.w;
+  const left = zr.x, right = zr.x + zr.w;
   const after = afterLeave(zone.rows, draggedId);
   // Insert index i of original row r, on the page after the dragged one left.
   const at = (r, i) => i - (zone.rows[r].slice(0, i).includes(draggedId) ? 1 : 0);
-  const op = (r, i, extra) => ({ fn, target: { zone: key, row: after.index[r], index: at(r, i), ...extra } });
-  const seenEdge = new Set();
-  // Gap rects per row, for the tall slots below.
-  const gapsOf = [];
+  const op = (r, i) => ({ fn, target: { zone: key, row: after.index[r], index: at(r, i) } });
+  const seenSelf = new Set();
 
   for (let r = 0; r < drawn; r++) {
     const row = zone.rows[r];
     const boxes = row.map(id => layout.boxes.get(id));
-    gapsOf[r] = [];
     if (boxes.some(b => !b)) continue;
     const y = geo.top(r), h = geo.rowH;
-    // A row that held only the dragged element: its own slot, a no-op.
-    const own = after.index[r] === -1;
+    const y0 = r === 0 ? zr.y : y - gap / 2;
+    const y1 = r === drawn - 1 ? geo.bottom : y + h + gap / 2;
+    // The dragged card's own box: a no-op that holds the pointer (it only
+    // wins where no slot does: a row that held nothing else).
+    row.forEach((id, i) => {
+      if (id !== draggedId || seenSelf.has(id)) return;
+      seenSelf.add(id);
+      make(out, { key: "self:" + id, kind: "self", zone: key, refId: id, op: null, rect: boxes[i], area: boxes[i], noop: true });
+    });
+    // A row that held only the dragged element has no slots: its own place.
+    if (after.index[r] === -1) continue;
+    const centre = i => boxes[i].x + boxes[i].w / 2;
     for (let i = 0; i <= row.length; i++) {
       const prev = boxes[i - 1], next = boxes[i];
-      const x0 = prev ? prev.x + prev.w : next.x - gap;
-      const x1 = next ? next.x : prev.x + prev.w + gap;
-      gapsOf[r][i] = { x: x0, w: x1 - x0 };
-      if (own) continue;
-      if (i === row.length && right - (prev.x + prev.w) >= END_MIN + gap) {
+      const area = { x: prev ? centre(i - 1) : left, y: y0, w: 0, h: y1 - y0 };
+      area.w = (next ? centre(i) : right) - area.x;
+      const base = { zone: key, op: op(r, i), area, slot: { row: r, index: i } };
+      if (i === row.length) {
+        // The row's end, at any free width: the free space after the last
+        // card, or a thin bar at the band's right edge when there is none.
         const x = prev.x + prev.w + gap;
-        const rect = { x, y, w: right - x, h };
-        make(out, { key: "end:" + key + ":" + r, kind: "end", zone: key, refId: row[i - 1], op: op(r, i), rect, area: rect });
+        const rect = right - x >= END_MIN
+          ? { x, y, w: right - x, h }
+          : { x: Math.max(left, right - gap), y, w: Math.min(gap, right - left), h };
+        make(out, { key: "end:" + key + ":" + r, kind: "end", refId: row[i - 1], rect, ...base });
         continue;
       }
-      const rect = { x: x0, y, w: x1 - x0, h };
-      make(out, { key: "gap:" + key + ":" + r + ":" + i, kind: "gap", zone: key, refId: row[i - 1] ?? row[i], op: op(r, i), rect, line: { axis: "x", pad: GAP_PAD } });
+      // The gap between the neighbours, clamped inside the band (at least a
+      // gap wide, so the bar can be drawn at the band's left edge too).
+      let x0 = prev ? prev.x + prev.w : next.x - gap;
+      let x1 = next.x;
+      x0 = Math.max(left, x0);
+      x1 = Math.min(right, Math.max(x1, x0 + gap));
+      x0 = Math.min(x0, x1 - gap);
+      make(out, { key: "gap:" + key + ":" + r + ":" + i, kind: "gap", refId: row[i - 1] ?? row[i], rect: { x: x0, y, w: x1 - x0, h }, ...base });
     }
-    row.forEach((id, i) => {
-      if (seenEdge.has(id)) return;   // a span: once, at its first row, with its whole box
-      seenEdge.add(id);
-      const b = boxes[i];
-      if (id === draggedId) {
-        make(out, { key: "self:" + id, kind: "self", zone: key, refId: id, op: null, rect: b, area: b, noop: true });
-        return;
-      }
-      [["left", { x: b.x, y: b.y, w: b.w / 2, h: b.h }], ["right", { x: b.x + b.w / 2, y: b.y, w: b.w / 2, h: b.h }]].forEach(([side, rect]) => {
-        make(out, { key: "edge:" + key + ":" + id + ":" + side, kind: "edge", zone: key, edge: side, refId: id, op: { fn, target: { beside: id, side } }, rect, area: rect });
-      });
-    });
   }
 
-  // Tall slots: a gap of row r near the seam below it starts a span over
-  // rows r..k; moving down picks k (hitTest extends it). One target per k.
-  for (let r = 0; r < drawn - 1; r++) {
-    if (after.index[r] === -1) continue;
-    gapsOf[r].forEach((g, i) => {
-      if (!g) return;
-      const group = "tall:" + key + ":" + r + ":" + i;
-      for (let k = r + 1; k < drawn; k++) {
-        // Rows of r..k that survive the dragged one leaving.
-        let n = 0;
-        for (let q = r; q <= k; q++) if (after.index[q] !== -1) n++;
-        if (n < 2) continue;
-        const rect = { x: g.x, y: geo.top(r), w: g.w, h: geo.top(k) + geo.rowH - geo.top(r) };
-        make(out, {
-          key: group + ":" + k, kind: "tall", zone: key, refId: zone.rows[r][i - 1] ?? zone.rows[r][i] ?? null,
-          op: op(r, i, { span: n }), rect, span: n,
-          tall: { group, r, k, x0: g.x, x1: g.x + g.w, quarter: geo.rowH / 4, seam: geo.seam, last: drawn - 1, bottom: geo.bottom }
-        });
-      }
-    });
-  }
-
-  // A new row below the last one, while the band may have more than one.
+  // A new row below the last one, while the band may have more than one. It
+  // starts at the last row's bottom, so it never covers a card, and ranks
+  // below the row slots.
   if (maxRows > 1 && drawn === zone.rows.length) {
     const rect = { x: zr.x, y: geo.bottom, w: zr.w, h: gap };
     // The strip stops at the next section below (its cards or band): it never
@@ -439,7 +433,6 @@ function triangleOf(p, b, deadCentre) {
 // its card, or to a rect.
 function measure(t, p, s) {
   const hold = HOLD_PAD / s;
-  if (t.tall) return measureTall(t, p, s, hold);
   if (t.strip) {
     // The new-row strip: NEW_ROW_PX screen px below the band; nearest by its centre line.
     const st = t.strip;
@@ -484,29 +477,6 @@ function measure(t, p, s) {
   return { inArea: inside(p, r), inHold: inside(p, r, hold), dist: rectDist(p, r) };
 }
 
-// A tall slot of rows r..k. Only the first one (k = r + 1) can be entered:
-// a gap's x (± GAP_PAD) within TALL_SHARE of the row height around the seam
-// under row r. Once held, each one holds the stretch of the gap's column
-// where the pointer picks its k (see tallRowAt).
-function measureTall(t, p, s, hold) {
-  const g = t.tall;
-  const pad = GAP_PAD / s;
-  const inX = extra => p.x >= g.x0 - pad - extra && p.x <= g.x1 + pad + extra;
-  const seam = g.seam(g.r);
-  const entry = t.tall.k === g.r + 1 && inX(0) && p.y >= seam - g.quarter && p.y <= seam + g.quarter;
-  const lo = g.seam(g.k - 1) - g.quarter;
-  const hi = g.k === g.last ? g.bottom : g.seam(g.k) - g.quarter;
-  return { inArea: entry, inHold: inX(hold) && p.y >= lo - hold && p.y <= hi + hold, dist: Math.abs(p.x - (g.x0 + g.x1) / 2) };
-}
-
-// The last row a held tall slot reaches at y: rows count from TALL_SHARE
-// above their top seam, so the span grows as the pointer goes down.
-function tallRowAt(g, y) {
-  let k = g.r + 1;
-  while (k < g.last && y >= g.seam(k) - g.quarter) k++;
-  return k;
-}
-
 export const CANVAS_MARGIN = 16;   // screen px the pointer may stray off the canvas
 
 /** True when p (canvas px) is more than CANVAS_MARGIN screen px off a w x h canvas. */
@@ -537,18 +507,6 @@ export function hitTest(targets, point, prev, opts = {}) {
   if (opts.bounds && outsideCanvas(p, opts.bounds, s)) return result(null);
   const still = prev ? targets.find(t => t.key === prev.key) || prev : null;
 
-  // A held tall slot follows the pointer down its gap's column: the row
-  // under the pointer sets the span. Up past its seam, or out sideways, it lets go.
-  if (still && still.tall) {
-    const g = still.tall, hold = HOLD_PAD / s, pad = GAP_PAD / s;
-    const inColumn = p.x >= g.x0 - pad - hold && p.x <= g.x1 + pad + hold;
-    if (inColumn && p.y >= g.seam(g.r) - g.quarter - hold && p.y <= g.bottom + hold) {
-      const k = tallRowAt(g, p.y);
-      const t = targets.find(x => x.tall && x.tall.group === g.group && x.tall.k === k) || still;
-      return result(t);
-    }
-  }
-
   const centreCard = targets.find(t => t.card && inside(p, t.card) && triangleOf(p, t.card, true) === null);
   if (centreCard && still && still.refId === centreCard.refId) return result(still);
 
@@ -565,8 +523,10 @@ export function hitTest(targets, point, prev, opts = {}) {
     const pm = measure(still, p, s);
     if (pm.inHold) {
       if (!best || best.key === still.key) return result(still);
-      // A gap, seam or tall slot under the pointer wins at once over a lower-priority prev.
+      // A gap, seam or band slot under the pointer wins at once over a lower-priority prev.
       if (best.priority <= 0 && best.priority < still.priority) return result(best);
+      // Back up into a band row from its new-row strip: the row's slot at once.
+      if (still.kind === "newRow" && best.slot && best.zone === still.zone) return result(best);
       if (pm.dist - bestM.dist >= RIVAL_WIN / s) return result(best);
       return result(still);
     }
