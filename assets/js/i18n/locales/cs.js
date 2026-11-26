@@ -386,6 +386,9 @@ export default {
   // R5-a: the strip's expand / collapse toggle (labelled in expanded mode, a tooltip in compact).
   "strip.expand": "Rozbalit panel",
   "strip.collapse": "Sbalit panel",
+  // R6-a: položka jazyka přepíná CS / EN jedním kliknutím; názvy říkají, kam přepne.
+  "topbar.languageToEn": "Přepnout na angličtinu",
+  "topbar.languageToCs": "Přepnout na češtinu",
   "shortcuts.move": "Přesunout vybraný prvek",
   "dnd.deny.noFit": "Sem se to nevejde, na stránce už není místo.",
   "dnd.deny.locked": "„{name}“ je zamčený, takže neuvolní místo.",

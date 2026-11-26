@@ -403,9 +403,9 @@ button:active:not(:disabled),
   justify-content: space-between;
   gap: 12px;
   min-height: var(--stage-head);
-  /* Starts clear of whatever the panel covers over the card's left edge
-     (--stage-occluded, ui/camera.js), then a little air. */
-  padding: 8px 14px 8px calc(var(--stage-occluded, calc(var(--strip) + 8px)) + 8px);
+  /* Nothing floats over the head: the strip sits beside the stage and the panel's card
+     starts below this row (R6-a), so the pills never move for it. */
+  padding: 8px 14px;
 }
 
 .stage-head .tab-strip {
@@ -475,8 +475,8 @@ button:active:not(:disabled),
 }
 
 /* The CS / EN switch: the sidebar's segmented pill, sized down so it reads as a
-   setting. It lives in the strip's language popover (.lp-fly--lang). Its slate
-   pill slides between the two (.has-thumb, ui/thumb.js). */
+   setting. The app's own switch is the strip's one-click language item (R6-a); this
+   is the legal pages' one. Its slate pill slides between the two (.has-thumb, ui/thumb.js). */
 .lang-switch {
   flex-shrink: 0;
   background: var(--surface-float);
@@ -913,20 +913,23 @@ button:active:not(:disabled),
    R5-a. Template, Element and one icon per group (.lp-children) follow the Studio
    icon and fold into it in the other sections. They are styled exactly like the
    section icons: no indent, no guide line (R-D19); a hairline only divides them
-   from the sections. One ink blob (.lp-blob, the goo filter in index.html) sits
-   behind the active icon. R5-d: the logo tops the strip; the bell, the language
-   pill, Help, About and the expand toggle end it.
+   from the sections. R5-d: the logo tops the strip; the bell, the language
+   item, Help, About and the expand toggle end it.
+   R6-a: one ink indicator (.lp-indicator) sits behind the active icon and slides
+   to the next (transform only, ui/leftPanel.js); no goo. The card always floats
+   over the stage, below its head row.
    data-mode on .left-panel is "compact" (icons only, 64px) or "expanded"
-   (labels, 220px, the card docked). The buttons keep one fixed geometry in both
+   (labels, 220px). The buttons keep one fixed geometry in both
    modes and the strip, which clips, is what widens: the labels are revealed,
    never squeezed. The card is one fixed width; its height is eased by JS.
 -----------------------------------------------------*/
 :root {
-  /* R5-a motion. The blob's move: ease-in-out, no bounce. */
-  --ease-liquid: cubic-bezier(0.65, 0, 0.35, 1);
+  /* R6-a motion. The indicator's slide: fast start, soft landing, no bounce. */
+  --ease-slide: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .left-panel {
+  --lp-row-r: var(--r-pill);
   --lp-expanded-w: 220px;
   --lp-row-w: 196px;
   --lp-mode-dur: 300ms;
@@ -940,15 +943,12 @@ button:active:not(:disabled),
   transition: width var(--lp-mode-dur) var(--ease-panel);
 }
 
-.left-panel[data-mode="expanded"] .lp-shell {
-  width: var(--lp-expanded-w);
+.left-panel[data-mode="expanded"] {
+  --lp-row-r: 14px;
 }
 
-.lp-goo {
-  position: absolute;
-  width: 0;
-  height: 0;
-  pointer-events: none;
+.left-panel[data-mode="expanded"] .lp-shell {
+  width: var(--lp-expanded-w);
 }
 
 /* ---- The strip. It clips: in compact mode the rows are wider than it is and
@@ -1085,13 +1085,14 @@ button:active:not(:disabled),
   align-items: center;
   width: var(--lp-row-w);
   height: 40px;
-  border-radius: var(--r-pill);
+  border-radius: var(--lp-row-r);
   color: var(--ink-2);
   text-align: left;
   white-space: nowrap;
   /* The press scale pivots on the icon, not the (clipped) row's middle. */
   transform-origin: 20px 50%;
-  transition: color 100ms var(--ease-fade), transform var(--fast) var(--ease-out);
+  /* The icon colours of the old and new item crossfade over 120ms. */
+  transition: color 120ms var(--ease-fade), background var(--fast) var(--ease-fade), border-radius var(--lp-mode-dur) var(--ease-panel), transform var(--fast) var(--ease-out);
 }
 
 .lp-ico {
@@ -1157,12 +1158,29 @@ button:active:not(:disabled),
   color: var(--ink);
 }
 
-/* The lit one sits on the ink blob. Its colour waits for the blob to arrive and
-   lets go at once when the blob leaves. */
+/* Hover is a faint static tint, no ghost: the icon cell compact, the whole row
+   expanded. The lit item has the indicator; the logo has its own pink. */
+.lp-strip-btn:hover:not(:disabled):not(.is-lit):not(.lp-logo) .lp-ico,
+.lp-strip-btn.menu-open .lp-ico {
+  background: var(--surface-2);
+}
+
+.left-panel[data-mode="expanded"] .lp-strip-btn:hover:not(:disabled):not(.is-lit):not(.lp-logo),
+.left-panel[data-mode="expanded"] .lp-strip-btn.menu-open {
+  background: var(--surface-2);
+}
+
+.left-panel[data-mode="expanded"] .lp-strip-btn:hover:not(:disabled):not(.is-lit):not(.lp-logo) .lp-ico,
+.left-panel[data-mode="expanded"] .lp-strip-btn.menu-open .lp-ico {
+  background: none;
+}
+
+/* The lit one sits on the indicator. It lets go of its colour at once and the new one
+   takes it a beat later, so the two cross over while the indicator is between them. */
 .lp-strip-btn.is-lit,
 .lp-strip-btn.is-lit:hover {
   color: #fff;
-  transition: color 140ms var(--ease-fade) 110ms, transform var(--fast) var(--ease-out);
+  transition: color 120ms var(--ease-fade) 60ms, background var(--fast) var(--ease-fade), border-radius var(--lp-mode-dur) var(--ease-panel), transform var(--fast) var(--ease-out);
 }
 
 .lp-strip-btn.is-lit .lp-badge {
@@ -1189,88 +1207,47 @@ button:active:not(:disabled),
   cursor: default;
 }
 
-/* ---- The mercury blob. Two ink shapes behind the icons, under a goo filter
-   that melts them together while they move; at rest they overlap into one. The
-   filter is on this layer only, never on text. JS places them by transform. */
-.lp-blob {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  filter: url(#goo);
-  opacity: 0;
-  transition: opacity 120ms var(--ease-fade);
-}
-
-.lp-blob.is-on {
-  opacity: 1;
-}
-
-.lp-blob-head,
-.lp-blob-tail {
+/* ---- The indicator: one ink shape behind the active icon. JS slides it by
+   translate (and stretches its <i> a little on the way); CSS sizes it: a circle
+   over the icon cell compact, a rounded rectangle the width of the row expanded,
+   morphing with the strip. */
+.lp-indicator {
   position: absolute;
   top: 0;
   left: 0;
+  z-index: 0;
   width: 40px;
   height: 40px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms var(--ease-fade), width var(--lp-mode-dur) var(--ease-panel);
   will-change: transform;
 }
 
-.lp-blob-tail {
-  border-radius: var(--r-pill);
-  background: var(--ink);
+.lp-indicator.is-on {
+  opacity: 1;
 }
 
-.lp-blob-head i {
+.lp-indicator i {
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: var(--r-pill);
+  border-radius: 20px;
   background: var(--ink);
+  transition: border-radius var(--lp-mode-dur) var(--ease-panel);
 }
 
-/* A faint ghost under the pointer, so hovering previews where the blob goes. */
-.lp-ghost {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 0;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
-  opacity: 0;
-  pointer-events: none;
-  transition: transform 180ms var(--ease-out), width 180ms var(--ease-out), height 180ms var(--ease-out), opacity 120ms var(--ease-fade);
+.left-panel[data-mode="expanded"] .lp-indicator {
+  width: var(--lp-row-w);
 }
 
-.lp-ghost.is-on {
-  opacity: 0.85;
+.left-panel[data-mode="expanded"] .lp-indicator i {
+  border-radius: var(--lp-row-r);
 }
 
-.lp-ghost.is-placing {
-  transition: opacity 120ms var(--ease-fade);
-}
+/* ---- The foot: the bell, the language item, Help, About and the toggle share the strip's hover tint above. */
 
-/* ---- The foot: the bell, the language pill, Help, About, the toggle. No ghost blob
-   down here (it lives in the track): the icon cell, or the whole row when expanded, lights
-   on hover. */
-.lp-strip-foot .lp-strip-btn:hover .lp-ico,
-.lp-strip-foot .lp-strip-btn.menu-open .lp-ico {
-  background: var(--surface-2);
-}
-
-.left-panel[data-mode="expanded"] .lp-strip-foot .lp-strip-btn:hover,
-.left-panel[data-mode="expanded"] .lp-strip-foot .lp-strip-btn.menu-open {
-  background: var(--surface-2);
-}
-
-.left-panel[data-mode="expanded"] .lp-strip-foot .lp-strip-btn:hover .lp-ico,
-.left-panel[data-mode="expanded"] .lp-strip-foot .lp-strip-btn.menu-open .lp-ico {
-  background: none;
-}
-
-/* The language pill shows the language the app is in; its popover picks the other. */
+/* The language item shows the language the app is in; a click switches to the other. */
 .lp-lang-code {
   font-size: var(--fs-xs);
   font-weight: 700;
@@ -1278,10 +1255,10 @@ button:active:not(:disabled),
   line-height: 1;
 }
 
-/* ---- Flyouts (the bell's panel and toasts, the language popover) open to the right of
-   the strip, level with their button. They can't live in the strip, which clips, so each
-   is placed by the button's slot in the foot: slot 0 is the bottom one (the toggle), so the
-   bell is slot 4 and the language pill slot 3. */
+/* ---- Flyouts (the bell's panel and toasts) open to the right of the strip, level
+   with their button. They can't live in the strip, which clips, so each is placed by
+   the button's slot in the foot: slot 0 is the bottom one (the toggle), so the bell
+   is slot 4 and the language item slot 3. */
 .left-panel {
   --lp-foot-pad: 12px;
   --lp-slot: 46px;
@@ -1297,32 +1274,6 @@ button:active:not(:disabled),
 
 .bell-wrap {
   bottom: calc(var(--lp-foot-pad) + 4 * var(--lp-slot));
-}
-
-.lp-fly--lang {
-  bottom: calc(var(--lp-foot-pad) + 3 * var(--lp-slot));
-  display: flex;
-  align-items: center;
-}
-
-/* Opens from its pill at 0.95 in 200ms (rules 10, 11) and leaves 20% quicker. */
-.lp-fly--lang .lang-switch {
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
-  opacity: 0;
-  visibility: hidden;
-  transform: translateX(-6px) scale(0.95);
-  transform-origin: left center;
-  pointer-events: none;
-  transition: opacity 160ms var(--ease-fade), transform 160ms var(--ease-in-out), visibility 0s linear 160ms;
-}
-
-.lp-fly--lang.open .lang-switch {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  pointer-events: auto;
-  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
 
 /* A dot on a section: something there needs attention (Customize Elements:
@@ -1351,18 +1302,21 @@ button:active:not(:disabled),
 /* ---- The card. One width for every card; its height is its content's, up to
    the shell's, and JS eases it. .sidebar on it keeps the stacked layout's
    pinning and the other sections' hide rules working, so the desktop's
-   scrolling is undone here. Docked (expanded mode) it sits at the same place:
-   the strip is wider and the stage steps aside (--lp-dock-w). */
+   scrolling is undone here. It always floats over the stage (R6-a), the same in
+   compact and expanded mode: its top is the stage viewport's top, just below the
+   head row, so it never covers the page pills, and its height is capped to the
+   viewport's. Opening, switching and closing it moves nothing else. */
 .lp-card {
   --card-w: 300px;
   position: absolute;
-  top: 0;
+  top: var(--stage-head);
   left: calc(100% + 8px);
   display: none;
   flex-direction: column;
   flex: none;
   width: var(--card-w);
-  max-height: 100%;
+  /* The stage's viewport: under the head row, 8px above the card's bottom edge. */
+  max-height: calc(100% - var(--stage-head) - 8px);
   overflow: hidden;
   scrollbar-gutter: auto;
   border-radius: var(--r-panel);
@@ -1506,8 +1460,8 @@ body .lp-card.is-folding {
   .lp-label,
   .lp-badge,
   .lp-kbd,
-  .lp-blob,
-  .lp-ghost,
+  .lp-indicator,
+  .lp-indicator i,
   .lp-strip-btn,
   .lp-ico {
     transition: none !important;
@@ -3736,7 +3690,7 @@ html.legal-page body {
 
   /* The strip is a row across the top, Help and About at its right end, and the
      card a block under it, pinned under the bar by the cover below. No morph, no
-     hover preview, no camera, no blob (the lit icon is filled itself), no labels
+     hover preview, no camera, no indicator (the lit icon is filled itself), no labels
      and no expanded mode. */
   .left-panel,
   .lp-shell {
@@ -3776,8 +3730,7 @@ html.legal-page body {
   .lp-strip-top,
   .lp-children::before,
   .lp-children::after,
-  .lp-blob,
-  .lp-ghost,
+  .lp-indicator,
   .lp-label,
   .lp-badge,
   .lp-kbd,
@@ -3801,6 +3754,7 @@ html.legal-page body {
   }
 
   .lp-card {
+    top: auto;
     left: auto;
     width: auto;
     max-height: none;
@@ -3911,7 +3865,7 @@ html.legal-page body {
     margin-top: 9px;
   }
 
-  /* The flyouts (the bell's panel, the language popover) drop from under the top row
+  /* The flyouts (the bell's panel) drop from under the top row
      instead of opening beside the strip, and toasts break out to the bottom edge, the
      reachable corner on a phone. */
   .lp-fly {
@@ -3932,15 +3886,6 @@ html.legal-page body {
     max-height: min(420px, 70vh);
     transform: translateY(-4px) scale(var(--motion-scale));
     transform-origin: top;
-  }
-
-  .lp-fly--lang {
-    display: flex;
-    justify-content: flex-end;
-  }
-
-  .lp-fly--lang .lang-switch {
-    transform-origin: top right;
   }
 
   .toast-container {
@@ -4263,7 +4208,7 @@ body.is-dnd-dragging .canvas-add-scope {
      gutter from it, in the stage's frame (the R5-b block below). */
   body.section-prvky .app,
   body.theme-editor-open .app {
-    padding-left: var(--lp-dock-w, calc(var(--gutter) + var(--strip) + var(--gutter)));
+    padding-left: var(--lp-dock-w, calc(var(--gutter) + var(--strip) + 8px));
   }
 
   /* The camera places the sheet itself: a translate from the viewport's
@@ -4298,11 +4243,11 @@ body.is-dnd-dragging .canvas-add-scope {
    is the left panel's top. Customize Elements and Custom
    Layout use the same frame: same top, a gutter beside
    the strip, same radius and edge.
-   --lp-dock-w (set once by ui/leftPanel.js on <html>
-   while docked) is the stage's whole left margin, from
-   the window's edge, the gap included; unset, the strip
-   floats over the stage and the sections sit a gutter
-   past it.
+   --lp-dock-w (set by ui/leftPanel.js on <html>, in both
+   modes: R6-a) is the stage's whole left margin, from the
+   window's edge: gutter + strip (64 or about 220) + gap.
+   The stage always starts right of the strip; the panel's
+   card floats over it. The fallback is the compact value.
    R5-d: with no top bar the card starts a gutter from the window's
    top, like the strip and the section frames (.app's padding).
 -----------------------------------------------------*/
@@ -4317,7 +4262,7 @@ body.is-dnd-dragging .canvas-add-scope {
   /* The push eases on the camera's own length and curve: the camera refits
      the sheet in the same move, by transform (ui/camera.js watchPush). */
   .main {
-    margin-left: var(--lp-dock-w, var(--gutter));
+    margin-left: var(--lp-dock-w, calc(var(--gutter) + var(--strip) + 8px));
     background: var(--stage-surface);
     box-shadow: var(--stage-edge), var(--shadow-float);
     transition: margin-left var(--camera) var(--ease-camera);
@@ -4336,11 +4281,9 @@ body.is-dnd-dragging .canvas-add-scope {
 }
 
 /* ----------------------------------------------------
-   R5-d — reduced motion for the new popovers: they appear and go with a fade.
+   R5-d — reduced motion for the Project popover: it appears and goes with a fade.
 -----------------------------------------------------*/
 @media (prefers-reduced-motion: reduce) {
-  .lp-fly--lang .lang-switch,
-  .lp-fly--lang.open .lang-switch,
   .stage-more-group,
   .stage-head.more-open .stage-more-group {
     transform: none;
