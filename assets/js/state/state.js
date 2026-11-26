@@ -19,7 +19,7 @@ import {
 import { getTheme } from "../theme/themeStore.js";
 import { setStep } from "../layout/sizeStep.js";
 import { addWarning } from "../ui/warnings.js";
-import { t } from "../i18n/i18n.js";
+import { t, getLocale } from "../i18n/i18n.js";
 import { solve } from "../layout/engine/solve.js";
 import { reflow as reflowPage } from "../model/reflow.js";
 import { normalize } from "../model/page.js";
@@ -173,7 +173,7 @@ export function getActiveTheme() { return cloneTheme(activeTheme); }
 // layout below can be memoized on object identity.
 
 let livePage = null;
-let layoutMemo = [];   // [{ page, theme, layout }], see layoutOf()
+let layoutMemo = [];   // [{ page, theme, locale, layout }], see layoutOf()
 
 const clonePage = v => JSON.parse(JSON.stringify(v));
 
@@ -204,15 +204,21 @@ export function getLayout() {
   return layoutOf(getPage());
 }
 
+// The locale is part of the key: a diagnostic's message is worded at solve
+// time, and a language switch changes neither the page nor the theme. A key
+// check (not a locale listener) so the memo is already stale when any
+// listener re-renders, whatever the listener order.
+//
 // Two slots: the live page's solve and the last candidate checkFit() solved.
 // An edit or a resize tick checks a candidate and then stores it, so the
 // render that follows finds that solve here instead of running it again; a
 // refused candidate leaves the live page's solve in place.
 function layoutOf(page) {
-  const hit = layoutMemo.find(m => m.page === page && m.theme === activeTheme);
+  const locale = getLocale();
+  const hit = layoutMemo.find(m => m.page === page && m.theme === activeTheme && m.locale === locale);
   if (hit) return hit.layout;
-  const entry = { page, theme: activeTheme, layout: solve(page, activeTheme) };
-  const live = layoutMemo.find(m => m.page === livePage && m.theme === activeTheme);
+  const entry = { page, theme: activeTheme, locale, layout: solve(page, activeTheme) };
+  const live = layoutMemo.find(m => m.page === livePage && m.theme === activeTheme && m.locale === locale);
   layoutMemo = live && live.page !== page ? [live, entry] : [entry];
   return entry.layout;
 }
