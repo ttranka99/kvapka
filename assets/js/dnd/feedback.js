@@ -26,6 +26,7 @@ const GHOST_ALPHA = 0.85;
 let layer = null;
 let ghost = null;           // { outer, inner, source, dx, dy, w, h, fromPalette }
 let indicator = null;
+let indicatorHidden = false;   // faded out while the placeholder shows the landing
 let placeholder = null;
 let tip = null;
 let veils = [];
@@ -170,13 +171,17 @@ function dropGhost() {
 // ---- indicators ---------------------------------------------------------
 
 /**
- * The light on a target, from target.rect (canvas px) × EFFECTIVE_SCALE.
- * Classes on #dnd-layer > .dnd-indicator:
- *   gap   .dnd-ind--bar  (+ .is-vertical | .is-horizontal)  a 4px bar centred in the rect
- *   seam  .dnd-ind--bar .dnd-ind--seam .is-horizontal       the same, full rect width
- *   edge  .dnd-ind--edge   the rect is the highlighted half of the card
- *   end / empty  .dnd-ind--strip   the rect itself, filled
- * .is-denied turns any of them red.
+ * The one line (or bar) on a target, from target.rect (canvas px) × EFFECTIVE_SCALE.
+ * Classes on #dnd-layer > .dnd-indicator, always .dnd-ind--bar plus
+ * .is-vertical | .is-horizontal:
+ *   gap, tall   a 4px bar centred in the rect
+ *   seam, newRow  the same, full rect width (.dnd-ind--seam for a seam)
+ *   edge        a bar on the card's side the drop goes to
+ *   end, empty  a bar centred in the rect
+ * .is-denied turns it red; .is-hidden fades it out (the placeholder is the
+ * only light then). Its element lives for the whole drag: a new target glides
+ * it there (CSS), unless it is fresh, hidden or turns the other way, which
+ * place it at once and fade it in. A dashed box is only ever the placeholder.
  */
 export function showIndicator(target, { denied = false } = {}) {
   if (!target || !target.rect) { clearIndicator(); return; }
@@ -184,36 +189,71 @@ export function showIndicator(target, { denied = false } = {}) {
   if (target.key !== lastDeniedKey) lastDeniedKey = null;
   if (!denied) hideTip();   // the reason belongs to a refused target only
   const L = ensureLayer();
-  if (!indicator || !indicator.isConnected) indicator = make("dnd-indicator", L);
+  const fresh = !indicator || !indicator.isConnected;
+  if (fresh) indicator = make("dnd-indicator", L);
   const s = state.EFFECTIVE_SCALE;
   const { x, y, w, h } = target.rect;
-  let cls = "dnd-indicator";
+  let vertical;
   let box;
-  // Bars: a gap, a seam, a tall slot (a vertical bar down the rows it
-  // spans) and a new band row (a horizontal bar under the band).
-  if (target.kind === "gap" || target.kind === "seam" || target.kind === "tall" || target.kind === "newRow") {
-    const vertical = (target.kind === "gap" && h >= w) || target.kind === "tall";
-    cls += ` dnd-ind--bar ${vertical ? "is-vertical" : "is-horizontal"}${target.kind === "seam" ? " dnd-ind--seam" : ""}`;
+  if (target.kind === "edge") {
+    // The line sits on the side of the card the new one goes beside.
+    const side = target.edge;
+    vertical = side === "left" || side === "right";
+    box = vertical
+      ? [(x + (side === "right" ? w : 0)) * s - BAR / 2, y * s, BAR, h * s]
+      : [x * s, (y + (side === "bottom" ? h : 0)) * s - BAR / 2, w * s, BAR];
+  } else {
+    // A bar, a seam or a new row runs along its rect; a gap, a tall slot, an
+    // end strip or an empty zone is a bar down its longer side's middle.
+    vertical = target.kind === "tall" || (target.kind !== "seam" && target.kind !== "newRow" && h >= w);
     box = vertical
       ? [x * s + (w * s - BAR) / 2, y * s, BAR, h * s]
       : [x * s, y * s + (h * s - BAR) / 2, w * s, BAR];
-  } else {
-    cls += target.kind === "edge" ? " dnd-ind--edge" : " dnd-ind--strip";
-    box = [x * s, y * s, w * s, h * s];
   }
-  if (denied) cls += " is-denied";
-  indicator.className = cls;
+  const orient = vertical ? "v" : "h";
+  const cls = "dnd-indicator dnd-ind--bar " + (vertical ? "is-vertical" : "is-horizontal")
+    + (target.kind === "seam" ? " dnd-ind--seam" : "") + (denied ? " is-denied" : "");
+  // From nothing (new, faded out, or the other way round) it appears where it
+  // belongs and fades in; from another target it glides.
+  const snap = fresh || indicatorHidden || indicator._orient !== orient;
+  indicator._orient = orient;
+  indicator._cls = cls;
   indicator.dataset.kind = target.kind;
-  place(indicator, ...box);
+  if (snap && !reducedMotion()) {
+    indicator.className = cls + " is-hidden";
+    indicator.style.transition = "none";
+    place(indicator, ...box);
+    void indicator.offsetWidth;
+    indicator.style.transition = "";
+  } else {
+    place(indicator, ...box);
+  }
+  indicator.className = cls;
+  indicatorHidden = false;
 }
 
-export function clearIndicator() {
-  if (indicator) { indicator.remove(); indicator = null; }
+/** Fades the indicator out and keeps its element: the placeholder takes over. */
+export function hideIndicator() {
+  if (indicator && indicator.isConnected && !indicatorHidden) {
+    indicatorHidden = true;
+    indicator.className = (indicator._cls || "dnd-indicator") + " is-hidden";
+  }
   hideTip();
   lastDeniedKey = null;
 }
 
-/** A dashed box at the landing rect (canvas px) with its size, e.g. "420 × 260". */
+export function clearIndicator() {
+  if (indicator) { indicator.remove(); indicator = null; }
+  indicatorHidden = false;
+  hideTip();
+  lastDeniedKey = null;
+}
+
+/**
+ * A dashed box at the landing rect (canvas px) with its size, e.g. "420 × 260".
+ * While it is up a new box moves and resizes it (CSS) instead of making a new
+ * one; the label changes in place.
+ */
 export function showPlaceholder(box, label) {
   if (!box) { hidePlaceholder(); return; }
   const L = ensureLayer();
@@ -246,8 +286,14 @@ function fitLabel(tag, x, y, w, h, L) {
   tag.style.top = top - y - B + "px";
 }
 
-export function hidePlaceholder() {
-  if (placeholder) { placeholder.remove(); placeholder = null; }
+/** Removes the placeholder; with `fade` it fades out first (an exit, so it is quick). */
+export function hidePlaceholder({ fade = false } = {}) {
+  if (!placeholder) return;
+  const el = placeholder;
+  placeholder = null;
+  if (!fade || reducedMotion()) { el.remove(); return; }
+  el.className = "dnd-placeholder is-leaving";
+  setTimeout(() => el.remove(), durationMs("--fast"));
 }
 
 // ---- refusal --------------------------------------------------------------
