@@ -8,7 +8,8 @@
 //   pair     the boundary between two siblings in a container: widths in a
 //            row, heights in a col (any depth), and the seam between two
 //            top-level rows. Their total stays fixed. Row widths and row
-//            heights lock both sides (v1); col heights don't.
+//            heights lock both sides (v1); col heights don't. A side that is
+//            a group scales everything in it on that axis (decision F6).
 //   band     a band's bottom edge: the zone's shared rowHeight.
 //   column   the vertical slicer column's inner edge: settings.slicerColumnWidth.
 //   item     a column item's bottom edge: that item's height, locked.
@@ -212,6 +213,12 @@ export function attachDrag(handle, describe, render) {
 /**
  * The boundary between siblings `aId` and `bId` of container `parentId`
  * (or two consecutive top-level rows: parentId null, axis "h").
+ *
+ * A side that is a group resizes as a whole (decision F6): every size stored
+ * under it on the drag axis scales with it, locks included (rescaled and
+ * snapped to the step), always from the sizes at drag start so many ticks
+ * don't drift. The drag stops where a card under either side would go below
+ * its minimum.
  */
 export function pairDrag(aId, bId) {
   const page = state.getPage();
@@ -228,8 +235,11 @@ export function pairDrag(aId, bId) {
   const size = r => Math.round(axis === "w" ? r.w : r.h);
   const startA = size(ra);
   const total = startA + size(rb);
-  const minA = Math.max(minSize(page, theme, aId, axis) ?? 0, 1);
-  const minB = Math.max(minSize(page, theme, bId, axis) ?? 0, 1);
+  const gap = theme.gapSmall ?? state.GAP_SMALL;
+  const scaleA = groupScaler(page, theme, layout, a.ref.children ? a.ref : aId, axis, gap);
+  const scaleB = groupScaler(page, theme, layout, b.ref.children ? b.ref : bId, axis, gap);
+  const minA = Math.max(scaleA.least(startA), 1);
+  const minB = Math.max(scaleB.least(size(rb)), 1);
   // Row widths and row heights lock what they set (v1); heights in a col
   // stay soft, so the col's charts still share a row-height change.
   const lock = a.parentDir !== "col" ? true : undefined;
@@ -249,10 +259,86 @@ export function pairDrag(aId, bId) {
     project: v => {
       let out = ops.setSize(page, aId, axis, v, lock);
       out = ops.setSize(out.page, bId, axis, total - v, lock);
+      out = scaleA.apply(out, v);
+      out = scaleB.apply(out, total - v);
       // A col whose width gets locked locks its charts' heights too, so each
       // has a lock to release and the col's lock can clear again (v1).
       if (axis === "w") [aId, bId].forEach(id => { out = lockColCharts(out, id, layout); });
       return out.page;
+    }
+  };
+}
+
+/**
+ * How the inside of content node `root` follows its size on `axis` ("w" |
+ * "h"), from the layout at drag start:
+ *   sizes(s)        Map id -> size on axis of every node under root when root is s
+ *   apply(out, s)   the ops result `out` with every stored size under root on
+ *                   axis (a child's size along its container) set from sizes(s)
+ *   least(start)    the smallest s at which no card under root is below its
+ *                   minimum (start, if it already is)
+ * Along a container the children share s less the gaps in their start
+ * proportions, each snapped to the step; when they all have a size, the last
+ * takes what is left, so they still fill it exactly. Across, each child gets s.
+ */
+function groupScaler(page, theme, layout, root, axis, gap) {
+  const start = node => {
+    const r = rectOf(typeof node === "string" ? node : node.id, layout);
+    return r ? (axis === "w" ? r.w : r.h) : 0;
+  };
+  const holder = node => (typeof node === "string" ? page.elements[node] : node);
+  const hasSize = node => Number.isFinite(holder(node)?.size?.[axis]);
+  const sizes = s => {
+    const out = new Map();
+    const walk = (node, to) => {
+      out.set(typeof node === "string" ? node : node.id, to);
+      if (typeof node === "string") return;
+      const kids = node.children;
+      if ((node.dir === "row" ? "w" : "h") !== axis) { kids.forEach(k => walk(k, to)); return; }
+      // From the children's own start sizes, not the container's: they may
+      // not have filled it (fixed widths that overflowed or left a gap).
+      const gaps = (kids.length - 1) * gap;
+      const sum = kids.reduce((s, k) => s + start(k), 0);
+      const ratio = sum > 0 ? (to - gaps) / sum : 1;
+      const allSized = kids.every(hasSize);
+      let assigned = 0;
+      kids.forEach((k, i) => {
+        const v = allSized && i === kids.length - 1 ? to - gaps - assigned : snapToStep(start(k) * ratio);
+        assigned += v;
+        walk(k, v);
+      });
+    };
+    walk(root, s);
+    return out;
+  };
+  const along = new Set();   // nodes whose stored size on axis the engine reads
+  const leaves = [];
+  const collect = node => {
+    if (typeof node === "string") { leaves.push(node); return; }
+    const isAlong = (node.dir === "row" ? "w" : "h") === axis;
+    node.children.forEach(k => { if (isAlong && hasSize(k)) along.add(typeof k === "string" ? k : k.id); collect(k); });
+  };
+  collect(root);
+  const mins = new Map(leaves.map(id => [id, minSize(page, theme, id, axis) ?? 1]));
+  const fits = s => { const m = sizes(s); return leaves.every(id => m.get(id) >= mins.get(id)); };
+  return {
+    sizes,
+    apply(out, s) {
+      if (along.size === 0) return out;
+      const m = sizes(s);
+      along.forEach(id => {
+        const v = Math.round(m.get(id));
+        if (v > 0) out = ops.setSize(out.page, id, axis, v);
+      });
+      return out;
+    },
+    least(from) {
+      if (typeof root === "string") return mins.get(root) ?? 1;
+      // Down from the start, px by px: the snapped shares don't shrink
+      // evenly, so the first value that fails is the stop, not a bisection's.
+      let v = Math.round(from);
+      while (v > 1 && fits(v - 1)) v--;
+      return v;
     }
   };
 }
