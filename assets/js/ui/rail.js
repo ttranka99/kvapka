@@ -1,7 +1,9 @@
 // assets/js/ui/rail.js
 //
-// The section switch: three sections, exactly one lit at a time. They are the
-// first three icons of the left panel's strip (ui/leftPanel.js).
+// The section switch: three sections, exactly one lit at a time. They are
+// Studio (the strip's parent icon), Custom Layout and Customize Elements in the
+// left panel's strip (ui/leftPanel.js), which folds Studio's children away and
+// moves its ink blob when the section changes.
 //
 //   studio  — the Template panel, the visual library and the canvas
 //   layout  — the theme editor, shown as a section rather than a dialog

@@ -1,17 +1,18 @@
 // assets/js/ui/uiPrefs.js
 //
 // How the left panel was left: the card it had open, which library groups are
-// open in a search and the visual types added last. Kept in localStorage under
-// its own key, so it is a preference of this browser, never part of a project
-// or the autosave.
+// open in a search and whether the strip is compact or expanded. Kept in
+// localStorage under its own key, so it is a preference of this browser, never
+// part of a project or the autosave.
 //
 //   { lastCard: "template" | <categoryId> | null,   // the card open when last left; null = closed
 //     groupsOpen: { <categoryId>: bool },           // a group not listed is open
-//     recent: [typeId…] }                           // newest first, at most RECENT_MAX
+//     panelMode: "compact" | "expanded" }           // the strip: icons only, or labelled and docked
 //
 // The Element card is never stored: it only exists while something is
-// selected. An old blob (panelMode, inspectorCompact) is repaired to this
-// shape, the dropped fields going away.
+// selected. An old blob is repaired to this shape: the dropped fields (the
+// Recent list, inspectorCompact) go away and any panelMode that isn't one of
+// the two modes (the R2 "pinned" / "collapsed" / "floating") becomes compact.
 //
 // Guarded the way state/persist.js guards the session: blocked storage, bad
 // JSON or a value written by something else falls back to the defaults, and
@@ -21,9 +22,9 @@ const STORAGE_KEY = "kvapka-ui-v1";
 // A few hundred bytes in practice. Anything much larger wasn't written here.
 const MAX_STORED_LENGTH = 16 * 1024;
 
-export const RECENT_MAX = 4;
+export const PANEL_MODES = ["compact", "expanded"];
 
-export const defaultPrefs = () => ({ lastCard: "template", groupsOpen: {}, recent: [] });
+export const defaultPrefs = () => ({ lastCard: "template", groupsOpen: {}, panelMode: "compact" });
 
 const isId = v => typeof v === "string" && v.length > 0 && v.length <= 64;
 
@@ -41,17 +42,8 @@ export function repairPrefs(raw) {
       if (isId(id) && typeof open === "boolean") out.groupsOpen[id] = open;
     }
   }
-  if (Array.isArray(raw.recent)) {
-    for (const type of raw.recent) {
-      if (isId(type) && !out.recent.includes(type) && out.recent.length < RECENT_MAX) out.recent.push(type);
-    }
-  }
+  if (PANEL_MODES.includes(raw.panelMode)) out.panelMode = raw.panelMode;
   return out;
-}
-
-/** `list` with `type` moved to the front, without duplicates, capped. */
-export function pushRecent(list, type, max = RECENT_MAX) {
-  return [type, ...list.filter(t => t !== type)].slice(0, max);
 }
 
 /** Prefs from a stored string (null, bad JSON or oversize give the defaults). */
@@ -93,9 +85,6 @@ export function updatePrefs(patch) {
   }
   return prefs;
 }
-
-/** Notes a type as just added: Recent shows it first. */
-export const noteRecent = type => updatePrefs(p => ({ recent: pushRecent(p.recent, type) }));
 
 /** Forgets the cached copy, so the next getPrefs() reads storage again (tests). */
 export function resetPrefsCache() {

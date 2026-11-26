@@ -1,8 +1,7 @@
 // assets/js/ui/palette.js
 //
-// The visual library in the left panel's group cards: a search field, a Recent
-// row, then the visuals of the group the card shows (visuals/registry.js
-// categories()). A search looks in every group at once and its results take
+// The visual library in the left panel's group cards: a search field, then the
+// visuals of the group the card shows (visuals/registry.js categories()). A search looks in every group at once and its results take
 // the list's place, grouped, so the card can find anything. It is built from
 // the registry alone, so a new descriptor file shows up in its group with no
 // change here. ui/leftPanel.js picks the group with setLibraryGroup().
@@ -19,13 +18,13 @@
 import { categories } from "../visuals/registry.js";
 import { getPage } from "../state/state.js";
 import { icon } from "./icon.js";
-import { getPrefs, noteRecent } from "./uiPrefs.js";
+import { getPrefs } from "./uiPrefs.js";
 import { t, applyStaticText, onLocaleChange } from "../i18n/i18n.js";
 
 const DRAG_PX = 4;   // screen px of travel that turns a press into a drag
 
 // Ids the pre-palette buttons had, kept for anything that looks them up. Only
-// the library's own rows carry them (Recent and the flyouts repeat types).
+// the library's own rows carry them.
 const LEGACY_ID = { slicer: "add-slicer", kpi: "add-kpi" };
 
 // --- Pure: the search and the view model --------------------------------------
@@ -46,17 +45,15 @@ export function matchesTokens(tokens, words) {
 /**
  * What the library shows for `query`:
  *   { searching, groups: [{ id, icon, labelKey, open, items: [{ id, labelKey, icon }] }],
- *     hits: [typeId…], single: typeId | null, recent: [typeId…] }
+ *     hits: [typeId…], single: typeId | null }
  * `groups` is categories() (or a test's own), `labelOf` translates a key.
  * Searching, only groups with hits remain, all open. Without a search the
  * stored open state applies (a group not listed is open), and `only` (a group
  * id) narrows the list to that group, which is what a group card shows.
- * Recent drops types this build doesn't know and hides while searching.
  */
-export function libraryView({ groups, query = "", labelOf = key => key, recent = [], groupsOpen = {}, only = null }) {
+export function libraryView({ groups, query = "", labelOf = key => key, groupsOpen = {}, only = null }) {
   const tokens = queryTokens(query);
   const searching = tokens.length > 0;
-  const known = new Set(groups.flatMap(g => g.visuals.map(v => v.id)));
   const out = groups
     .map(g => {
       const groupLabel = labelOf(g.labelKey);
@@ -78,7 +75,6 @@ export function libraryView({ groups, query = "", labelOf = key => key, recent =
     groups: out,
     hits,
     single: searching && hits.length === 1 ? hits[0] : null,
-    recent: searching ? [] : recent.filter(type => known.has(type)),
   };
 }
 
@@ -100,7 +96,6 @@ const emit = event => listeners.forEach(fn => fn(event));
 let handlers = {};
 let root = null;
 let searchEl = null;
-let recentEl = null;
 let groupsEl = null;
 let emptyEl = null;
 let view = null;
@@ -121,14 +116,12 @@ export function addVisual(type) {
   handlers[type]?.();
   // A refusal (a full band) changes nothing and isn't an add.
   if (getPage() === page) return;
-  noteRecent(type);
-  renderRecent();
   emit({ kind: "add", type });
 }
 
 /**
  * A button that adds `visual` on click and drags it onto the canvas.
- * `variant`: "row" (the library), "chip" (Recent) or "tile" (a flyout).
+ * `variant`: "row" (the library) or "tile" (a flyout).
  */
 export function visualButton(visual, variant = "row") {
   const button = document.createElement("button");
@@ -195,8 +188,6 @@ function watchDrops() {
       if (pendingDrop !== drop) return;
       pendingDrop = null;
       if (getPage() === drop.page) return;
-      noteRecent(drop.type);
-      renderRecent();
       emit({ kind: "drop", type: drop.type });
     }, 0);
   };
@@ -210,20 +201,9 @@ function currentView() {
     groups: categories(),
     query: searchEl?.value ?? "",
     labelOf: key => t(key),
-    recent: prefs.recent,
     groupsOpen: prefs.groupsOpen,
     only: currentGroup,
   });
-}
-
-function renderRecent() {
-  if (!recentEl) return;
-  view = currentView();
-  const row = recentEl.querySelector(".lib-recent-row");
-  row.textContent = "";
-  const byId = new Map(categories().flatMap(g => g.visuals).map(v => [v.id, v]));
-  view.recent.forEach(type => row.appendChild(visualButton(byId.get(type), "chip")));
-  recentEl.hidden = view.recent.length === 0;
 }
 
 function renderGroups() {
@@ -260,10 +240,7 @@ function renderGroups() {
   root.classList.toggle("is-searching", view.searching);
 }
 
-function render() {
-  renderGroups();
-  renderRecent();
-}
+const render = renderGroups;
 
 /** Shows group `id`'s visuals. The search starts afresh: it belongs to the
  *  card it was typed in. */
@@ -290,10 +267,9 @@ export function initPalette(container, onAdd = {}) {
   root = container;
   if (!root) return;
   searchEl = root.querySelector("#library-search");
-  recentEl = root.querySelector("#library-recent");
   groupsEl = root.querySelector("#library-groups");
   emptyEl = root.querySelector("#library-empty");
-  if (!searchEl || !recentEl || !groupsEl || !emptyEl) return;
+  if (!searchEl || !groupsEl || !emptyEl) return;
 
   searchEl.addEventListener("input", render);
   searchEl.addEventListener("keydown", e => {
