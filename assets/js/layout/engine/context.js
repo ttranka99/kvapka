@@ -10,9 +10,6 @@ import { snapToStepOf, distributeInStepsOf } from "../sizeStep.js";
 // KPIs have no theme minimum width (state.MIN_KPI_WIDTH).
 export const MIN_KPI_WIDTH = 50;
 
-// The band row count a theme allows when it doesn't say (v1's two-row bands).
-export const DEFAULT_MAX_BAND_ROWS = 2;
-
 // normalizeTheme() is not free and a drag solves every frame with the same
 // theme object, so its result is kept per object. Themes are treated as
 // immutable values, as snapshots already do.
@@ -57,8 +54,6 @@ export function makeContext(page, theme) {
     columnFill: settings.slicerColumnFill === true,
     maxSlicers: perRow(t, maxPerRow.slicers),
     maxKpis: perRow(t, maxPerRow.kpis),
-    // normalizeTheme() fills theme.maxBandRows (1-4, default 2).
-    maxBandRows: Number.isFinite(t.maxBandRows) ? t.maxBandRows : DEFAULT_MAX_BAND_ROWS,
     elements: page.elements || {}
   };
 }

@@ -133,7 +133,7 @@ export function solve(page, theme) {
   kpiSections.forEach(s => {
     const placed = v.sectionById[s.id];
     const r = solveBand(c, {
-      zoneKey: s.id, section: s, zone: zones[s.id], rule: s.allowSecondRow === true ? "kpi2" : "kpi1",
+      zoneKey: s.id, section: s, zone: zones[s.id], rule: "kpi",
       left: v.contentLeft, available: v.contentWidth, top: placed ? placed.top : 0
     }, diag);
     r.boxes.forEach(b => kpiOrder.push({ ...b, zone: s.id }));
@@ -156,10 +156,16 @@ export function solve(page, theme) {
     MSG.content.squeezed({ rows: below, min: t.minChartRowHeight }),
     { rows: below, min: t.minChartRowHeight, ids: contentOut.squeezed.map(s => s.id) });
   const needAtFloor = rows.length ? rows.length * hardFloor + gapCount * c.gap : 0;
-  const tooTall = rows.length > 0 && (total > budget || rowHeights.some(h => h < hardFloor));
-  report(diag, tooTall, "content.tooTall", "error",
-    MSG.content.tooTall({ need: Math.max(total, needAtFloor), available: budget }),
-    { need: Math.max(total, needAtFloor), available: budget });
+  // Bands have unlimited rows (decision G4): a stack that runs past the page
+  // bottom is the same squeeze, charts or not.
+  const pageBottom = t.canvasHeight - t.margin;
+  const stackBottom = Math.max(0, ...v.sections.filter(s => s.type !== "charts").map(s => s.bottom));
+  const stackOver = stackBottom > pageBottom + 0.5;
+  const tooTall = (rows.length > 0 && (total > budget || rowHeights.some(h => h < hardFloor))) || stackOver;
+  const tallP = rows.length || !stackOver
+    ? { need: Math.max(total, needAtFloor), available: budget }
+    : { need: stackBottom - t.margin, available: pageBottom - t.margin };
+  report(diag, tooTall, "content.tooTall", "error", MSG.content.tooTall(tallP), tallP);
   const wide = contentOut.tooWide[0];
   report(diag, contentOut.tooWide.length > 0, "content.tooWide", "error",
     MSG.content.tooWide({ need: wide ? wide.need : 0, available: wide ? wide.available : v.contentWidth }),

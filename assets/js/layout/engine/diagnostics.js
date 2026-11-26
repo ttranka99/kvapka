@@ -16,12 +16,11 @@ export const MSG = {
     tightFit: () => t("warnings.slicer.tightFit")
   },
   kpi: {
-    // The two-row KPI band's messages take the band's tag (see kpiBandTag),
+    // A KPI band's messages take the band's tag (see kpiBandTag),
     // so each band has its own text and its own code.
     row1ManualWidthSum: tag => () => t("warnings.kpi.row1ManualWidthSum") + tag,
     row1Overflow: tag => () => t("warnings.kpi.row1Overflow") + tag,
-    row2ManualWidthSum: tag => () => t("warnings.kpi.row2ManualWidthSum") + tag,
-    bandOverflow: band => () => t("warnings.kpi.bandOverflow", { band })
+    row2ManualWidthSum: tag => () => t("warnings.kpi.row2ManualWidthSum") + tag
   },
   // Fit-only texts, each with its own key and params.
   content: {
@@ -36,11 +35,9 @@ export const MSG = {
     // Decision F3: one cap for every row. These name the band and the row, and
     // reach the warning list (they replace the slicer and KPI count warnings
     // and the second-row ones); a drop maps them to its own reasons
-    // (dnd.deny.rowCap / maxRows) from params.
+    // (dnd.deny.rowCap) from params. Rows are unlimited (decision G4).
     rowCap: p => () => t("diagnostics.band.rowCap", { band: p.name, row: p.row, count: p.count, max: p.max }),
-    maxRows: p => () => t("diagnostics.band.maxRows", { band: p.name, rows: p.rows, max: p.max }),
     rowFull: p => () => t("diagnostics.band.rowFull", { band: p.name, row: p.row, max: p.max }),
-    full: p => () => t("diagnostics.band.full", { band: p.name, rows: p.rows, max: p.max }),
     rowOverflow: p => () => t("diagnostics.band.rowOverflow", { band: p.name, row: p.row })
   }
 };
@@ -60,14 +57,14 @@ export function report(diag, active, code, severity, message, params) {
 // for, or renders nothing for. fits() is false while any of them is active.
 const BLOCKING = new Set([
   "slicer.columnOverflow", "slicer.manualWidthSum", "slicer.tightFit",
-  "kpi.row1ManualWidthSum", "kpi.row1Overflow", "kpi.row2ManualWidthSum", "kpi.bandOverflow",
+  "kpi.row1ManualWidthSum", "kpi.row1Overflow", "kpi.row2ManualWidthSum",
   "content.squeezed", "content.tooTall", "content.tooWide",
-  "band.tooNarrow", "band.itemTooNarrow", "band.spanNoFit", "band.rowCap", "band.maxRows", "band.rowOverflow"
+  "band.tooNarrow", "band.itemTooNarrow", "band.spanNoFit", "band.rowCap", "band.rowOverflow"
 ]);
 
 // The band codes that reach the warning list: the per-row limits and a later
 // row too wide (decision F3). The other band.* codes are fit-only.
-const SHOWN = new Set(["band.rowCap", "band.maxRows", "band.rowFull", "band.rowOverflow"]);
+const SHOWN = new Set(["band.rowCap", "band.rowFull", "band.rowOverflow"]);
 
 /**
  * " Affects: KPI band 2." for a KPI band when the theme has more than one, so

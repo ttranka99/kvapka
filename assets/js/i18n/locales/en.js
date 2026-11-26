@@ -437,11 +437,9 @@ export default {
   "warnings.slicer.secondRowNoFit": "A second slicer row won't fit; the charts below need the space. Lower the slicer height first.",
 
   // --- Notifications: KPI -----------------------------------------------
-  "warnings.kpi.bandFull": "The {band} is full; increase the per-row limit or remove a KPI.",
   "warnings.kpi.row1ManualWidthSum": "The sum of manually set KPI widths exceeds the maximum value.",
   "warnings.kpi.row1Overflow": "KPIs won't fit in available width; adjust widths or remove a KPI.",
   "warnings.kpi.row2ManualWidthSum": "The sum of manually set KPI widths on the second row exceeds the maximum value.",
-  "warnings.kpi.bandOverflow": "KPIs won't fit in the available width; adjust width or remove a KPI. Affects: {band}.",
   "warnings.kpi.minHeight": "Minimum KPI height is {min}px.",
   "warnings.kpi.bandHeightNoFit": "KPIs can't be this tall; the charts below wouldn't fit.",
   "warnings.kpi.cardsDropped": "Template without KPI band - {count} KPIs from the removed band were dropped.",
@@ -487,9 +485,7 @@ export default {
   "diagnostics.band.tooNarrow": "Items won't fit at their minimum width; they need {need}px of {available}px. Affects: {band}.",
   "diagnostics.band.spanNoFit": "An item spanning several rows can't be placed so that every row fits. Affects: {band}.",
   "diagnostics.band.rowCap": "Row {row} of the {band} holds {count} cards; the limit is {max} per row.",
-  "diagnostics.band.maxRows": "Only {max} of the {band}'s {rows} rows are shown. Move or remove the cards in the rows below.",
   "diagnostics.band.rowFull": "Row {row} of the {band} is full ({max} per row). The next card starts a new row.",
-  "diagnostics.band.full": "The {band} is full: {rows} rows of {max}.",
   "diagnostics.band.rowOverflow": "Row {row} of the {band} won't fit in the available width; adjust widths or remove a card.",
 
   // --- Notifications: templates -----------------------------------------

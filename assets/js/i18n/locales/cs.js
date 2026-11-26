@@ -436,11 +436,9 @@ export default {
   "warnings.slicer.secondRowNoFit": "Druhá řada slicerů se nevejde, grafy pod nimi potřebují místo. Nejprve snižte výšku slicerů.",
 
   // --- Notifications: KPI -----------------------------------------------
-  "warnings.kpi.bandFull": "Pás je plný ({band}), zvyšte limit na řádek nebo odeberte KPI.",
   "warnings.kpi.row1ManualWidthSum": "Součet ručně nastavených šířek KPI přesahuje maximální hodnotu.",
   "warnings.kpi.row1Overflow": "KPI se nevejdou do dostupné šířky, upravte šířky nebo odeberte KPI.",
   "warnings.kpi.row2ManualWidthSum": "Součet ručně nastavených šířek KPI na druhém řádku přesahuje maximální hodnotu.",
-  "warnings.kpi.bandOverflow": "KPI se nevejdou do dostupné šířky, upravte šířku nebo odeberte KPI. Týká se: {band}.",
   "warnings.kpi.minHeight": "Minimální výška KPI je {min}px.",
   "warnings.kpi.bandHeightNoFit": "KPI nemohou být takto vysoké, grafy pod nimi by se nevešly.",
   "warnings.kpi.cardsDropped": "Šablona bez pásu KPI: z odstraněného pásu bylo zahozeno {count} KPI.",
@@ -486,9 +484,7 @@ export default {
   "diagnostics.band.tooNarrow": "Prvky se nevejdou ani v minimální šířce, potřebují {need} px z {available} px. Týká se: {band}.",
   "diagnostics.band.spanNoFit": "Prvek přes více řad nejde umístit tak, aby se vešly všechny řady. Týká se: {band}.",
   "diagnostics.band.rowCap": "Řada {row} překračuje limit {max} prvků na řadu ({count}). Týká se: {band}.",
-  "diagnostics.band.maxRows": "Zobrazí se jen {max} z {rows} řad pásu. Přesuňte nebo odeberte prvky v dalších řadách. Týká se: {band}.",
   "diagnostics.band.rowFull": "Řada {row} je plná ({max} na řadu), další prvek začne novou řadu. Týká se: {band}.",
-  "diagnostics.band.full": "Pás je plný (řad: {rows}, prvků na řadu: {max}). Týká se: {band}.",
   "diagnostics.band.rowOverflow": "Prvky v řadě {row} se nevejdou do dostupné šířky, upravte šířky nebo odeberte prvek. Týká se: {band}.",
 
   // --- Notifications: templates -----------------------------------------
