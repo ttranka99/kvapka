@@ -11,7 +11,7 @@ import { addWarning, renderWarnings } from "../ui/warnings.js";
 import { flashAll } from "../ui/motion.js";
 import { t } from "../i18n/i18n.js";
 import * as ops from "../model/ops.js";
-import { reflow, bandLimits } from "../model/reflow.js";
+import { reflow } from "../model/reflow.js";
 import { capProblem } from "../dnd/project.js";
 import { bandName } from "../layout/engine/diagnostics.js";
 
@@ -99,12 +99,9 @@ export function kpiWidthMessage(diagnostics) {
 /**
  * The text for a KPI add the engine refused when no width message applies
  * (an add that opens a row the page has no height for is worded by tryAdd):
- * the row limit when the band has all its rows, else the generic no-fit.
+ * the generic no-fit. Bands have no row limit (decision G4).
  */
-export function kpiNoFitText(page, theme, bandId) {
-  const rows = page.zones?.[bandId]?.rows?.length ?? 0;
-  const lim = bandLimits(page, theme, bandId);
-  if (lim && rows >= lim.maxRows) return t("dnd.deny.bandMaxRows", { name: bandName(theme, bandId), max: lim.maxRows });
+export function kpiNoFitText() {
   return t("dnd.deny.noFit");
 }
 
@@ -192,24 +189,18 @@ export function addOpts() {
 
 /**
  * The refusal text for an add's OpError, or null when it isn't a limit:
- *   maxRows  the band has all its rows (a band limited to one row: it is full)
  *   rowCap   the band's next row takes nothing
  */
-export function appendRefusal(error, zoneKey = null) {
+export function appendRefusal(error) {
   if (!error || error.name !== "OpError") return null;
-  const max = error.params?.max ?? 0;
-  if (error.code === "maxRows") {
-    return max <= 1 && zoneKey ? t("dnd.deny.bandFull", { name: bandName(state.activeTheme, zoneKey) }) : (zoneKey ? t("dnd.deny.bandMaxRows", { name: bandName(state.activeTheme, zoneKey), max }) : t("dnd.deny.maxRows", { max }));
-  }
-  if (error.code === "rowCap") return t("dnd.deny.rowCap", { max });
+  if (error.code === "rowCap") return t("dnd.deny.rowCap", { max: error.params?.max ?? 0 });
   return null;
 }
 
 /**
  * A click add of a 'type' element at ops 'target' (an append, a slot in a
- * band row, a new band row) in zone 'zoneKey'. The band's limits are checked
- * before the engine: a row past its cap or a band past its row limit is
- * refused with that reason. Returns tryEdit's result plus 'message' (the
+ * band row, a new band row) in zone 'zoneKey'. The band's row cap is checked
+ * before the engine: a row past it is refused with that reason. Returns tryEdit's result plus 'message' (the
  * refusal text when the limits refused it, or when a new band row leaves the
  * charts no height, as a drop says it; else null: an engine refusal is left
  * to the caller, which knows today's messages).
@@ -221,7 +212,7 @@ export function tryAdd(type, target, zoneKey) {
     result = ops.insert(page, { type }, target, addOpts());
   } catch (error) {
     if (!error || error.name !== "OpError") throw error;
-    return { ok: false, diagnostics: [], error, message: appendRefusal(error, zoneKey) ?? t("dnd.deny.noFit") };
+    return { ok: false, diagnostics: [], error, message: appendRefusal(error) ?? t("dnd.deny.noFit") };
   }
   let grows = false;
   if (zoneKey) {

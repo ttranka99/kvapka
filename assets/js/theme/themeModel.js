@@ -117,10 +117,6 @@ export const FIELDS = [
     get verticalLabel() { return t("themeField.minPerRow.verticalLabel"); } },
   { key: "maxPerRow", group: "limits", get label() { return t("themeField.maxPerRow.label"); }, min: 1, max: 12, step: 1, region: null,
     get verticalLabel() { return t("themeField.maxPerRow.verticalLabel"); } },
-  // How many rows a slicer or KPI band may grow to by dragging (decision 8).
-  // A KPI section without allowSecondRow stays at one.
-  { key: "maxBandRows", group: "limits", get label() { return t("themeField.maxBandRows.label"); }, min: 1, max: 4, step: 1, region: null,
-    get hint() { return t("themeField.maxBandRows.hint"); } },
   { key: "defaultSlicersPerRow", group: "limits", get label() { return t("themeField.defaultSlicersPerRow.label"); }, min: 1, max: 12, step: 1, region: "slicer",
     scope: "horizontal",
     get hint() { return t("themeField.defaultSlicersPerRow.hint"); } },
@@ -184,7 +180,7 @@ export const groupNote = (group, placement) =>
 const DEFAULT_SECTIONS = () => [
   { type: "title", gapBefore: "auto" },
   { type: "slicers", id: "slicers", gapBefore: "auto" },
-  { type: "kpi", id: "kpi-1", defaultCount: 0, allowSecondRow: true, gapBefore: "auto" },
+  { type: "kpi", id: "kpi-1", defaultCount: 0, gapBefore: "auto" },
   { type: "charts", id: "charts-1", rows: null, gapBefore: "auto" }
 ];
 
@@ -218,7 +214,6 @@ const BASE = {
   hardMinChartHeight: 40,
   minPerRow: 4,
   maxPerRow: 7,
-  maxBandRows: 2,
   defaultSlicersPerRow: 7,
   defaultKpisPerRow: 6,
   // Which shape this layout is: its identity, not a default. Changing it makes
@@ -387,7 +382,8 @@ function normalizeSections(rawSections) {
   list.forEach((s, i) => {
     if (s.type === "kpi") {
       s.defaultCount = Math.min(12, Math.max(0, Math.round(num(s.defaultCount, 0))));
-      s.allowSecondRow = s.allowSecondRow === true;
+      // allowSecondRow is retired (decision G4): ignored on load, never written.
+      delete s.allowSecondRow;
     }
     if (s.type === "charts") {
       s.rows = rowsValue(s.rows);

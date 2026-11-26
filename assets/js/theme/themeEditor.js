@@ -51,7 +51,6 @@ import {
 import { walkSections } from "../layout/sectionWalker.js";
 import { computeChartGroups } from "../layout/chartGroups.js";
 import { icon } from "../ui/icon.js";
-import { createSwitch } from "../ui/switch.js";
 import { initThumb, syncThumb } from "../ui/thumb.js";
 import { leave, durationMs, flashEl, snapshotBoxes, playBoxes, settleBoxes } from "../ui/motion.js";
 import { confirmDialog } from "../ui/dialog.js";
@@ -502,7 +501,7 @@ function appendKpiBand(sections) {
     }
   }
   list.push(
-    { type: "kpi", id: "kpi-new", defaultCount: 4, allowSecondRow: false, gapBefore: "auto" },
+    { type: "kpi", id: "kpi-new", defaultCount: 4, gapBefore: "auto" },
     { type: "charts", id: "charts-new", rows: null, gapBefore: "auto" }
   );
   return list;
@@ -514,7 +513,7 @@ const GAP_BEFORE_LABELS = {
   get block() { return t("editor.band.gapBlock"); }
 };
 
-// One row per `kpi` section. defaultCount/allowSecondRow/gapBefore are edited
+// One row per `kpi` section. defaultCount/gapBefore are edited
 // in place. Removing a row leaves its cards to state.applyTheme's
 // reconciliation (reconcileKpiBands in state.js), which rehomes them to the
 // nearest surviving band instead of dropping them.
@@ -594,7 +593,6 @@ function renderKpiBandsList(g, motion) {
       const section = sections[i];
       const count = row.querySelector(".theme-kpi-band__count");
       if (document.activeElement !== count) count.value = String(section.defaultCount);
-      row.secondRowSwitch.set(section.allowSecondRow);
       setToggleValue(row.querySelector(".theme-kpi-band__gap"), section.gapBefore);
       row.querySelector(".theme-kpi-band__title").textContent = bandTitle(section, i, g);
     });
@@ -641,16 +639,6 @@ function renderKpiBandsList(g, motion) {
       updateSection(bandId, { defaultCount: Math.max(0, Math.round(v)) });
     });
     row.appendChild(bandRow(t("editor.band.count"), count));
-
-    // On or off: the app's switch (ui/switch.js), kept on the row so the
-    // in-place refresh above can set it.
-    const secondRow = createSwitch({
-      label: t("editor.band.secondRow"),
-      onToggle: on => updateSection(bandId, { allowSecondRow: on }, { motion: "move" })
-    });
-    secondRow.set(section.allowSecondRow);
-    row.secondRowSwitch = secondRow;
-    row.appendChild(bandRow(t("editor.band.secondRow"), secondRow.node));
 
     // The gap just above this band. "Auto" uses the layout's usual rule (wide
     // block gap once charts are above it, tight otherwise). The other two pin

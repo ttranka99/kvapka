@@ -20,7 +20,7 @@
 // them, `params`. Content nests to any depth (decision F1): a split never
 // fails for depth, only the engine's fit can refuse it. Whether an edit *fits*
 // the canvas is the engine's question, not an op's; the one theme rule an op
-// checks is the click-add append (caps and the band row limit).
+// checks is the click-add append (the per-row cap; bands have no row limit).
 //
 // Results never hold a container with fewer than 2 children (but a top-level
 // row may keep one) or an empty row. The cleanup (tidy) also decides what a
@@ -286,7 +286,8 @@ function attach(page, node, target, { reset, theme }) {
 
 // A click add (palette click, "+", the KPI band buttons; phase-D §4): a band
 // takes it in its last row while that row is under its cap, else in a new row
-// while the row limit allows, else refuses (rowCap / maxRows, with { max }).
+// (a band has no row limit, decision G4; the page height is checked by the
+// caller through the engine). Refuses with rowCap when the cap itself is 0.
 // A column takes it at the end, content in a new last row.
 function attachAppend(page, node, id, zoneKey, zone, theme) {
   if (typeof node !== "string") throw new OpError("bad-target", "Only an element can be appended");
@@ -306,9 +307,6 @@ function attachAppend(page, node, id, zoneKey, zone, theme) {
   if (last >= 0 && zone.rows[last].length < lim.capOf(last)) {
     zone.rows[last].push(id);
     return null;
-  }
-  if (zone.rows.length >= lim.maxRows) {
-    throw new OpError("maxRows", "The band has its maximum number of rows", { max: lim.maxRows });
   }
   const cap = lim.capOf(zone.rows.length);
   if (cap < 1) throw new OpError("rowCap", "The band's next row takes no items", { max: lim.capOf(Math.max(0, last)) });
@@ -401,8 +399,9 @@ const withOpts = o => ({ resetSiblings: true, theme: null, ...(o || {}) });
  *                               Throws "span-crossing" if it would cross a span.
  *   { zone, index }             band: reading-order index; column: place
  *   { zone, append: true }      a click add: a band's last row if under its cap,
- *                               else a new row if the row limit allows, else
- *                               throws "rowCap" / "maxRows" (params { max });
+ *                               else a new row (no row limit; the page height
+ *                               decides, in the caller's solve); throws "rowCap"
+ *                               (params { max }) if a row takes nothing;
  *                               a column's end; content: a new last row.
  *                               Needs opts.theme for a band.
  *   { zone, newRowAt }          content: a new top-level row (also frees all row heights)
@@ -451,7 +450,8 @@ export function remove(page, id, opts) {
 /**
  * Moves an element (or a content container) to `target`. Its unlocked sizes go
  * back to auto; locked ones travel with it (decision 7). Target indexes count
- * on the page *after* it left. Takes every target and option insert() does.
+ * on the page *after* it left. Takes every target and option insert() does
+ * (a band target with `span` puts it in that many rows from the drop row).
  * Returns { page, lineage: {} }.
  */
 export function move(page, id, target, opts) {
@@ -484,6 +484,16 @@ export function wrap(page, id, dir) {
   if (!src) throw new OpError("unknown-id", "No such element: " + id);
   const r = insert(page, { type: src.type }, { beside: id, side: dir === "col" ? "bottom" : "right" });
   return { page: r.page, lineage: { [r.created]: id }, created: r.created };
+}
+
+/**
+ * How many band rows `id` covers (1 for a plain card; 1 too for an id that is
+ * not in a band). A moved span keeps this count (decision G2).
+ */
+export function spanOf(page, id) {
+  const loc = locate(page, id);
+  if (!loc || loc.kind !== "band") return 1;
+  return loc.zone.rows.filter(r => r.includes(id)).length || 1;
 }
 
 /**

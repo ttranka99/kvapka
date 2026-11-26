@@ -21,9 +21,12 @@
 //            end    the slot after a row's last card, at any free width: the
 //                   free space, or a thin bar at the band's right edge
 //            newRow a 24 px strip below the last row: a row of its own
-//                   (not offered by a band limited to one row)
+//                   (a band has no row limit, decision G4; the page height
+//                   refuses it in project())
 //            self   the dragged card's own box (a no-op)
-//            (spans are made with the span grip only, decision F4)
+//            (spans are made with the span grip only, decision F4; a dragged
+//            span carries its row count on every band target, decision G2:
+//            op.target.span, which project() fits down to what the page holds)
 //            empty  a band with no cards: a strip where it would sit (the
 //                   engine gives an empty band no rect)
 //   column   gap    between items, and above the first / below the last
@@ -47,7 +50,7 @@
 // Zones that don't take the dragged type (ZONE_RULES) offer nothing.
 
 import * as ops from "../model/ops.js";
-import { reflow, bandIds, bandLimits } from "../model/reflow.js";
+import { reflow, bandIds } from "../model/reflow.js";
 import { zoneAccepts } from "../model/page.js";
 
 // Screen px (phase-C.md).
@@ -138,23 +141,24 @@ function bandGeometry(zr, drawn, gap) {
 // two card centres, the areas tile the band, and the op is always an explicit
 // { zone, row, index }, never "beside" a card that may sit in another row.
 function bandTargets(out, page, layout, theme, key, zone, fn, draggedId, gap) {
+  // A dragged span keeps its rows (G2): its band targets carry the count.
+  const span = draggedId ? ops.spanOf(page, draggedId) : 1;
+  const sp = target => (span > 1 ? { ...target, span } : target);
   const zr = layout.zones.get(key);
   const ids = bandIds(zone);
   if (ids.length === 0 || !zr) {
     // An empty band has no rect: a strip between the sections around it.
     const r = emptyBandRect(layout, theme, key);
-    if (r) make(out, { key: "empty:" + key, kind: "empty", zone: key, op: { fn, target: { zone: key, index: 0 } }, rect: r, area: r });
+    if (r) make(out, { key: "empty:" + key, kind: "empty", zone: key, op: { fn, target: span > 1 ? { zone: key, row: 0, index: 0, span } : { zone: key, index: 0 } }, rect: r, area: r });
     return;
   }
-  const lim = bandLimits(page, theme, key);
-  const maxRows = lim ? lim.maxRows : zone.rows.length;
-  const drawn = Math.min(zone.rows.length, maxRows);   // rows past the limit get no boxes
+  const drawn = zone.rows.length;
   const geo = bandGeometry(zr, drawn, gap);
   const left = zr.x, right = zr.x + zr.w;
   const after = afterLeave(zone.rows, draggedId);
   // Insert index i of original row r, on the page after the dragged one left.
   const at = (r, i) => i - (zone.rows[r].slice(0, i).includes(draggedId) ? 1 : 0);
-  const op = (r, i) => ({ fn, target: { zone: key, row: after.index[r], index: at(r, i) } });
+  const op = (r, i) => ({ fn, target: sp({ zone: key, row: after.index[r], index: at(r, i) }) });
   const seenSelf = new Set();
 
   for (let r = 0; r < drawn; r++) {
@@ -200,16 +204,16 @@ function bandTargets(out, page, layout, theme, key, zone, fn, draggedId, gap) {
     }
   }
 
-  // A new row below the last one, while the band may have more than one. It
+  // A new row below the last one (a band has no row limit, decision G4). It
   // starts at the last row's bottom, so it never covers a card, and ranks
   // below the row slots.
-  if (maxRows > 1 && drawn === zone.rows.length) {
+  {
     const rect = { x: zr.x, y: geo.bottom, w: zr.w, h: gap };
     // The strip stops at the next section below (its cards or band): it never
     // covers another zone's targets. Where the gap is smaller than the strip,
     // the gap is the strip.
     const limit = nextTop(layout, theme, key, geo.bottom);
-    make(out, { key: "row:" + key, kind: "newRow", zone: key, refId: null, op: { fn, target: { zone: key, row: after.count, index: 0 } }, rect, strip: { y: geo.bottom, x: zr.x, w: zr.w, limit } });
+    make(out, { key: "row:" + key, kind: "newRow", zone: key, refId: null, op: { fn, target: sp({ zone: key, row: after.count, index: 0 }) }, rect, strip: { y: geo.bottom, x: zr.x, w: zr.w, limit } });
   }
 }
 
