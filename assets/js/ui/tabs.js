@@ -11,7 +11,6 @@ let addBtnEl;
 let scrollBtnEls;
 let refreshUI;
 let indicatorEl;             // the one sliding highlight behind the active pill (rule 20)
-let builtSignature = null;   // the tab list the bar was last built from
 
 const scrollBehavior = () => (reducedMotion() ? "auto" : "smooth");
 
@@ -74,176 +73,219 @@ export function initTabsUI(options) {
   renderTabBar();
 }
 
-const signatureOf = tabs => JSON.stringify(tabs.map(tab => [tab.name, tab.named]));
-
-const pillEls = () => Array.from(tabBarEl.querySelectorAll(".tab"));
+const pillEls = () => Array.from(tabBarEl.querySelectorAll(".tab:not(.tab--leaving)"));
 const barGap = () => parseFloat(getComputedStyle(tabBarEl).columnGap) || 6;
 const EASE_IN_OUT = "cubic-bezier(0.77, 0, 0.175, 1)";
 const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+
+// R6-c. One pill per page id: a render patches the pills it has and never
+// rebuilds the bar, so an add or a remove can't flicker. A pill's motion is
+// compositor-only: the neighbours glide by FLIP (transform), a new pill is
+// revealed by a clip-path, a removed one is swept away by a clip-path.
+const pillById = new Map();   // page id -> its pill
+const GROW_MS = 220;
+const SHRINK_MS = 180;        // 20% quicker than the way in
+const GLIDE_MS = 320;         // the highlight's own slide (--slower)
+
+/* Puts `wanted` in order inside `parent`, starting at `first`, and moves only
+   the nodes that are out of place. `skip` marks nodes that stay where they are
+   and are not part of the order (a pill that is still leaving). */
+export function placeKeyed(parent, first, wanted, skip = () => false) {
+  let cursor = first;
+  for (const el of wanted) {
+    while (cursor && skip(cursor)) cursor = cursor.nextSibling;
+    if (cursor === el) cursor = cursor.nextSibling;
+    else parent.insertBefore(el, cursor);
+  }
+}
 
 /* The highlight goes where the active pill is. offsetLeft is relative to
    .tab-bar (it is the positioned ancestor), so the bar's own scroll doesn't
    matter. A transform for the slide, so only the width is a layout property
    and it belongs to an absolutely placed node. `instant` skips the slide
-   (first paint, a rename's typing, a rebuild with nothing to glide from). */
-function placeIndicator(instant) {
+   (first paint, a rename's typing, a rebuild with nothing to glide from).
+   `m` is the active pill's offsets when the caller has already read them. */
+function measureActive() {
+  const el = tabBarEl.querySelector(".tab--active:not(.tab--leaving)");
+  return el && el.offsetWidth ? { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight } : null;
+}
+
+function placeIndicator(instant, m = measureActive()) {
   if (!indicatorEl) return;
-  const activeEl = tabBarEl.querySelector(".tab--active");
-  if (!activeEl || !activeEl.offsetWidth) {
+  if (!m) {
     indicatorEl.style.opacity = "0";
     return;
   }
   const jump = instant || reducedMotion() || indicatorEl.style.opacity === "0" || indicatorEl.style.opacity === "";
   indicatorEl.classList.toggle("tab-indicator--instant", jump);
   indicatorEl.style.opacity = "1";
-  indicatorEl.style.top = activeEl.offsetTop + "px";
-  indicatorEl.style.height = activeEl.offsetHeight + "px";
-  indicatorEl.style.width = activeEl.offsetWidth + "px";
-  indicatorEl.style.transform = `translateX(${activeEl.offsetLeft}px)`;
+  indicatorEl.style.top = m.top + "px";
+  indicatorEl.style.height = m.height + "px";
+  indicatorEl.style.width = m.width + "px";
+  indicatorEl.style.transform = `translateX(${m.left}px)`;
 }
 
-/* A new pill grows out of the + (it is the next thing in the row, so the
-   + glides along as the width opens). Width, not scale, so the others make
-   room. Clipped while it runs, so the label doesn't spill. */
-function growPill(el) {
-  if (reducedMotion()) return;
-  const gap = barGap();
-  const width = el.offsetWidth;
-  el.style.overflow = "hidden";
-  el.style.transformOrigin = "right center";
-  const anim = el.animate(
-    [
-      { width: "0px", paddingLeft: "0px", paddingRight: "0px", marginRight: `-${gap}px`, opacity: 0, transform: "scale(0.9)" },
-      { width: width + "px", marginRight: "0px", opacity: 1, transform: "none" }
-    ],
-    { duration: 220, easing: EASE_OUT }
-  );
-  const done = () => { el.style.overflow = ""; el.style.transformOrigin = ""; };
-  anim.finished.then(done, done);
-}
+const rectsById = () => new Map(pillEls().map(el => [el.dataset.id, el.getBoundingClientRect()]));
 
-/* The way out: 20% quicker than the way in (176 vs 220ms), shrinking toward
-   its neighbour while the rest of the row closes the gap with it. `done`
-   changes the state and rebuilds, so it runs exactly once, last. */
-function collapsePill(el, done) {
-  if (!el || reducedMotion()) { done(); return; }
-  const gap = barGap();
-  el.style.overflow = "hidden";
-  el.style.pointerEvents = "none";
-  const anim = el.animate(
-    [
-      { width: el.offsetWidth + "px", marginRight: "0px", opacity: 1 },
-      { width: "0px", paddingLeft: "0px", paddingRight: "0px", marginRight: `-${gap}px`, opacity: 0 }
-    ],
-    { duration: 176, easing: EASE_IN_OUT, fill: "forwards" }
-  );
-  anim.finished.then(done, done);
-}
+function buildPill() {
+  const tabEl = document.createElement("div");
+  tabEl.className = "tab";
+  tabEl.setAttribute("role", "tab");
 
-/* FLIP for a reorder: `prev` is every pill's rect by tab id, measured before
-   the rebuild. The new pills start where the old ones were and glide home. */
-function glideFrom(prev) {
-  if (!prev || reducedMotion()) return;
-  const tabs = getTabs();
-  pillEls().forEach((el, i) => {
-    const before = prev.get(tabs[i].id);
-    if (!before) return;
-    const dx = before.left - el.getBoundingClientRect().left;
-    if (Math.abs(dx) < 0.5) return;
-    el.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 240, easing: EASE_IN_OUT });
+  const label = document.createElement("span");
+  label.className = "tab-label";
+  tabEl.appendChild(label);
+
+  // The ⋯ lies over the pill's right padding (every pill reserves it), so
+  // showing it on hover never changes the pill's width.
+  const moreBtn = document.createElement("button");
+  moreBtn.type = "button";
+  moreBtn.className = "icon-circle tab-more";
+  moreBtn.innerHTML = icon("more");
+  moreBtn.title = t("tabs.more");
+  moreBtn.setAttribute("aria-label", t("tabs.more"));
+  moreBtn.setAttribute("aria-haspopup", "menu");
+  moreBtn.setAttribute("aria-expanded", "false");
+  moreBtn.tabIndex = -1;
+  moreBtn.addEventListener("pointerdown", e => e.stopPropagation());   // not a drag handle
+  moreBtn.addEventListener("click", e => {
+    e.stopPropagation();
+    if (menu && menu.tabEl === tabEl) closeMenu(true);
+    else openMenu(tabEl, Number(tabEl.dataset.index), e.detail === 0);
   });
+  tabEl.appendChild(moreBtn);
+
+  // The handlers read the pill's current index, so they stay right after a
+  // reorder and the pill never needs rebuilding.
+  tabEl.addEventListener("click", () => {
+    if (switchTab(Number(tabEl.dataset.index))) { renderTabBar(); refreshUI(); }
+  });
+  tabEl.addEventListener("dblclick", () => startRename(tabEl, label, Number(tabEl.dataset.index)));
+  tabEl.addEventListener("contextmenu", e => {
+    e.preventDefault();
+    openMenu(tabEl, Number(tabEl.dataset.index), false);
+  });
+  return tabEl;
 }
 
-const rectsById = () => {
-  const tabs = getTabs();
-  return new Map(pillEls().map((el, i) => [tabs[i].id, el.getBoundingClientRect()]));
-};
+function patchPill(tabEl, tab, index, isActive) {
+  tabEl.dataset.id = tab.id;
+  tabEl.dataset.index = String(index);
+  tabEl.classList.toggle("tab--active", isActive);
+  tabEl.classList.toggle("tab--untitled", !tab.named);
+  tabEl.setAttribute("aria-selected", String(isActive));
+  // Roving tabindex: one stop for the whole tablist, arrows move within it.
+  tabEl.tabIndex = isActive ? 0 : -1;
+  // A rename in progress owns the label (its input lives inside it).
+  const label = tabEl.firstChild;
+  if (!tabEl.classList.contains("tab--editing") && label.textContent !== tab.name) label.textContent = tab.name;
+}
 
+/* animate.type: "new" (an added or duplicated page: its pill grows out), "remove"
+   (the pill is swept away), "move" (a reorder; `prev` is the rects measured before
+   a drag's own transforms were cleared). Anything else (a switch, a project
+   opening, a language change) patches with no motion. Reads first, then writes,
+   then reads once for the final layout, then the animations: no read follows a
+   write inside a frame beyond that one. */
 export function renderTabBar(animate) {
   const tabs = getTabs();
   const active = getActiveTabIndex();
   // Closing a page that isn't open re-renders only this bar, not the canvas.
   scheduleSave();
 
-  // Switching pages only changes which pill is lit, so keep the pills and
-  // patch their state. That lets the pill's colour transition play (motion.js
-  // R4) and the highlight slide. The signature covers everything the build
-  // below derives from the list: while it matches, every pill and closure
-  // `index` is still right.
-  const signature = signatureOf(tabs);
-  if (!animate && signature === builtSignature && !tabBarEl.querySelector(".tab--editing")) {
-    pillEls().forEach((tabEl, index) => {
-      const isActive = index === active;
-      tabEl.classList.toggle("tab--active", isActive);
-      tabEl.setAttribute("aria-selected", String(isActive));
-      tabEl.tabIndex = isActive ? 0 : -1;
+  const kind = animate?.type;
+  const motion = !!kind && !reducedMotion() && pillById.size > 0;
+  const ids = new Set(tabs.map(tab => tab.id));
+
+  // READ: where every pill is now (the First of FLIP).
+  let first = null;
+  let barBox = null;
+  const goneBoxes = new Map();
+  if (motion) {
+    first = animate.prev || rectsById();
+    barBox = tabBarEl.getBoundingClientRect();
+    pillById.forEach((el, id) => {
+      if (!ids.has(id)) goneBoxes.set(id, el.getBoundingClientRect());
     });
-    placeIndicator();
-    scrollActiveIntoView();
-    updateScrollAffordances();
-    return;
   }
 
-  // scrollLeft is lost with the DOM, so carry it over by hand. Otherwise a
-  // rename would jump the strip back to the start.
-  const savedScroll = viewportEl ? viewportEl.scrollLeft : 0;
-
-  tabBarEl.innerHTML = "";
-  tabBarEl.appendChild(indicatorEl);
-  builtSignature = signature;
-
-  tabs.forEach((tab, index) => {
-    const tabEl = document.createElement("div");
-    tabEl.className = "tab" + (index === active ? " tab--active" : "") + (tab.named ? "" : " tab--untitled");
-    tabEl.setAttribute("role", "tab");
-    tabEl.setAttribute("aria-selected", String(index === active));
-    // Roving tabindex: one stop for the whole tablist, arrows move within it.
-    tabEl.tabIndex = index === active ? 0 : -1;
-    tabEl.dataset.index = String(index);
-
-    const label = document.createElement("span");
-    label.className = "tab-label";
-    label.textContent = tab.name;
-    tabEl.appendChild(label);
-
-    // The ⋯ lies over the pill's right padding (every pill reserves it), so
-    // showing it on hover never changes the pill's width.
-    const moreBtn = document.createElement("button");
-    moreBtn.type = "button";
-    moreBtn.className = "icon-circle tab-more";
-    moreBtn.innerHTML = icon("more");
-    moreBtn.title = t("tabs.more");
-    moreBtn.setAttribute("aria-label", t("tabs.more"));
-    moreBtn.setAttribute("aria-haspopup", "menu");
-    moreBtn.setAttribute("aria-expanded", "false");
-    moreBtn.tabIndex = -1;
-    moreBtn.addEventListener("pointerdown", e => e.stopPropagation());   // not a drag handle
-    moreBtn.addEventListener("click", e => {
-      e.stopPropagation();
-      if (menu && menu.tabEl === tabEl) closeMenu(true);
-      else openMenu(tabEl, Number(tabEl.dataset.index), e.detail === 0);
+  // WRITE: the new state. Nothing is rebuilt.
+  pillById.forEach(el => el.getAnimations().forEach(a => { if (a.id === "tab-flip") a.cancel(); }));
+  const gone = [];
+  pillById.forEach((el, id) => {
+    if (ids.has(id)) return;
+    pillById.delete(id);
+    gone.push([id, el]);
+  });
+  gone.forEach(([id, el]) => {
+    const box = goneBoxes.get(id);
+    if (!motion || kind !== "remove" || !box) { el.remove(); return; }
+    // Frozen where it is, out of the flow: the row closes up at once and the
+    // pill is swept away over its old place.
+    el.classList.add("tab--leaving");
+    el.setAttribute("aria-hidden", "true");
+    el.tabIndex = -1;
+    Object.assign(el.style, {
+      position: "absolute",
+      left: box.left - barBox.left + "px",
+      top: box.top - barBox.top + "px",
+      width: box.width + "px",
+      height: box.height + "px",
+      margin: "0",
+      pointerEvents: "none"
     });
-    tabEl.appendChild(moreBtn);
-
-    tabEl.addEventListener("click", () => {
-      if (switchTab(Number(tabEl.dataset.index))) { renderTabBar(); refreshUI(); }
-    });
-    tabEl.addEventListener("dblclick", () => startRename(tabEl, label, Number(tabEl.dataset.index)));
-    tabEl.addEventListener("contextmenu", e => {
-      e.preventDefault();
-      openMenu(tabEl, Number(tabEl.dataset.index), false);
-    });
-    tabBarEl.appendChild(tabEl);
   });
 
+  const fresh = new Set();
+  const wanted = tabs.map((tab, index) => {
+    let el = pillById.get(tab.id);
+    if (!el) {
+      el = buildPill();
+      pillById.set(tab.id, el);
+      fresh.add(tab.id);
+    }
+    patchPill(el, tab, index, index === active);
+    return el;
+  });
+  placeKeyed(tabBarEl, indicatorEl.nextSibling, wanted, el => el.classList.contains("tab--leaving"));
   addBtnEl.disabled = tabs.length >= MAX_TABS;
-
-  viewportEl.scrollLeft = savedScroll;
-  placeIndicator(!animate);
-  if (animate?.type === "new") growPill(pillEls()[animate.index]);
-  if (animate?.type === "move") glideFrom(animate.prev);
   scrollActiveIntoView();
   updateScrollAffordances();
+
+  // READ: the final layout (the Last of FLIP) and the highlight's target.
+  const last = motion ? wanted.map(el => el.getBoundingClientRect()) : null;
+  const target = measureActive();
+
+  // WRITE: the highlight slides, the neighbours glide, the new pill grows, the old one leaves.
+  placeIndicator(!motion && !animate?.type, target);
+  if (!motion) return;
+  wanted.forEach((el, i) => {
+    const id = tabs[i].id;
+    if (fresh.has(id)) {
+      if (kind === "new") {
+        el.animate(
+          [{ clipPath: "inset(0 100% 0 0)", opacity: 0 }, { clipPath: "inset(0 0 0 0)", opacity: 1 }],
+          { duration: GROW_MS, easing: EASE_OUT }
+        );
+      }
+      return;
+    }
+    const before = first.get(id);
+    if (!before) return;
+    const dx = before.left - last[i].left;
+    if (Math.abs(dx) < 0.5) return;
+    const anim = el.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: GLIDE_MS, easing: EASE_IN_OUT });
+    anim.id = "tab-flip";
+  });
+  gone.forEach(([, el]) => {
+    if (!el.classList.contains("tab--leaving")) return;
+    const anim = el.animate(
+      [{ clipPath: "inset(0 0 0 0)", opacity: 1 }, { clipPath: "inset(0 100% 0 0)", opacity: 0 }],
+      { duration: SHRINK_MS, easing: EASE_IN_OUT, fill: "forwards" }
+    );
+    const done = () => el.remove();
+    anim.finished.then(done, done);
+  });
 }
 
 /* --- Drag to reorder -------------------------------------------------------
@@ -406,11 +448,9 @@ async function deletePage(index) {
   }
   // The list can't change while the modal is up, but check anyway.
   if (getTabs()[index] !== tab) return;
-  collapsePill(pillEls()[index], () => {
-    const swapped = removeTab(index);
-    renderTabBar();
-    if (swapped) refreshUI();
-  });
+  const swapped = removeTab(index);
+  renderTabBar({ type: "remove" });
+  if (swapped) refreshUI();
 }
 
 function duplicatePage(index) {
@@ -694,7 +734,6 @@ function startRename(tabEl, label, index) {
     label.textContent = tab.name;
     tabEl.classList.remove("tab--editing");
     tabEl.classList.toggle("tab--untitled", !tab.named);
-    builtSignature = signatureOf(getTabs());
     if (changed) {
       tabEl.classList.add("m-flash");
       tabEl.addEventListener("animationend", () => tabEl.classList.remove("m-flash"), { once: true });

@@ -793,6 +793,13 @@ button:active:not(:disabled),
   background: var(--slate);
 }
 
+/* R6-c. A removed page's pill, frozen over its old place while it is swept away
+   (ui/tabs.js renderTabBar sets its box inline). Behind the live pills. */
+.tab--leaving {
+  z-index: 0;
+  overflow: hidden;
+}
+
 .tab--glide {
   transition: transform var(--slower) var(--ease-in-out), color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
 }
@@ -2815,15 +2822,15 @@ body.is-resizing-chart .element-controls {
 
 .notification-panel {
   position: absolute;
-  /* Its bottom edge is the bell's, and it opens to the right of the strip. */
-  bottom: 0;
+  /* Its top is the bell's top, like the toasts', and it opens to the right of the strip;
+     ui/warnings.js shifts it up (--panel-shift) when it would pass the window's bottom. */
+  top: var(--panel-shift, 0px);
   left: 0;
   z-index: 1099;
   width: 340px;
   /* 100vw includes the scrollbar, hence the extra slack over 2 * --gutter. */
   max-width: calc(100vw - 40px);
-  /* The bell sits about 240px above the window's bottom. */
-  max-height: min(420px, calc(100vh - 260px));
+  max-height: min(420px, calc(100vh - 32px));
   overflow-y: auto;
   border-radius: var(--r-md);
   background: var(--surface);
@@ -2831,7 +2838,7 @@ body.is-resizing-chart .element-controls {
   --motion-shift: -6px;   /* hangs from the bell, so it arrives from the strip's side */
   opacity: 0;
   transform: translateX(var(--motion-shift)) scale(var(--motion-scale));
-  transform-origin: bottom left;
+  transform-origin: top left;
   pointer-events: none;
   /* Closing is the exit, one step quicker than the opening below. */
   transition: opacity var(--fast) var(--ease-panel), transform var(--fast) var(--ease-panel);
@@ -3015,44 +3022,48 @@ body.is-resizing-chart .element-controls {
   color: var(--tone);
 }
 
+/* R6-c. The toasts hang from the bell: 300px, the sub-panel cards' own width, with
+   their left edge on the cards' (.lp-fly is placed beside the strip). The newest sits at
+   the bell's top and older ones below it; ui/warnings.js shifts the stack up (top) when
+   it would pass the window's bottom. Cards like the sub-panels: the float surface and
+   shadow, the panel radius, 14px of padding. */
 .toast-container {
   position: absolute;
-  bottom: 0;
+  top: 0;
   left: 0;
   z-index: 1050;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  width: max-content;
-  max-width: min(420px, calc(100vw - 40px));
+  width: 300px;
   pointer-events: none;
 }
 
-/* A card in the type's colours: tinted face, ring in the type colour, icon on
-   a filled disc, the type named above the message. Most toasts are errors
-   about the layout just attempted, so they must hold the eye over the canvas,
-   not blend into the chrome. --tone is the type's colour, --tint its
-   background. */
+/* --tone is the chip's glyph, --tint its disc. Info is slate on grey; a warning amber;
+   pink is for errors only. The text colours are set outright (never inherited, and
+   not touched by any animation), so they stay ink on the light surface throughout. */
 .toast {
-  --tone: var(--slate);
-  --tint: var(--surface);
+  --tone: var(--ink-2);
+  --tint: var(--surface-2);
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  width: 360px;
+  gap: 12px;
+  width: 300px;
   max-width: 100%;
-  padding: 10px 14px 12px 14px;
+  box-sizing: border-box;
+  padding: 14px;
   overflow: hidden;
-  border-radius: var(--r-md);
-  background: var(--tint);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tone) 35%, transparent), var(--shadow-pop);
+  border-radius: var(--r-panel);
+  background: var(--surface-float);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
+  color: var(--ink);
   pointer-events: auto;
-  /* Enters from the bell: the shared entrance, aimed downward. */
-  --motion-shift: 6px;
-  --motion-origin: bottom left;
-  transform-origin: var(--motion-origin);
+  transform-origin: left top;
+  animation: toast-in 200ms var(--ease-out);
 }
 
 .toast-warning {
@@ -3061,27 +3072,38 @@ body.is-resizing-chart .element-controls {
 }
 
 .toast-error {
-  --tone: var(--error);
-  --tint: var(--error-bg);
+  --tone: var(--pink);
+  --tint: var(--pink-soft);
 }
 
-/* :not(.m-leave) so the exit class can take the animation over. */
-.toast:not(.m-leave) {
-  animation: m-in var(--slow) var(--ease-out);
+/* From the bell's side: x -8 → 0, opacity, scale 0.95 → 1. The way out is 20% quicker
+   and goes back toward the strip. */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px) scale(0.95);
+  }
 }
 
-/* An error gives one short shake once it has landed. */
-.toast-error:not(.m-leave) {
-  animation:
-    m-in var(--slow) var(--ease-out),
-    toast-shake calc(var(--fast) * 3) var(--ease-in-out) var(--slow);
+@keyframes toast-fade-in {
+  from { opacity: 0; }
 }
 
-@keyframes toast-shake {
-  20% { transform: translateX(-4px); }
-  40% { transform: translateX(4px); }
-  60% { transform: translateX(-2px); }
-  80% { transform: translateX(2px); }
+@keyframes toast-fade-out {
+  to { opacity: 0; }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateX(-8px) scale(0.97);
+  }
+}
+
+.toast.m-leave {
+  animation: toast-out 160ms var(--ease-out) forwards;
+  transform-origin: left top;
+  pointer-events: none;
 }
 
 .toast-badge {
@@ -3089,39 +3111,71 @@ body.is-resizing-chart .element-controls {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background: var(--tone);
-  color: #fff;
+  background: var(--tint);
+  color: var(--tone);
 }
 
 .toast-icon {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
 .toast-body {
   flex: 1;
   min-width: 0;
-  /* Centres a one-line message on the 24px disc. */
-  padding-top: 1px;
+  /* Centres a title on the 32px chip. */
+  padding-top: 6px;
 }
 
 .toast-label {
   font-size: var(--fs-sm);
   font-weight: 700;
-  letter-spacing: 0.01em;
   line-height: 1.3;
-  color: var(--tone);
+  color: var(--ink);
 }
 
 .toast-message {
-  margin-top: 1px;
-  font-weight: 500;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
   line-height: 1.45;
-  color: var(--ink);
+  color: var(--ink-3);
   overflow-wrap: anywhere;
+}
+
+/* The round close button, as on the cards. It sends the toast to the panel. */
+.toast-close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 4px -4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out);
+}
+
+.toast-close:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.toast-close:active {
+  transform: scale(0.97);
+}
+
+.toast-close-icon {
+  width: 12px;
+  height: 12px;
 }
 
 /* Runs down over the toast's time on screen. When empty, the toast moves into
@@ -3129,11 +3183,12 @@ body.is-resizing-chart .element-controls {
    through its time. */
 .toast-countdown {
   position: absolute;
-  left: 0;
-  right: 0;
+  left: 14px;
+  right: 14px;
   bottom: 0;
   height: 2px;
-  background: color-mix(in srgb, var(--tone) 55%, transparent);
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--tone) 45%, transparent);
   transform-origin: left;
   animation: toast-countdown var(--toast-life, 5s) linear var(--toast-elapsed, 0ms) forwards;
 }
@@ -3586,15 +3641,17 @@ html.legal-page body {
   }
 
   .notification-panel,
-  .project-menu,
-  .toast {
+  .project-menu {
     --motion-shift: 0px;
   }
 
-  /* The shake and the bell's swing are pure movement. The error colours still
-     carry the weight without them. */
-  .toast-error:not(.m-leave) {
-    animation: m-in var(--slow) var(--ease-out);
+  /* A toast only fades; the bell's swing is pure movement. */
+  .toast {
+    animation-name: toast-fade-in;
+  }
+
+  .toast.m-leave {
+    animation-name: toast-fade-out;
   }
 
   .notification-bell.ringing svg {
@@ -3945,10 +4002,15 @@ html.legal-page body {
 
   .toast-container {
     position: fixed;
-    top: auto;
+    top: auto !important;   /* ui/warnings.js sets top only for the beside-the-strip stack */
     bottom: var(--gutter);
     left: var(--gutter);
     right: var(--gutter);
+    width: auto;
+    max-width: none;
+  }
+
+  .toast {
     width: auto;
     max-width: none;
   }
