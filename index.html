@@ -95,20 +95,9 @@
 
     <div class="app">
         <!-- The left panel (ui/leftPanel.js): a slim icon strip that is always there (compact),
-             or a labelled one with the card docked beside it (expanded), and one card that
-             morphs between Template, the selected Element and the visual groups. R4-b positions .left-panel over the stage; .lp-shell is the
-             box the card hangs from. -->
-        <!-- The mercury look of the strip's active blob (R5-a): blur then a hard alpha
-             threshold, so two close circles melt together. Used only by .lp-blob. -->
-        <svg class="lp-goo" width="0" height="0" aria-hidden="true" focusable="false">
-            <defs>
-                <filter id="goo" color-interpolation-filters="sRGB">
-                    <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur"/>
-                    <feColorMatrix in="blur" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" result="goo"/>
-                    <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
-                </filter>
-            </defs>
-        </svg>
+             or a labelled one (expanded), and one card that floats over the stage beside it in both
+             modes and morphs between Template, the selected Element and the visual groups. .lp-shell
+             is the box the card hangs from. -->
         <nav class="left-panel" id="left-panel" data-i18n-aria-label="panel.label">
           <div class="lp-shell">
             <!-- The strip. Icons only: the card names what it shows. Template, Element and
@@ -117,16 +106,15 @@
             <div class="lp-strip">
                 <!-- Template, Element and one icon per library group follow Studio, styled exactly like
                      the sections (built by ui/leftPanel.js into #lp-children); they fold into Studio
-                     in the other sections. One ink blob (.lp-blob) sits behind the active icon; the
-                     labels show in expanded mode only. -->
+                     in the other sections. One sliding indicator (.lp-indicator) sits behind the active icon;
+                     the labels show in expanded mode only. -->
                 <!-- The logo, in the reference's avatar circle. Studio's tree starts below it. -->
                 <div class="lp-strip-top">
                     <a class="lp-strip-btn lp-logo" href="./" data-i18n-aria-label="topbar.brand"><span class="lp-ico"><svg class="brand-mark" aria-hidden="true"><use href="#i-brand"/></svg></span><span class="lp-label" data-i18n="topbar.brand"></span></a>
                 </div>
                 <div class="lp-strip-main">
                     <div class="lp-track" id="lp-track">
-                        <span class="lp-ghost" aria-hidden="true"></span>
-                        <div class="lp-blob" aria-hidden="true"><span class="lp-blob-tail"></span><span class="lp-blob-head"><i></i></span></div>
+                        <span class="lp-indicator" aria-hidden="true"><i></i></span>
                         <button type="button" class="rail-btn lp-strip-btn" data-section="studio" data-i18n-aria-label="rail.studio"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-sec-studio"/></svg></span><span class="lp-label" data-i18n="rail.studio"></span></button>
                         <div class="lp-children" id="lp-children"></div>
                         <button type="button" class="rail-btn lp-strip-btn" data-section="layout" data-i18n-aria-label="rail.layout"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-sec-layout"/></svg></span><span class="lp-label" data-i18n="rail.layout"></span></button>
@@ -134,10 +122,10 @@
                     </div>
                 </div>
                 <div class="lp-strip-foot">
-                    <!-- The bell and the language pill open to the right of the strip (the flyouts
-                         after the card: the strip clips, they can't live in it). -->
+                    <!-- The bell opens to the right of the strip (its flyout is after the card: the strip
+                         clips, it can't live in it). The language pill is a one-click CS / EN toggle. -->
                     <button id="notification-bell" type="button" class="lp-strip-btn notification-bell" aria-haspopup="true" data-i18n-aria-label="topbar.notifications"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-bell"/></svg><span class="notification-badge" aria-hidden="true"></span></span><span class="lp-label" data-i18n="topbar.notifications"></span></button>
-                    <button type="button" id="lang-btn" class="lp-strip-btn" aria-haspopup="true" aria-expanded="false" aria-controls="lang-pop" data-i18n-aria-label="topbar.language"><span class="lp-ico"><span class="lp-lang-code" id="lang-code" aria-hidden="true">CS</span></span><span class="lp-label" data-i18n="topbar.language"></span></button>
+                    <button type="button" id="lang-btn" class="lp-strip-btn" data-i18n-aria-label="topbar.language"><span class="lp-ico"><span class="lp-lang-code" id="lang-code" aria-hidden="true">CS</span></span><span class="lp-label" data-i18n="topbar.language"></span></button>
                     <button type="button" id="help-btn" class="lp-strip-btn" aria-haspopup="dialog" data-i18n-aria-label="rail.help" data-kbd="?"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-help"/></svg></span><span class="lp-label" data-i18n="rail.help"></span><kbd class="lp-kbd" aria-hidden="true">?</kbd></button>
                     <button type="button" id="about-btn" class="lp-strip-btn" aria-haspopup="dialog" data-i18n-aria-label="rail.about"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-info"/></svg></span><span class="lp-label" data-i18n="rail.about"></span></button>
                     <!-- Compact <-> expanded (ui/leftPanel.js); [ does the same. -->
@@ -281,8 +269,7 @@
 
             <!-- Flyouts of the strip's foot, each level with its button (style.css places them by
                  the button's slot in the foot). The notification panel and toasts hang from the
-                 bell (ui/warnings.js, by id). The CS / EN switch is app.js's (its codes are the
-                 same in every language); the pill above it opens this popover (ui/leftPanel.js). -->
+                 bell (ui/warnings.js, by id). -->
             <div class="lp-fly bell-wrap">
                 <div id="notification-panel" class="notification-panel">
                     <div class="notification-panel-header">
@@ -292,12 +279,6 @@
                 </div>
 
                 <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
-            </div>
-            <div class="lp-fly lp-fly--lang" id="lang-pop">
-                <div class="segmented lang-switch" role="group" data-i18n-aria-label="topbar.language">
-                    <button type="button" class="template-option" data-locale="cs" lang="cs">CS</button>
-                    <button type="button" class="template-option" data-locale="en" lang="en">EN</button>
-                </div>
             </div>
           </div>
         </nav>

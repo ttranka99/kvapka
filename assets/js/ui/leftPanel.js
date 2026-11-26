@@ -8,49 +8,57 @@
 //           (treeChildren(), from visuals/registry.js categories()), then Custom
 //           Layout and Customize Elements. Every one of them is the same kind of
 //           row (no indent, no guide line: R-D19); a hairline divides Studio's
-//           children from the sections. At the foot: the bell, the language pill,
-//           Help, About and the expand toggle. In the two other sections the
-//           children fold into Studio (they stagger out toward it, the icons
+//           children from the sections. At the foot: the bell, the language
+//           toggle, Help, About and the expand toggle. In the two other sections
+//           the children fold into Studio (they stagger out toward it, the icons
 //           below close up, the open card leaves in step); back in Studio they
 //           unfold again.
-//           One ink blob behind the icons marks the active one. It is two
-//           circles under an SVG goo filter (index.html #goo), so it stretches
-//           and melts as it travels. The filter is on that layer only.
-//   card    one floating window, one fixed width: Template, the selected
-//           Element or a group of visuals. Switching eases its height; the old
-//           content fades out with a little blur while the new rows fade and
-//           rise, staggered. Opening scales it up from 0.95 at the strip icon;
-//           closing goes back to it, 20% quicker. Reduced motion, the stacked
-//           layout and the other sections jump instead.
-//   modes   compact (64px, icons only; the card floats over the stage) and
-//           expanded (220px, labels and count badges beside the icons, the
-//           card docked next to it). Expanded sets body.lp-docked and
-//           --lp-dock-w on <html> (the width the panel takes from the stage's
-//           left edge, in px), and tells the camera nothing is covered. The
-//           mode is remembered (ui/uiPrefs.js panelMode); under NARROW_PX it
+//           One ink indicator behind the icons marks the active one: a circle
+//           when compact, a rounded rectangle the width of the row when expanded.
+//           It slides to the new item (transform only, 240ms, a slight stretch
+//           along the way, no bounce) while the two icons crossfade their colour;
+//           expanding or collapsing the strip morphs its width and radius with
+//           the strip. Hover is a static tint (CSS).
+//           Studio is Esc: a click deselects, closes the card and the camera
+//           pulls back (from the other sections it also switches to Studio).
+//           The language item switches CS <-> EN with one click.
+//   card    one floating window over the stage, one fixed width: Template, the
+//           selected Element or a group of visuals. Its top is the stage
+//           viewport's top (just below the head row, so it never covers the
+//           page pills) and nothing moves when it opens, switches or closes:
+//           only the camera reacts, through the occlusion. Switching eases its
+//           height; the old content fades out with a little blur while the new
+//           rows fade and rise, staggered. Opening scales it up from 0.95 at
+//           the strip icon; closing goes back to it, 20% quicker. Reduced
+//           motion, the stacked layout and the other sections jump instead.
+//   modes   compact (64px, icons only) and expanded (220px, labels and count
+//           badges beside the icons). In both the stage sits right of the strip:
+//           --lp-dock-w on <html> is the strip's footprint (gutter + strip + gap,
+//           see dockWidth()) and body.lp-docked says "the stage is beside the
+//           strip, nothing of it is under the strip" (the camera reads it).
+//           The mode is remembered (ui/uiPrefs.js panelMode); under NARROW_PX it
 //           starts compact. [ toggles it.
 //
 // Which card shows:
 //   - a click on a strip icon commits that card; a second click on the open
-//     one closes it. Hovering an icon for HOVER_MS (compact mode only) previews
-//     its card without committing; leaving the strip and the card (LEAVE_MS)
-//     puts the committed one back, and touching the preview (a click, a focus)
+//     one closes it. Hovering an icon for HOVER_MS (both modes) previews its
+//     card without committing; leaving the strip and the card (LEAVE_MS) puts
+//     the committed one back, and touching the preview (a click, a focus)
 //     keeps it.
 //   - selecting an element switches to Element, opening the card if it was
 //     closed. Deselecting returns to the card that was open before, or closes
 //     it if none was. The selection comes in as the kvapka:selection event
 //     (ui/selection.js).
 //   - real canvas work (a move, a resize, a drop, an add) closes a Template or
-//     group card so the sheet has the room back, never the Element card, and
-//     never when the card is docked (it covers nothing then).
+//     group card so the sheet has the room back, never the Element card.
 //   - Esc closes the card (when nothing is selected: then Esc deselects);
 //     / opens a group's search.
 //
 // The panel tells the camera what it covers: on every change, and on every
 // frame of a morph, it dispatches kvapka:occlusion on the document with
-// { left, top, right, bottom } in viewport px (the strip and the open card),
-// or null when it covers nothing that matters (stacked, expanded, or another
-// section is on screen). The camera never reads this DOM.
+// { left, top, right, bottom } in viewport px (the open card only: the strip
+// no longer overlaps the stage), or null when nothing covers it (no card,
+// stacked, or another section is on screen). The camera never reads this DOM.
 //
 // Remembered across visits (ui/uiPrefs.js): the card that was open and the
 // mode. Under NARROW_PX the card starts closed and the strip compact whatever
@@ -65,7 +73,7 @@ import * as state from "../state/state.js";
 import { getPrefs, updatePrefs, PANEL_MODES } from "./uiPrefs.js";
 import { onLibraryEvent, focusLibrarySearch, setLibraryGroup } from "./palette.js";
 import { reducedMotion } from "./motion.js";
-import { t, applyStaticText, onLocaleChange, getLocale } from "../i18n/i18n.js";
+import { t, applyStaticText, onLocaleChange, getLocale, setLocale } from "../i18n/i18n.js";
 import { icon } from "./icon.js";
 
 const HOVER_MS = 150;       // hover on a strip icon before its card previews
@@ -77,6 +85,9 @@ const ICON_PX = 40;         // a strip icon cell: stands in for a missing one
 const ROW_STEP_MS = 30;     // stagger between rows entering and children folding
 const ROW_CAP = 8;          // rows past this one enter together
 const ENTER_SCALE = 0.95;   // a card opens from this, and closes back to it
+const SLIDE_MS = 240;       // the indicator's slide to another item
+const SLIDE_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";   // out-quint-ish: fast start, soft landing, no bounce
+const STRETCH = 1.12;       // the indicator stretches this much along its axis at mid-travel
 
 // --- Pure rules (the tests call these) -----------------------------------------
 
@@ -138,14 +149,31 @@ export function treeChildren(groups) {
 export const startMode = ({ saved, narrow }) => (!narrow && saved === "expanded" ? "expanded" : "compact");
 
 /**
- * What the docked panel takes from the stage's left edge, in px: the gutter,
- * the strip, the card beside it when one is open, and a gap before the stage.
- * 0 when compact (the panel floats over the stage). The same number is
- * --lp-dock-w on <html>.
+ * What the strip takes from the window's left edge, in px: the gutter, the strip
+ * (64 compact, about 220 expanded) and a gap before the stage. The same number
+ * is --lp-dock-w on <html>, in both modes: the stage always starts right of the
+ * strip. The open card floats over the stage and takes nothing.
  */
-export function dockWidth({ expanded, cardOpen, gutter = 16, stripW = 220, cardW = 300, gap = 8 }) {
-  if (!expanded) return 0;
-  return gutter + stripW + (cardOpen ? gap + cardW : 0) + gap;
+export function dockWidth({ expanded, gutter = 16, compactW = 64, expandedW = 220, gap = 8 }) {
+  return gutter + (expanded ? expandedW : compactW) + gap;
+}
+
+/** The other language of the CS / EN toggle. */
+export const otherLocale = locale => (locale === "cs" ? "en" : "cs");
+
+/**
+ * The indicator's slide, as keyframes: the move (a translate between the two
+ * item positions) and the stretch (scaleY up to STRETCH at mid-travel, back to
+ * 1). `from` and `to` are { x, y } in track px. The stretch is empty when the
+ * indicator doesn't move.
+ */
+export function slideFrames(from, to, stretch = STRETCH) {
+  const at = p => `translate(${p.x}px, ${p.y}px)`;
+  const moved = Math.abs(to.x - from.x) + Math.abs(to.y - from.y) >= 1;
+  return {
+    move: [{ transform: at(from) }, { transform: at(to) }],
+    stretch: moved ? [{ transform: "scaleY(1)" }, { offset: 0.5, transform: `scaleY(${stretch})` }, { transform: "scaleY(1)" }] : [],
+  };
 }
 
 /** The delay of row `index` in a staggered entrance (rows past the cap enter together). */
@@ -158,6 +186,7 @@ export const staggerDelay = (index, step = ROW_STEP_MS, cap = ROW_CAP) => Math.m
 let deps = {
   activeSection: () => "studio",
   onSectionChange: () => {},
+  clearSelection: () => {},    // what Esc does to the selection (ui/selection.js setSelected(null))
 };
 const activeSection = () => deps.activeSection();
 
@@ -236,14 +265,12 @@ function fill(id) {
   }
 }
 
-// --- The blob and the ghost ------------------------------------------------------
+// --- The indicator ----------------------------------------------------------
 
-let blobLayer = null;
-let blobHead = null;
-let blobTail = null;
-let ghostEl = null;
-let blobRect = null;        // where the blob was last sent: { x, y, w, h } in track px
-let litBtn = null;
+let indicator = null;       // .lp-indicator: placed by translate, sized by CSS (a circle, or the row)
+let indicatorInner = null;  // its <i>: the shape, and what stretches
+let indicatorAt = null;     // where it was last sent: { x, y } in track px
+let indicatorAnims = [];
 
 /** A box's offset inside `ancestor` by layout alone, so a transform in flight
  *  (a button gliding while the children fold) doesn't move the answer. */
@@ -259,96 +286,54 @@ function offsetIn(el, ancestor) {
   return node ? { x, y } : null;
 }
 
-/** Where the blob sits behind `btn`: its icon cell when compact, the whole
- *  row when expanded. */
-function blobRectFor(btn) {
+/** Where the indicator sits behind `btn`: its icon cell's corner. The width is
+ *  CSS's (the cell compact, the whole row expanded). */
+function indicatorTarget(btn) {
   if (!btn || btn.offsetParent === null) return null;
   const at = offsetIn(btn, track);
   if (!at) return null;
-  if (isExpanded()) return { x: at.x, y: at.y, w: btn.offsetWidth, h: btn.offsetHeight };
   const cell = btn.querySelector(".lp-ico") || btn;
-  return { x: at.x + cell.offsetLeft, y: at.y + cell.offsetTop, w: cell.offsetWidth, h: cell.offsetHeight };
-}
-
-const place = r => ({ transform: `translate(${r.x}px, ${r.y}px)`, width: `${r.w}px`, height: `${r.h}px` });
-
-function applyPlace(el, r) {
-  const p = place(r);
-  el.style.transform = p.transform;
-  el.style.width = p.width;
-  el.style.height = p.height;
+  return { x: at.x + cell.offsetLeft, y: at.y + cell.offsetTop };
 }
 
 /** Where an element is drawn right now (mid-animation included). */
-function drawnRect(el) {
+function drawnAt(el) {
   const cs = getComputedStyle(el);
   const m = new DOMMatrix(cs.transform === "none" ? undefined : cs.transform);
-  return { x: m.m41, y: m.m42, w: parseFloat(cs.width), h: parseFloat(cs.height) };
+  return { x: m.m41, y: m.m42 };
 }
-
-let blobAnims = [];
 
 /**
- * Sends the blob to `btn`. The head goes in 260ms and stretches by 12% along
- * the way, the tail follows 60ms later in 300ms; under the goo filter they
- * read as one liquid shape. Ease-in-out, no bounce. Without `animate` (or
- * under reduced motion, or the first time) it jumps.
+ * Slides the indicator to `btn`: transform only, SLIDE_MS, no bounce, a slight
+ * stretch along the way (slideFrames). Without `animate` (or under reduced
+ * motion, or the first time) it jumps. A slide in flight is taken over from
+ * where it is drawn.
  */
-function placeBlob(btn, animate) {
-  if (!blobLayer) return;
-  const to = isStacked() ? null : blobRectFor(btn);
+function placeIndicator(btn, animate) {
+  if (!indicator) return;
+  const to = isStacked() ? null : indicatorTarget(btn);
   if (!to) {
-    blobLayer.classList.remove("is-on");
-    blobRect = null;
+    indicator.classList.remove("is-on");
+    indicatorAt = null;
     return;
   }
-  const same = blobRect && ["x", "y", "w", "h"].every(k => Math.abs(blobRect[k] - to[k]) < 0.5);
-  if (same && blobLayer.classList.contains("is-on")) return;
-  const go = animate && blobRect && blobLayer.classList.contains("is-on") && !reducedMotion() && typeof blobHead.animate === "function";
-  const fromHead = go ? drawnRect(blobHead) : null;
-  const fromTail = go ? drawnRect(blobTail) : null;
-  blobAnims.forEach(a => { try { a.cancel(); } catch { /* gone */ } });
-  blobAnims = [];
-  blobRect = to;
-  applyPlace(blobHead, to);
-  applyPlace(blobTail, to);
-  blobLayer.classList.add("is-on");
+  const on = indicator.classList.contains("is-on");
+  if (indicatorAt && on && Math.abs(indicatorAt.x - to.x) < 0.5 && Math.abs(indicatorAt.y - to.y) < 0.5) return;
+  const go = animate && indicatorAt && on && !reducedMotion() && typeof indicator.animate === "function";
+  const from = go ? drawnAt(indicator) : null;
+  indicatorAnims.forEach(a => { try { a.cancel(); } catch { /* gone */ } });
+  indicatorAnims = [];
+  indicatorAt = to;
+  indicator.style.transform = `translate(${to.x}px, ${to.y}px)`;
+  indicator.classList.add("is-on");
   if (!go) return;
 
-  const easing = easeToken("--ease-liquid", "cubic-bezier(0.65, 0, 0.35, 1)");
-  blobAnims.push(blobHead.animate([place(fromHead), place(to)], { duration: 260, easing }));
-  blobAnims.push(blobTail.animate([place(fromTail), place(to)], { duration: 300, delay: 60, easing, fill: "backwards" }));
-  const dx = Math.abs(to.x - fromHead.x);
-  const dy = Math.abs(to.y - fromHead.y);
-  if (dx + dy >= 1) {
-    const axis = dy >= dx ? "scaleY" : "scaleX";
-    blobAnims.push(blobHead.firstElementChild.animate(
-      [{ transform: "none" }, { offset: 0.45, transform: `${axis}(1.12)` }, { transform: "none" }],
-      { duration: 260, easing },
-    ));
-  }
+  const frames = slideFrames(from, to);
+  indicatorAnims.push(indicator.animate(frames.move, { duration: SLIDE_MS, easing: SLIDE_EASE }));
+  if (frames.stretch.length) indicatorAnims.push(indicatorInner.animate(frames.stretch, { duration: SLIDE_MS, easing: "ease-in-out" }));
 }
 
-/** The faint ghost under the pointer: where the blob would go. */
-function placeGhost(btn) {
-  if (!ghostEl) return;
-  const r = btn && btn !== litBtn && !btn.disabled && !isStacked() ? blobRectFor(btn) : null;
-  if (!r) {
-    ghostEl.classList.remove("is-on");
-    return;
-  }
-  const wasOn = ghostEl.classList.contains("is-on");
-  // It appears in place instead of travelling from wherever it was last.
-  if (!wasOn) ghostEl.classList.add("is-placing");
-  applyPlace(ghostEl, r);
-  if (!wasOn) {
-    void ghostEl.offsetWidth;
-    ghostEl.classList.remove("is-placing");
-  }
-  ghostEl.classList.add("is-on");
-}
-
-/** The icon the blob sits behind: the section when it isn't Studio, else the
+/** The icon the indicator sits behind: the section when it isn't Studio, else the
  *  card that shows, else Studio. */
 function litTarget() {
   const section = activeSection();
@@ -367,8 +352,7 @@ function syncStrip(animate = true) {
   const target = litTarget();
   strip.querySelectorAll(".lp-strip-btn.is-lit").forEach(button => { if (button !== target) button.classList.remove("is-lit"); });
   target?.classList.add("is-lit");
-  litBtn = target;
-  placeBlob(target, animate);
+  placeIndicator(target, animate);
 }
 
 // --- Folding the children into Studio -----------------------------------------------
@@ -461,13 +445,12 @@ let tracking = false;
 let trackRaf = 0;
 
 function occlusionNow() {
-  // Docked (expanded) the stage steps aside, so nothing floats over it.
-  if (!strip || isStacked() || isExpanded() || !inStudio()) return null;
-  const box = r => (r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null);
-  const rects = [box(strip.getBoundingClientRect())];
-  if (card.classList.contains("is-open")) rects.push(box(card.getBoundingClientRect()));
-  const u = unionRect(rects);
-  return u && { left: Math.round(u.left), top: Math.round(u.top), right: Math.round(u.right), bottom: Math.round(u.bottom) };
+  // The strip no longer overlaps the stage (it sits beside it, in both modes):
+  // only the open card floats over it.
+  if (!strip || isStacked() || !inStudio() || !card.classList.contains("is-open")) return null;
+  const r = card.getBoundingClientRect();
+  if (!(r.width > 0 && r.height > 0)) return null;
+  return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) };
 }
 
 function publishOcclusion() {
@@ -506,26 +489,26 @@ function stopTracking() {
 const cssPx = (token, el = document.documentElement) => parseFloat(getComputedStyle(el).getPropertyValue(token)) || 0;
 
 /**
- * Expanded mode docks the panel: body.lp-docked and --lp-dock-w on <html> (the
- * px the panel takes from the stage's left edge, see dockWidth()). The value is
- * the final one, set at once; the stage eases to it with its own transition.
- * Compact removes both.
+ * The stage sits right of the strip in both modes: body.lp-docked and
+ * --lp-dock-w on <html> (the px the strip takes from the window's left edge,
+ * see dockWidth()). The value is the final one, set at once; the stage eases to
+ * it with its own transition when the mode changes. Stacked, there is no
+ * strip beside the stage: both are removed.
  */
 function syncDock() {
   if (!panel) return;
-  const docked = isExpanded();
-  document.body.classList.toggle("lp-docked", docked);
+  const beside = !isStacked();
+  document.body.classList.toggle("lp-docked", beside);
   const style = document.documentElement.style;
-  if (!docked) {
+  if (!beside) {
     style.removeProperty("--lp-dock-w");
     return;
   }
   const width = dockWidth({
-    expanded: true,
-    cardOpen: inStudio() && !!shown,
+    expanded: isExpanded(),
     gutter: cssPx("--gutter") || 16,
-    stripW: cssPx("--lp-expanded-w", panel) || 220,
-    cardW: cssPx("--card-w", card) || 300,
+    compactW: cssPx("--strip") || 64,
+    expandedW: cssPx("--lp-expanded-w", panel) || 220,
   });
   style.setProperty("--lp-dock-w", `${width}px`);
 }
@@ -641,7 +624,6 @@ function show(next, { instant = false } = {}) {
   shown = next;
   if (next) { lastOpen = next === "element" ? lastOpen : next; if (cardKind(next) === "group") lastGroup = next; }
   syncStrip();
-  syncDock();
 
   const wasOpen = card.classList.contains("is-open");
   const from = wasOpen ? card.getBoundingClientRect() : null;
@@ -735,8 +717,7 @@ function onSelection(detail) {
 
 /** Real work on the canvas happened (see watchCanvasWork). */
 function onCanvasWork() {
-  // Docked, the card covers nothing: there is no room to give back.
-  if (!inStudio() || isExpanded()) return;
+  if (!inStudio()) return;
   const next = reduceWork({ card: committed, back });
   if (next.card === committed && next.back === back) return;
   committed = next.card;
@@ -745,10 +726,41 @@ function onCanvasWork() {
   show(committed);
 }
 
+// --- Studio = Esc ------------------------------------------------------------------
+
+let studioIntent = false;   // Studio was clicked in another section: unfocus once it is on screen
+
+/**
+ * Unfocuses everything, as Esc does: the card closes, the selection goes (the
+ * camera pulls back to the whole sheet on its own, from the selection event).
+ * The card is closed first, so deselecting has no card of its own to return to.
+ */
+function unfocus({ instant = false } = {}) {
+  clearTimeout(hoverTimer);
+  back = null;
+  commit(null, { instant });
+  if (state.selectedElement) deps.clearSelection();
+}
+
+/** A click on the Studio icon. In Studio at once; from another section the
+ *  section switch (ui/rail.js, which may first ask about a draft) comes first. */
+function onStudioClick() {
+  if (inStudio()) {
+    unfocus();
+    return;
+  }
+  studioIntent = true;
+  // The switch has happened or been refused (Stay) by the time a confirm
+  // dialog is gone; a refused one must not unfocus a later, unrelated return.
+  const settle = () => setTimeout(() => { studioIntent = false; }, 50);
+  if (document.querySelector("dialog[open]")) document.addEventListener("close", settle, { capture: true, once: true });
+  else settle();
+}
+
 // --- The mode ----------------------------------------------------------------------
 
 /** Puts the strip into the (effective) mode: the CSS, the toggle's label, the
- *  dock, what the camera is told and the blob's size. */
+ *  stage's offset and what the camera is told. */
 function applyMode(animate) {
   const expanded = isExpanded();
   panel.dataset.mode = expanded ? "expanded" : "compact";
@@ -763,7 +775,6 @@ function applyMode(animate) {
     label.textContent = t(key);
   }
   hideTip();
-  placeGhost(null);
   syncDock();
   syncStrip(animate);
   publishOcclusion();
@@ -775,8 +786,6 @@ export function setPanelMode(next, { save = true } = {}) {
   mode = next;
   if (save) updatePrefs({ panelMode: next });
   applyMode(true);
-  // A hover preview doesn't outlive a docked card.
-  if (isExpanded() && shown !== committed) show(committed);
 }
 
 /** The [ shortcut: expands the strip, or folds it back to icons. */
@@ -835,8 +844,13 @@ function watchCanvasWork() {
  */
 function onSectionChanged() {
   hideTip();
-  placeGhost(null);
   stopAnims();
+  // Studio was clicked from another section (Studio = Esc): it comes back with
+  // nothing focused and the card closed.
+  if (studioIntent && inStudio()) {
+    studioIntent = false;
+    unfocus({ instant: true });
+  }
   if (!shown) card.classList.remove("is-open");
   const animate = !reducedMotion() && !isStacked() && typeof card.animate === "function";
   const open = card.classList.contains("is-open");
@@ -855,7 +869,6 @@ function onSectionChanged() {
   }
   setFolded(!inStudio(), animate);
   syncStrip(animate);
-  syncDock();
   publishOcclusion();
 }
 
@@ -886,36 +899,20 @@ function buildChildren() {
   applyStaticText(children);
 }
 
-// The language pill: it shows the language the app is in, and opens a popover with
-// the two choices (the segmented .lang-switch, wired by app.js). The popover is a
-// flyout beside the strip (the strip clips); a click outside, a pick or Esc closes it.
+// The language item: the pill shows the language the app is in, and one click
+// switches to the other (CS <-> EN) at once. Its tooltip and label for assistive
+// tech name the language it goes to. app.js re-renders the canvas on the change.
 function bindLang() {
   const button = $("lang-btn");
-  const pop = $("lang-pop");
   const code = $("lang-code");
-  if (!button || !pop || !code) return;
+  if (!button || !code) return;
   const sync = () => {
-    code.textContent = getLocale().toUpperCase();
-    code.lang = getLocale();
+    const now = getLocale();
+    code.textContent = now.toUpperCase();
+    code.lang = now;
+    button.setAttribute("aria-label", t(otherLocale(now) === "en" ? "topbar.languageToEn" : "topbar.languageToCs"));
   };
-  const set = open => {
-    pop.classList.toggle("open", open);
-    button.classList.toggle("menu-open", open);
-    button.setAttribute("aria-expanded", String(open));
-  };
-  const isOpen = () => pop.classList.contains("open");
-  button.addEventListener("click", () => set(!isOpen()));
-  pop.addEventListener("click", e => { if (e.target.closest("[data-locale]")) set(false); });
-  document.addEventListener("pointerdown", e => {
-    if (isOpen() && !pop.contains(e.target) && !button.contains(e.target)) set(false);
-  });
-  // Before the card's own Esc handler (bindStrip), which skips a handled key.
-  document.addEventListener("keydown", e => {
-    if (e.key !== "Escape" || e.defaultPrevented || !isOpen()) return;
-    e.preventDefault();
-    set(false);
-    button.focus();
-  });
+  button.addEventListener("click", () => setLocale(otherLocale(getLocale())));
   sync();
   onLocaleChange(sync);
 }
@@ -928,9 +925,8 @@ function bindStrip() {
     clearTimeout(leaveTimer);
     const button = e.target.closest?.(".lp-strip-btn");
     if (!button || !strip.contains(button) || e.pointerType !== "mouse") return;
-    placeGhost(button);
-    // A preview needs a card that floats; docked, it would shove the stage about.
-    if (!button.dataset.card || button.disabled || isExpanded()) return;
+    // The card floats in both modes, so a preview moves nothing but the card.
+    if (!button.dataset.card || button.disabled) return;
     const id = button.dataset.card;
     clearTimeout(hoverTimer);
     if (shown === id || !inStudio() || isStacked()) return;
@@ -940,7 +936,6 @@ function bindStrip() {
     const button = e.target.closest?.("[data-card]");
     if (button && !button.contains(e.relatedTarget)) clearTimeout(hoverTimer);
   });
-  strip.addEventListener("pointerleave", () => placeGhost(null));
   panel.addEventListener("pointerleave", () => {
     clearTimeout(hoverTimer);
     clearTimeout(leaveTimer);
@@ -951,6 +946,10 @@ function bindStrip() {
   });
 
   strip.addEventListener("click", e => {
+    if (e.target.closest?.('[data-section="studio"]')) {
+      onStudioClick();
+      return;
+    }
     const button = e.target.closest?.("[data-card]");
     if (!button || button.disabled) return;
     clearTimeout(hoverTimer);
@@ -1057,10 +1056,8 @@ export function initLeftPanel(options = {}) {
   children = panel?.querySelector("#lp-children");
   card = document.getElementById("lp-card");
   if (!panel || !strip || !track || !children || !card) return;
-  blobLayer = track.querySelector(".lp-blob");
-  blobHead = track.querySelector(".lp-blob-head");
-  blobTail = track.querySelector(".lp-blob-tail");
-  ghostEl = track.querySelector(".lp-ghost");
+  indicator = track.querySelector(".lp-indicator");
+  indicatorInner = indicator?.firstElementChild ?? null;
 
   tip = document.createElement("div");
   tip.className = "lp-tip";
@@ -1081,7 +1078,7 @@ export function initLeftPanel(options = {}) {
   window.addEventListener("resize", scheduleOcclusion);
   if (typeof ResizeObserver === "function") {
     new ResizeObserver(scheduleOcclusion).observe(card);
-    // The blob follows its icon when the strip's layout moves under it
+    // The indicator follows its icon when the strip's layout moves under it
     // (a no-op when it is already there).
     new ResizeObserver(() => syncStrip(false)).observe(track);
   }

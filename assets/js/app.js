@@ -34,8 +34,7 @@ import { initHelp, openHelp, maybeShowWelcome } from "./ui/help.js";
 import { rewrapBand } from "./model/reflow.js";
 import { initShortcuts } from "./ui/shortcuts.js";
 import { initStackedCover } from "./ui/stackedCover.js";
-import { initThumb, syncThumb } from "./ui/thumb.js";
-import { t, applyStaticText, getLocale, setLocale, onLocaleChange } from "./i18n/i18n.js";
+import { t, applyStaticText, onLocaleChange } from "./i18n/i18n.js";
 
 // The static text in index.html, filled before anything reads or measures it.
 applyStaticText();
@@ -127,35 +126,13 @@ function refreshUIFromState({ motion = "swap" } = {}) {
   renderWarnings();
 }
 
-// The CS / EN switch in the top bar. The language changes in place: i18n.js
-// refills the static markup and each module converts its own text. This file
-// re-renders the text parts of the sidebar and canvas. Unlike
-// refreshUIFromState it keeps the selection, and the
+// The CS / EN toggle is the strip's language item (ui/leftPanel.js, one click). The
+// language changes in place: i18n.js refills the static markup and
+// each module converts its own text. This file re-renders the text parts of the
+// sidebar and canvas. Unlike refreshUIFromState it keeps the selection, and the
 // canvas relabels without motion.
-const localeSwitch = document.querySelector(".lang-switch");
-const localeButtons = localeSwitch.querySelectorAll("[data-locale]");
-
-// The sliding thumb (ui/thumb.js) follows .active. It transitions only after
-// landing, so a page loading in English starts on EN instead of sliding from
-// CS.
-function syncLocaleButtons() {
-  localeButtons.forEach(button => {
-    const active = button.dataset.locale === getLocale();
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
-  syncThumb(localeSwitch);
-}
-
-function initLocaleSwitch() {
-  localeButtons.forEach(button => {
-    button.addEventListener("click", () => setLocale(button.dataset.locale));
-  });
-  syncLocaleButtons();
-  initThumb(localeSwitch);
-
+function initLocaleSync() {
   onLocaleChange(() => {
-    syncLocaleButtons();
     syncTemplateControls();
     syncRowLimitControls();
     renderTabBar();
@@ -189,7 +166,7 @@ function start() {
   initRail({ openEditor: openActiveThemeEditor });
   initHelp();
   initAbout();
-  initLocaleSwitch();
+  initLocaleSync();
   initRowLimitControls();
   // The heights change, so a selected slicer's panel values follow.
   initSlicerFill({ onChange: () => { renderLayout(); refreshSelection(); } });
@@ -197,7 +174,7 @@ function start() {
   syncSlicerRowVisibility();
   syncRowLimitControls();
   renderLayout();
-  initLeftPanel({ activeSection, onSectionChange });
+  initLeftPanel({ activeSection, onSectionChange, clearSelection: () => setSelected(null) });
   initStackedCover();
   initResizeEvents();
   initExportEvents();

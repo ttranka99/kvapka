@@ -388,6 +388,9 @@ export default {
   // R5-a: the strip's expand / collapse toggle (labelled in expanded mode, a tooltip in compact).
   "strip.expand": "Expand panel",
   "strip.collapse": "Collapse panel",
+  // R6-a: the language item switches CS / EN with one click; these name where it goes.
+  "topbar.languageToEn": "Switch to English",
+  "topbar.languageToCs": "Switch to Czech",
   "shortcuts.move": "Move the selected element",
   "dnd.deny.noFit": "It doesn't fit here. The page has no room left.",
   "dnd.deny.locked": "“{name}” is locked, so it can't make room.",
