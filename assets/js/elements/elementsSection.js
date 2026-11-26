@@ -23,6 +23,8 @@
 
 import {
   ELEMENT_TYPES,
+  STYLE_TARGETS,
+  PAGE_TYPE,
   FONTS,
   THEME_COLORS,
   SHADOW_PRESETS,
@@ -53,6 +55,7 @@ import {
   onStylesChange
 } from "./elementStyles.js";
 import { buildFrame, applyStyles, frameSize, showGuide, hideGuides, pulse } from "./elementPreview.js";
+import { initPageStyle, pageBackgroundCss } from "./pageStyle.js";
 import { setHistoryDelegate, syncHistoryButtons } from "../state/history.js";
 import { icon } from "../ui/icon.js";
 import { createSwitch } from "../ui/switch.js";
@@ -64,7 +67,7 @@ import { addWarning } from "../ui/warnings.js";
 import { t, onLocaleChange } from "../i18n/i18n.js";
 
 let root = null;
-let activeType = ELEMENT_TYPES[0];
+let activeType = STYLE_TARGETS[0];   // the page, the first tab
 let zoomMode = "fit";              // "fit" | one of ZOOM_STEPS
 let showChanges = false;
 let comparing = false;
@@ -92,6 +95,10 @@ const isOpen = () => document.body.classList.contains("section-prvky");
 // --- Public API ---------------------------------------------------------------
 
 export function initElementsSection() {
+  // The canvas paints the saved page background whether or not this
+  // section is ever opened.
+  initPageStyle();
+
   root = document.getElementById("section-prvky");
   if (!root) return;
 
@@ -159,7 +166,8 @@ function save() {
 export function openElementsSection() {
   if (!root) return;
   if (!root.firstChild) build();
-  else fitZoom();
+  // The template may have changed since, and the page mock follows its shape.
+  else syncAll();
   syncHistoryButtons();
 }
 
@@ -192,10 +200,10 @@ function buildHead() {
   heading.appendChild(el("p", "elements__lead", t("elements.lead")));
   head.appendChild(heading);
 
-  const types = el("div", `segmented segmented--${ELEMENT_TYPES.length} elements__types`);
+  const types = el("div", `segmented segmented--${STYLE_TARGETS.length} elements__types`);
   types.setAttribute("role", "tablist");
   types.setAttribute("aria-label", t("elements.typesLabel"));
-  ELEMENT_TYPES.forEach(type => {
+  STYLE_TARGETS.forEach(type => {
     const button = el("button", "template-option elements__type");
     button.type = "button";
     button.dataset.type = type;
@@ -292,7 +300,8 @@ function buildStage() {
   viewport.appendChild(buildZoomControl());
   stage.appendChild(viewport);
 
-  // All three together, as they will sit next to each other in the report.
+  // The visuals together, as they will sit next to each other in the report,
+  // on the page's (draft) background.
   const strip = el("div", "elements__strip");
   strip.appendChild(el("span", "elements__strip-label", t("elements.strip")));
   const row = el("div", "elements__strip-row");
@@ -401,6 +410,8 @@ function buildMock({ animate = false } = {}) {
   });
   stageFrame.addEventListener("mouseleave", () => setHighlight(null));
 
+  // The page has no corners or padding to drag.
+  if (activeType === PAGE_TYPE) return;
   stageFrame.appendChild(radiusHandle());
   stageFrame.appendChild(contentOutline());
 }
@@ -986,6 +997,7 @@ function syncAll() {
   rows.forEach((entry, key) => entry.update(values()[key.replace("#all", "")]));
   applyStyles(stageFrame, activeType, comparing ? defaultElementStyles()[activeType] : values());
   ELEMENT_TYPES.forEach(type => applyStyles(stripFrames[type], type, getDraftStyles()[type]));
+  syncStripPage();
   fitZoom();
   syncHead();
   syncChangeMarks();
@@ -999,9 +1011,15 @@ function syncField(type, key) {
     if (!comparing) applyStyles(stageFrame, activeType, values());
     if (key === "data.mode") fitZoom();
   }
-  applyStyles(stripFrames[type], type, getDraftStyles()[type]);
+  if (type === PAGE_TYPE) syncStripPage();
+  else applyStyles(stripFrames[type], type, getDraftStyles()[type]);
   syncChangeMarks();
   syncGroups();
+}
+
+// The strip's visuals sit on the draft page background.
+function syncStripPage() {
+  root.querySelector(".elements__strip-row")?.style.setProperty("--strip-page", pageBackgroundCss(getDraftStyles()[PAGE_TYPE]));
 }
 
 // A group whose show switch is off dims its fields. They apply again as soon

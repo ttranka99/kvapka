@@ -15,7 +15,7 @@
 // that only updates the preview, and the drag's end commits it.
 
 import {
-  ELEMENT_TYPES,
+  STYLE_TARGETS,
   defaultElementStyles,
   normalizeElementStyles,
   fieldFor,
@@ -66,7 +66,7 @@ export function hasUnsavedDraft() {
 
 /** The types whose draft differs from the project's styles. */
 export function unsavedTypes() {
-  return ELEMENT_TYPES.filter(type => JSON.stringify(draft[type]) !== JSON.stringify(saved[type]));
+  return STYLE_TARGETS.filter(type => JSON.stringify(draft[type]) !== JSON.stringify(saved[type]));
 }
 
 /**
@@ -115,7 +115,7 @@ export function resetStyles(type) {
   commitStyles();
   const defaults = defaultElementStyles();
   pendingBase = serialize();
-  (type ? [type] : ELEMENT_TYPES).forEach(ty => { draft[ty] = defaults[ty]; });
+  (type ? [type] : STYLE_TARGETS).forEach(ty => { draft[ty] = defaults[ty]; });
   notify({ all: true });
   commitStyles();
 }
@@ -149,6 +149,29 @@ export function replaceElementStyles(raw) {
   redoStack.length = 0;
   pendingBase = null;
   notify({ all: true, replaced: true });
+}
+
+/**
+ * Writes fields straight into the project's styles, and into the draft so the
+ * section shows them, leaving the draft's other edits alone. For values that
+ * come from outside the section (a future Power BI theme upload, through
+ * pageStyle.js setPageBackground). Notifies { all, saved }, so the canvas and
+ * the autosave follow.
+ */
+export function setProjectFields(type, entries) {
+  commitStyles();
+  let changed = false;
+  entries.forEach(([key, value]) => {
+    const field = fieldFor(type, key);
+    if (!field) return;
+    const next = normalizeValue(field, value);
+    if (JSON.stringify(next) === JSON.stringify(saved[type][key]) && JSON.stringify(next) === JSON.stringify(draft[type][key])) return;
+    saved[type][key] = next;
+    draft[type][key] = clone(next);
+    changed = true;
+  });
+  if (changed) notify({ all: true, saved: true });
+  return changed;
 }
 
 export const canUndoStyles = () => undoStack.length > 0 || pendingBase !== null;

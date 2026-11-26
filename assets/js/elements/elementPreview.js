@@ -18,19 +18,23 @@
 //
 // Guides sit outside .el-mock so its rounded, clipped box can't cut them off.
 
-import { shadowCss, shadowDirection } from "./elementStyleModel.js";
+import { shadowCss, shadowDirection, PAGE_TYPE } from "./elementStyleModel.js";
+import { pageBackgroundCss } from "./pageStyle.js";
+import { CANVAS_WIDTH, CANVAS_HEIGHT } from "../state/state.js";
 import { getVisual } from "../visuals/registry.js";
 import { el, chrome, colorOf, fill, textVars } from "../visuals/previewDom.js";
 import { t } from "../i18n/i18n.js";
 
 /** The mock's frame size in Power BI px; null for an unknown type. */
 export function frameSize(type, values) {
+  if (type === PAGE_TYPE) return pageSize();
   const visual = getVisual(type);
   return visual ? visual.preview.size(values) : null;
 }
 
 /** A fresh mock frame for `type`. Style it with applyStyles(). */
 export function buildFrame(type) {
+  if (type === PAGE_TYPE) return buildPageFrame();
   const visual = getVisual(type);
   if (!visual) return el("div", "el-frame");
   const frame = el("div", `el-frame el-frame--${type}`);
@@ -68,6 +72,13 @@ export function buildFrame(type) {
  * data attributes, so it is safe on every slider frame.
  */
 export function applyStyles(frame, type, values) {
+  if (type === PAGE_TYPE) {
+    const [w, h] = pageSize();
+    frame.style.setProperty("--w", `${w}px`);
+    frame.style.setProperty("--h", `${h}px`);
+    frame.style.setProperty("--bg", pageBackgroundCss(values));
+    return;
+  }
   const visual = getVisual(type);
   if (!visual) return;
   const s = frame.style;
@@ -100,6 +111,35 @@ export function applyStyles(frame, type, values) {
   }
 
   visual.preview.applyStyles(frame, values);
+}
+
+// --- The page ---------------------------------------------------------------
+//
+// An empty page at the active template's aspect ratio, filled with the
+// background, with a few ghost visuals so the contrast shows. Not at Power BI
+// px (a 1920 page would not fit): the long side is PAGE_LONG_SIDE.
+
+const PAGE_LONG_SIDE = 560;
+
+function pageSize() {
+  const w = CANVAS_WIDTH || 1920;
+  const h = CANVAS_HEIGHT || 1080;
+  const k = PAGE_LONG_SIDE / Math.max(w, h);
+  return [Math.round(w * k), Math.round(h * k)];
+}
+
+function buildPageFrame() {
+  const frame = el("div", "el-frame el-frame--page");
+  frame.dataset.type = PAGE_TYPE;
+  const mock = el("div", "el-mock el-page");
+  mock.dataset.part = "page";
+  // Slicers along the top, a KPI row, two charts: the usual page.
+  ["slicer", "slicer", "slicer", "kpi", "kpi", "kpi", "chart", "chart"].forEach(kind => {
+    mock.appendChild(el("span", `el-page__ghost el-page__ghost--${kind}`));
+  });
+  frame.appendChild(mock);
+  frame.appendChild(el("div", "el-tag"));
+  return frame;
 }
 
 // --- Guides -----------------------------------------------------------------
