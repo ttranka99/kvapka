@@ -97,8 +97,36 @@ export function addWarning(msg, type = "warning") {
 // condition just came back" from "it never went away and the toast timed
 // out". Without this, any unrelated re-render (e.g. removing a different KPI)
 // would pop the toast back up. With it, a message is only added when the
-// condition goes from false to true. Keyed by message, like state.warnings.
-const activeConditions = new Set();
+// condition goes from false to true. Keyed by condition code, not by text: the
+// text changes with the language, the code does not. Value: the message the
+// condition is currently shown under.
+const activeConditions = new Map();
+
+// Gives a warning a new text without touching its place in the list, its type
+// or its toast/panel state. Used when a condition's text changed under it
+// (a language switch).
+function renameWarning(from, to) {
+  if (from === to) return;
+  if (state.warnings.includes(to)) {
+    // The new text is already there: just drop the old one.
+    state.setWarnings(state.warnings.filter(w => w !== from));
+    const old = meta.get(from);
+    if (old) { clearTimeout(old.timerId); meta.delete(from); }
+    return;
+  }
+  state.setWarnings(state.warnings.map(w => (w === from ? to : w)));
+  const m = meta.get(from);
+  if (m) {
+    meta.delete(from);
+    meta.set(to, m);
+    const toast = document.getElementById(toastId(from));
+    if (toast) {
+      toast.id = toastId(to);
+      toast.querySelector(".toast-message").textContent = to;
+    }
+    if (lastType.has(from)) rememberType(to, lastType.get(from));
+  }
+}
 
 // The one place layout conditions become warnings: renderLayout() calls it
 // once per render with the diagnostics its solvers collected (see
@@ -106,20 +134,36 @@ const activeConditions = new Set();
 // in that pass, so export results, user-action refusals and the like are
 // left alone.
 export function syncLayoutDiagnostics(diag) {
-  settleDiagnostics(diag).forEach(({ message, severity, active }) => {
+  settleDiagnostics(diag).forEach(({ code, message, severity, active }) => {
+    const shownAs = activeConditions.get(code);
+
+    // The condition is shown under another text (the language changed): swap
+    // the text in place, so the bell doesn't grow a second copy.
+    if (shownAs !== undefined && shownAs !== message && state.warnings.includes(shownAs)) {
+      if (active) {
+        renameWarning(shownAs, message);
+        activeConditions.set(code, message);
+        renderWarnings();
+        return;
+      }
+      state.setWarnings(state.warnings.filter(w => w !== shownAs));
+      activeConditions.delete(code);
+      return;
+    }
+
     // Already handled only if our tracking AND state.warnings both have it.
     // If something else wiped state.warnings (e.g. Reset Layout), the
     // message is added again.
-    const trackedActive = activeConditions.has(message) && state.warnings.includes(message);
+    const trackedActive = shownAs === message && state.warnings.includes(message);
 
     if (active && !trackedActive) {
       addWarning(message, severity);
-      activeConditions.add(message);
+      activeConditions.set(code, message);
     } else if (!active) {
       if (state.warnings.includes(message)) {
         state.setWarnings(state.warnings.filter(w => w !== message));
       }
-      activeConditions.delete(message);
+      activeConditions.delete(code);
     }
     // active && trackedActive: already reported and still true. Do nothing.
   });
@@ -159,6 +203,7 @@ onLocaleChange(convert => {
   });
   meta.clear();
   next.forEach((m, text) => meta.set(text, m));
+  activeConditions.forEach((msg, code) => activeConditions.set(code, convert(msg)));
   state.setWarnings(state.warnings.map(convert));
   renderWarnings();
 });

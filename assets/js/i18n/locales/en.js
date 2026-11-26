@@ -384,6 +384,7 @@ export default {
   "dnd.deny.rowCap": "Row limit reached: at most {max} per row.",
   "dnd.deny.depth": "Elements can't be nested any deeper.",
   "dnd.deny.maxRows": "Row limit reached: this band can have at most {max} rows.",
+  "dnd.deny.bandMaxRows": "Row limit reached: the {name} can have at most {max} rows.",
   "dnd.deny.extraRowCap": "Row limit reached: rows after the first hold at most {max} per row.",
   "dnd.label.newRow": "New row",
   "dnd.label.span": "{n} rows",

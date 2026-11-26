@@ -106,7 +106,7 @@ export function kpiNoFitText(page, theme, bandId) {
   const rows = page.zones?.[bandId]?.rows?.length ?? 0;
   if (rows < 2) return t("warnings.kpi.secondRowNoFit");
   const lim = bandLimits(page, theme, bandId);
-  if (lim && rows >= lim.maxRows) return t("dnd.deny.maxRows", { max: lim.maxRows });
+  if (lim && rows >= lim.maxRows) return t("dnd.deny.bandMaxRows", { name: bandName(theme, bandId), max: lim.maxRows });
   return t("dnd.deny.noFit");
 }
 
@@ -199,7 +199,7 @@ export function appendRefusal(error, zoneKey = null) {
   if (!error || error.name !== "OpError") return null;
   const max = error.params?.max ?? 0;
   if (error.code === "maxRows") {
-    return max <= 1 && zoneKey ? t("dnd.deny.bandFull", { name: bandName(state.activeTheme, zoneKey) }) : t("dnd.deny.maxRows", { max });
+    return max <= 1 && zoneKey ? t("dnd.deny.bandFull", { name: bandName(state.activeTheme, zoneKey) }) : (zoneKey ? t("dnd.deny.bandMaxRows", { name: bandName(state.activeTheme, zoneKey), max }) : t("dnd.deny.maxRows", { max }));
   }
   if (error.code === "rowCap") return t("dnd.deny.rowCap", { max });
   return null;
