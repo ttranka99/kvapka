@@ -36,6 +36,8 @@ export const chart = {
   id: "chart",
   labelKey: "elements.type.chart",
   family: "chart",
+  category: "other",
+  keywords: ["chart", "graph", "visual", "bar", "column", "line", "graf", "vizuál", "sloupcový", "spojnicový"],
   styleFields: [
     ...title({ show: true, fontFamily: "Arial", fontSize: 13 }),
     ...background({}),

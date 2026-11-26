@@ -8,10 +8,11 @@
 //
 // The fold state is per page, not remembered across visits:
 //   - a new page (and so every app load) starts open;
-//   - the first real work on the canvas folds it: a pointer on the sheet
-//     (selecting, dragging, resizing) or an add button. Changing the setup
-//     doesn't count, that is what the open panel is for;
-//   - the head toggles it either way, and the next work folds it again;
+//   - real work on the canvas may fold it. ui/leftPanel.js owns that signal
+//     and picks one reaction: in auto mode the whole panel collapses to its
+//     strip; where the panel stays open (pinned, or the stacked layout) the
+//     Template folds instead, as it always did;
+//   - the head toggles it either way;
 //   - each page keeps its own state, so a page already worked on comes back
 //     folded.
 //
@@ -80,24 +81,6 @@ export function initTemplatePanel() {
   const flip = () => setTemplateCollapsed(!panel.classList.contains("is-collapsed"));
   toggle.addEventListener("click", flip);
   summary.addEventListener("click", flip);
-
-  // Work on the canvas means the setup is done for now. It folds when the
-  // gesture ends, not starts: stacked, the sheet would slide up from under a
-  // click or drag still in progress.
-  const foldNow = () => setTemplateCollapsed(true);
-  // A cancelled gesture (a touch that became a scroll) isn't work.
-  document.getElementById("canvas")?.addEventListener("pointerdown", () => {
-    const end = e => {
-      window.removeEventListener("pointerup", end);
-      window.removeEventListener("pointercancel", end);
-      if (e.type === "pointerup") foldNow();
-    };
-    window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", end);
-  });
-  document.querySelector(".add-elements")?.addEventListener("click", e => {
-    if (e.target.closest("button")) foldNow();
-  });
 
   // The state a page loads with isn't a change, so no animation.
   panel.classList.add("is-instant");

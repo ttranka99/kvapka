@@ -31,6 +31,8 @@ export const slicer = {
   id: "slicer",
   labelKey: "elements.type.slicer",
   family: "filter",
+  category: "filters",
+  keywords: ["filter", "slicer", "dropdown", "list", "filtr", "průřez", "výběr", "seznam"],
   styleFields: [
     choice("data.mode", "style", "items", ["Dropdown", "Basic"], "Dropdown"),
     bool("header.show", "header", "header", true),
