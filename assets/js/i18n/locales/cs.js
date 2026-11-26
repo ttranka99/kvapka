@@ -20,6 +20,7 @@ export default {
 
   // --- Top bar ----------------------------------------------------------
   "topbar.brand": "kvapka",
+  "stage.fit": "Přizpůsobeno · {pct} %",
   "topbar.subtitle": "Návrhář rozložení reportu",
   "topbar.export": "Exportovat rozložení",
   "topbar.notifications": "Oznámení",

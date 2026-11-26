@@ -269,7 +269,7 @@ function start() {
 // to the desktop fit) and as the fallback without ResizeObserver.
 function initCanvasRefit() {
   window.addEventListener("resize", debounce(renderLayout, 150));
-  const main = document.querySelector(".main");
+  const main = document.querySelector(".stage-viewport");
   if (!main || typeof ResizeObserver !== "function") return;
   const app = document.querySelector(".app");
   let lastWidth = main.clientWidth;

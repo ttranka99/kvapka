@@ -19,6 +19,7 @@ import { isEngineOnly } from "../layout/engine/diagnostics.js";
 import { elementIdsInReadingOrder } from "../model/page.js";
 import { syncSlicerFill } from "./slicerFill.js";
 import { icon } from "../ui/icon.js";
+import { updateFitChip } from "./fitChip.js";
 import { t } from "../i18n/i18n.js";
 import { scheduleSave } from "../state/persist.js";
 import { noteChange } from "../state/history.js";
@@ -283,57 +284,45 @@ function inspectorFieldOpen() {
   });
 }
 
-// Fits the canvas to the .main content area (width and height) instead of
-// capping at the base SCALE, so it grows on large windows and shrinks on
-// small ones with no scrollbars. Floors at 0.12 so tiny windows still render
-// something usable.
+// Fits the canvas to the content box of .stage-viewport (width and height)
+// instead of capping at the base SCALE, so it grows on large windows and
+// shrinks on small ones with no scrollbars. The viewport's own padding is the
+// stage margin, and it never scrolls, so nothing here depends on scroll.
+// Floors at 0.12 so tiny windows still render something usable.
 function computeEffectiveScale() {
-  const main = document.querySelector(".main");
-  const wrapper = document.getElementById("canvas-wrapper");
-  if (!main || !wrapper) return state.SCALE;
+  const viewport = document.querySelector(".stage-viewport");
+  if (!viewport) return state.SCALE;
 
-  const mainStyles = getComputedStyle(main);
-  const wrapperStyles = getComputedStyle(wrapper);
-  const paddingX = parseFloat(mainStyles.paddingLeft || 0) + parseFloat(mainStyles.paddingRight || 0);
-  const wrapperPaddingX = parseFloat(wrapperStyles.paddingLeft || 0) + parseFloat(wrapperStyles.paddingRight || 0);
+  const styles = getComputedStyle(viewport);
+  const availableWidth = viewport.clientWidth - parseFloat(styles.paddingLeft || 0) - parseFloat(styles.paddingRight || 0);
 
   // Below the responsive breakpoint (.app media query in style.css) the
   // sidebar panels stack above the canvas.
   const stacked = getComputedStyle(document.querySelector(".app")).flexDirection === "column";
 
-  // main.clientWidth is unreliable once stacked: with flex-direction:column,
-  // .main's width can be driven by its content, which is the canvas we are
-  // about to size. That is circular: a stale wide canvas keeps measuring a
-  // stale wide "available" width. The document root's clientWidth is the true
-  // viewport (minus scrollbar), so use it while stacked.
-  const availableWidth = stacked
-    ? document.documentElement.clientWidth - paddingX - wrapperPaddingX
-    : main.clientWidth - paddingX - wrapperPaddingX;
+  // The viewport's width is unreliable once stacked: its parent's width can
+  // be driven by its content, which is the canvas we are about to size. That
+  // is circular: a stale wide canvas keeps measuring a stale wide "available"
+  // width. The document root's clientWidth is the true viewport (minus
+  // scrollbar), so use it while stacked, less the stage's own gutters.
+  let width = availableWidth;
+  if (stacked) {
+    const mainStyles = getComputedStyle(viewport.parentElement);
+    width = document.documentElement.clientWidth - parseFloat(mainStyles.paddingLeft || 0) - parseFloat(mainStyles.paddingRight || 0) -
+      parseFloat(styles.paddingLeft || 0) - parseFloat(styles.paddingRight || 0);
+  }
 
   // Nothing to measure (e.g. .main is display:none while another rail
   // section is up): keep the last fitted scale, don't snap to the base one.
-  if (availableWidth <= 0) return state.EFFECTIVE_SCALE || state.SCALE;
-  const fitScaleW = availableWidth / state.CANVAS_WIDTH;
+  if (width <= 0) return state.EFFECTIVE_SCALE || state.SCALE;
+  const fitScaleW = width / state.CANVAS_WIDTH;
 
   // Fitting by height when stacked would shrink the canvas to almost nothing
-  // (the stacked panels push the wrapper far down the page). Fit by width
-  // only and let the page scroll.
+  // (the stacked panels push the sheet far down the page). Fit by width only
+  // and let the page scroll.
   if (stacked) return Math.max(0.12, fitScaleW);
 
-  const wrapperPaddingY = parseFloat(wrapperStyles.paddingTop || 0) + parseFloat(wrapperStyles.paddingBottom || 0);
-  const wrapperBorderY = parseFloat(wrapperStyles.borderTopWidth || 0) + parseFloat(wrapperStyles.borderBottomWidth || 0);
-  // .main is the scroll container here (the shell is locked to the
-  // viewport), so the room for the canvas is .main's height minus everything
-  // above the wrapper inside it. Comparing the wrapper's rect to .main's rect
-  // alone depends on scroll: once an overflowing render made .main
-  // scrollable, a re-render while scrolled would see a small or negative
-  // availableHeight and the scale would collapse toward the 0.12 floor.
-  // Adding scrollTop gives the room the wrapper would have at scrollTop 0,
-  // wherever .main is scrolled.
-  const wrapperTopInMain = wrapper.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
-  const mainPaddingBottom = parseFloat(mainStyles.paddingBottom || 0);
-  const availableHeight = main.clientHeight - wrapperTopInMain - wrapperPaddingY - wrapperBorderY - mainPaddingBottom;
-
+  const availableHeight = viewport.clientHeight - parseFloat(styles.paddingTop || 0) - parseFloat(styles.paddingBottom || 0);
   if (availableHeight <= 0) return state.SCALE;
   const fitScaleH = availableHeight / state.CANVAS_HEIGHT;
   return Math.max(0.12, Math.min(fitScaleW, fitScaleH));
@@ -420,6 +409,7 @@ export function renderLayout(opts) {
   if (!preview) ensureIds();
   const before = snapshotCanvas(canvas);
   state.setEffectiveScale(computeEffectiveScale());
+  updateFitChip();
 
   const page = preview ? preview.page : state.getPage();
   const layout = preview ? preview.layout : state.getLayout();

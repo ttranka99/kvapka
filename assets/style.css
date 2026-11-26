@@ -42,6 +42,17 @@
   --shadow-sheet: 0 1px 2px rgba(28, 33, 40, 0.05), 0 24px 48px -24px rgba(28, 33, 40, 0.2);
   --shadow-pop: 0 4px 8px -4px rgba(28, 33, 40, 0.1), 0 20px 48px -16px rgba(28, 33, 40, 0.3);
 
+  /* The floating look: a faintly pink-tinted wash behind soft rounded cards.
+     --ink-3 stays the muted secondary text. */
+  --app-bg: radial-gradient(1100px 640px at 88% -12%, rgba(251, 73, 163, 0.09), transparent 62%),
+    radial-gradient(900px 560px at -6% 108%, rgba(130, 120, 210, 0.07), transparent 62%), #f3f4f8;
+  --stage-bg: #e9eaf1;
+  --surface-float: rgba(255, 255, 255, 0.88);
+  --shadow-float: 0 2px 4px rgba(28, 33, 40, 0.03), 0 18px 48px -18px rgba(28, 33, 40, 0.16);
+  --r-panel: 22px;
+  --r-control: 12px;
+  --stage-pad: 32px;
+
   --fs-xs: 11px;
   --fs-sm: 12px;
   --fs-md: 13px;
@@ -73,7 +84,7 @@
   --motion-scale: 0.97;     /* its scale, and the press scale */
   --motion-origin: center;  /* overridden per surface (toasts: top right) */
 
-  --topbar: 60px;
+  --topbar: 48px;
   --rail: 72px;
   --gutter: 16px;
   --sidebar: 300px;
@@ -110,7 +121,7 @@ body {
   line-height: 1.45;
   font-feature-settings: "tnum" 1;
   color: var(--ink);
-  background: var(--bg);
+  background: var(--app-bg) fixed;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -383,8 +394,8 @@ button:active:not(:disabled),
   /* Right side on the gutter, so the bell ends on the same line as the sheet
      and the theme editor card below. */
   padding: 0 var(--gutter) 0 20px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  /* Floats on the app background: no bar, no border. */
+  background: transparent;
 }
 
 .brand {
@@ -431,16 +442,13 @@ button:active:not(:disabled),
   gap: 16px;
 }
 
-/* A hairline between the brand and the first tool, so undo / redo reads as
-   the start of the toolbar, not part of the logo. */
 .topbar-start .history-buttons {
-  padding-left: 12px;
-  border-left: 1px solid var(--line-strong);
+  gap: 6px;
 }
 
 .topbar-subtitle {
   flex-shrink: 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -482,6 +490,23 @@ button:active:not(:disabled),
    slides between the two (.has-thumb, ui/thumb.js). */
 .lang-switch {
   flex-shrink: 0;
+  background: var(--surface-float);
+  box-shadow: 0 1px 2px rgba(28, 33, 40, 0.06);
+}
+
+/* The bar's controls are 34px pills: the bar is only 48px. */
+.topbar .btn {
+  height: 34px;
+}
+
+/* Project: a ghost pill with a hairline, quieter than Export. */
+.topbar .project-menu-btn {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.topbar .project-menu-btn:hover:not(:disabled),
+.topbar .project-menu-btn.menu-open {
+  box-shadow: inset 0 0 0 1px var(--pink-ring);
 }
 
 .lang-switch .template-option {
@@ -607,7 +632,8 @@ button:active:not(:disabled),
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
+  background: var(--surface-float);
+  box-shadow: 0 1px 2px rgba(28, 33, 40, 0.06);
   /* padding: the active pill gives up room for its ×. A switch mustn't jump that
      width while everything else eases. */
   transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade),
@@ -718,7 +744,8 @@ button:active:not(:disabled),
   --icon-size: 34px;
   --icon-glyph: 16px;
   color: var(--ink-2);
-  background: var(--surface-2);
+  background: var(--surface-float);
+  box-shadow: 0 1px 2px rgba(28, 33, 40, 0.06);
 }
 
 .tab-add:hover:not(:disabled) {
@@ -1517,56 +1544,90 @@ select {
 }
 
 /* ----------------------------------------------------
-   MAIN — the workspace. Page tabs in a row at the top, the sheet under them
-   on the centre line. Only horizontal centring: a vertical one would move
-   the wrapper top that computeEffectiveScale() measures.
+   MAIN — the stage: a rounded card holding the page tabs and, under them,
+   the viewport the sheet is centred in. Centring is flex on both axes inside
+   a fixed padding (--stage-pad), so every template size, portrait or very
+   wide, gets the same margins. computeEffectiveScale() measures the
+   viewport's content box, so the fit never depends on scroll.
 -----------------------------------------------------*/
-/* The one scroll container in the desktop shell. No reserved scrollbar
-   gutter: the sheet is fitted to width and height, so nothing overflows short
-   of the 0.12 scale floor, and a reserved track only pushed the sheet further
-   from the window edge than in other sections. Horizontal overflow is clipped,
-   so edge controls poking past the sheet can't raise a scrollbar and change
-   the width the fit measures. */
 .main {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
-  overflow: hidden auto;
-  padding: var(--gutter);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 10px 10px 0;
+  margin: 0 var(--gutter) var(--gutter) var(--gutter);
+  border-radius: var(--r-panel);
+  background: var(--stage-bg);
+  box-shadow: var(--shadow-float);
+}
+
+/* The sheet's room. Hidden overflow, so edge controls poking past the sheet
+   can't raise a scrollbar and change the size the fit measures. */
+.stage-viewport {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: var(--stage-pad);
 }
 
 #canvas-wrapper {
   position: relative;
   display: block;
+  flex: none;
   width: fit-content;
-  max-width: 100%;
-  margin: 0 auto;
+  margin: 0;
   padding: 0;
   border: 0;
 }
 
-/* The page tabs sit in a row above the sheet, not tied to its size. Pages on
-   different templates have differently sized sheets, and a switch mustn't
-   move the tab just clicked. The sheet hangs below this row, so it doesn't
-   move either. computeEffectiveScale() counts the row through the wrapper's
-   top offset. The padding is the gap to the sheet. */
+/* The page tabs sit in a row at the top of the stage, not tied to the
+   sheet's size. Pages on different templates have differently sized sheets,
+   and a switch mustn't move the tab just clicked. */
 .main > .tab-strip {
-  padding-bottom: 12px;
+  flex: none;
+  padding: 2px 4px 0;
+}
+
+/* Display only: how much of the real size the sheet is drawn at
+   (ui/fitChip.js). */
+.fit-chip {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  background: var(--surface-float);
+  box-shadow: 0 1px 2px rgba(28, 33, 40, 0.06);
+  pointer-events: none;
+  user-select: none;
 }
 
 #canvas {
   position: relative;
-  border-radius: 6px;
-  /* The dot grid on the page grey marks the sheet as an artboard, not another
-     white panel beside the sidebar's card (the Elements stage's look). Cards
-     keep a solid surface over it. */
-  background: var(--sheet-dots), var(--bg);
-  box-shadow: inset 0 0 0 1px var(--line), var(--shadow-sheet);
+  border-radius: 4px;
+  /* The page's real colour (a later setting writes --page-bg), lifted off the
+     stage by a soft shadow and a hairline ring. Cards keep a solid surface
+     over it. */
+  background: var(--page-bg, #f8f8f8);
+  box-shadow: inset 0 0 0 1px var(--line), 0 0 0 1px rgba(28, 33, 40, 0.06), 0 2px 6px rgba(28, 33, 40, 0.06),
+    0 24px 48px -24px rgba(28, 33, 40, 0.28);
   overflow: visible;
-  /* No width/height transition: the scale is measured from this box on every
-     render, so a mid-transition size would feed a wrong scale into the next.
-     On resize the chrome around it eases (.rail, .sidebar) and the sheet
-     re-fits every frame to follow. */
+  /* No width/height transition: the scale is measured from the viewport on
+     every render, so a mid-transition size would feed a wrong scale into the
+     next. On resize the chrome around it eases (.rail, .sidebar) and the
+     sheet re-fits every frame to follow. */
 }
 
 /* ----------------------------------------------------
@@ -2106,10 +2167,12 @@ body.is-resizing-chart .element-controls {
 }
 
 .notification-bell {
-  --icon-size: 36px;
-  --icon-glyph: 20px;
+  --icon-size: 34px;
+  --icon-glyph: 18px;
   position: relative;
   color: var(--ink-2);
+  background: var(--surface-float);
+  box-shadow: 0 1px 2px rgba(28, 33, 40, 0.06);
 }
 
 .notification-bell:hover,
@@ -2232,8 +2295,11 @@ body.is-resizing-chart .element-controls {
 }
 
 .history-btn {
-  width: 36px;
+  width: 34px;
   padding: 0;
+  border-radius: 50%;
+  background: var(--surface-float);
+  box-shadow: 0 1px 2px rgba(28, 33, 40, 0.06);
 }
 
 .history-btn:disabled {
@@ -2974,9 +3040,9 @@ html.legal-page body {
     display: none;
   }
 
-  .project-menu-btn {
-    width: 36px;
-    padding: 0;
+  .topbar .project-menu-btn,
+  .topbar .btn-primary {
+    width: 34px;
   }
 }
 
@@ -3015,6 +3081,11 @@ html.legal-page body {
     height: auto;
     padding: 10px var(--gutter);
     row-gap: 8px;
+    /* The page scrolls under a pinned bar here, so it needs a body. */
+    background: var(--surface-float);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 1px 0 var(--line);
   }
 
   /* Natural width again, so the actions wrap up beside the brand and the strip
@@ -3083,7 +3154,14 @@ html.legal-page body {
     z-index: 0;
   }
 
+  /* The stage loses its card look: the sheet sits straight on the page. */
   .main {
+    display: block;
+    padding: var(--gutter);
+    margin: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
     overflow: visible;
     scrollbar-gutter: auto;
     /* Paints over the pinned panels; the top bar (z-index 1000) still
@@ -3099,8 +3177,19 @@ html.legal-page body {
     pointer-events: none;
   }
 
+  .stage-viewport {
+    display: block;
+    padding: 0;
+    overflow: visible;
+  }
+
   #canvas-wrapper {
     pointer-events: auto;
+    margin: 0 auto;
+  }
+
+  .fit-chip {
+    display: none;
   }
 
   /* The covered panels recede (a fade, nothing that changes their size) over the

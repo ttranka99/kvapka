@@ -352,7 +352,7 @@
             </div>
         </aside>
 
-        <main class="main m-reveal">
+        <main class="main stage m-reveal">
             <!-- Page tabs sit in a fixed row above the sheet. The sheet hangs from the top
                  of the canvas area, so switching to a page on another template resizes the
                  sheet but never moves the tab just clicked. In the stacked layout,
@@ -372,9 +372,14 @@
                     <svg aria-hidden="true"><use href="#i-plus"/></svg>
                 </button>
             </div>
-            <div id="canvas-wrapper">
-                <div id="canvas"></div>
+            <!-- The sheet is centred in here, in a fixed padding. The fit measures this box. -->
+            <div class="stage-viewport">
+                <div id="canvas-wrapper">
+                    <div id="canvas"></div>
+                </div>
             </div>
+            <!-- Display only (ui/fitChip.js). -->
+            <div id="fit-chip" class="fit-chip" aria-hidden="true"></div>
         </main>
 
         <!-- The rail's "Customize Elements" section (ui/rail.js), built by
