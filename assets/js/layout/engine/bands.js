@@ -60,7 +60,10 @@ function spansInOrder(rows) {
  *     leftover. It never leaves its rows less than their other cards'
  *     minimums.
  *   - A span's x is the furthest right its rows' left neighbours end, plus a
- *     gap; cards right of it start a gap after it. So a row has a hole only
+ *     gap; cards right of it start a gap after it. A fill row's extra goes
+ *     right of its spans first, so its left cards count compact there; they
+ *     never push a span so far that its other rows' free cards drop below
+ *     compact while another x avoids it (F-G1). So a row has a hole only
  *     before a span (when its left cards end sooner) or at its right end when
  *     it is compact or has nothing unlocked to fill with.
  *   - What doesn't fit at those widths shrinks as a fill row does, down to
@@ -139,35 +142,65 @@ export function layoutRows(c, rows, left, available, compact, minWidth) {
     return row.map(it => (isSpan(it) ? spanW(it) : it.locked ? it.width : shares[k++]));
   });
 
-  // 4. Each span's x, left spans first: the furthest right its rows' left
-  // neighbours end (at natural widths), clamped so every row still fits its
-  // cards at their minimums (spanOk false when no x does).
+  // 4. Each span's x, left spans first. It starts where its rows' left
+  // neighbours end, at their compact or locked widths in a row that has a
+  // free card right of the span (a fill row's extra goes right first), else
+  // at their natural widths. If that leaves a covered row's free cards below
+  // compact while another x doesn't, or the shortfall could be shared more
+  // evenly, the x with the best smallest free card wins (on the step). The x
+  // is clamped so every row still fits its cards at their minimums (spanOk
+  // false when no x does).
   const fixed = new Map();
   let spanOk = true;
+  const freeOf = it => !it.locked && !isSpan(it);
   for (const [id, list] of spanList) {
     const w = width.get(id);
     let want = left, lo = left, hi = end - w;
+    // Per covered row: the cards left of the span back to the last placed
+    // span, and right of it up to the next placed one.
+    const sides = [];
     for (const [i, j] of list) {
       const row = rows[i];
-      let nat = left, min = left;
+      let nat = left, min = left, from = left, k0 = 0;
       for (let k = 0; k < j; k++) {
         const f = fixed.get(row[k].id);
-        if (f) { nat = min = f.x + f.w + c.gap; continue; }
-        nat += natural[i][k] + c.gap;
+        if (f) { nat = min = from = f.x + f.w + c.gap; k0 = k + 1; continue; }
         min += minOf(row[k]) + c.gap;
       }
+      const rightFree = !compactRow[i] && row.slice(j + 1).some(freeOf);
+      for (let k = k0; k < j; k++) nat += (rightFree && freeOf(row[k]) ? compact : natural[i][k]) + c.gap;
       want = Math.max(want, nat);
       lo = Math.max(lo, min);
-      let acc = 0, limit = end;
+      let acc = 0, limit = end, k1 = row.length;
       for (let k = j + 1; k < row.length; k++) {
         const f = fixed.get(row[k].id);
-        if (f) { limit = f.x - c.gap; break; }
+        if (f) { limit = f.x - c.gap; k1 = k; break; }
         acc += c.gap + minOf(row[k]);
       }
       hi = Math.min(hi, limit - w - acc);
+      sides.push({ from, cards: row.slice(k0, j), to: limit, after: row.slice(j + 1, k1) });
     }
-    if (lo > hi + 0.5) spanOk = false;
-    fixed.set(id, { x: Math.max(lo, Math.min(want, hi)), w });
+    if (lo > hi + 0.5) { spanOk = false; fixed.set(id, { x: Math.max(lo, Math.min(want, hi)), w }); continue; }
+    // The free cards' widths at this x, each capped at compact, smallest
+    // first: what a side's free cards share once its locks and spans are in.
+    const shareOf = (room, cards) => {
+      const n = cards.filter(freeOf).length;
+      if (!n) return null;
+      const taken = sumOf(cards.filter(it => !freeOf(it)).map(it => (isSpan(it) ? spanW(it) : it.width)));
+      return Math.min(compact, (room - taken - gapsOf(cards.length)) / n);
+    };
+    const score = x => sides.flatMap(s => [shareOf(x - c.gap - s.from, s.cards), shareOf(s.to - x - w - c.gap, s.after)])
+      .filter(v => v !== null).sort((a, b) => a - b);
+    const better = (a, b) => {
+      for (let k = 0; k < a.length; k++) if (Math.abs(a[k] - b[k]) > 0.5) return a[k] > b[k];
+      return false;
+    };
+    let x = Math.max(lo, Math.min(want, hi)), best = score(x);
+    for (let t = left + Math.ceil((lo - left) / c.step) * c.step; t <= hi + 0.5; t += c.step) {
+      const s = score(t);
+      if (better(s, best)) { x = t; best = s; }
+    }
+    fixed.set(id, { x, w });
   }
 
   // 5. Each row, segment by segment between its spans. A segment keeps its
