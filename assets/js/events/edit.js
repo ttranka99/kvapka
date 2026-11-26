@@ -83,7 +83,7 @@ const baseCode = d => String(d.code).split(":")[0];
  */
 export function slicerWidthMessage(diagnostics, opensSecondRow) {
   const codes = new Set((diagnostics || []).map(baseCode));
-  const vertical = codes.has("slicer.secondRowOverflow") || [...codes].some(c => c.startsWith("content."));
+  const vertical = codes.has("band.rowOverflow") || [...codes].some(c => c.startsWith("content."));
   if (opensSecondRow && vertical) return null;
   if (codes.has("slicer.manualWidthSum")) return t("warnings.slicer.manualWidthSum");
   if (codes.has("slicer.tightFit")) return t("warnings.slicer.tightFit");
@@ -97,18 +97,18 @@ export function kpiWidthMessage(diagnostics) {
 }
 
 /**
- * The text for a KPI add the engine refused when no width message applies.
- * "Second row" is only right while the band has at most one row: with two or
- * more, the add opens row 3+ (or lands in a full later row), so it is the row
- * limit when that is the cause, else the generic no-fit.
+ * The text for a KPI add the engine refused when no width message applies
+ * (an add that opens a row the page has no height for is worded by tryAdd):
+ * the row limit when the band has all its rows, else the generic no-fit.
  */
 export function kpiNoFitText(page, theme, bandId) {
   const rows = page.zones?.[bandId]?.rows?.length ?? 0;
-  if (rows < 2) return t("warnings.kpi.secondRowNoFit");
   const lim = bandLimits(page, theme, bandId);
   if (lim && rows >= lim.maxRows) return t("dnd.deny.bandMaxRows", { name: bandName(theme, bandId), max: lim.maxRows });
   return t("dnd.deny.noFit");
 }
+
+const rowsDrawn = (page, zoneKey) => (page.zones?.[zoneKey]?.rows || []).filter(r => r.length).length;
 
 // The last refusal toast and when it was raised: the same refusal clicked again
 // in a row is one toast, not one per click (addWarning alone brings a toast
@@ -210,8 +210,9 @@ export function appendRefusal(error, zoneKey = null) {
  * band row, a new band row) in zone 'zoneKey'. The band's limits are checked
  * before the engine: a row past its cap or a band past its row limit is
  * refused with that reason. Returns tryEdit's result plus 'message' (the
- * refusal text when the limits refused it, else null; an engine refusal
- * leaves it to the caller, which knows today's messages).
+ * refusal text when the limits refused it, or when a new band row leaves the
+ * charts no height, as a drop says it; else null: an engine refusal is left
+ * to the caller, which knows today's messages).
  */
 export function tryAdd(type, target, zoneKey) {
   const page = state.getPage();
@@ -222,13 +223,16 @@ export function tryAdd(type, target, zoneKey) {
     if (!error || error.name !== "OpError") throw error;
     return { ok: false, diagnostics: [], error, message: appendRefusal(error, zoneKey) ?? t("dnd.deny.noFit") };
   }
+  let grows = false;
   if (zoneKey) {
     const next = reflow(result.page, state.activeTheme).page;
     const cap = capProblem(next, state.activeTheme, zoneKey, page);
     if (cap) return { ok: false, diagnostics: [], message: t(cap.key, cap.params) };
+    grows = rowsDrawn(next, zoneKey) > rowsDrawn(page, zoneKey);
   }
   const r = state.tryEdit(() => result);
-  return { ...r, message: null };
+  const height = !r.ok && grows && (r.diagnostics || []).some(d => /^content\.(squeezed|tooTall)$/.test(baseCode(d)));
+  return { ...r, message: height ? t("dnd.deny.bandRowHeight", { name: bandName(state.activeTheme, zoneKey) }) : null };
 }
 
 /** The ops target that puts a new card right after band element 'id', in its own row. */

@@ -15,18 +15,18 @@
 //   an op that can't be done (OpError)    depth (strictDepth), maxRows /
 //                                         rowCap {max} (append), else noFit
 //   a container deeper than 3             depth
-//   a band past a limit it kept before    rowCap {max} (row 1), extraRowCap
-//                                         {max} (rows 2+), maxRows {max}
+//   a band past a limit it kept before    rowCap {max} (any row: one cap,
+//                                         decision F3), maxRows {max}
 //   (the engine's band.rowCap / band.maxRows map the same way)
 //   the projection doesn't fit:
 //     with the dragged element's locks it doesn't, without them it does
 //                                         locked {name: the dragged element}
 //     slicer.manualWidthSum / tightFit, kpi.row*ManualWidthSum, a locked
 //     card in the band                    locked {name: that card}
-//     kpi.hardLimit / slicer.limit        rowCap {max}
-//     kpi.bandOverflow / row*Overflow, band.tooNarrow / spanNoFit,
-//     slicer.secondRowOverflow / columnOverflow
-//                                         bandFull {name: the zone}
+//     kpi.bandOverflow / row1Overflow, band.tooNarrow / spanNoFit /
+//     rowOverflow, slicer.columnOverflow  bandFull {name: the zone}
+//     the drop opens a band row and the content no longer fits the height
+//                                         bandRowHeight {name: the band}
 //     content.tooTall / tooWide           minSize {need, available}
 //     anything else (content.squeezed)    noFit
 // Blockers: the diagnostics' params.ids (a container stands for its locked
@@ -34,7 +34,7 @@
 // no ids (gate B note).
 
 import * as ops from "../model/ops.js";
-import { reflow, bandIds, bandCaps, bandLimits } from "../model/reflow.js";
+import { reflow, bandIds, bandLimits } from "../model/reflow.js";
 import { containersOf, elementIdsInReadingOrder } from "../model/page.js";
 import { solve } from "../layout/engine/solve.js";
 import { bandName } from "../layout/engine/diagnostics.js";
@@ -116,7 +116,7 @@ function bandStats(page, theme, zoneKey) {
  * The reason band zone 'zoneKey' of 'page' breaks a limit that it didn't
  * break on 'baselinePage' (so a legacy page over its limits can still be
  * edited), or null:
- *   a row past its cap    dnd.deny.rowCap {max} (row 1) / extraRowCap {max}
+ *   a row past its cap    dnd.deny.rowCap {max} (every row has the same cap)
  *   past maxBandRows      dnd.deny.maxRows {max}
  */
 export function capProblem(page, theme, zoneKey, baselinePage = null) {
@@ -128,7 +128,7 @@ export function capProblem(page, theme, zoneKey, baselinePage = null) {
   }
   for (let r = 0; r < now.excess.length; r++) {
     if (now.excess[r] > (before?.excess[r] ?? 0)) {
-      return { key: r === 0 ? "dnd.deny.rowCap" : "dnd.deny.extraRowCap", params: { max: now.lim.capOf(r) } };
+      return { key: "dnd.deny.rowCap", params: { max: now.lim.capOf(r) } };
     }
   }
   return null;
@@ -157,6 +157,19 @@ function run(page, theme, dragged, op, stripLocks) {
   }
   if (op.fn === "insert") return ops.insert(src, { type: dragged.type }, op.target, OPTS(theme));
   return ops.move(src, dragged.id, op.target, OPTS(theme));
+}
+
+// The band zone whose drawn rows 'next' has more of than 'before' (a drop or
+// a span that opens a band row), or null.
+function grownBand(before, next, theme) {
+  const drawn = (page, key) => {
+    const z = page.zones[key];
+    if (!z || z.kind !== "band") return 0;
+    const lim = bandLimits(page, theme, key);
+    const n = z.rows.filter(r => r.length).length;
+    return lim ? Math.min(n, lim.maxRows) : n;
+  };
+  return Object.keys(next.zones).find(k => drawn(next, k) > drawn(before, k)) ?? null;
 }
 
 // Blocking diagnostics the candidate has and the baseline didn't (checkFit).
@@ -216,10 +229,10 @@ export function project(page, theme, dragged, target, baselinePage = page) {
       if (!error || error.name !== "OpError") throw error;
     }
   }
-  return explain(next, theme, problems, zoneKey, { page: next, layout }, id => !!baselinePage.elements[id]);
+  return explain(next, theme, problems, zoneKey, { page: next, layout }, id => !!baselinePage.elements[id], grownBand(baselinePage, next, theme));
 }
 
-function explain(page, theme, problems, zoneKey, extra, onScreen) {
+function explain(page, theme, problems, zoneKey, extra, onScreen, grown = null) {
   const codes = problems.map(d => baseCode(d.code));
   const has = (...cs) => cs.find(c => codes.includes(c));
   // Only cards that are on the canvas now can pulse.
@@ -229,22 +242,20 @@ function explain(page, theme, problems, zoneKey, extra, onScreen) {
   if (has("slicer.manualWidthSum", "slicer.tightFit", "kpi.row1ManualWidthSum", "kpi.row2ManualWidthSum") && zoneLocks.length) {
     return deny("dnd.deny.locked", { name: elementName(page, theme, zoneLocks[0]) }, [...new Set([...blockers, ...zoneLocks])], extra);
   }
-  if (has("slicer.limit", "kpi.hardLimit")) {
-    const caps = zoneKey ? bandCaps(page, theme, zoneKey) : null;
-    return deny("dnd.deny.rowCap", { max: caps ? caps.cap1 : 0 }, blockers, extra);
-  }
-  // The engine's own band limits (engine-only, from D-1).
+  // The engine's own band limits (one cap for every row, decision F3).
   const rowCap = problems.find(d => baseCode(d.code) === "band.rowCap");
-  if (rowCap) {
-    const row = rowCap.params?.row ?? 1;
-    return deny(row > 1 ? "dnd.deny.extraRowCap" : "dnd.deny.rowCap", { max: rowCap.params?.max ?? 0 }, blockers, extra);
-  }
+  if (rowCap) return deny("dnd.deny.rowCap", { max: rowCap.params?.max ?? 0 }, blockers, extra);
   const maxRows = problems.find(d => baseCode(d.code) === "band.maxRows");
   if (maxRows) return deny("dnd.deny.maxRows", { max: maxRows.params?.max ?? 0 }, blockers, extra);
-  const band = problems.find(d => /^(kpi\.bandOverflow|kpi\.row[12]Overflow|band\.|slicer\.(secondRowOverflow|columnOverflow|manualWidthSum|tightFit)|kpi\.row[12]ManualWidthSum)/.test(d.code));
+  const band = problems.find(d => /^(kpi\.bandOverflow|kpi\.row1Overflow|band\.|slicer\.(columnOverflow|manualWidthSum|tightFit)|kpi\.row[12]ManualWidthSum)/.test(d.code));
   if (band) {
     const name = band.params?.band || String(band.code).split(":")[1] || zoneKey || "";
     return deny("dnd.deny.bandFull", { name: bandName(theme, name) }, [...new Set([...blockers, ...zoneLocks])], extra);
+  }
+  // A new band row costs a row height and a gap of page height: when that is
+  // what squeezes the content, say so (not the generic no-room).
+  if (grown && problems.some(d => /^content\.(squeezed|tooTall)$/.test(baseCode(d.code)))) {
+    return deny("dnd.deny.bandRowHeight", { name: bandName(theme, grown) }, blockers.length ? blockers : lockedContent(page).filter(onScreen), extra);
   }
   const size = problems.find(d => /^content\.(tooTall|tooWide)$/.test(baseCode(d.code)));
   if (size) {
@@ -287,5 +298,5 @@ export function projectSpan(page, theme, id, first, last, baselinePage = page) {
   const layout = solve(next, theme);
   const problems = fresh(layout, baseLayout);
   if (problems.length === 0) return { ok: true, page: next, layout, landing: layout.boxes.get(id) ?? null, reason: null, blockers: [] };
-  return explain(next, theme, problems, zoneKey, { page: next, layout }, x => !!baselinePage.elements[x]);
+  return explain(next, theme, problems, zoneKey, { page: next, layout }, x => !!baselinePage.elements[x], grownBand(baselinePage, next, theme));
 }

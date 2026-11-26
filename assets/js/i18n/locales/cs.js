@@ -384,7 +384,7 @@ export default {
   "dnd.deny.depth": "Hlouběji už se prvky vnořit nedají.",
   "dnd.deny.maxRows": "Počet řad v tomto pásu je omezen na {max}.",
   "dnd.deny.bandMaxRows": "Počet řad je pro {name} omezen na {max}.",
-  "dnd.deny.extraRowCap": "Počet prvků v dalších řádcích je omezen na {max}.",
+  "dnd.deny.bandRowHeight": "Na stránce není dost výšky pro další řadu. Týká se: {name}.",
   "dnd.label.newRow": "Nová řada",
   "dnd.label.span": "{n} řady",
   "canvas.spanHandle": "Tažením prvek natáhnete přes další řady",
@@ -427,11 +427,7 @@ export default {
   "canvas.addChartRowBelow": "Přidat řadu grafů pod",
 
   // --- Notifications: slicers -------------------------------------------
-  "warnings.slicer.limit": "Bylo dosaženo maximálního počtu slicerů.",
   "warnings.slicer.columnFull": "Další slicer se do sloupce nevejde, odemkněte výšky nebo odeberte slicer.",
-  "warnings.slicer.maxPerRow": "Dosaženo maximálního počtu slicerů na řádek. Následující slicery budou umístěny na další řádek.",
-  "warnings.slicer.secondRowLimit": "Druhý řádek slicerů překračuje vybraný limit.",
-  "warnings.slicer.secondRowOverflow": "Slicery se do druhého řádku nevejdou, upravte šířky nebo odeberte slicer.",
   "warnings.slicer.columnOverflow": "Slicery se do sloupce nevejdou, snižte zamčené výšky nebo odeberte slicer.",
   "warnings.slicer.manualWidthSum": "Součet ručně nastavených šířek slicerů přesahuje dostupnou šířku.",
   "warnings.slicer.tightFit": "Nedostatek místa, některé slicery mohou být příliš úzké.",
@@ -444,18 +440,12 @@ export default {
   // --- Notifications: KPI -----------------------------------------------
   "warnings.kpi.limit": "Bylo dosaženo maximálního počtu KPI.",
   "warnings.kpi.bandFull": "Pás je plný ({band}), zvyšte limit na řádek nebo odeberte KPI.",
-  "warnings.kpi.maxPerRow": "Dosažen maximální počet KPI, následující KPI budou umístěny na další řádek.",
-  "warnings.kpi.hardLimit": "Dosaženo maximálního počtu KPI.",
-  "warnings.kpi.secondRowLimit": "Druhý řádek KPI překračuje vybraný limit.",
   "warnings.kpi.row1ManualWidthSum": "Součet ručně nastavených šířek KPI přesahuje maximální hodnotu.",
   "warnings.kpi.row1Overflow": "KPI se nevejdou do dostupné šířky, upravte šířky nebo odeberte KPI.",
   "warnings.kpi.row2ManualWidthSum": "Součet ručně nastavených šířek KPI na druhém řádku přesahuje maximální hodnotu.",
-  "warnings.kpi.row2Overflow": "KPI se nevejdou do dostupné šířky, upravte šířku nebo odeberte KPI.",
   "warnings.kpi.bandOverflow": "KPI se nevejdou do dostupné šířky, upravte šířku nebo odeberte KPI. Týká se: {band}.",
-  "warnings.kpi.bandLimit": "KPI překračují vybraný limit na řádek. Týká se: {band}.",
   "warnings.kpi.minHeight": "Minimální výška KPI je {min}px.",
   "warnings.kpi.bandHeightNoFit": "KPI nemohou být takto vysoké, grafy pod nimi by se nevešly.",
-  "warnings.kpi.secondRowNoFit": "Druhá řada KPI se nevejde, grafy pod nimi potřebují místo. Nejprve snižte výšku KPI.",
   "warnings.kpi.cardsDropped": "Šablona bez pásu KPI: z odstraněného pásu bylo zahozeno {count} KPI.",
 
   // --- Notifications: charts --------------------------------------------
@@ -498,6 +488,11 @@ export default {
   "diagnostics.band.itemTooNarrow": "Karta v tomto pásu nemůže být užší než {min} px.",
   "diagnostics.band.tooNarrow": "Prvky se nevejdou ani v minimální šířce, potřebují {need} px z {available} px. Týká se: {band}.",
   "diagnostics.band.spanNoFit": "Prvek přes více řad nejde umístit tak, aby se vešly všechny řady. Týká se: {band}.",
+  "diagnostics.band.rowCap": "Řada {row} překračuje limit {max} prvků na řadu ({count}). Týká se: {band}.",
+  "diagnostics.band.maxRows": "Zobrazí se jen {max} z {rows} řad pásu. Přesuňte nebo odeberte prvky v dalších řadách. Týká se: {band}.",
+  "diagnostics.band.rowFull": "Řada {row} je plná ({max} na řadu), další prvek začne novou řadu. Týká se: {band}.",
+  "diagnostics.band.full": "Pás je plný (řad: {rows}, prvků na řadu: {max}). Týká se: {band}.",
+  "diagnostics.band.rowOverflow": "Prvky v řadě {row} se nevejdou do dostupné šířky, upravte šířky nebo odeberte prvek. Týká se: {band}.",
 
   // --- Notifications: templates -----------------------------------------
   "warnings.theme.deleted": "Šablona byla smazána.",
@@ -666,10 +661,6 @@ export default {
   "themeField.maxPerRow.verticalLabel": "Max. KPI na řádek",
   "themeField.maxBandRows.label": "Max. řad v pásu",
   "themeField.maxBandRows.hint": "Kolik řad může mít pás slicerů nebo KPI (1–4). Řady se přidávají tažením, pokud se vejdou.",
-  "themeField.secondRowMaxItems.label": "Max. prvků v dalších řadách",
-  "themeField.secondRowMaxItems.hint": "Kolik slicerů nebo KPI se vejde do každé řady za první. Prvek přes více řad se počítá v každé z nich. 0 povolí jen první řadu. Pás KPI bez druhé řady zůstává jednořádkový.",
-  "themeField.secondRowMaxItems.verticalLabel": "Max. KPI v dalších řadách",
-  "themeField.secondRowMaxItems.verticalHint": "Kolik KPI se vejde do každé řady za první. Prvek přes více řad se počítá v každé z nich. 0 povolí jen první řadu. Pás KPI bez druhé řady zůstává jednořádkový.",
   "themeField.defaultSlicersPerRow.label": "Výchozí slicery na řádek",
   "themeField.defaultSlicersPerRow.hint": "Hodnota, na které stránka s touto šablonou začíná. V postranním panelu ji lze kdykoliv změnit.",
   "themeField.defaultKpisPerRow.label": "Výchozí KPI na řádek",

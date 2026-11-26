@@ -5,8 +5,8 @@
 // derived from reading order: reflow() re-splits them across the theme's
 // charts sections. Pure: no state, DOM or timers; it never mutates its input.
 //
-// The band wrap rule below is today's (what v1's slicer-band and KPI solvers
-// render). It runs only through rewrapBand(): at migration, and when a
+// The band wrap rule below fills each row up to the band's one per-row cap
+// (decision F3). It runs only through rewrapBand(): at migration, and when a
 // per-row cap select changes.
 
 import { computeChartGroups } from "../layout/chartGroups.js";
@@ -47,35 +47,34 @@ export function makeId(prefix, taken) {
 // --- band wrap rule ----------------------------------------------------
 
 /**
- * Wraps `ids` (reading order) into band rows, as today's solvers do.
- *   cap2 == null  one row, however many (a KPI band without allowSecondRow;
- *                 past the per-row cap it only warns)
- *   otherwise     row 1 takes `cap1`, row 2 the next `cap2`. Anything past
- *                 both (the hard limit: today's solvers draw none of it and
- *                 raise an error) goes in a third row, so every element is
- *                 still placed.
+ * Wraps `ids` (reading order) into band rows of at most `cap` each.
+ * `oneRow`: a KPI band without allowSecondRow keeps one row, however many
+ * (past the cap it is flagged). Rows past the band's row limit are kept, so
+ * every element is still placed; the engine doesn't draw them and flags it.
  */
-export function wrapBand(ids, cap1, cap2) {
+export function wrapBand(ids, cap, oneRow = false) {
   if (ids.length === 0) return [];
-  if (cap2 == null) return [ids.slice()];
-  const first = Math.max(1, cap1);
-  const rows = [ids.slice(0, first)];
-  const second = ids.slice(first, first + Math.max(0, cap2));
-  if (second.length) rows.push(second);
-  const rest = ids.slice(first + Math.max(0, cap2));
-  if (rest.length) rows.push(rest);
+  if (oneRow) return [ids.slice()];
+  const per = Math.max(1, cap);
+  const rows = [];
+  for (let i = 0; i < ids.length; i += per) rows.push(ids.slice(i, i + per));
   return rows;
 }
 
-/** The caps that wrap band zone `zoneKey`, or null if the theme has no such band section. */
+/**
+ * The per-row cap of band zone `zoneKey` (settings.maxPerRow of its kind,
+ * clamped to the theme's bounds as the engine reads it) and whether it keeps
+ * one row, or null if the theme has no such band section. Every row of a band
+ * has the same cap (decision F3).
+ */
 export function bandCaps(page, theme, zoneKey) {
   const section = (theme.sections || []).find(s => s.id === zoneKey);
+  if (!section || (section.type !== "slicers" && section.type !== "kpi")) return null;
   const per = page.settings?.maxPerRow || {};
-  const second = num(theme.secondRowMaxItems, 0);
-  if (!section) return null;
-  if (section.type === "slicers") return { cap1: num(per.slicers, 1), cap2: second };
-  if (section.type === "kpi") return { cap1: num(per.kpis, 1), cap2: section.allowSecondRow === true ? second : null };
-  return null;
+  const raw = num(section.type === "slicers" ? per.slicers : per.kpis, num(theme.maxPerRow, 12));
+  const lo = num(theme.minPerRow, 1), hi = num(theme.maxPerRow, 12);
+  const cap = Math.max(1, Math.min(hi, Math.max(lo, raw)));
+  return { cap, oneRow: section.type === "kpi" && section.allowSecondRow !== true };
 }
 
 /** The ids of a band's rows in reading order, a spanned id once. */
@@ -87,33 +86,27 @@ export function bandIds(zone) {
 }
 
 /**
- * The row limits of band zone `zoneKey` (.specs phase-D §2-3), or null if
- * the theme has no such band section:
- *   caps[r]   row r's cap: row 1 the zone kind's per-row setting (slicers or
- *             kpis), rows 2+ theme.secondRowMaxItems. A span counts in every
- *             row it covers.
+ * The row limits of band zone `zoneKey` (decision F3), or null if the theme
+ * has no such band section:
+ *   cap       every row's cap: the zone kind's per-row setting (slicers or
+ *             kpis). A span counts in every row it covers.
  *   maxRows   theme.maxBandRows (default 2); 1 for a KPI section without
  *             allowSecondRow.
- * `capOf(r)` reads a cap for any row index.
+ * `capOf(r)` reads the cap for a row index (the same for every row).
  */
 export function bandLimits(page, theme, zoneKey) {
   const caps = bandCaps(page, theme, zoneKey);
   if (!caps) return null;
-  const section = (theme.sections || []).find(s => s.id === zoneKey);
   const limit = Number.isInteger(theme.maxBandRows) && theme.maxBandRows >= 1 ? theme.maxBandRows : DEFAULT_MAX_BAND_ROWS;
-  const maxRows = section.type === "kpi" && section.allowSecondRow !== true ? 1 : limit;
-  // Clamped to the theme's per-row bounds, as the engine reads the setting.
-  const lo = num(theme.minPerRow, 1), hi = num(theme.maxPerRow, 12);
-  const cap1 = Math.max(1, Math.min(hi, Math.max(lo, caps.cap1)));
-  const cap2 = Math.max(0, num(theme.secondRowMaxItems, 0));
-  return { cap1, cap2, maxRows, capOf: r => (r === 0 ? cap1 : cap2) };
+  const maxRows = caps.oneRow ? 1 : limit;
+  return { cap: caps.cap, maxRows, capOf: () => caps.cap };
 }
 
 /** The band row limit when a theme doesn't set maxBandRows (v1's two rows). */
 export const DEFAULT_MAX_BAND_ROWS = 2;
 
 /**
- * Re-wraps band zone `zoneKey` from its reading order by today's rule
+ * Re-wraps band zone `zoneKey` from its reading order by the cap rule
  * (wrapBand with bandCaps). Spans are lost: each id lands once. Runs at
  * migration and when a per-row cap select changes; nothing else re-wraps a
  * band. A zone that is not a band, or a band the theme has no section for,
@@ -125,7 +118,7 @@ export function rewrapBand(page, theme, zoneKey) {
   if (!zone || zone.kind !== "band") return { page: out };
   const caps = bandCaps(out, theme, zoneKey);
   if (!caps) return { page: out };
-  zone.rows = wrapBand(bandIds(zone), caps.cap1, caps.cap2);
+  zone.rows = wrapBand(bandIds(zone), caps.cap, caps.oneRow);
   return { page: out };
 }
 

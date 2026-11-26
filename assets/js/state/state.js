@@ -64,7 +64,6 @@ export const SCALE = 0.4;
 export let EFFECTIVE_SCALE = SCALE;
 export let MIN_COMPONENTS_PER_ROW = activeTheme.minPerRow;
 export let MAX_COMPONENTS_PER_ROW = activeTheme.maxPerRow;
-export let SECOND_ROW_MAX_ITEMS = activeTheme.secondRowMaxItems;
 // The live page's per-row caps (page.settings.maxPerRow), projected by
 // setPage() for the UI. Not a source of truth.
 export let MAX_SLICERS = activeTheme.defaultSlicersPerRow;
@@ -140,7 +139,6 @@ export function applyTheme(theme) {
 
   MIN_COMPONENTS_PER_ROW = t.minPerRow;
   MAX_COMPONENTS_PER_ROW = t.maxPerRow;
-  SECOND_ROW_MAX_ITEMS = t.secondRowMaxItems;
 
   setStep(t.step);
 
