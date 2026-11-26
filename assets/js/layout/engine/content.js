@@ -156,12 +156,49 @@ export function rootRowHeights(c, rows, chartsHeight, gapCount) {
     return result;
   }
 
-  // softPolicy.root: unlocked rows ignore a soft height and share evenly.
-  const shares = c.distribute(remaining, unlockedIdx.length, false);
-  let next = 0;
-  rows.forEach((r, i) => {
-    result[i] = locked[i] ? sizeOf(r, "h") : Math.max(shares[next++], mins[i]);
-  });
+  // Unlocked rows with a soft height keep it (H2); the rest share what is
+  // left. If every unlocked row is soft they scale to fill. When it doesn't
+  // fit, soft heights bend toward their minimums before anything else gives.
+  const softIdx = unlockedIdx.filter(i => sizeOf(rows[i], "h") !== null);
+  const freeIdx = unlockedIdx.filter(i => sizeOf(rows[i], "h") === null);
+  lockedIdx.forEach(i => { result[i] = sizeOf(rows[i], "h"); });
+  if (softIdx.length === 0) {
+    const shares = c.distribute(remaining, unlockedIdx.length, false);
+    unlockedIdx.forEach((i, k) => { result[i] = Math.max(shares[k], mins[i]); });
+  } else if (freeIdx.length === 0) {
+    // A row that would fall under its minimum stays at it; the others scale
+    // to what is left.
+    const pinned = new Set();
+    for (let pass = 0; pass <= softIdx.length; pass++) {
+      const open = softIdx.filter(i => !pinned.has(i));
+      const left = remaining - softIdx.reduce((s, i) => s + (pinned.has(i) ? mins[i] : 0), 0);
+      const sum = open.reduce((s, i) => s + sizeOf(rows[i], "h"), 0);
+      const low = open.filter(i => sizeOf(rows[i], "h") * (left / sum) < mins[i]);
+      if (low.length === 0 || open.length === low.length) {
+        let assigned = 0;
+        open.forEach((i, k) => {
+          result[i] = k === open.length - 1 ? Math.max(mins[i], left - assigned) : Math.max(mins[i], c.snap(sizeOf(rows[i], "h") * (left / sum)));
+          assigned += result[i];
+        });
+        break;
+      }
+      low.forEach(i => pinned.add(i));
+    }
+    pinned.forEach(i => { result[i] = mins[i]; });
+  } else {
+    const freeMin = freeIdx.reduce((s, i) => s + mins[i], 0);
+    const room = Math.max(0, remaining - freeMin);
+    const want = softIdx.map(i => Math.max(sizeOf(rows[i], "h"), mins[i]));
+    const wantSum = want.reduce((s, h) => s + h, 0);
+    const minSum = softIdx.reduce((s, i) => s + mins[i], 0);
+    const ratio = wantSum <= room ? 1 : wantSum > minSum ? Math.max(0, (room - minSum) / (wantSum - minSum)) : 0;
+    softIdx.forEach((i, k) => {
+      result[i] = ratio === 1 ? want[k] : Math.max(mins[i], c.snap(mins[i] + (want[k] - mins[i]) * ratio));
+    });
+    const softSum = softIdx.reduce((s, i) => s + result[i], 0);
+    const shares = c.distribute(Math.max(0, remaining - softSum), freeIdx.length, false);
+    freeIdx.forEach((i, k) => { result[i] = Math.max(shares[k], mins[i]); });
+  }
   clampTowardHardMin(c, result, unlockedIdx, remaining);
   const unlockedSum = unlockedIdx.reduce((s, i) => s + result[i], 0);
   const lockedTarget = Math.max(0, target - unlockedSum);
