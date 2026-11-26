@@ -278,7 +278,7 @@ button:disabled {
 
 /* A pill being renamed holds a text input; clicking into it is not a press. */
 button:active:not(:disabled),
-[role="tab"]:active:not(.tab--editing) {
+[role="tab"]:active:not(.tab--editing):not(.tab--dragging) {
   transform: scale(var(--motion-scale));
 }
 
@@ -591,6 +591,27 @@ button:active:not(:disabled),
   /* Room for the focus ring and an entering pill's --motion-shift, which a
      scroll container would clip. */
   padding: 3px 2px;
+  /* The pills' offsetParent, and the sliding highlight's. */
+  position: relative;
+}
+
+/* One highlight behind the pills (ui/tabs.js placeIndicator): a switch slides
+   it, ease-in-out, with no bounce. Position and size are set inline. */
+.tab-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  border-radius: var(--r-pill);
+  background: var(--slate);
+  box-shadow: 0 2px 6px -2px rgba(28, 33, 40, 0.3);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform var(--slower) var(--ease-in-out), width var(--slower) var(--ease-in-out), opacity var(--fast) var(--ease-fade);
+}
+
+.tab-indicator--instant {
+  transition: opacity var(--fast) var(--ease-fade);
 }
 
 .tab-scroll {
@@ -628,7 +649,11 @@ button:active:not(:disabled),
   align-items: center;
   gap: 4px;
   height: 34px;
-  padding: 0 14px;
+  /* The right side reserves the ⋯ (.tab-more) so showing it never changes the
+     pill's width, which the sliding highlight is measured from. */
+  padding: 0 22px 0 16px;
+  position: relative;
+  z-index: 1;
   border-radius: var(--r-pill);
   color: var(--ink-2);
   font-weight: 500;
@@ -637,16 +662,8 @@ button:active:not(:disabled),
   user-select: none;
   background: var(--surface-float);
   box-shadow: 0 1px 2px rgba(28, 33, 40, 0.06);
-  /* padding: the active pill gives up room for its ×. A switch mustn't jump that
-     width while everything else eases. */
   transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade),
-    padding var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out);
-}
-
-/* Only a pill that shows its × gives up the right padding. A lone page has no
-   ×, so its text stays centred. */
-.tab--active.tab--closable {
-  padding-right: 8px;
+    transform var(--fast) var(--ease-out);
 }
 
 .tab-label {
@@ -673,35 +690,53 @@ button:active:not(:disabled),
   background: var(--surface-2);
 }
 
+/* The slate is the sliding highlight behind the pill, not the pill's own. */
 .tab--active,
 .tab--active:hover {
   color: #fff;
   font-weight: 600;
-  background: var(--slate);
+  background: transparent;
   box-shadow: none;
 }
 
-.tab-close {
-  --icon-size: 20px;
-  --icon-glyph: 10px;
-  color: rgba(255, 255, 255, 0.65);
+/* The ⋯ lies over the pill's right padding. Invisible must also mean
+   unclickable, or the pill's right edge would open a menu instead of
+   selecting. */
+.tab-more {
+  --icon-size: 22px;
+  --icon-glyph: 14px;
+  position: absolute;
+  right: 3px;
+  top: 50%;
+  margin-top: -11px;
+  color: var(--ink-3);
   opacity: 0;
-  /* Invisible must also mean unclickable. Without this, the right 20px of every
-     inactive tab silently closes it instead of selecting it. */
   pointer-events: none;
   transition: opacity var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
 }
 
-.tab:hover .tab-close,
-.tab--active .tab-close,
-.tab-close:focus-visible {
+.tab--active .tab-more {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.tab:hover .tab-more,
+.tab--active .tab-more,
+.tab--menu-open .tab-more,
+.tab-more:focus-visible {
   opacity: 1;
   pointer-events: auto;
 }
 
-.tab-close:hover {
+.tab-more:hover,
+.tab--menu-open .tab-more {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.tab--active .tab-more:hover,
+.tab--active.tab--menu-open .tab-more {
   color: #fff;
-  background: var(--pink);
+  background: rgba(255, 255, 255, 0.18);
 }
 
 /* Editing keeps the pill's shape. The label still sizes it (invisible, with
@@ -709,7 +744,21 @@ button:active:not(:disabled),
    the ring changes. */
 .tab--editing,
 .tab--active.tab--editing {
-  box-shadow: inset 0 0 0 2px var(--pink);
+  box-shadow: inset 0 0 0 2px var(--pink), 0 0 0 3px var(--pink-ring);
+  /* The ring grows in from nothing, so the edit reads as opening. */
+  animation: tab-ring var(--base) var(--ease-out);
+}
+
+@keyframes tab-ring {
+  from {
+    box-shadow: inset 0 0 0 0 var(--pink), 0 0 0 7px transparent;
+  }
+}
+
+/* An edit sits on a white pill, so the active one's text goes ink again. */
+.tab--active.tab--editing {
+  color: var(--ink);
+  background: var(--surface);
 }
 
 .tab--editing .tab-label {
@@ -718,7 +767,7 @@ button:active:not(:disabled),
 
 /* Outranks the hover/active reveal above: the cursor is on the pill right
    after a double-click. */
-.tab.tab--editing .tab-close {
+.tab.tab--editing .tab-more {
   opacity: 0;
   pointer-events: none;
 }
@@ -758,6 +807,118 @@ button:active:not(:disabled),
 
 .tab-add:disabled {
   opacity: 0.4;
+}
+
+/* Reordering (ui/tabs.js): the picked-up pill follows the pointer with no
+   transition (nothing eases while it is held), the others glide aside. */
+.tab--dragging {
+  z-index: 3;
+  cursor: grabbing;
+  transition: box-shadow var(--fast) var(--ease-fade);
+  box-shadow: 0 0 0 1px var(--line-strong), 0 10px 22px -8px rgba(28, 33, 40, 0.35);
+  background: var(--surface);
+}
+
+.tab--dragging.tab--active {
+  background: var(--slate);
+}
+
+.tab--glide {
+  transition: transform var(--slower) var(--ease-in-out), color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
+}
+
+.tab-bar--dragging .tab-indicator {
+  display: none;
+}
+
+.tab-bar--dragging .tab--active:not(.tab--dragging) {
+  background: var(--slate);
+}
+
+.tab-bar--dragging {
+  cursor: grabbing;
+}
+
+/* The ⋯ menu (ui/tabs.js openMenu). Appended to <body> and placed under its
+   trigger. Opens from the trigger at 0.95 in 200ms, leaves 20% quicker. */
+.tab-menu {
+  position: fixed;
+  z-index: 1099;
+  display: flex;
+  flex-direction: column;
+  min-width: 168px;
+  padding: 6px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
+  opacity: 0;
+  transform: scale(0.95);
+  pointer-events: none;
+  transition: opacity 160ms var(--ease-fade), transform 160ms var(--ease-in-out);
+}
+
+.tab-menu.open {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+
+.tab-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  font-size: var(--fs-md);
+  text-align: left;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 120ms var(--ease-fade), transform 120ms var(--ease-out), background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
+}
+
+/* Rows rise in, 30ms apart. */
+.tab-menu.open .tab-menu-item {
+  opacity: 1;
+  transform: none;
+  transition: opacity 180ms var(--ease-out) calc(var(--i) * 30ms + 40ms), transform 180ms var(--ease-out) calc(var(--i) * 30ms + 40ms),
+    background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
+}
+
+.tab-menu-item svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--ink-3);
+}
+
+.tab-menu-item:hover:not(:disabled),
+.tab-menu-item:focus-visible {
+  color: var(--pink);
+  background: var(--pink-soft);
+  outline: none;
+}
+
+.tab-menu-item:hover:not(:disabled) svg,
+.tab-menu-item:focus-visible svg {
+  color: currentColor;
+}
+
+.tab-menu-item--danger:hover:not(:disabled),
+.tab-menu-item--danger:focus-visible {
+  color: #c4254f;
+  background: #fde9ee;
+}
+
+.tab-menu-item:disabled {
+  color: var(--ink-4);
+}
+
+.tab-menu-item:disabled svg {
+  color: var(--ink-4);
 }
 
 /* ----------------------------------------------------
@@ -3158,6 +3319,28 @@ html.legal-page body {
     --motion-scale: 1;
   }
 
+  /* Page pills (R5-c): the highlight jumps, the menu only fades. */
+  .tab-indicator {
+    transition: none;
+  }
+
+  .tab-menu,
+  .tab-menu.open {
+    transform: none;
+    transition: opacity var(--fast) var(--ease-fade);
+  }
+
+  .tab-menu-item,
+  .tab-menu.open .tab-menu-item {
+    transform: none;
+    transition-delay: 0s;
+  }
+
+  .tab--editing,
+  .tab--active.tab--editing {
+    animation: none;
+  }
+
   .notification-panel,
   .project-menu,
   .toast {
@@ -3802,7 +3985,4 @@ body.is-dnd-dragging .canvas-add-scope {
     box-shadow: 0 0 0 1px var(--line), 0 2px 6px -2px rgba(28, 33, 40, 0.18);
   }
 
-  :where(.main > .tab-strip) .tab--active {
-    box-shadow: 0 2px 6px -2px rgba(28, 33, 40, 0.3);
-  }
 }

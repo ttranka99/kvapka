@@ -35,9 +35,16 @@ export default {
   "tabs.prev": "Previous Pages",
   "tabs.next": "Next Pages",
   "tabs.add": "Add Page",
-  "tabs.close": "Remove Page",
   // The name a new page gets until the user renames it.
   "tabs.defaultName": "Page {n}",
+  // Page pills (R5-c): the ⋯ menu, the copy's name and the delete confirmation.
+  "tabs.more": "Page options",
+  "tabs.menu.rename": "Rename",
+  "tabs.menu.duplicate": "Duplicate",
+  "tabs.menu.delete": "Delete",
+  "tabs.copyName": "{name} (copy)",
+  "tabs.deleteTitle": "Delete this page?",
+  "tabs.deleteMessage": "“{name}” has elements on it ({n}). This can’t be undone.",
   // Shown once at start when the browser won't keep pages between visits.
   "session.storageUnavailable": "This browser doesn't keep data between visits. Your pages will be lost when you close it.",
 
