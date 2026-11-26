@@ -334,7 +334,6 @@ export default {
   // A deleted template a page still uses, kept on that page by value.
   "template.chipDeleted": "{label} (smazáno)",
   // Shown when no default template can be found.
-  "template.noDefault": "—",
 
   // --- Sidebar: selected element panel ----------------------------------
   "selection.title": "Označený element",
@@ -360,7 +359,6 @@ export default {
   "selection.kind.unknown": "Neznámý vizuál „{type}“",
   // --- Levý panel a knihovna vizuálů (ui/leftPanel.js, ui/palette.js) ------
   "panel.label": "Nástroje",
-  "library.title": "Vizuály",
   "library.search": "Hledat vizuály",
   "library.recent": "Nedávné",
   "library.noMatch": "Hledání neodpovídá žádný vizuál.",
