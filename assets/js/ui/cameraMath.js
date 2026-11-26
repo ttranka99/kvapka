@@ -82,15 +82,9 @@ export function scaleRange(sheet, free) {
 // The scale that shows region (canvas px) in free with PAD of context on
 // every side, clamped to the selection's range. A large region gets little
 // zoom on its own: it already fills most of the free rect at the fit.
-//
-// The sheet never slides up under the page tabs: its top edge stays at or
-// below the free rect's top (frameSelection). So a region low on the sheet
-// zooms only as far as it still fits, context included, between that top
-// and the free rect's bottom.
 function regionScale(region, free, range) {
   const fill = Math.min(width(free) * (1 - 2 * PAD) / region.w, height(free) * (1 - 2 * PAD) / region.h);
-  const underTop = (height(free) * (1 - PAD)) / (region.y + region.h);
-  return Math.max(range.min, Math.min(range.max, fill, underTop));
+  return Math.max(range.min, Math.min(range.max, fill));
 }
 
 /**
@@ -127,22 +121,21 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 // region where it is on screen; `must` the positions that put the region in
 // the free span with its context; `nice` those that keep the sheet's edges
 // in the viewport (or, for a sheet wider than it, leave no empty band).
-function panAxis({ still, regionLo, regionHi, freeLo, freeHi, vpLo, vpHi, sheetSize, scale, current, noForward, floor = -Infinity }) {
+function panAxis({ still, regionLo, regionHi, freeLo, freeHi, vpLo, vpHi, sheetSize, scale, current, noForward }) {
   const room = (freeHi - freeLo) - (regionHi - regionLo) * scale;
   const margin = Math.max(0, Math.min((freeHi - freeLo) * PAD, room / 2));
-  // The positions that keep the region in the free span, `m` px in from its
-  // edges, with a hard floor (the sheet's top under the tabs).
-  const span = m => [Math.max(freeLo + m - regionLo * scale, floor), freeHi - m - regionHi * scale];
+  // The positions that keep the region in the free span, `m` px in from its edges.
+  const span = m => [freeLo + m - regionLo * scale, freeHi - m - regionHi * scale];
   const a = vpLo, b = vpHi - sheetSize * scale;
-  const niceLo = Math.max(Math.min(a, b), floor), niceHi = Math.max(a, b, floor);
+  const niceLo = Math.min(a, b), niceHi = Math.max(a, b);
   const meets = ([lo, hi]) => lo <= hi && Math.max(lo, niceLo) <= Math.min(hi, niceHi);
   let [lo, hi] = span(margin);
   // The context margin gives way before the sheet's edges do: an element at
   // the sheet's edge may sit at the free rect's edge rather than drag the
   // sheet off its place (at the plain fit, a slide that shows nothing new).
   if (!meets([lo, hi]) && meets(span(0))) [lo, hi] = span(0);
-  // Still no room (regionScale keeps this to rounding): the floor wins.
-  if (lo > hi) lo = hi = Math.max(floor, (freeLo - regionLo * scale + freeHi - regionHi * scale) / 2);
+  // Still no room (a region larger than the free span): centre it.
+  if (lo > hi) lo = hi = (lo + hi) / 2;
   let x = clamp(still, lo, hi);
   const both = [Math.max(lo, niceLo), Math.min(hi, niceHi)];
   if (both[0] <= both[1]) x = clamp(x, both[0], both[1]);
@@ -157,8 +150,9 @@ function panAxis({ still, regionLo, regionHi, freeLo, freeHi, vpLo, vpHi, sheetS
  * region's current place, then moves only as much as the region needs to sit
  * in `free` with its context, preferring to keep the sheet's edges in
  * `viewport`. An element on the right half of the sheet never moves it
- * right, and the sheet's top never goes above the free rect's top (the page
- * tabs sit just above it). Returns { view, region }.
+ * right. The free rect's top (below the page tabs) bounds the region, not
+ * the sheet: a zoomed sheet may slide under the tabs, which float over it.
+ * Returns { view, region }.
  */
 export function frameSelection({ sheet, free, viewport, box, neighbours, current }) {
   const { region, scale } = frameRegion(box, neighbours, sheet, free);
@@ -175,7 +169,7 @@ export function frameSelection({ sheet, free, viewport, box, neighbours, current
   const y = panAxis({
     still: stillY, regionLo: region.y, regionHi: region.y + region.h,
     freeLo: free.top, freeHi: free.bottom, vpLo: viewport.top, vpHi: viewport.bottom,
-    sheetSize: sheet.h, scale, current: cur.y, noForward: false, floor: free.top
+    sheetSize: sheet.h, scale, current: cur.y, noForward: false
   });
   return { view: { scale, x, y }, region };
 }

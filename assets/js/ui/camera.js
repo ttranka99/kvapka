@@ -65,9 +65,13 @@ function geometry() {
   const r = vp.getBoundingClientRect();
   if (r.width <= 0 || r.height <= 0) return null;
   const cs = getComputedStyle(vp);
+  // The viewport runs under the page tabs, which float over the sheet, so
+  // the free area starts the stage padding below their bottom edge.
+  const tabs = document.querySelector(".main > .tab-strip");
+  const tabsBottom = tabs ? Math.max(0, tabs.getBoundingClientRect().bottom - r.top) : 0;
   const content = {
     left: px(cs.paddingLeft),
-    top: px(cs.paddingTop),
+    top: tabsBottom + px(cs.paddingTop),
     right: r.width - px(cs.paddingRight),
     bottom: r.height - px(cs.paddingBottom)
   };
