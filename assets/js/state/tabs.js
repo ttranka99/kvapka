@@ -172,7 +172,7 @@ const V1_SESSION_VERSION = 1;
 // Generous limits no real layout reaches. Anything past them wasn't written
 // by this app.
 const MAX_ITEMS = 100;
-const MAX_NAME_LENGTH = 40;   // the rename input's own maxLength (ui/tabs.js)
+export const MAX_NAME_LENGTH = 40;   // the rename input's own maxLength (ui/tabs.js)
 const MAX_PAGE_NUMBER = 100000;
 const MAX_SIZE = 10000;       // px; past the largest canvas a theme allows (7680)
 // The shape makeThemeId() produces, with room for hand-written ids.
@@ -485,12 +485,61 @@ export function removeTab(index) {
 // Returns true when the name changed. `named` records that the user chose the
 // name; until then the tab shows the generated "Page N".
 export function renameTab(index, name) {
-  const trimmed = String(name).trim();
+  const trimmed = String(name).trim().slice(0, MAX_NAME_LENGTH);
   const tab = tabs[index];
   if (!trimmed || !tab || trimmed === tab.name) return false;   // empty → keep old name
   tab.name = trimmed;
   tab.named = true;
   return true;
+}
+
+// --- Page ops: reorder and duplicate (R5-c) ----------------------------------
+
+/**
+ * Moves a page to another slot. The active page stays the active page, so no
+ * live state is swapped and the caller only re-renders the bar. Returns true
+ * when the order changed. Undo history follows the page (it is keyed by the
+ * tab object), and the order is saved with the session like any other change.
+ */
+export function moveTab(from, to) {
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return false;
+  if (from === to || from < 0 || to < 0 || from >= tabs.length || to >= tabs.length) return false;
+  const [tab] = tabs.splice(from, 1);
+  tabs.splice(to, 0, tab);
+  if (activeTabIndex === from) activeTabIndex = to;
+  else if (from < activeTabIndex && activeTabIndex <= to) activeTabIndex--;
+  else if (to <= activeTabIndex && activeTabIndex < from) activeTabIndex++;
+  return true;
+}
+
+/**
+ * Copies a page into the slot after it and opens the copy. A named page's
+ * copy is named "<name> (copy)"; an unnamed one just gets the next "Page N".
+ * Like addTab(), returns true when live state was swapped (caller refreshUI).
+ */
+export function duplicateTab(index) {
+  if (tabs.length >= MAX_TABS || index < 0 || index >= tabs.length) return false;
+  const source = tabs[index];
+  const snapshot = index === activeTabIndex ? captureSnapshot() : clone(source.snapshot);
+  tabs[activeTabIndex].snapshot = captureSnapshot();
+  const copy = newTab();
+  if (source.named) {
+    copy.name = t("tabs.copyName", { name: source.name }).slice(0, MAX_NAME_LENGTH);
+    copy.named = true;
+  }
+  copy.snapshot = snapshot;
+  tabs.splice(index + 1, 0, copy);
+  activeTabIndex = index + 1;
+  loadSnapshot(copy.snapshot);
+  return true;
+}
+
+/** How many elements page `index` holds, for the delete confirmation. */
+export function tabElementCount(index) {
+  const tab = tabs[index];
+  if (!tab) return 0;
+  const page = index === activeTabIndex ? state.getPage() : tab.snapshot?.page;
+  return page && page.elements && typeof page.elements === "object" ? Object.keys(page.elements).length : 0;
 }
 
 /**

@@ -35,9 +35,16 @@ export default {
   "tabs.prev": "Previous Pages",
   "tabs.next": "Next Pages",
   "tabs.add": "Add Page",
-  "tabs.close": "Remove Page",
   // The name a new page gets until the user renames it.
   "tabs.defaultName": "Page {n}",
+  // Page pills (R5-c): the ⋯ menu, the copy's name and the delete confirmation.
+  "tabs.more": "Page options",
+  "tabs.menu.rename": "Rename",
+  "tabs.menu.duplicate": "Duplicate",
+  "tabs.menu.delete": "Delete",
+  "tabs.copyName": "{name} (copy)",
+  "tabs.deleteTitle": "Delete this page?",
+  "tabs.deleteMessage": "“{name}” has elements on it ({n}). This can’t be undone.",
   // Shown once at start when the browser won't keep pages between visits.
   "session.storageUnavailable": "This browser doesn't keep data between visits. Your pages will be lost when you close it.",
 
@@ -157,7 +164,7 @@ export default {
     "help.keys.deselect": "Clear the selection, or cancel a move in progress",
   "help.keys.arrows": "Select the neighbouring element",
   "help.keys.rename": "Rename the focused page tab",
-  "help.keys.panel": "Open or close the left panel card",
+  "help.keys.panel": "Expand or collapse the left panel",
   "help.keys.search": "Search the visuals",
   "help.keys.help": "Open this help",
 
@@ -361,7 +368,6 @@ export default {
   // --- Left panel and visual library (ui/leftPanel.js, ui/palette.js) ------
   "panel.label": "Tools",
   "library.search": "Search visuals",
-  "library.recent": "Recent",
   "library.noMatch": "No visual matches the search.",
   "library.cat.filters": "Filters",
   "library.cat.cards": "Cards",
@@ -377,6 +383,9 @@ export default {
   // The morphing card (ui/leftPanel.js): its close button and the Element card's subtitle.
   "card.close": "Close",
   "card.sub.element": "{w} × {h} px",
+  // R5-a: the strip's expand / collapse toggle (labelled in expanded mode, a tooltip in compact).
+  "strip.expand": "Expand panel",
+  "strip.collapse": "Collapse panel",
   "shortcuts.move": "Move the selected element",
   "dnd.deny.noFit": "It doesn't fit here. The page has no room left.",
   "dnd.deny.locked": "“{name}” is locked, so it can't make room.",

@@ -49,6 +49,7 @@
          can't drift. Icons used once (export arrow, reset button) stay inline. -->
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
         <defs>
+            <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></g></symbol>
             <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
             <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
             <symbol id="i-lock" viewBox="-0.5 0 25 25"><path d="M16.5 9.32001H7.5C6.37366 9.25709 5.26818 9.64244 4.42503 10.3919C3.58188 11.1414 3.06958 12.1941 3 13.32V18.32C3.06958 19.446 3.58188 20.4986 4.42503 21.2481C5.26818 21.9976 6.37366 22.3829 7.5 22.32H16.5C17.6263 22.3829 18.7318 21.9976 19.575 21.2481C20.4181 20.4986 20.9304 19.446 21 18.32V13.32C20.9304 12.1941 20.4181 11.1414 19.575 10.3919C18.7318 9.64244 17.6263 9.25709 16.5 9.32001Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 9.32001V7.32001C17 5.99392 16.4732 4.72217 15.5355 3.78448C14.5979 2.8468 13.3261 2.32001 12 2.32001C10.6739 2.32001 9.40214 2.8468 8.46446 3.78448C7.52678 4.72217 7 5.99392 7 7.32001V9.32001" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -70,6 +71,7 @@
             <symbol id="i-sec-layout" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h3M11 7h9M4 12h9M17 12h3M4 17h2M10 17h10"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></g></symbol>
             <symbol id="i-sec-elements" viewBox="0 0 24 24"><path d="M10 4a2 2 0 1 1 4 0v1h4v4h1a2 2 0 1 1 0 4h-1v4h-4v-1a2 2 0 1 0-4 0v1H6v-4H5a2 2 0 1 1 0-4h1V5h4V4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
             <symbol id="i-element" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="1.5"/><path d="M3 3h3v3H3zM18 3h3v3h-3zM3 18h3v3H3zM18 18h3v3h-3z"/></g></symbol>
+            <symbol id="i-sidebar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9.5 4v16"/></g></symbol>
             <symbol id="i-template" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></g></symbol>
             <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.85.85c0 1.7-2.45 2.2-2.45 3.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="16.9" r="1.15" fill="currentColor"/></symbol>
             <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></g></symbol>
@@ -170,31 +172,45 @@
     </header>
 
     <div class="app">
-        <!-- The left panel (ui/leftPanel.js): a slim icon strip that is always there, and
-             one card beside it that morphs between Template, the selected Element and the
-             visual groups. R4-b positions .left-panel over the stage; .lp-shell is the
+        <!-- The left panel (ui/leftPanel.js): a slim icon strip that is always there (compact),
+             or a labelled one with the card docked beside it (expanded), and one card that
+             morphs between Template, the selected Element and the visual groups. R4-b positions .left-panel over the stage; .lp-shell is the
              box the card hangs from. -->
+        <!-- The mercury look of the strip's active blob (R5-a): blur then a hard alpha
+             threshold, so two close circles melt together. Used only by .lp-blob. -->
+        <svg class="lp-goo" width="0" height="0" aria-hidden="true" focusable="false">
+            <defs>
+                <filter id="goo" color-interpolation-filters="sRGB">
+                    <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur"/>
+                    <feColorMatrix in="blur" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" result="goo"/>
+                    <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
+                </filter>
+            </defs>
+        </svg>
         <nav class="left-panel" id="left-panel" data-i18n-aria-label="panel.label">
           <div class="lp-shell">
             <!-- The strip. Icons only: the card names what it shows. Template, Element and
                  the groups open the card; Help and About have a tooltip each. -->
             <div class="lp-strip">
-                <div class="lp-strip-sections">
-                    <button type="button" class="rail-btn lp-strip-btn" data-section="studio" data-i18n-aria-label="rail.studio"><svg aria-hidden="true"><use href="#i-sec-studio"/></svg></button>
-                    <button type="button" class="rail-btn lp-strip-btn" data-section="layout" data-i18n-aria-label="rail.layout"><svg aria-hidden="true"><use href="#i-sec-layout"/></svg></button>
-                    <button type="button" class="rail-btn lp-strip-btn" data-section="prvky" data-i18n-aria-label="rail.elements"><svg aria-hidden="true"><use href="#i-sec-elements"/></svg></button>
-                </div>
-                <div class="lp-strip-canvas">
-                    <span class="lp-divider" aria-hidden="true"></span>
-                    <button type="button" class="lp-strip-btn" data-card="template" aria-expanded="false" aria-controls="lp-card" data-i18n-aria-label="template.title"><svg aria-hidden="true"><use href="#i-template"/></svg></button>
-                    <!-- Off until something is selected (ui/leftPanel.js). -->
-                    <button type="button" class="lp-strip-btn" id="strip-element" data-card="element" aria-expanded="false" aria-controls="lp-card" data-i18n-aria-label="selection.title" disabled><svg aria-hidden="true"><use href="#i-element"/></svg></button>
-                    <!-- One icon per library group, built from the registry. -->
-                    <div class="lp-strip-groups" id="lp-strip-groups"></div>
+                <!-- Studio is the parent; Template, Element and one icon per library group hang
+                     from it as its children (built by ui/leftPanel.js into #lp-children) and fold
+                     into it in the other sections. One ink blob (.lp-blob) sits behind the active
+                     icon; the labels show in expanded mode only. -->
+                <div class="lp-strip-main">
+                    <div class="lp-track" id="lp-track">
+                        <span class="lp-ghost" aria-hidden="true"></span>
+                        <div class="lp-blob" aria-hidden="true"><span class="lp-blob-tail"></span><span class="lp-blob-head"><i></i></span></div>
+                        <button type="button" class="rail-btn lp-strip-btn" data-section="studio" data-i18n-aria-label="rail.studio"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-sec-studio"/></svg></span><span class="lp-label" data-i18n="rail.studio"></span></button>
+                        <div class="lp-children" id="lp-children"></div>
+                        <button type="button" class="rail-btn lp-strip-btn" data-section="layout" data-i18n-aria-label="rail.layout"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-sec-layout"/></svg></span><span class="lp-label" data-i18n="rail.layout"></span></button>
+                        <button type="button" class="rail-btn lp-strip-btn" data-section="prvky" data-i18n-aria-label="rail.elements"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-sec-elements"/></svg></span><span class="lp-label" data-i18n="rail.elements"></span></button>
+                    </div>
                 </div>
                 <div class="lp-strip-foot">
-                    <button type="button" id="help-btn" class="lp-strip-btn" aria-haspopup="dialog" data-i18n-aria-label="rail.help" data-kbd="?"><svg aria-hidden="true"><use href="#i-help"/></svg></button>
-                    <button type="button" id="about-btn" class="lp-strip-btn" aria-haspopup="dialog" data-i18n-aria-label="rail.about"><svg aria-hidden="true"><use href="#i-info"/></svg></button>
+                    <button type="button" id="help-btn" class="lp-strip-btn" aria-haspopup="dialog" data-i18n-aria-label="rail.help" data-kbd="?"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-help"/></svg></span><span class="lp-label" data-i18n="rail.help"></span><kbd class="lp-kbd" aria-hidden="true">?</kbd></button>
+                    <button type="button" id="about-btn" class="lp-strip-btn" aria-haspopup="dialog" data-i18n-aria-label="rail.about"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-info"/></svg></span><span class="lp-label" data-i18n="rail.about"></span></button>
+                    <!-- Compact <-> expanded (ui/leftPanel.js); [ does the same. -->
+                    <button type="button" id="lp-expand" class="lp-strip-btn" aria-expanded="false" aria-controls="left-panel" data-i18n-aria-label="strip.expand" data-kbd="["><span class="lp-ico"><svg aria-hidden="true"><use href="#i-sidebar"/></svg></span><span class="lp-label" data-i18n="strip.expand"></span><kbd class="lp-kbd" aria-hidden="true">[</kbd></button>
                 </div>
             </div>
 
@@ -319,16 +335,12 @@
                     </section>
 
                     <!-- A visual group, built by ui/palette.js from the registry's categories:
-                         search across all groups, Recent, then this group's visuals. -->
+                         search across all groups, then this group's visuals. -->
                     <section class="lp-pane lp-library" data-pane="group" id="visual-library">
                         <div class="lib-search">
                             <svg aria-hidden="true"><use href="#i-search"/></svg>
                             <input type="search" id="library-search" autocomplete="off" spellcheck="false" data-i18n-placeholder="library.search" data-i18n-aria-label="library.search" />
                             <kbd class="lib-search-hint" aria-hidden="true">/</kbd>
-                        </div>
-                        <div class="lib-recent" id="library-recent" hidden>
-                            <h3 class="lib-sub" data-i18n="library.recent"></h3>
-                            <div class="lib-recent-row"></div>
                         </div>
                         <div class="lib-groups" id="library-groups"></div>
                         <p class="lib-empty" id="library-empty" data-i18n="library.noMatch" hidden></p>

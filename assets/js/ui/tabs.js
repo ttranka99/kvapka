@@ -1,6 +1,7 @@
-import { getTabs, getActiveTabIndex, switchTab, addTab, removeTab, renameTab, MAX_TABS } from "../state/tabs.js";
+import { getTabs, getActiveTabIndex, switchTab, addTab, removeTab, renameTab, moveTab, duplicateTab, tabElementCount, MAX_TABS, MAX_NAME_LENGTH } from "../state/tabs.js";
 import { icon } from "./icon.js";
-import { reducedMotion, leave } from "./motion.js";
+import { reducedMotion } from "./motion.js";
+import { confirmDialog } from "./dialog.js";
 import { t } from "../i18n/i18n.js";
 import { scheduleSave } from "../state/persist.js";
 
@@ -9,6 +10,7 @@ let viewportEl;
 let addBtnEl;
 let scrollBtnEls;
 let refreshUI;
+let indicatorEl;             // the one sliding highlight behind the active pill (rule 20)
 let builtSignature = null;   // the tab list the bar was last built from
 
 const scrollBehavior = () => (reducedMotion() ? "auto" : "smooth");
@@ -19,6 +21,14 @@ export function initTabsUI(options) {
   viewportEl = document.querySelector(".tab-viewport");
   addBtnEl = document.getElementById("tab-add");
   scrollBtnEls = Array.from(document.querySelectorAll(".tab-scroll"));
+
+  // One highlight for the whole bar. It survives the rebuilds (they re-attach
+  // it) so it can slide from the old active pill to the new one.
+  indicatorEl = document.createElement("span");
+  indicatorEl.className = "tab-indicator tab-indicator--instant";
+  indicatorEl.setAttribute("aria-hidden", "true");
+  tabBarEl.appendChild(indicatorEl);
+  document.fonts?.ready.then(() => placeIndicator(true));
 
   // The bar is rebuilt on every change, so what must keep its identity (the
   // + button and the scroller) is wired once here. renderTabBar() only
@@ -59,11 +69,95 @@ export function initTabsUI(options) {
   placeStrip();
 
   tabBarEl.addEventListener("keydown", onTabKeydown);
+  tabBarEl.addEventListener("pointerdown", onPointerDown);
 
   renderTabBar();
 }
 
 const signatureOf = tabs => JSON.stringify(tabs.map(tab => [tab.name, tab.named]));
+
+const pillEls = () => Array.from(tabBarEl.querySelectorAll(".tab"));
+const barGap = () => parseFloat(getComputedStyle(tabBarEl).columnGap) || 6;
+const EASE_IN_OUT = "cubic-bezier(0.77, 0, 0.175, 1)";
+const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+
+/* The highlight goes where the active pill is. offsetLeft is relative to
+   .tab-bar (it is the positioned ancestor), so the bar's own scroll doesn't
+   matter. A transform for the slide, so only the width is a layout property
+   and it belongs to an absolutely placed node. `instant` skips the slide
+   (first paint, a rename's typing, a rebuild with nothing to glide from). */
+function placeIndicator(instant) {
+  if (!indicatorEl) return;
+  const activeEl = tabBarEl.querySelector(".tab--active");
+  if (!activeEl || !activeEl.offsetWidth) {
+    indicatorEl.style.opacity = "0";
+    return;
+  }
+  const jump = instant || reducedMotion() || indicatorEl.style.opacity === "0" || indicatorEl.style.opacity === "";
+  indicatorEl.classList.toggle("tab-indicator--instant", jump);
+  indicatorEl.style.opacity = "1";
+  indicatorEl.style.top = activeEl.offsetTop + "px";
+  indicatorEl.style.height = activeEl.offsetHeight + "px";
+  indicatorEl.style.width = activeEl.offsetWidth + "px";
+  indicatorEl.style.transform = `translateX(${activeEl.offsetLeft}px)`;
+}
+
+/* A new pill grows out of the + (it is the next thing in the row, so the
+   + glides along as the width opens). Width, not scale, so the others make
+   room. Clipped while it runs, so the label doesn't spill. */
+function growPill(el) {
+  if (reducedMotion()) return;
+  const gap = barGap();
+  const width = el.offsetWidth;
+  el.style.overflow = "hidden";
+  el.style.transformOrigin = "right center";
+  const anim = el.animate(
+    [
+      { width: "0px", paddingLeft: "0px", paddingRight: "0px", marginRight: `-${gap}px`, opacity: 0, transform: "scale(0.9)" },
+      { width: width + "px", marginRight: "0px", opacity: 1, transform: "none" }
+    ],
+    { duration: 220, easing: EASE_OUT }
+  );
+  const done = () => { el.style.overflow = ""; el.style.transformOrigin = ""; };
+  anim.finished.then(done, done);
+}
+
+/* The way out: 20% quicker than the way in (176 vs 220ms), shrinking toward
+   its neighbour while the rest of the row closes the gap with it. `done`
+   changes the state and rebuilds, so it runs exactly once, last. */
+function collapsePill(el, done) {
+  if (!el || reducedMotion()) { done(); return; }
+  const gap = barGap();
+  el.style.overflow = "hidden";
+  el.style.pointerEvents = "none";
+  const anim = el.animate(
+    [
+      { width: el.offsetWidth + "px", marginRight: "0px", opacity: 1 },
+      { width: "0px", paddingLeft: "0px", paddingRight: "0px", marginRight: `-${gap}px`, opacity: 0 }
+    ],
+    { duration: 176, easing: EASE_IN_OUT, fill: "forwards" }
+  );
+  anim.finished.then(done, done);
+}
+
+/* FLIP for a reorder: `prev` is every pill's rect by tab id, measured before
+   the rebuild. The new pills start where the old ones were and glide home. */
+function glideFrom(prev) {
+  if (!prev || reducedMotion()) return;
+  const tabs = getTabs();
+  pillEls().forEach((el, i) => {
+    const before = prev.get(tabs[i].id);
+    if (!before) return;
+    const dx = before.left - el.getBoundingClientRect().left;
+    if (Math.abs(dx) < 0.5) return;
+    el.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 240, easing: EASE_IN_OUT });
+  });
+}
+
+const rectsById = () => {
+  const tabs = getTabs();
+  return new Map(pillEls().map((el, i) => [tabs[i].id, el.getBoundingClientRect()]));
+};
 
 export function renderTabBar(animate) {
   const tabs = getTabs();
@@ -73,16 +167,18 @@ export function renderTabBar(animate) {
 
   // Switching pages only changes which pill is lit, so keep the pills and
   // patch their state. That lets the pill's colour transition play (motion.js
-  // R4). The signature covers everything the build below derives from the
-  // list: while it matches, every pill and closure `index` is still right.
+  // R4) and the highlight slide. The signature covers everything the build
+  // below derives from the list: while it matches, every pill and closure
+  // `index` is still right.
   const signature = signatureOf(tabs);
   if (!animate && signature === builtSignature && !tabBarEl.querySelector(".tab--editing")) {
-    Array.from(tabBarEl.children).forEach((tabEl, index) => {
+    pillEls().forEach((tabEl, index) => {
       const isActive = index === active;
       tabEl.classList.toggle("tab--active", isActive);
       tabEl.setAttribute("aria-selected", String(isActive));
       tabEl.tabIndex = isActive ? 0 : -1;
     });
+    placeIndicator();
     scrollActiveIntoView();
     updateScrollAffordances();
     return;
@@ -93,6 +189,7 @@ export function renderTabBar(animate) {
   const savedScroll = viewportEl ? viewportEl.scrollLeft : 0;
 
   tabBarEl.innerHTML = "";
+  tabBarEl.appendChild(indicatorEl);
   builtSignature = signature;
 
   tabs.forEach((tab, index) => {
@@ -104,57 +201,303 @@ export function renderTabBar(animate) {
     tabEl.tabIndex = index === active ? 0 : -1;
     tabEl.dataset.index = String(index);
 
-    // Only the changed tab is animated. The bar is rebuilt on every change,
-    // so an animation on the base .tab class would replay on all tabs.
-    if (animate && index === animate.index) {
-      const animClass = animate.type === "new" ? "m-enter" : "m-flash";
-      tabEl.classList.add(animClass);
-      tabEl.addEventListener("animationend", () => tabEl.classList.remove(animClass), { once: true });
-    }
-
     const label = document.createElement("span");
     label.className = "tab-label";
     label.textContent = tab.name;
     tabEl.appendChild(label);
 
-    if (tabs.length > 1) {
-      tabEl.classList.add("tab--closable");
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.className = "icon-circle tab-close";
-      closeBtn.innerHTML = icon("close");
-      closeBtn.title = t("tabs.close");
-      closeBtn.tabIndex = -1;
-      closeBtn.addEventListener("click", e => {
-        e.stopPropagation();
-
-        const commitRemoval = () => {
-          const swapped = removeTab(index);
-          renderTabBar();
-          if (swapped) refreshUI();
-        };
-
-        // Add/rename tag the new DOM after rendering, but a closed tab is
-        // destroyed by the render. So play its exit first, then change state
-        // and rebuild.
-        closeBtn.disabled = true;
-        leave(tabEl, commitRemoval);
-      });
-      tabEl.appendChild(closeBtn);
-    }
+    // The ⋯ lies over the pill's right padding (every pill reserves it), so
+    // showing it on hover never changes the pill's width.
+    const moreBtn = document.createElement("button");
+    moreBtn.type = "button";
+    moreBtn.className = "icon-circle tab-more";
+    moreBtn.innerHTML = icon("more");
+    moreBtn.title = t("tabs.more");
+    moreBtn.setAttribute("aria-label", t("tabs.more"));
+    moreBtn.setAttribute("aria-haspopup", "menu");
+    moreBtn.setAttribute("aria-expanded", "false");
+    moreBtn.tabIndex = -1;
+    moreBtn.addEventListener("pointerdown", e => e.stopPropagation());   // not a drag handle
+    moreBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      if (menu && menu.tabEl === tabEl) closeMenu(true);
+      else openMenu(tabEl, Number(tabEl.dataset.index), e.detail === 0);
+    });
+    tabEl.appendChild(moreBtn);
 
     tabEl.addEventListener("click", () => {
-      if (switchTab(index)) { renderTabBar(); refreshUI(); }
+      if (switchTab(Number(tabEl.dataset.index))) { renderTabBar(); refreshUI(); }
     });
-    tabEl.addEventListener("dblclick", () => startRename(tabEl, label, index));
+    tabEl.addEventListener("dblclick", () => startRename(tabEl, label, Number(tabEl.dataset.index)));
+    tabEl.addEventListener("contextmenu", e => {
+      e.preventDefault();
+      openMenu(tabEl, Number(tabEl.dataset.index), false);
+    });
     tabBarEl.appendChild(tabEl);
   });
 
   addBtnEl.disabled = tabs.length >= MAX_TABS;
 
   viewportEl.scrollLeft = savedScroll;
+  placeIndicator(!animate);
+  if (animate?.type === "new") growPill(pillEls()[animate.index]);
+  if (animate?.type === "move") glideFrom(animate.prev);
   scrollActiveIntoView();
   updateScrollAffordances();
+}
+
+/* --- Drag to reorder -------------------------------------------------------
+   A press that moves past 4px picks the pill up. It follows the pointer with
+   no tween (rule 14: nothing eases while it is held), the others glide aside
+   to open its slot, and past either end it rubber-bands. Release drops it
+   into the slot (a FLIP from where it is), Escape puts everything back. */
+const DRAG_START = 4;
+let drag = null;
+
+const rubber = over => 32 * (1 - Math.exp(-over / 48));   // diminishing pull past the ends
+
+function onPointerDown(e) {
+  if (e.button !== 0 || e.pointerType === "touch" || drag) return;
+  const tabEl = e.target.closest(".tab");
+  if (!tabEl || tabEl.classList.contains("tab--editing") || e.target.closest(".tab-more")) return;
+  if (getTabs().length < 2) return;
+  drag = { el: tabEl, from: Number(tabEl.dataset.index), to: Number(tabEl.dataset.index), startX: e.clientX, scroll0: viewportEl.scrollLeft, live: false, pointerId: e.pointerId };
+  window.addEventListener("pointermove", onDragMove);
+  window.addEventListener("pointerup", onDragEnd);
+  window.addEventListener("pointercancel", onDragCancel);
+  window.addEventListener("keydown", onDragKey, true);
+}
+
+function dragCleanupListeners() {
+  window.removeEventListener("pointermove", onDragMove);
+  window.removeEventListener("pointerup", onDragEnd);
+  window.removeEventListener("pointercancel", onDragCancel);
+  window.removeEventListener("keydown", onDragKey, true);
+}
+
+function onDragMove(e) {
+  if (!drag) return;
+  const rawDx = e.clientX - drag.startX + (viewportEl.scrollLeft - drag.scroll0);
+  if (!drag.live) {
+    if (Math.abs(rawDx) < DRAG_START) return;
+    closeMenu(true);
+    drag.live = true;
+    // Layout positions (offsetLeft), which ignore the transforms set below.
+    drag.slots = pillEls().map(el => ({ left: el.offsetLeft, width: el.offsetWidth }));
+    drag.gap = barGap();
+    drag.el.classList.add("tab--dragging");
+    tabBarEl.classList.add("tab-bar--dragging");
+    try { drag.el.setPointerCapture(drag.pointerId); } catch { /* the pointer is already gone */ }
+  }
+  const { slots, from, gap } = drag;
+  const me = slots[from];
+  const minDx = slots[0].left - me.left;
+  const maxDx = slots[slots.length - 1].left + slots[slots.length - 1].width - (me.left + me.width);
+  const clamped = Math.min(Math.max(rawDx, minDx), maxDx);
+  const over = rawDx < minDx ? rawDx - minDx : rawDx > maxDx ? rawDx - maxDx : 0;
+  const shown = clamped + Math.sign(over) * rubber(Math.abs(over));
+  drag.el.style.transform = `translateX(${shown}px)`;
+
+  // The slot is the number of other pills whose middle the dragged one's
+  // middle has passed.
+  const centre = me.left + me.width / 2 + clamped;
+  let to = 0;
+  slots.forEach((s, j) => { if (j !== from && s.left + s.width / 2 < centre) to++; });
+  drag.to = to;
+  pillEls().forEach((el, j) => {
+    if (j === from) return;
+    let shift = 0;
+    if (from < to && j > from && j <= to) shift = -(me.width + gap);
+    else if (to < from && j >= to && j < from) shift = me.width + gap;
+    el.classList.add("tab--glide");
+    el.style.transform = shift ? `translateX(${shift}px)` : "";
+  });
+}
+
+function endDragVisuals() {
+  dragCleanupListeners();
+  tabBarEl.classList.remove("tab-bar--dragging");
+  const d = drag;
+  drag = null;
+  return d;
+}
+
+// Everything goes back where it was, gliding.
+function settleDrag(d) {
+  const els = pillEls();
+  els.forEach(el => {
+    el.classList.add("tab--glide");
+    el.classList.remove("tab--dragging");
+    el.style.transform = "";
+  });
+  setTimeout(() => els.forEach(el => el.classList.remove("tab--glide")), 260);
+}
+
+function onDragEnd() {
+  const d = drag;
+  if (!d) return;
+  if (!d.live) { endDragVisuals(); return; }
+  endDragVisuals();
+  // The click that follows the release must not switch to the dropped pill.
+  const swallow = ev => { ev.stopPropagation(); ev.preventDefault(); };
+  document.addEventListener("click", swallow, { capture: true, once: true });
+  setTimeout(() => document.removeEventListener("click", swallow, true), 0);
+
+  if (d.to === d.from) { settleDrag(d); return; }
+  // Measure with the drag transforms still on, so the FLIP starts from where
+  // each pill is now, then rebuild in the new order.
+  const prev = rectsById();
+  pillEls().forEach(el => { el.style.transform = ""; el.classList.remove("tab--glide", "tab--dragging"); });
+  if (moveTab(d.from, d.to)) renderTabBar({ type: "move", prev });
+}
+
+function onDragCancel() {
+  const d = drag;
+  if (!d) return;
+  endDragVisuals();
+  if (d.live) settleDrag(d);
+}
+
+function onDragKey(e) {
+  if (e.key !== "Escape" || !drag) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const live = drag.live;
+  const d = endDragVisuals();
+  if (live) {
+    const swallow = ev => { ev.stopPropagation(); ev.preventDefault(); };
+    document.addEventListener("click", swallow, { capture: true, once: true });
+    setTimeout(() => document.removeEventListener("click", swallow, true), 0);
+    settleDrag(d);
+  }
+}
+
+/* --- The ⋯ menu ------------------------------------------------------------
+   Lives on <body> (the scroller clips anything that overflows it) and opens
+   from its trigger: it scales from 0.95 about the ⋯ in 200ms and leaves 20%
+   quicker, in 160ms. Rows rise in 30ms apart. */
+let menu = null;   // { el, tabEl, off }
+
+function closeMenu(returnFocus) {
+  if (!menu) return;
+  const m = menu;
+  menu = null;
+  m.off();
+  m.tabEl.classList.remove("tab--menu-open");
+  const trigger = m.tabEl.querySelector(".tab-more");
+  trigger?.setAttribute("aria-expanded", "false");
+  m.el.classList.remove("open");
+  setTimeout(() => m.el.remove(), 170);
+  if (returnFocus && trigger?.isConnected) trigger.focus({ preventScroll: true });
+}
+
+async function deletePage(index) {
+  const tab = getTabs()[index];
+  if (!tab || getTabs().length <= 1) return;
+  const count = tabElementCount(index);
+  if (count > 0) {
+    const ok = await confirmDialog({
+      title: t("tabs.deleteTitle"),
+      message: t("tabs.deleteMessage", { name: tab.name, n: count }),
+      confirmLabel: t("tabs.menu.delete"),
+      danger: true
+    });
+    if (!ok) return;
+  }
+  // The list can't change while the modal is up, but check anyway.
+  if (getTabs()[index] !== tab) return;
+  collapsePill(pillEls()[index], () => {
+    const swapped = removeTab(index);
+    renderTabBar();
+    if (swapped) refreshUI();
+  });
+}
+
+function duplicatePage(index) {
+  if (!duplicateTab(index)) return;
+  const at = getActiveTabIndex();
+  renderTabBar({ type: "new", index: at });
+  refreshUI();
+}
+
+function openMenu(tabEl, index, viaKeyboard) {
+  closeMenu(false);
+  const tabs = getTabs();
+  const el = document.createElement("div");
+  el.className = "tab-menu";
+  el.setAttribute("role", "menu");
+  el.setAttribute("aria-label", t("tabs.more"));
+
+  const items = [
+    { icon: "pencil", label: t("tabs.menu.rename"), run: () => startRename(tabEl, tabEl.querySelector(".tab-label"), index) },
+    { icon: "copy", label: t("tabs.menu.duplicate"), disabled: tabs.length >= MAX_TABS, run: () => duplicatePage(index) },
+    { icon: "close", label: t("tabs.menu.delete"), danger: true, disabled: tabs.length <= 1, run: () => deletePage(index) }
+  ];
+  const buttons = items.map((item, i) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tab-menu-item" + (item.danger ? " tab-menu-item--danger" : "");
+    btn.setAttribute("role", "menuitem");
+    btn.disabled = !!item.disabled;
+    btn.style.setProperty("--i", String(i));
+    btn.innerHTML = icon(item.icon);
+    const text = document.createElement("span");
+    text.textContent = item.label;
+    btn.appendChild(text);
+    btn.addEventListener("click", () => { closeMenu(false); item.run(); });
+    el.appendChild(btn);
+    return btn;
+  });
+  document.body.appendChild(el);
+
+  const trig = tabEl.querySelector(".tab-more").getBoundingClientRect();
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
+  const left = Math.min(Math.max(trig.right - w, 8), window.innerWidth - w - 8);
+  let top = trig.bottom + 6;
+  const above = top + h > window.innerHeight - 8;
+  if (above) top = Math.max(8, trig.top - 6 - h);
+  el.style.left = left + "px";
+  el.style.top = top + "px";
+  // Opens from the ⋯: the scale's origin is the trigger's centre.
+  el.style.transformOrigin = `${trig.left + trig.width / 2 - left}px ${above ? h : 0}px`;
+
+  tabEl.classList.add("tab--menu-open");
+  tabEl.querySelector(".tab-more").setAttribute("aria-expanded", "true");
+
+  const onDown = e => { if (!el.contains(e.target) && !e.target.closest(".tab-more")) closeMenu(false); };
+  const onKey = e => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenu(true); return; }
+    if (e.key === "Tab") { closeMenu(false); return; }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const enabled = buttons.filter(b => !b.disabled);
+    if (!enabled.length) return;
+    const at = enabled.indexOf(document.activeElement);
+    const next = e.key === "ArrowDown" ? (at + 1) % enabled.length : (at - 1 + enabled.length) % enabled.length;
+    enabled[at < 0 && e.key === "ArrowUp" ? enabled.length - 1 : next].focus();
+  };
+  const onAway = () => closeMenu(false);
+  document.addEventListener("pointerdown", onDown, true);
+  document.addEventListener("keydown", onKey, true);
+  window.addEventListener("resize", onAway);
+  window.addEventListener("blur", onAway);
+  viewportEl.addEventListener("scroll", onAway, { passive: true });
+  menu = {
+    el,
+    tabEl,
+    off() {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", onAway);
+      window.removeEventListener("blur", onAway);
+      viewportEl.removeEventListener("scroll", onAway);
+    }
+  };
+
+  void el.offsetWidth;   // commit the closed state so the open one transitions
+  el.classList.add("open");
+  if (viaKeyboard) buttons.find(b => !b.disabled)?.focus();
 }
 
 /* The strip sits at the top of .main, above the sheet and independent of its
@@ -246,6 +589,23 @@ function onTabKeydown(e) {
   const index = Number(tabEl.dataset.index);
   let next = null;
 
+  // Alt+←/→ moves the page itself, not the focus. It is the keyboard way to
+  // reorder, and the active page stays active.
+  if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+    e.preventDefault();
+    const to = index + (e.key === "ArrowRight" ? 1 : -1);
+    const prev = rectsById();
+    if (!moveTab(index, to)) return;
+    renderTabBar({ type: "move", prev });
+    tabBarEl.querySelector(".tab--active")?.focus();
+    return;
+  }
+  if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+    e.preventDefault();
+    openMenu(tabEl, index, true);
+    return;
+  }
+
   if (e.key === "ArrowRight") next = (index + 1) % count;
   else if (e.key === "ArrowLeft") next = (index - 1 + count) % count;
   else if (e.key === "Home") next = 0;
@@ -275,7 +635,7 @@ function startRename(tabEl, label, index) {
   input.type = "text";
   input.className = "tab-rename-input";
   input.value = getTabs()[index].name;
-  input.maxLength = 40;
+  input.maxLength = MAX_NAME_LENGTH;
   tabEl.classList.add("tab--editing");
   label.appendChild(input);
   input.focus();
@@ -284,6 +644,7 @@ function startRename(tabEl, label, index) {
   const mirror = () => {
     label.firstChild.textContent = input.value || "​";  // never collapse to 0 width
     updateScrollAffordances();
+    placeIndicator(true);   // the pill follows the text, so does the highlight
   };
   input.addEventListener("input", mirror);
 
@@ -308,6 +669,7 @@ function startRename(tabEl, label, index) {
       tabEl.addEventListener("animationend", () => tabEl.classList.remove("m-flash"), { once: true });
     }
     updateScrollAffordances();
+    placeIndicator(true);
   };
   const commit = () => finish(renameTab(index, input.value));
   const cancel = () => { finish(false); tabEl.focus(); };
