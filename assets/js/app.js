@@ -23,12 +23,13 @@ import {
   openActiveThemeEditor
 } from "./ui/themePicker.js";
 import { initPalette } from "./ui/palette.js";
+import { initLeftPanel } from "./ui/leftPanel.js";
 import { handleAddChartRow } from "./events/chartEvents.js";
 import { topLevelRows } from "./events/edit.js";
-import { initRail } from "./ui/rail.js";
+import { initRail, activeSection, onSectionChange } from "./ui/rail.js";
 import { initElementsSection } from "./elements/elementsSection.js";
 import { onStylesChange } from "./elements/elementStyles.js";
-import { initAbout } from "./ui/about.js";
+import { initAbout, openAbout } from "./ui/about.js";
 import { initHelp, openHelp, maybeShowWelcome } from "./ui/help.js";
 import { rewrapBand } from "./model/reflow.js";
 import { initShortcuts } from "./ui/shortcuts.js";
@@ -40,8 +41,9 @@ import { t, applyStaticText, getLocale, setLocale, onLocaleChange } from "./i18n
 // The static text in index.html, filled before anything reads or measures it.
 applyStaticText();
 
-// The Add tiles come first: the lookups below find #add-kpi / #add-slicer on them.
-initPalette(document.getElementById("palette-tiles"), {
+// The visual library comes first: its rows carry the legacy #add-kpi /
+// #add-slicer ids.
+initPalette(document.getElementById("visual-library"), {
   slicer: () => handleAppendSlicer(),
   kpi: () => handleAppendKpi(state.kpiBandIds()[0]),
   chart: () => {
@@ -233,6 +235,9 @@ function start() {
   // editing and re-rendered on return (rail.js).
   onStylesChange(info => { if (info.saved || info.replaced) scheduleSave(); });
   initRail({ openEditor: openActiveThemeEditor });
+  // The section switch's sliding pill, like the other switchers.
+  const sectionSwitch = document.querySelector(".lp-sections");
+  if (sectionSwitch) initThumb(sectionSwitch);
   initHelp();
   initAbout();
   initLocaleSwitch();
@@ -246,6 +251,7 @@ function start() {
   renderLayout();
   // After the first render, so it can tell whether the sidebar fits.
   initTemplatePanel();
+  initLeftPanel({ activeSection, onSectionChange, openHelp, openAbout });
   initStackedCover();
   initResizeEvents();
   initExportEvents();

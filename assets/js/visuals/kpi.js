@@ -17,6 +17,8 @@ export const kpi = {
   id: "kpi",
   labelKey: "elements.type.kpi",
   family: "card",
+  category: "cards",
+  keywords: ["card", "kpi", "metric", "number", "value", "karta", "ukazatel", "metrika", "číslo"],
   styleFields: [
     font("labels.fontFamily", "value", "value", "Arial"),
     num("labels.fontSize", "value", "value", 8, 60, 1, "pt", 14),

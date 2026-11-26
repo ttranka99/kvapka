@@ -13,6 +13,9 @@
 //     id: "chart",                       // also the key in state and the style set
 //     labelKey: "elements.type.chart",   // i18n key of the type's name
 //     family: "filter" | "card" | "chart",   // informational for now
+//     category: "filters" | "cards" | …,   // its group in the visual library (CATEGORIES)
+//     keywords: ["…"],                   // optional: extra search words (any language)
+//     icon: "chart",                     // optional sprite id, defaults to id
 //     styleFields: [ field… ],           // the Customize Elements fields, in order
 //     preview: {
 //       size(values) -> [w, h],          // the mock's frame in Power BI px
@@ -40,3 +43,34 @@ export const getVisual = type => BY_ID.get(type) || null;
 export const visualTypes = () => VISUALS.map(v => v.id);
 
 export const allVisuals = () => VISUALS.slice();
+
+// The visual library's groups (ui/palette.js, ui/leftPanel.js), in display
+// order. They follow the Power BI families, so a new type only names its
+// category and lands in the right group with no panel code. Every group has
+// a sprite icon (#i-cat-<id>) already, empty ones are just not shown.
+export const CATEGORIES = [
+  { id: "filters", icon: "cat-filters", labelKey: "library.cat.filters" },
+  { id: "cards", icon: "cat-cards", labelKey: "library.cat.cards" },
+  { id: "barColumn", icon: "cat-barColumn", labelKey: "library.cat.barColumn" },
+  { id: "lineArea", icon: "cat-lineArea", labelKey: "library.cat.lineArea" },
+  { id: "pieDonut", icon: "cat-pieDonut", labelKey: "library.cat.pieDonut" },
+  { id: "tableMatrix", icon: "cat-tableMatrix", labelKey: "library.cat.tableMatrix" },
+  { id: "maps", icon: "cat-maps", labelKey: "library.cat.maps" },
+  { id: "other", icon: "cat-other", labelKey: "library.cat.other" },
+];
+const CATEGORY_IDS = new Set(CATEGORIES.map(c => c.id));
+
+/** A descriptor's group id. A missing or unknown category is "other", so a
+ *  typo still shows the type somewhere. */
+export const categoryOf = visual => (CATEGORY_IDS.has(visual?.category) ? visual.category : "other");
+
+/**
+ * The groups that have members, in CATEGORIES order, each with its visuals in
+ * display order: [{ id, icon, labelKey, visuals: [descriptor…] }]. `visuals`
+ * defaults to the registry; tests pass their own list.
+ */
+export function categories(visuals = VISUALS) {
+  return CATEGORIES
+    .map(c => ({ ...c, visuals: visuals.filter(v => categoryOf(v) === c.id) }))
+    .filter(c => c.visuals.length > 0);
+}

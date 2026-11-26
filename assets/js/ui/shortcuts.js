@@ -7,6 +7,8 @@
 //   Delete/Backspace  remove the selected element
 //   Escape            clear the selection
 //   Arrow keys        select the nearest element in that direction
+//   [                 collapse / expand the left panel (ui/leftPanel.js)
+//   /                 search the visual library
 //   ?                 open Help
 //
 // Every action calls the same function as its button (for Delete, the card's
@@ -27,6 +29,7 @@ import { cardEl } from "./motion.js";
 import { locate } from "../state/ids.js";
 import { moveSelectedBy } from "../dnd/keyboard.js";
 import { isTextField, letterOf, MOD_LABEL } from "./keys.js";
+import { togglePanel, searchVisuals } from "./leftPanel.js";
 
 /** Rows of the Help modal's shortcut table: key combos and what they do. */
 export const SHORTCUTS = [
@@ -39,6 +42,8 @@ export const SHORTCUTS = [
   { keys: [["←"], ["↑"], ["→"], ["↓"]], text: "help.keys.arrows" },
   { keys: [[MOD_LABEL, "←"], [MOD_LABEL, "↑"], [MOD_LABEL, "→"], [MOD_LABEL, "↓"]], text: "shortcuts.move" },
   { keys: [["F2"]], text: "help.keys.rename" },
+  { keys: [["["]], text: "help.keys.panel" },
+  { keys: [["/"]], text: "help.keys.search" },
   { keys: [["?"]], text: "help.keys.help" },
 ];
 
@@ -83,6 +88,20 @@ function onKeydown(e) {
   if (e.key === "?" && !typing) {
     e.preventDefault();
     openHelp();
+    return;
+  }
+
+  // Before the Shift check: on Czech and other layouts / is a shifted key.
+  if (e.key === "/" && !typing && canvasShown()) {
+    if (searchVisuals()) e.preventDefault();
+    return;
+  }
+
+  // [ is AltGr+F on a Czech keyboard, which the rule above ignores, so the
+  // physical key (right of P, "ú" there) counts too.
+  if ((e.key === "[" || e.code === "BracketLeft") && !typing && !e.shiftKey && canvasShown()) {
+    if (active && active.closest?.('[role="tablist"]')) return;
+    if (togglePanel({ focus: false })) e.preventDefault();
     return;
   }
 
