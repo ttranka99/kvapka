@@ -119,7 +119,7 @@ function begin(dragged, sourceEl, event, startPointer, fromPalette) {
     const card = cardOf(dragged.id);
     if (card) card.dataset.dragSource = "";
   }
-  feedback.startGhost(sourceEl, { x: event.clientX, y: event.clientY }, { fromPalette });
+  feedback.startGhost(sourceEl, { x: event.clientX, y: event.clientY }, { fromPalette, realSize: lockedSize(dragged, layout) });
   feedback.dimZones(dimList(page, layout, theme, dragged));
 
   window.addEventListener("pointermove", onMove);
@@ -143,6 +143,15 @@ function dimList(page, layout, theme, dragged) {
 }
 
 const contentIds = nodes => nodes.flatMap(n => (typeof n === "string" ? [n] : contentIds(n.children)));
+
+// A locked element is carried at its real size (decision H4); null otherwise.
+function lockedSize(dragged, layout) {
+  const el = dragged.id && state.getPage().elements[dragged.id];
+  const box = el && el.lock && el.lock.length ? layout.boxes.get(dragged.id) : null;
+  if (!box) return null;
+  const s = state.EFFECTIVE_SCALE;
+  return { w: box.w * s, h: box.h * s };
+}
 
 function cardOf(id) {
   return document.querySelector('#canvas > .canvas-element[data-id="' + CSS.escape(id) + '"]');

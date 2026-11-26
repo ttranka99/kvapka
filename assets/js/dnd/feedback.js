@@ -74,7 +74,11 @@ const place = (el, x, y, w, h) => {
 // ---- ghost ------------------------------------------------------------
 
 /** Lifts a copy of the card or palette tile and starts it under the pointer. */
-export function startGhost(sourceEl, p, { fromPalette = false } = {}) {
+/**
+ * `realSize` {w, h} (screen px) is a locked element's own size: the ghost is
+ * that card, not shrunk to a chip, so what you carry is what lands.
+ */
+export function startGhost(sourceEl, p, { fromPalette = false, realSize = null } = {}) {
   dropGhost();
   pointer = px(p);
   const r = sourceEl.getBoundingClientRect();
@@ -90,13 +94,21 @@ export function startGhost(sourceEl, p, { fromPalette = false } = {}) {
   clone.querySelectorAll(".element-controls, .resize-handle, .add-control").forEach(n => n.remove());
   clone.classList.remove("selected", "is-moving", "split-target-highlight");
   inner.appendChild(clone);
-  outer.style.width = r.width + "px";
-  outer.style.height = r.height + "px";
+  const gw = realSize ? realSize.w : r.width;
+  const gh = realSize ? realSize.h : r.height;
+  outer.style.width = gw + "px";
+  outer.style.height = gh + "px";
   outer.style.opacity = String(GHOST_ALPHA);
   document.body.appendChild(outer);
   // A big card would hide its own target: shrink it, keeping the grab point.
-  const scale = Math.min(1, GHOST_MAX / (Math.max(r.width, r.height) || 1));
-  ghost = { outer, inner, source: sourceEl, scale, dx: (pointer.x - r.left) * scale, dy: (pointer.y - r.top) * scale, fromPalette };
+  // A locked one keeps its real size; the grab point stays inside the card.
+  const scale = realSize ? 1 : Math.min(1, GHOST_MAX / (Math.max(r.width, r.height) || 1));
+  const grab = (v, size) => Math.min(Math.max(v, 0), size);
+  ghost = {
+    outer, inner, source: sourceEl, scale, fromPalette, realSize: !!realSize, w: gw, h: gh,
+    dx: realSize ? grab((pointer.x - r.left) * (gw / (r.width || 1)), gw) : (pointer.x - r.left) * scale,
+    dy: realSize ? grab((pointer.y - r.top) * (gh / (r.height || 1)), gh) : (pointer.y - r.top) * scale
+  };
   moveGhost(pointer);
   if (!fromPalette) sourceEl.classList.add("dnd-source");
   void outer.offsetWidth;
@@ -152,6 +164,11 @@ export function endGhost({ to = null, fromPalette = false } = {}) {
   }
   g.outer.addEventListener("transitionend", e => { if (e.target === g.outer && e.propertyName === "transform") finish(); });
   setTimeout(finish, durationMs("--base") + 60);
+}
+
+/** The ghost's size on screen when it is a real-size (locked) card, else null. */
+export function ghostRealSize() {
+  return ghost && ghost.realSize ? { w: ghost.w, h: ghost.h } : null;
 }
 
 /** The ghost's screen box as carried (its shrink included, the lift's 3 % not), or null. */
