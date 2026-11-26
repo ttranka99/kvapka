@@ -25,6 +25,14 @@
 // settles it. DnD maps the pointer with visualScale() (EFFECTIVE_SCALE × k,
 // dnd/controller.js), so a drag that starts mid-move lands right.
 //
+// Text and icons follow the move too. The label font is clamped at rest
+// (cameraMath labelSize), so the end render's labels under the transform's
+// k would not match the ones on screen when the move starts, and would snap.
+// Each frame writes --label-font-size (the glyphs are sized from it) so the
+// size on screen eases from the start's to the end's on the camera's curve,
+// and --camera-inv (1 / k) for the fixed-size lock badge. Two custom
+// properties on #canvas: one style write, no render.
+//
 // The stacked layout (≤900px) has no camera: the sheet fits the width and
 // the page scrolls, as before.
 
@@ -44,7 +52,8 @@ let dragging = false;
 let view = null;             // the view on screen (viewport px)
 let drawn = null;            // the scale the sheet is rendered at (EFFECTIVE_SCALE); view.scale / drawn is k
 let framed = null;           // the canvas-px region the current shot frames, for the hysteresis
-let tween = null;            // { from, to, start, dur }; start is set on the first frame
+let tween = null;            // { from, to, start, dur, e, fromLabel, toLabel }; start is set on the first frame
+let shownLabel = null;       // the label font on screen (screen px), as placeCamera last wrote it
 let raf = 0;
 let sceneKey = null;         // viewport size, sheet size, page and template: a change cuts
 let active = false;          // false while stacked or hidden
@@ -53,7 +62,8 @@ let deferred = 0;            // the rAF a selection waits for
 let cache = null;            // geometry, read once per task (reads come before writes)
 let rendering = false;       // inside our own render: cameraScale keeps the drawn scale
 
-const stats = { frames: 0, totalMs: 0, maxMs: 0, renders: 0, gapMs: 0, last: 0 };
+const stats = { frames: 0, totalMs: 0, maxMs: 0, renders: 0, gapMs: 0, last: 0, work: [], gaps: [] };
+const SAMPLES = 1200;        // the newest frames kept for the p95s
 
 /** renderLayout registers how to draw one camera frame. */
 export function setCameraRenderer(fn) {
@@ -64,11 +74,17 @@ export function setCameraRenderer(fn) {
  * The cost of the camera so far, for a console check: frames and their work
  * (avgMs, maxMs: the camera's own work in one frame, a render included when
  * there is one), renders (how many renderLayouts the moves took) and gapMs,
- * the longest time between two frames of a move. reset: true starts over.
+ * the longest time between two frames of a move. p95Ms is the 95th percentile
+ * of the camera's work per frame, p95GapMs that of the time between two frames
+ * of a move (the whole frame: style, layout and paint included). reset: true
+ * starts over.
  */
 export function cameraStats({ reset = false } = {}) {
-  const out = { frames: stats.frames, avgMs: stats.frames ? stats.totalMs / stats.frames : 0, maxMs: stats.maxMs, renders: stats.renders, gapMs: stats.gapMs };
-  if (reset) Object.assign(stats, { frames: 0, totalMs: 0, maxMs: 0, renders: 0, gapMs: 0, last: 0 });
+  const out = {
+    frames: stats.frames, avgMs: stats.frames ? stats.totalMs / stats.frames : 0, maxMs: stats.maxMs, renders: stats.renders, gapMs: stats.gapMs,
+    p95Ms: M.quantile(stats.work, 0.95), p95GapMs: M.quantile(stats.gaps, 0.95)
+  };
+  if (reset) Object.assign(stats, { frames: 0, totalMs: 0, maxMs: 0, renders: 0, gapMs: 0, last: 0, work: [], gaps: [] });
   return out;
 }
 
@@ -205,7 +221,12 @@ function retarget({ animate = true, hold = true, dur = null } = {}) {
   const running = !!tween;
   // A new move starts its clock on its first frame, so the render below
   // doesn't eat into it; a retarget keeps going from now.
-  tween = { from: { ...view }, to: shot.view, start: running ? performance.now() : null, dur: dur || cameraDuration() };
+  // The labels ease from the size on screen now (mid-move too) to the end's.
+  const fromLabel = shownLabel != null ? shownLabel : M.labelSize(view.scale, state.SCALE);
+  tween = {
+    from: { ...view }, to: shot.view, start: running ? performance.now() : null, dur: dur || cameraDuration(),
+    e: 0, fromLabel, toLabel: M.labelSize(shot.view.scale, state.SCALE)
+  };
   // FLIP: a new move draws the sheet at its end scale now; the transform
   // starts it where it is on screen. A move retargeted mid-way keeps the
   // drawn scale (the panel's morph retargets every frame) and settles at the
@@ -227,10 +248,14 @@ function tick(now) {
   const t0 = performance.now();
   if (tween) {
     if (tween.start === null) tween.start = now;
-    else if (stats.last) stats.gapMs = Math.max(stats.gapMs, now - stats.last);
+    else if (stats.last) {
+      stats.gapMs = Math.max(stats.gapMs, now - stats.last);
+      sample(stats.gaps, now - stats.last);
+    }
     stats.last = now;
     const p = Math.min(1, (now - tween.start) / tween.dur);
-    view = M.interpolate(tween.from, tween.to, ease(Math.max(0, p)));
+    tween.e = ease(Math.max(0, p));
+    view = M.interpolate(tween.from, tween.to, tween.e);
     if (p >= 1) {
       tween = null;
       stats.last = 0;
@@ -244,7 +269,13 @@ function tick(now) {
   stats.frames++;
   stats.totalMs += ms;
   stats.maxMs = Math.max(stats.maxMs, ms);
+  sample(stats.work, ms);
   if (tween) schedule();
+}
+
+function sample(list, v) {
+  list.push(v);
+  if (list.length > SAMPLES) list.shift();
 }
 
 /**
@@ -260,6 +291,7 @@ export function cameraScale(fit, { stacked }) {
     view = null;
     drawn = null;
     tween = null;
+    shownLabel = null;
     return fit;
   }
   if (rendering && drawn != null) return drawn;
@@ -295,15 +327,31 @@ export function baseFit() {
   return g ? M.fitScale(g.sheet, g.base) : null;
 }
 
-/** Called by renderLayout once the sheet is sized, and on every frame of a move: puts it where the view says. Writes only. */
+/**
+ * Called by renderLayout once the sheet is sized and its label font set, and
+ * on every frame of a move: puts it where the view says, with the labels at
+ * the move's size. Writes only.
+ */
 export function placeCamera() {
   const wrapper = document.getElementById("canvas-wrapper");
   if (!wrapper) return;
+  const canvas = document.getElementById("canvas");
   if (!active || !view) {
     wrapper.style.transform = "";
+    if (canvas) canvas.style.removeProperty("--camera-inv");
+    shownLabel = null;
     return;
   }
-  wrapper.style.transform = M.cssTransform(M.flipTransform(view, drawn || view.scale));
+  const f = M.flipTransform(view, drawn || view.scale);
+  wrapper.style.transform = M.cssTransform(f);
+  // At rest (k = 1) this is the size renderLayout just wrote; mid-move the
+  // size on screen eases between the two ends' (cameraMath tweenLabel).
+  shownLabel = tween ? tween.fromLabel + (tween.toLabel - tween.fromLabel) * tween.e : M.labelSize(drawn || view.scale, state.SCALE);
+  if (!canvas) return;
+  const label = (tween ? M.tweenLabel(tween.fromLabel, tween.toLabel, tween.e, f.k) : shownLabel) + "px";
+  if (canvas.style.getPropertyValue("--label-font-size") !== label) canvas.style.setProperty("--label-font-size", label);
+  const inv = String(f.k > 0 ? 1 / f.k : 1);
+  if (canvas.style.getPropertyValue("--camera-inv") !== inv) canvas.style.setProperty("--camera-inv", inv);
 }
 
 // The stage head's page pills start clear of the panel, wherever it reaches: how far

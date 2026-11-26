@@ -2643,6 +2643,11 @@ body.is-resizing-chart .element-controls {
   right: 4px;
   z-index: 46;
   display: flex;
+  /* The cluster is a fixed size on screen: mid camera move it undoes the
+     zoom's k (--camera-inv, ui/camera.js), so the lock badge doesn't grow
+     with the sheet and then snap back at the end. */
+  scale: var(--camera-inv, 1);
+  transform-origin: top right;
 }
 
 /* A card too short for a corner (renderLayout's placeControls) centres the

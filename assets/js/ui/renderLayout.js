@@ -21,6 +21,7 @@ import { syncSlicerFill } from "./slicerFill.js";
 import { icon } from "../ui/icon.js";
 import { updateFitChip } from "./fitChip.js";
 import { cameraScale, placeCamera, baseFit, setCameraRenderer } from "./camera.js";
+import { labelSize } from "./cameraMath.js";
 import { t } from "../i18n/i18n.js";
 import { scheduleSave } from "../state/persist.js";
 import { noteChange } from "../state/history.js";
@@ -470,12 +471,13 @@ export function renderLayout(opts) {
   // computeEffectiveScale() measured.
   canvas.style.width = Math.floor(scale(state.CANVAS_WIDTH)) + "px";
   canvas.style.height = Math.floor(scale(state.CANVAS_HEIGHT)) + "px";
-  placeCamera();
   // Drives the font-size of every generic element label (.canvas-element-label
   // in assets/style.css), so names scale with the canvas. It is 10px at the
-  // base SCALE, clamped to stay legible.
-  const labelFontSize = Math.max(6, Math.min(16, 10 * (state.EFFECTIVE_SCALE / state.SCALE)));
-  canvas.style.setProperty("--label-font-size", labelFontSize + "px");
+  // base SCALE, clamped to stay legible (cameraMath labelSize). Mid-move the
+  // camera overwrites it right after, in placeCamera, so the labels follow
+  // the move instead of snapping to the end's size.
+  canvas.style.setProperty("--label-font-size", labelSize(state.EFFECTIVE_SCALE, state.SCALE) + "px");
+  placeCamera();
 
   // The title bar isn't an element (it has no element id), so it keeps its
   // own DOM id. Built once, patched on every render.
@@ -510,8 +512,9 @@ export function renderLayout(opts) {
   titleLabel.textContent = t("canvas.header", { width: state.USABLE_WIDTH, height: state.TITLE_HEIGHT });
   // Scales like other labels, but is also capped by the title box's height
   // (which shrinks with the template, e.g. HD), so at extreme zoom-out the
-  // text can't outgrow the box.
-  titleLabel.style.fontSize = Math.min(labelFontSize, Math.max(6, scale(state.TITLE_HEIGHT) * 0.45)) + "px";
+  // text can't outgrow the box. The cap is in drawn px, like the box, and
+  // the label size is the variable, so the camera's per-frame size reaches it.
+  titleLabel.style.fontSize = "min(var(--label-font-size, 10px), " + Math.max(6, scale(state.TITLE_HEIGHT) * 0.45) + "px)";
 
   // --- cards, in reading order ---------------------------------------------
   elementIdsInReadingOrder(page, state.activeTheme).forEach(id => {
