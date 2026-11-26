@@ -92,6 +92,7 @@ export default {
   "notifications.type.error": "Error",
   "notifications.type.warning": "Warning",
   "notifications.type.info": "Info",
+  "notifications.dismiss": "Dismiss",
 
   // --- Confirm dialog ---------------------------------------------------
   "dialog.cancel": "Cancel",

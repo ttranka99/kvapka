@@ -91,6 +91,7 @@ export default {
   "notifications.type.error": "Chyba",
   "notifications.type.warning": "Upozornění",
   "notifications.type.info": "Info",
+  "notifications.dismiss": "Zavřít",
 
   // --- Confirm dialog ---------------------------------------------------
   "dialog.cancel": "Zrušit",

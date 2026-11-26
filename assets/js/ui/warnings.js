@@ -1,6 +1,6 @@
 import * as state from "../state/state.js";
 import { icon } from "./icon.js";
-import { leave } from "./motion.js";
+import { leave, reducedMotion } from "./motion.js";
 import { t, onLocaleChange } from "../i18n/i18n.js";
 import { settleDiagnostics } from "../layout/diagnostics.js";
 
@@ -243,10 +243,11 @@ function syncMeta() {
   });
 }
 
-// A card tinted by type, with the type above the message and a bottom bar
-// that runs down over the toast's remaining time, showing it will go to the
-// bell and not just vanish. Errors are announced at once (role="alert");
-// the rest wait their turn.
+// A card like the sub-panels: a round chip tinted by the type, the type as the
+// title, the message under it and a round close button. A thin bar at the foot
+// runs down over the toast's remaining time, showing it will go to the bell and
+// not just vanish. Errors are announced at once (role="alert"); the rest wait
+// their turn.
 function buildToast(msg, type, addedAt) {
   const toast = document.createElement("div");
   toast.id = toastId(msg);
@@ -261,10 +262,23 @@ function buildToast(msg, type, addedAt) {
       <div class="toast-label"></div>
       <div class="toast-message"></div>
     </div>
+    <button type="button" class="toast-close">${icon("close", "toast-close-icon")}</button>
     <span class="toast-countdown" aria-hidden="true"></span>
   `;
   toast.querySelector(".toast-label").textContent = t(`notifications.type.${type}`);
   toast.querySelector(".toast-message").textContent = msg;
+  const close = toast.querySelector(".toast-close");
+  close.title = t("notifications.dismiss");
+  close.setAttribute("aria-label", t("notifications.dismiss"));
+  // Closing a toast sends it to the bell's panel, as its timeout would.
+  close.addEventListener("click", () => {
+    for (const [msgKey, m] of meta) {
+      if (toastId(msgKey) !== toast.id) continue;
+      clearTimeout(m.timerId);
+      moveToPanel(msgKey);
+    }
+    renderWarnings();
+  });
 
   return toast;
 }
@@ -282,26 +296,97 @@ function buildPanelItem(msg, type) {
   return item;
 }
 
-// A toast stays until its warning is resolved (gone from state.warnings) or
-// TIMEOUT_MS passes, when it moves into the bell's panel. There is
-// deliberately no close button.
+// Where the stack ends: a gutter above the window's bottom.
+const STACK_GUTTER = 16;
+const STACK_GAP = 8;
+const GLIDE_MS = 240;
+
+// A toast stays until its warning is resolved (gone from state.warnings), it is
+// closed, or TIMEOUT_MS passes, when it moves into the bell's panel.
+//
+// The stack hangs from the bell: the newest toast's top is the bell's top and
+// older ones sit below it. When the bottom would pass the window's bottom, the
+// whole stack shifts up to fit; if it still doesn't, the oldest move into the
+// panel. Reads come first, then the writes, then one read of the new layout;
+// the toasts that stay glide to their new places by FLIP (transform, additive,
+// so it composes with an entrance still running).
 function renderToasts() {
   const container = document.getElementById("toast-container");
   if (!container) return;
 
   const activeMsgs = state.warnings.filter(msg => !meta.get(msg)?.movedToPanel);
   const activeIds = new Set(activeMsgs.map(toastId));
+  const fixed = getComputedStyle(container).position === "fixed";   // stacked layout: pinned to the bottom
 
-  Array.from(container.children).forEach(toastEl => {
-    if (activeIds.has(toastEl.id) || toastEl.classList.contains("m-leave")) return;
-    leave(toastEl, () => toastEl.remove());
+  // READ: the stack as it is.
+  const box = container.getBoundingClientRect();
+  const toasts = Array.from(container.children).filter(el => !el.classList.contains("m-leave"));
+  const before = new Map(toasts.map(el => [el, box.top + el.offsetTop]));
+  const leaving = toasts.filter(el => !activeIds.has(el.id));
+  const leavingAt = new Map(leaving.map(el => [el, el.offsetTop]));
+
+  // WRITE: leaving toasts keep their place but leave the flow; new ones go on top.
+  leaving.forEach(el => {
+    el.style.position = "absolute";
+    el.style.top = leavingAt.get(el) + "px";
+    el.style.left = "0";
+    leave(el, () => el.remove());
   });
-
+  const have = new Set(toasts.filter(el => activeIds.has(el.id)).map(el => el.id));
   activeMsgs.forEach(msg => {
     const id = toastId(msg);
-    if (document.getElementById(id)) return;
+    if (have.has(id)) return;
     const m = meta.get(msg);
-    container.appendChild(buildToast(msg, m?.type || "warning", m?.addedAt ?? Date.now()));
+    container.prepend(buildToast(msg, m?.type || "warning", m?.addedAt ?? Date.now()));
+  });
+  container.style.top = fixed ? "" : "0px";
+
+  // READ: the new layout. The live toasts are everything not leaving, in DOM order (newest first).
+  const live = Array.from(container.children).filter(el => !el.classList.contains("m-leave"));
+  if (!live.length) return;
+  const top0 = container.getBoundingClientRect().top;
+  const heights = live.map(el => el.offsetHeight);
+
+  // The shift, and the oldest toasts that still don't fit.
+  let shift = 0;
+  if (!fixed) {
+    const cap = window.innerHeight - STACK_GUTTER;
+    const stackH = n => heights.slice(0, n).reduce((a, h) => a + h, 0) + STACK_GAP * Math.max(0, n - 1);
+    const room = Math.max(top0 - STACK_GUTTER, 0);   // how far up the stack may go
+    let n = live.length;
+    let over = top0 + stackH(n) - cap;
+    while (over > room && n > 1) over = top0 + stackH(--n) - cap;
+    shift = -Math.min(Math.max(over, 0), room);
+    // Past the room there is, the oldest go to the panel, where they stay until resolved.
+    for (let k = live.length - 1; k >= n; k--) {
+      const el = live[k];
+      for (const [msgKey, m] of meta) {
+        if (toastId(msgKey) !== el.id) continue;
+        clearTimeout(m.timerId);
+        moveToPanel(msgKey);
+      }
+      el.remove();
+    }
+    live.length = n;
+    container.style.top = shift + "px";
+    if (n < heights.length) queueMicrotask(renderWarnings);
+  }
+
+  // The FLIP: each toast that stays starts where it was and glides home.
+  if (reducedMotion()) return;
+  let y = top0 + shift;
+  live.forEach((el, i) => {
+    const was = before.get(el);
+    if (was !== undefined) {
+      const dy = was - y;
+      if (Math.abs(dy) > 0.5) {
+        el.animate(
+          [{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }],
+          { duration: GLIDE_MS, easing: "cubic-bezier(0.77, 0, 0.175, 1)", composite: "add" }
+        );
+      }
+    }
+    y += heights[i] + STACK_GAP;
   });
 }
 
@@ -394,6 +479,16 @@ export function renderWarnings() {
 // outside it. Runs once at module load, since the bell and panel aren't
 // rebuilt by renderLayout. The "menu-open" class keeps the bell's hover
 // chrome (rounded background) visible while the panel is open.
+// The panel hangs from the bell like the toasts do: its top is the bell's top,
+// and when its bottom would pass the window's bottom it shifts up to fit.
+function fitPanel(panel) {
+  panel.style.setProperty("--panel-shift", "0px");
+  const top = panel.parentElement.getBoundingClientRect().top;
+  const over = top + panel.offsetHeight - (window.innerHeight - STACK_GUTTER);
+  const shift = over > 0 ? -Math.min(over, Math.max(top - STACK_GUTTER, 0)) : 0;
+  panel.style.setProperty("--panel-shift", shift + "px");
+}
+
 function initBell() {
   const bell = document.getElementById("notification-bell");
   const panel = document.getElementById("notification-panel");
@@ -403,9 +498,16 @@ function initBell() {
 
   bell.addEventListener("click", (e) => {
     e.stopPropagation();
-    const isOpen = panel.classList.toggle("open");
+    const isOpen = !panel.classList.contains("open");
+    if (isOpen) fitPanel(panel);
+    panel.classList.toggle("open", isOpen);
     bell.classList.toggle("menu-open", isOpen);
     if (isOpen) collapseActiveToastsToPanel();
+  });
+
+  window.addEventListener("resize", () => {
+    if (panel.classList.contains("open")) fitPanel(panel);
+    renderToasts();
   });
 
   document.addEventListener("click", (e) => {
