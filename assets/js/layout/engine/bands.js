@@ -45,11 +45,73 @@ function spansInOrder(rows) {
   return out;
 }
 
+// A card's width kind (decision H2): "fixed" (locked), "soft" (a dragged
+// size, no lock) or "free" (no size).
+export const widthKind = it => (it.locked ? "fixed" : it.width > 0 ? "soft" : "free");
+
+/**
+ * Settles the soft widths per row (decision H2) and hands layoutRows rows
+ * where a sized card (fixed or soft) is `locked` at its width for this
+ * layout. A soft card that doesn't span:
+ *   - bends: if the row's fixed, soft and free minimum widths overflow, the
+ *     soft ones shrink proportionally, never below their minimums;
+ *   - in a fill row with no free card, scales up so the row fills.
+ * A soft span keeps its width (it answers to several rows). Fixed widths
+ * never change.
+ */
+function softWidths(c, rows, available, compact, minWidth) {
+  const gapsOf = n => Math.max(0, n - 1) * c.gap;
+  const count = new Map();
+  rows.flat().forEach(it => count.set(it.id, (count.get(it.id) || 0) + 1));
+  return rows.map(row => {
+    const kinds = row.map(widthKind);
+    const out = row.map((it, k) => ({ ...it, locked: kinds[k] !== "free" }));
+    const soft = out.map((it, k) => (kinds[k] === "soft" && count.get(it.id) === 1 ? k : -1)).filter(k => k >= 0);
+    if (!soft.length) return out;
+    const room = available - gapsOf(row.length);
+    // Everything but the bending cards, the free ones at their minimums.
+    const fixedSum = sumOf(row.map((it, k) => (soft.includes(k) ? 0 : kinds[k] === "free" ? minWidth(it) : it.width)));
+    const softSum = sumOf(soft.map(k => out[k].width));
+    const mins = soft.map(k => minWidth({ ...row[k], locked: false }));
+    if (fixedSum + softSum > room + 0.5) {
+      // Bend: shrink proportionally, cards that hit their minimum stay there.
+      let rest = Math.max(0, room - fixedSum);
+      let open = soft.map((k, n) => n);
+      const w = soft.map(k => out[k].width);
+      for (;;) {
+        const atMin = open.filter(n => (w[n] * rest) / sumOf(open.map(m => w[m])) < mins[n]);
+        if (!atMin.length) break;
+        atMin.forEach(n => { w[n] = mins[n]; rest -= mins[n]; });
+        open = open.filter(n => !atMin.includes(n));
+        if (!open.length) break;
+      }
+      const openSum = sumOf(open.map(n => w[n]));
+      open.forEach(n => { w[n] = Math.max(mins[n], Math.floor((w[n] * rest) / openSum / c.step) * c.step); });
+      soft.forEach((k, n) => { out[k].width = w[n]; });
+      return out;
+    }
+    // A fill row (by G1's test on these widths) with nothing free scales up.
+    const total = sumOf(out.map(it => (it.locked ? it.width : compact))) + gapsOf(row.length);
+    const compactRow = row.length <= 3 && total <= COMPACT_ROW_SHARE * available + 0.5;
+    if (compactRow || kinds.some(k => k === "free")) return out;
+    const extra = room - fixedSum - softSum;
+    if (extra <= 0.5) return out;
+    let given_ = 0;
+    soft.forEach((k, n) => {
+      const add = n === soft.length - 1 ? extra - given_ : Math.floor((extra * out[k].width) / softSum / c.step) * c.step;
+      given_ += add;
+      out[k].width += add;
+    });
+    return out;
+  });
+}
+
 /**
  * Places a band's rows from `left` in `available` width (decision G1).
  * Items are { id, locked, width }; `compact` is the kind's compact width and
  * `minWidth(item)` an item's narrowest size.
  *
+ *   - Soft widths are settled first (softWidths) and count as locked here.
  *   - A row is compact when it has at most 3 cards (spans included) and, if
  *     any is locked, its compact and locked widths with the gaps stay within
  *     half the band. Its cards keep those widths, left-aligned.
@@ -75,9 +137,12 @@ function spansInOrder(rows) {
  * overflow; `tight[r]` whether its unlocked cards got less than their
  * minimums. The placed rows are always inside the band, never overlapping.
  */
-export function layoutRows(c, rows, left, available, compact, minWidth) {
+export function layoutRows(c, given, left, available, compact, minWidth) {
   const end = left + available;
   const gapsOf = n => Math.max(0, n - 1) * c.gap;
+  // Locked widths alone overflowing (soft ones bend, so they don't count).
+  const manual = given.map(row => sumOf(row.filter(it => it.locked).map(it => it.width)) + gapsOf(row.length) > available + 0.5);
+  const rows = softWidths(c, given, available, compact, minWidth);
   const spanList = spansInOrder(rows);
   const spanIds = new Set(spanList.map(([id]) => id));
   const isSpan = it => spanIds.has(it.id);
@@ -91,7 +156,6 @@ export function layoutRows(c, rows, left, available, compact, minWidth) {
     const anyLocked = row.some(it => it.locked);
     return row.length <= 3 && total <= available + 0.5 && (!anyLocked || total <= COMPACT_ROW_SHARE * available + 0.5);
   });
-  const manual = rows.map(row => sumOf(row.filter(it => it.locked).map(it => it.width)) + gapsOf(row.length) > available + 0.5);
 
   // 2. Span widths: the lock, else compact. A fill row with no unlocked card
   // of its own gives its leftover to its unlocked spans, never so much that
@@ -299,6 +363,7 @@ export function rowCapOf(c, rule) {
 
 function itemOf(c, id) {
   const el = c.elements[id] || {};
+  // A soft width (a drag, no lock) counts like a lock in the row rule (H2).
   return { id, type: el.type, locked: isLocked(el, "w"), width: sizeOf(el, "w") };
 }
 

@@ -34,8 +34,9 @@
 //     a locked one keeps it;
 //   - a new or removed *top-level row* frees every row's height, locked or not
 //     (v1 handleAddChartRow / handleRemoveChart).
-// Slicers and KPIs have no soft sizes in v2 (migrate keeps only locked ones),
-// so nothing is reset in a band or column.
+//   - an element added to a band row or a column (an insert, or a move from
+//     another row) resets its new mates' unlocked widths (band) or heights
+//     (column), as soft sizes hold only until the next addition (decision H2).
 
 import { clone, collectIds, makeId, bandLimits } from "./reflow.js";
 
@@ -423,8 +424,33 @@ export function insert(page, element, target, opts) {
   const id = typeof wanted === "string" && /^[a-z][a-z0-9_-]{0,39}$/.test(wanted) && !taken.has(wanted) ? wanted : makeId("el_", taken);
   out.elements[id] = clone(rest);
   const from = attach(out, id, target, { reset: resetSiblings, theme });
+  if (resetSiblings) resetReceivers(out, id, null);
   tidyAll(out);
   return { page: out, lineage: from ? { [id]: from } : {}, created: id };
+}
+
+// An addition to a band row or a column resets the receiving siblings' soft
+// sizes (decision H2); locks stay (freeAxis). `from` holds a move's source
+// row-mates or column-mates: a reorder inside them is no addition. Content
+// containers already reset in attach.
+function resetReceivers(page, id, from) {
+  const loc = locate(page, id);
+  if (!loc || (loc.kind !== "band" && loc.kind !== "column")) return;
+  const axis = loc.kind === "band" ? "w" : "h";
+  const lists = loc.kind === "band" ? loc.zone.rows.filter(r => r.includes(id)) : [loc.list];
+  lists.forEach(list => {
+    const mates = list.filter(x => x !== id);
+    if (from && from.some(src => src.length === mates.length && mates.every(x => src.includes(x)))) return;
+    mates.forEach(x => freeAxis(page.elements[x], axis));
+  });
+}
+
+// A band or column card's mates before a move, per row it sits in.
+function matesOf(page, id) {
+  const loc = locate(page, id);
+  if (!loc || (loc.kind !== "band" && loc.kind !== "column")) return null;
+  const lists = loc.kind === "band" ? loc.zone.rows.filter(r => r.includes(id)) : [loc.list];
+  return lists.map(l => l.filter(x => x !== id));
 }
 
 function tidyAll(page) {
@@ -464,10 +490,12 @@ export function move(page, id, target, opts) {
     if (target.beside !== undefined && inside.has(target.beside)) throw new OpError("bad-target", "Can't move into itself");
   }
   if (target.beside === id) throw new OpError("bad-target", "Can't move beside itself");
+  const mates = matesOf(out, id);
   const { node } = detach(out, id, { reset: resetSiblings, drop: false });
   const holder = holderOf(out, node);
   AXES.forEach(a => freeAxis(holder, a));
   attach(out, node, target, { reset: resetSiblings, theme });
+  if (resetSiblings && typeof node === "string") resetReceivers(out, id, mates);
   tidyAll(out);
   return { page: out, lineage: {} };
 }
