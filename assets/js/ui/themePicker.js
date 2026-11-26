@@ -29,7 +29,6 @@ import { initThumb, syncThumb } from "./thumb.js";
 import { applyThemeToAllTabs, retargetTabsToTheme, newPageTheme } from "../state/tabs.js";
 import { addWarning } from "./warnings.js";
 import { PLACEMENTS, placementLabel } from "../theme/themeModel.js";
-import { syncTemplateSummary } from "./templatePanel.js";
 import { t, onLocaleChange } from "../i18n/i18n.js";
 
 
@@ -87,7 +86,6 @@ function syncScopeButtons() {
     button.classList.toggle("active", button.dataset.scope === scope);
   });
   if (scopeButtons.length) syncThumb(scopeButtons[0].parentElement);
-  syncTemplateSummary();
 }
 
 /**

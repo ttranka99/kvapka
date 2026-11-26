@@ -32,9 +32,11 @@ body.section-prvky .main {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-card);
+  border-radius: var(--r-panel);
+  background: var(--surface-float);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
 }
 
 /* --- Head ------------------------------------------------------------ */
@@ -43,8 +45,7 @@ body.section-prvky .main {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 20px;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--line);
+  padding: 18px 20px 10px;
 }
 
 .elements__heading {
@@ -54,13 +55,14 @@ body.section-prvky .main {
 
 .elements__title {
   font-size: var(--fs-xl);
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1.2;
   letter-spacing: -0.02em;
 }
 
 .elements__lead {
   margin-top: 2px;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 
@@ -144,7 +146,6 @@ body.section-prvky .main {
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
   padding: 8px 20px 20px;
-  border-right: 1px solid var(--line);
 }
 
 /* ----------------------------------------------------
@@ -670,11 +671,8 @@ body.section-prvky .main {
   margin: 0 20px;
   overflow: auto;
   border-radius: var(--r-md);
-  /* #canvas's dot grid (style.css), scrolling with the mock like the sheet's
-     dots. On the page grey, so a white mock stays visible. */
-  background: var(--sheet-dots), var(--bg);
-  background-attachment: local;
-  box-shadow: inset 0 0 0 1px var(--line);
+  /* The main stage's tinted look around the page mock. No dots. */
+  background: var(--stage-bg);
 }
 
 /* Zoom pill floats bottom right over the preview. */
@@ -791,7 +789,7 @@ body.section-prvky .main {
   border-radius: var(--r-md);
   /* The draft page background (elementsSection.js syncStripPage). */
   background: var(--strip-page, var(--page-bg, #F8F8F8));
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: var(--shadow-float);
   transition: box-shadow var(--fast) var(--ease-fade), background-color var(--slow) var(--ease-fade);
 }
 
@@ -882,7 +880,7 @@ body.section-prvky .main {
   padding: 4%;
   border: 0;
   border-radius: 2px;
-  background: var(--bg);
+  background: var(--page-bg, #F8F8F8);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 10px 30px rgba(15, 23, 42, 0.08);
 }
 
@@ -1502,7 +1500,6 @@ body.section-prvky .main {
   .elements__stage {
     order: -1;
     padding-bottom: 12px;
-    border-bottom: 1px solid var(--line);
   }
 
   .elements__viewport {
@@ -1513,7 +1510,6 @@ body.section-prvky .main {
 
   .elements__controls {
     max-height: 55vh;
-    border-right: 0;
   }
 
   .elements__strip {

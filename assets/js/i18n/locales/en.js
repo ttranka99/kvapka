@@ -335,7 +335,6 @@ export default {
   // A deleted template a page still uses, kept on that page by value.
   "template.chipDeleted": "{label} (deleted)",
   // Shown when no default template can be found.
-  "template.noDefault": "—",
 
   // --- Sidebar: selected element panel ----------------------------------
   "selection.title": "Selected Element",
@@ -361,7 +360,6 @@ export default {
   "selection.kind.unknown": "Unknown visual “{type}”",
   // --- Left panel and visual library (ui/leftPanel.js, ui/palette.js) ------
   "panel.label": "Tools",
-  "library.title": "Visuals",
   "library.search": "Search visuals",
   "library.recent": "Recent",
   "library.noMatch": "No visual matches the search.",

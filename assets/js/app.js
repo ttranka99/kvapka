@@ -34,7 +34,6 @@ import { rewrapBand } from "./model/reflow.js";
 import { initShortcuts } from "./ui/shortcuts.js";
 import { initStackedCover } from "./ui/stackedCover.js";
 import { initThumb, syncThumb } from "./ui/thumb.js";
-import { syncTemplateSummary } from "./ui/templatePanel.js";
 import { t, applyStaticText, getLocale, setLocale, onLocaleChange } from "./i18n/i18n.js";
 
 // The static text in index.html, filled before anything reads or measures it.
@@ -64,7 +63,6 @@ function syncTemplateControls() {
   // States both: what this page uses, and what a new page starts on.
   scopeNote.textContent =
     t("template.scopeNote", { page: state.activeTheme.label, default: defaultThemeLabel() });
-  syncTemplateSummary();
 }
 
 // The placement switch lives in themePicker.js, with the other layout
@@ -81,7 +79,6 @@ function syncSlicerRowVisibility() {
 
 function syncRowLimitControls() {
   syncRowLimitOptions();
-  syncTemplateSummary();
 }
 
 // A per-row cap re-wraps its bands (reflow). Only those cards' sizes and the
