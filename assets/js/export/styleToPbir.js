@@ -12,7 +12,7 @@
 // as before.
 
 import { getVisual } from "../visuals/registry.js";
-import { fieldsFor, CONTAINER_OBJECTS, sameValue } from "../elements/elementStyleModel.js";
+import { fieldsFor, CONTAINER_OBJECTS, sameValue, PAGE_TYPE, PAGE_FIELDS } from "../elements/elementStyleModel.js";
 
 const literal = value => ({ expr: { Literal: { Value: value } } });
 
@@ -30,6 +30,22 @@ function encode(field, value) {
     case "color": return encodeColor(value);
     default: return literal(`'${value}'`);        // enum, font
   }
+}
+
+/**
+ * The `objects` block of a page.json: the page background (canvas colour and
+ * transparency). Always written, defaults included, so Power BI shows the
+ * colour the editor's canvas showed (page schema 2.1.0 PageFormattingObjects:
+ * background is [{ properties: { color, transparency } }]).
+ * @param {object} styles  the whole style set
+ */
+export function buildPageObjects(styles) {
+  const values = styles[PAGE_TYPE];
+  const properties = {};
+  PAGE_FIELDS.forEach(field => {
+    properties[field.key.split(".")[1]] = encode(field, values[field.key]);
+  });
+  return { background: [{ properties }] };
 }
 
 /**

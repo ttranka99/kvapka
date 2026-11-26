@@ -21,8 +21,24 @@
 
 import { t } from "../i18n/i18n.js";
 import { allVisuals, visualTypes, getVisual } from "../visuals/registry.js";
+import { color, num, hex } from "../visuals/styleFields.js";
 
+// The visual types only. The palette, the layout engine, DnD and the visual
+// export iterate these, so the page never shows up there.
 export const ELEMENT_TYPES = visualTypes();
+
+// The report page itself: not a visual, but styled in the same section and
+// saved in the same set. Its fields are PBIR page objects (page.json
+// objects.background), written by export/styleToPbir.js buildPageObjects().
+export const PAGE_TYPE = "page";
+export const PAGE_FIELDS = [
+  color("background.color", "background", "page", hex("#F8F8F8")),
+  num("background.transparency", "background", "page", 0, 100, 1, "%", 0)
+];
+
+// Everything Customize Elements edits and normalize repairs: the page first,
+// then the visuals.
+export const STYLE_TARGETS = [PAGE_TYPE, ...ELEMENT_TYPES];
 
 // The PBIR objects that live on the visual container rather than the visual.
 export const CONTAINER_OBJECTS = ["background", "border", "dropShadow", "padding", "title", "visualHeader", "visualTooltip"];
@@ -36,7 +52,10 @@ import { FONTS, THEME_COLORS, resolveColor, rgba } from "../visuals/palette.js";
 
 // The fields come from each descriptor's styleFields (visuals/*.js), in the
 // order they are listed there.
-export const FIELDS = Object.fromEntries(allVisuals().map(v => [v.id, v.styleFields]));
+export const FIELDS = {
+  [PAGE_TYPE]: PAGE_FIELDS,
+  ...Object.fromEntries(allVisuals().map(v => [v.id, v.styleFields]))
+};
 
 // The controls pane's groups, in order. `showKey` is the group's on/off
 // switch, drawn in its head, not as a row.
@@ -57,6 +76,7 @@ export const GROUPS = [
 export const groupLabel = id => t(`elements.group.${id}`);
 export const fieldLabel = key => t(`elements.field.${key}`);
 export const typeLabel = type => {
+  if (type === PAGE_TYPE) return t("elements.page.label");
   const visual = getVisual(type);
   return visual ? t(visual.labelKey) : String(type);
 };
@@ -69,10 +89,15 @@ export function fieldFor(type, key) {
   return fieldsFor(type).find(f => f.key === key) || null;
 }
 
-/** The groups this type has fields in, in display order. */
+/**
+ * The groups this type has fields in, in display order. A group's switch is
+ * dropped where the type has no such field (the page's background is always
+ * on).
+ */
 export function groupsFor(type) {
   const used = new Set(fieldsFor(type).map(f => f.group));
-  return GROUPS.filter(g => used.has(g.id));
+  return GROUPS.filter(g => used.has(g.id))
+    .map(g => (g.showKey && !fieldFor(type, g.showKey) ? { ...g, showKey: null } : g));
 }
 
 // --- Values ----------------------------------------------------------------
@@ -81,7 +106,7 @@ const clone = v => JSON.parse(JSON.stringify(v));
 
 export function defaultElementStyles() {
   const out = {};
-  ELEMENT_TYPES.forEach(type => {
+  STYLE_TARGETS.forEach(type => {
     out[type] = {};
     fieldsFor(type).forEach(f => { out[type][f.key] = clone(f.default); });
   });
@@ -130,12 +155,12 @@ export function normalizeValue(field, raw) {
  * Rebuilds a stored style set field by field from the table, allow-list style
  * like sanitizeSnapshot() in state/tabs.js. Unknown types and keys are
  * dropped, bad values fall back to the default, and a missing set (older
- * project file) gives the defaults.
+ * project file, or one saved before the page had a style) gives the defaults.
  */
 export function normalizeElementStyles(raw) {
   const src = isObject(raw) ? raw : {};
   const out = {};
-  ELEMENT_TYPES.forEach(type => {
+  STYLE_TARGETS.forEach(type => {
     const values = isObject(src[type]) ? src[type] : {};
     out[type] = {};
     fieldsFor(type).forEach(f => {

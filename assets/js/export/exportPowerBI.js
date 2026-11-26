@@ -9,7 +9,7 @@
 //                                                       one per slicer, KPI and chart
 //
 // Styling is visualTemplates.js plus the project's element styles
-// (styleToPbir.js). Positions come from collectPageBoxes() (layout/pageBoxes.js),
+// (styleToPbir.js), and each page.json carries the page background. Positions come from collectPageBoxes() (layout/pageBoxes.js),
 // which solves each page's snapshot (page + theme) with the layout engine, the
 // same one the canvas uses, and never touches the live state. The header/title element is intentionally
 // not exported.
@@ -18,7 +18,7 @@ import * as state from "../state/state.js";
 import { getTabs, getActiveTabIndex, captureSnapshot } from "../state/tabs.js";
 import { collectPageBoxes } from "../layout/pageBoxes.js";
 import { VISUAL_SCHEMA, PAGE_SCHEMA, PAGES_SCHEMA } from "./visualTemplates.js";
-import { buildVisual } from "./styleToPbir.js";
+import { buildVisual, buildPageObjects } from "./styleToPbir.js";
 import { visualTypes } from "../visuals/registry.js";
 import { getElementStyles } from "../elements/elementStyles.js";
 import { createZip } from "./zip.js";
@@ -50,6 +50,19 @@ function buildVisualJson(box, visuals) {
       tabOrder: box.tabOrder
     },
     visual: structuredClone(visuals[box.kind])
+  };
+}
+
+/** One page.json. `objects` is the same for every page (buildPageObjects). */
+export function buildPageJson({ name, displayName, canvas, objects }) {
+  return {
+    $schema: PAGE_SCHEMA,
+    name,
+    displayName,
+    displayOption: "FitToPage",
+    height: canvas.height,
+    width: canvas.width,
+    objects: structuredClone(objects)
   };
 }
 
@@ -102,6 +115,7 @@ function buildExport(liveSnap) {
 
   const styles = getElementStyles();
   const styledVisuals = Object.fromEntries(visualTypes().map(type => [type, buildVisual(type, styles)]));
+  const pageObjects = buildPageObjects(styles);
 
   const pageOrder = [];
   const files = [];
@@ -117,14 +131,7 @@ function buildExport(liveSnap) {
     pageOrder.push(pageName);
     if (i === activeIndex) activePageName = pageName;
 
-    const page = {
-      $schema: PAGE_SCHEMA,
-      name: pageName,
-      displayName: tabs[i].name,
-      displayOption: "FitToPage",
-      height: canvas.height,
-      width: canvas.width
-    };
+    const page = buildPageJson({ name: pageName, displayName: tabs[i].name, canvas, objects: pageObjects });
 
     files.push({ path: `${PAGES_ROOT}/${pageName}/page.json`, data: JSON.stringify(page, null, 2) });
 

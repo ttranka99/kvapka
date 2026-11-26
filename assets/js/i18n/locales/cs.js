@@ -296,6 +296,7 @@ export default {
   "elements.option.BottomLeft": "Vlevo dole",
   "elements.option.Bottom": "Dole",
   "elements.option.BottomRight": "Vpravo dole",
+  "elements.page.label": "Stránka",
 
   // --- Slicer placement (sidebar switch, theme editor, summary) ---------
   "placement.horizontal": "Nahoře",

@@ -297,6 +297,7 @@ export default {
   "elements.option.BottomLeft": "Bottom left",
   "elements.option.Bottom": "Bottom",
   "elements.option.BottomRight": "Bottom right",
+  "elements.page.label": "Page",
 
   // --- Slicer placement (sidebar switch, theme editor, summary) ---------
   "placement.horizontal": "Top",

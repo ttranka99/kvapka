@@ -66,8 +66,13 @@ body.section-prvky .main {
 
 /* One slate pill slides to the chosen type (.has-thumb, ui/thumb.js). */
 .elements__types {
-  flex: 0 1 380px;
-  min-width: 280px;
+  flex: 0 1 460px;
+  min-width: 320px;
+}
+
+/* Page, then the visual types. */
+.elements__types.segmented--4 {
+  grid-template-columns: repeat(4, 1fr);
 }
 
 .elements__type {
@@ -784,9 +789,10 @@ body.section-prvky .main {
   position: relative;
   padding: 10px;
   border-radius: var(--r-md);
-  background: var(--sheet-dots), var(--bg);
+  /* The draft page background (elementsSection.js syncStripPage). */
+  background: var(--strip-page, var(--page-bg, #F8F8F8));
   box-shadow: inset 0 0 0 1px var(--line);
-  transition: box-shadow var(--fast) var(--ease-fade);
+  transition: box-shadow var(--fast) var(--ease-fade), background-color var(--slow) var(--ease-fade);
 }
 
 .elements__strip-item:hover {
@@ -864,6 +870,31 @@ body.section-prvky .main {
 .el-mock {
   outline: 2px solid transparent;
   outline-offset: 6px;
+}
+
+/* The page mock (elementPreview.js buildPageFrame): an empty page in its
+   background colour, with ghost visuals so the contrast shows. */
+.el-page {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  grid-template-rows: 11% 18% 1fr;
+  gap: 3%;
+  padding: 4%;
+  border: 0;
+  border-radius: 2px;
+  background: var(--bg);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 10px 30px rgba(15, 23, 42, 0.08);
+}
+
+.el-page__ghost {
+  grid-column: span 2;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(37, 36, 35, 0.06), 0 1px 3px rgba(37, 36, 35, 0.06);
+}
+
+.el-page__ghost--chart {
+  grid-column: span 3;
 }
 
 /* A switched-off part eases shut and the rest slides into its place. */
