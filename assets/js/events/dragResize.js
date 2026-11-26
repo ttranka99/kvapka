@@ -633,8 +633,7 @@ export function spanDrag(id) {
   const zr = layout.zones.get(at.zoneKey);
   if (!zr) return null;
   const lim = bandLimits(page, theme, at.zoneKey);
-  const maxRows = lim ? lim.maxRows : zone.rows.length;
-  const drawn = Math.min(zone.rows.length, maxRows);
+  const drawn = zone.rows.length;
   const gap = state.GAP_SMALL;
   const rowH = (zr.h - (drawn - 1) * gap) / drawn;
   const first = at.row;
@@ -642,8 +641,9 @@ export function spanDrag(id) {
   while (last + 1 < zone.rows.length && zone.rows[last + 1].includes(id)) last++;
   return {
     id, page, theme, first, last,
-    // A new row below is reachable only while the band may grow.
-    maxLast: drawn < maxRows && drawn === zone.rows.length ? drawn : drawn - 1,
+    // Rows are unlimited (G4): one new row below is always tried; the page
+    // height refuses it through the projection.
+    maxLast: lim ? drawn : drawn - 1,
     top: r => zr.y + r * (rowH + gap),
     rowH,
     deniedAt: null

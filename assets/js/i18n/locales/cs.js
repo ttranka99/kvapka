@@ -472,6 +472,7 @@ export default {
 
   // Layout engine fit checks (layout/engine/): why a page or a projected drop doesn't fit.
   "diagnostics.content.squeezed": "Grafy se nevejdou v minimální výšce, některé řady grafů (celkem {rows}) se zmenší pod {min} px.",
+  "diagnostics.content.tooTallBands": "Pásy se nevejdou do výšky stránky; potřebují {need} px z {available} px.",
   "diagnostics.content.tooTall": "Grafy se nevejdou ani v absolutní minimální výšce; potřebují {need} px z {available} px.",
   "diagnostics.content.tooWide": "Grafy se vedle sebe nevejdou; potřebují aspoň {need} px z {available} px. Odemkněte šířky nebo odeberte graf.",
   "band.name.slicers": "pás slicerů",

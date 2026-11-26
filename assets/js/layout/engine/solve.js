@@ -164,7 +164,7 @@ export function solve(page, theme) {
   const tooTall = (rows.length > 0 && (total > budget || rowHeights.some(h => h < hardFloor))) || stackOver;
   const tallP = rows.length || !stackOver
     ? { need: Math.max(total, needAtFloor), available: budget }
-    : { need: stackBottom - t.margin, available: pageBottom - t.margin };
+    : { need: stackBottom - t.margin, available: pageBottom - t.margin, bands: true };
   report(diag, tooTall, "content.tooTall", "error", MSG.content.tooTall(tallP), tallP);
   const wide = contentOut.tooWide[0];
   report(diag, contentOut.tooWide.length > 0, "content.tooWide", "error",

@@ -25,7 +25,7 @@ export const MSG = {
   // Fit-only texts, each with its own key and params.
   content: {
     squeezed: p => () => t("diagnostics.content.squeezed", p),
-    tooTall: p => () => t("diagnostics.content.tooTall", p),
+    tooTall: p => () => t(p.bands ? "diagnostics.content.tooTallBands" : "diagnostics.content.tooTall", p),
     tooWide: p => () => t("diagnostics.content.tooWide", p)
   },
   band: {

@@ -635,7 +635,8 @@ export function renderLayout(opts) {
     const rect = layout.zones.get(section.id);
     const lim = bandLimits(page, state.activeTheme, section.id);
     const rowCount = zone.rows.filter(r => r.length).length;
-    const canGrow = !!lim && rowCount < lim.maxRows;
+    // Rows are unlimited (G4); the page-height check refuses one that won't fit.
+    const canGrow = !!lim && rowCount > 0;
     if (boxes.length && rect) {
       chrome.push(() => {
         const bottom = scale(bottomOf(boxes));

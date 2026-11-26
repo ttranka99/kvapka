@@ -473,6 +473,7 @@ export default {
 
   // Layout engine fit checks (layout/engine/): why a page or a projected drop doesn't fit.
   "diagnostics.content.squeezed": "Charts don't fit at their minimum height; {rows} chart rows shrink below {min}px.",
+  "diagnostics.content.tooTallBands": "Bands don't fit the page height; they need {need}px of {available}px.",
   "diagnostics.content.tooTall": "Charts won't fit even at the absolute minimum height; they need {need}px of {available}px.",
   "diagnostics.content.tooWide": "Charts won't fit side by side; they need at least {need}px of {available}px. Unlock widths or remove a chart.",
   "band.name.slicers": "slicer band",
