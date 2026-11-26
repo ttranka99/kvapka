@@ -50,6 +50,12 @@
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
         <defs>
             <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></g></symbol>
+            <!-- The drop mark (assets/img/logo.svg): the strip's logo and the stacked top row's. -->
+            <symbol id="i-brand" viewBox="0 0 1024 1024"><g fill="currentColor">
+                    <path d="M511.876 76.4281L628.595 202.824C727.646 312.25 839.375 444.481 841.529 600.464C841.661 609.978 841.194 619.449 840.72 628.948C778.332 668.978 720.338 672.967 648.241 657.941C633.756 654.922 619.458 650.858 605.072 647.424C587.693 643.107 570.092 639.738 552.347 637.333C544.53 619.653 540.224 600.622 539.667 581.299C537.648 508.99 584.908 432.698 633.043 382.1C607.157 384.176 585.816 388.451 560.846 395.052C532.372 403.031 504.645 413.464 477.975 426.235C350.708 487.171 252.299 590.465 205.218 724.19C191.809 688.992 184.187 651.856 182.648 614.222C181.603 588.939 184.353 562.52 189.284 537.742C213.237 417.379 295.027 316.731 374.136 226.821C419.507 176.196 465.423 126.062 511.876 76.4281Z"/>
+                    <path d="M832.964 673.952L833.482 674.735C832.419 682.459 827.763 698.414 825.33 706.014C811.614 750.057 788.762 790.711 758.265 825.321C701.36 890.696 620.905 930.907 534.46 937.178C463.203 942.356 392.26 923.564 332.911 883.79C317.276 873.34 306.923 864.808 292.928 852.628C269.319 830.36 256.958 815.681 238.133 789.429C254.1 774.402 266.824 762.9 284.393 749.589C362.806 690.18 454.925 662.39 552.741 679.733C579.524 684.481 602.037 691.042 628.47 697.107C702.569 714.111 766.192 712.563 832.964 673.952Z"/>
+                    
+                </g></symbol>
             <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
             <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
             <symbol id="i-lock" viewBox="-0.5 0 25 25"><path d="M16.5 9.32001H7.5C6.37366 9.25709 5.26818 9.64244 4.42503 10.3919C3.58188 11.1414 3.06958 12.1941 3 13.32V18.32C3.06958 19.446 3.58188 20.4986 4.42503 21.2481C5.26818 21.9976 6.37366 22.3829 7.5 22.32H16.5C17.6263 22.3829 18.7318 21.9976 19.575 21.2481C20.4181 20.4986 20.9304 19.446 21 18.32V13.32C20.9304 12.1941 20.4181 11.1414 19.575 10.3919C18.7318 9.64244 17.6263 9.25709 16.5 9.32001Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 9.32001V7.32001C17 5.99392 16.4732 4.72217 15.5355 3.78448C14.5979 2.8468 13.3261 2.32001 12 2.32001C10.6739 2.32001 9.40214 2.8468 8.46446 3.78448C7.52678 4.72217 7 5.99392 7 7.32001V9.32001" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -87,90 +93,6 @@
         </defs>
     </svg>
 
-    <header class="topbar">
-        <!-- Start and actions share the slack equally, so the subtitle sits in the true centre. -->
-        <div class="topbar-start">
-            <a class="brand" href="./" data-i18n-aria-label="topbar.brand">
-                <!-- assets/img/logo.svg, inlined so it takes currentColor. -->
-                <svg class="brand-mark" viewBox="0 0 1024 1024" fill="currentColor" aria-hidden="true">
-                    <path d="M511.876 76.4281L628.595 202.824C727.646 312.25 839.375 444.481 841.529 600.464C841.661 609.978 841.194 619.449 840.72 628.948C778.332 668.978 720.338 672.967 648.241 657.941C633.756 654.922 619.458 650.858 605.072 647.424C587.693 643.107 570.092 639.738 552.347 637.333C544.53 619.653 540.224 600.622 539.667 581.299C537.648 508.99 584.908 432.698 633.043 382.1C607.157 384.176 585.816 388.451 560.846 395.052C532.372 403.031 504.645 413.464 477.975 426.235C350.708 487.171 252.299 590.465 205.218 724.19C191.809 688.992 184.187 651.856 182.648 614.222C181.603 588.939 184.353 562.52 189.284 537.742C213.237 417.379 295.027 316.731 374.136 226.821C419.507 176.196 465.423 126.062 511.876 76.4281Z"/>
-                    <path d="M832.964 673.952L833.482 674.735C832.419 682.459 827.763 698.414 825.33 706.014C811.614 750.057 788.762 790.711 758.265 825.321C701.36 890.696 620.905 930.907 534.46 937.178C463.203 942.356 392.26 923.564 332.911 883.79C317.276 873.34 306.923 864.808 292.928 852.628C269.319 830.36 256.958 815.681 238.133 789.429C254.1 774.402 266.824 762.9 284.393 749.589C362.806 690.18 454.925 662.39 552.741 679.733C579.524 684.481 602.037 691.042 628.47 697.107C702.569 714.111 766.192 712.563 832.964 673.952Z"/>
-                </svg>
-                <span class="brand-name" data-i18n="topbar.brand"></span>
-            </a>
-
-            <!-- Undo / redo for the current page (also Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z).
-                 Enabled by state/history.js. -->
-            <div class="history-buttons" role="group" data-i18n-aria-label="history.group">
-                <button type="button" id="undo-btn" class="btn btn-ghost history-btn" data-i18n-aria-label="history.undo" data-i18n-title="history.undo" disabled>
-                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 14 4 9l5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </button>
-                <button type="button" id="redo-btn" class="btn btn-ghost history-btn" data-i18n-aria-label="history.redo" data-i18n-title="history.redo" disabled>
-                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m15 14 5-5-5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </button>
-            </div>
-        </div>
-
-        <span class="topbar-subtitle" data-i18n="topbar.subtitle" data-i18n-stable></span>
-
-        <div class="topbar-actions">
-            <!-- Language codes are the same in every language. The group's name comes
-                 from the locale file. Wired in app.js. -->
-            <div class="segmented lang-switch" role="group" data-i18n-aria-label="topbar.language">
-                <button type="button" class="template-option" data-locale="cs" lang="cs">CS</button>
-                <button type="button" class="template-option" data-locale="en" lang="en">EN</button>
-            </div>
-
-            <!-- New project, or save / open pages as a .kvapka.json file.
-                 The menu is positioned against .project-wrap, like the bell's panel.
-                 Wired in ui/projectMenu.js. -->
-            <div class="project-wrap">
-                <button type="button" id="project-menu-btn" class="btn btn-ghost project-menu-btn" data-i18n-aria-label="project.menu" aria-haspopup="menu" aria-expanded="false" aria-controls="project-menu">
-                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-                    <span data-i18n="project.menu" data-i18n-stable></span>
-                </button>
-                <div id="project-menu" class="project-menu" role="menu" data-i18n-aria-label="project.menu">
-                    <button type="button" id="project-new" class="project-menu-item" role="menuitem">
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5M12 11v6m-3-3h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                        <span data-i18n="project.new"></span>
-                    </button>
-                    <button type="button" id="project-save" class="project-menu-item" role="menuitem">
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 3v5h7V3M8 21v-6h8v6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-                        <span data-i18n="project.save"></span>
-                    </button>
-                    <button type="button" id="project-open" class="project-menu-item" role="menuitem">
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                        <span data-i18n="project.open"></span>
-                    </button>
-                </div>
-                <input type="file" id="project-file" accept=".json,application/json" hidden tabindex="-1" />
-            </div>
-
-            <button id="export-layout" class="btn btn-primary">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span data-i18n="topbar.export" data-i18n-stable></span>
-            </button>
-
-            <!-- Panel and toasts are positioned against .bell-wrap, so they follow the bell
-                 at any bar height. A hard-coded --topbar offset breaks when the bar wraps. -->
-            <div class="bell-wrap">
-                <button id="notification-bell" class="icon-circle notification-bell" data-i18n-aria-label="topbar.notifications" type="button">
-                    <svg aria-hidden="true"><use href="#i-bell"/></svg>
-                    <span class="notification-badge" aria-hidden="true"></span>
-                </button>
-
-                <div id="notification-panel" class="notification-panel">
-                    <div class="notification-panel-header">
-                        <h3 data-i18n="notifications.title"></h3>
-                    </div>
-                    <div id="notification-list" class="notification-list"></div>
-                </div>
-
-                <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
-            </div>
-        </div>
-    </header>
-
     <div class="app">
         <!-- The left panel (ui/leftPanel.js): a slim icon strip that is always there (compact),
              or a labelled one with the card docked beside it (expanded), and one card that
@@ -190,12 +112,17 @@
         <nav class="left-panel" id="left-panel" data-i18n-aria-label="panel.label">
           <div class="lp-shell">
             <!-- The strip. Icons only: the card names what it shows. Template, Element and
-                 the groups open the card; Help and About have a tooltip each. -->
+                 the groups open the card; the logo on top and the bell, language, Help and About
+                 at the foot have a tooltip each. -->
             <div class="lp-strip">
-                <!-- Studio is the parent; Template, Element and one icon per library group hang
-                     from it as its children (built by ui/leftPanel.js into #lp-children) and fold
-                     into it in the other sections. One ink blob (.lp-blob) sits behind the active
-                     icon; the labels show in expanded mode only. -->
+                <!-- Template, Element and one icon per library group follow Studio, styled exactly like
+                     the sections (built by ui/leftPanel.js into #lp-children); they fold into Studio
+                     in the other sections. One ink blob (.lp-blob) sits behind the active icon; the
+                     labels show in expanded mode only. -->
+                <!-- The logo, in the reference's avatar circle. Studio's tree starts below it. -->
+                <div class="lp-strip-top">
+                    <a class="lp-strip-btn lp-logo" href="./" data-i18n-aria-label="topbar.brand"><span class="lp-ico"><svg class="brand-mark" aria-hidden="true"><use href="#i-brand"/></svg></span><span class="lp-label" data-i18n="topbar.brand"></span></a>
+                </div>
                 <div class="lp-strip-main">
                     <div class="lp-track" id="lp-track">
                         <span class="lp-ghost" aria-hidden="true"></span>
@@ -207,6 +134,10 @@
                     </div>
                 </div>
                 <div class="lp-strip-foot">
+                    <!-- The bell and the language pill open to the right of the strip (the flyouts
+                         after the card: the strip clips, they can't live in it). -->
+                    <button id="notification-bell" type="button" class="lp-strip-btn notification-bell" aria-haspopup="true" data-i18n-aria-label="topbar.notifications"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-bell"/></svg><span class="notification-badge" aria-hidden="true"></span></span><span class="lp-label" data-i18n="topbar.notifications"></span></button>
+                    <button type="button" id="lang-btn" class="lp-strip-btn" aria-haspopup="true" aria-expanded="false" aria-controls="lang-pop" data-i18n-aria-label="topbar.language"><span class="lp-ico"><span class="lp-lang-code" id="lang-code" aria-hidden="true">CS</span></span><span class="lp-label" data-i18n="topbar.language"></span></button>
                     <button type="button" id="help-btn" class="lp-strip-btn" aria-haspopup="dialog" data-i18n-aria-label="rail.help" data-kbd="?"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-help"/></svg></span><span class="lp-label" data-i18n="rail.help"></span><kbd class="lp-kbd" aria-hidden="true">?</kbd></button>
                     <button type="button" id="about-btn" class="lp-strip-btn" aria-haspopup="dialog" data-i18n-aria-label="rail.about"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-info"/></svg></span><span class="lp-label" data-i18n="rail.about"></span></button>
                     <!-- Compact <-> expanded (ui/leftPanel.js); [ does the same. -->
@@ -347,29 +278,102 @@
                     </section>
                 </div>
             </section>
+
+            <!-- Flyouts of the strip's foot, each level with its button (style.css places them by
+                 the button's slot in the foot). The notification panel and toasts hang from the
+                 bell (ui/warnings.js, by id). The CS / EN switch is app.js's (its codes are the
+                 same in every language); the pill above it opens this popover (ui/leftPanel.js). -->
+            <div class="lp-fly bell-wrap">
+                <div id="notification-panel" class="notification-panel">
+                    <div class="notification-panel-header">
+                        <h3 data-i18n="notifications.title"></h3>
+                    </div>
+                    <div id="notification-list" class="notification-list"></div>
+                </div>
+
+                <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
+            </div>
+            <div class="lp-fly lp-fly--lang" id="lang-pop">
+                <div class="segmented lang-switch" role="group" data-i18n-aria-label="topbar.language">
+                    <button type="button" class="template-option" data-locale="cs" lang="cs">CS</button>
+                    <button type="button" class="template-option" data-locale="en" lang="en">EN</button>
+                </div>
+            </div>
           </div>
         </nav>
 
         <main class="main stage m-reveal">
-            <!-- Page tabs sit in a fixed row above the sheet. The sheet hangs from the top
-                 of the canvas area, so switching to a page on another template resizes the
-                 sheet but never moves the tab just clicked. In the stacked layout,
-                 ui/tabs.js moves the strip into the top bar. Tabs scroll inside
-                 .tab-viewport; the arrows and + stay pinned outside it. -->
-            <div class="tab-strip">
-                <button type="button" class="icon-circle tab-scroll" data-dir="prev" data-i18n-aria-label="tabs.prev" hidden>
-                    <svg aria-hidden="true"><use href="#i-chevron"/></svg>
-                </button>
-                <div class="tab-viewport">
-                    <div id="tab-bar" class="tab-bar" role="tablist" data-i18n-aria-label="tabs.list"></div>
+            <!-- The stage card's header row (R5-d, no top bar): the page pills on the left,
+                 undo / redo, Project and Export on the right. It is part of the card, so the
+                 zoomed sheet is clipped under it. Stacked (≤900px), ui/tabs.js lifts the row
+                 out to the top of the page as a sticky bar; its ⋯ then holds undo / redo and
+                 Project. The pills scroll inside .tab-viewport; the arrows and + stay pinned. -->
+            <header class="stage-head" id="stage-head">
+                <a class="stage-logo" href="./" data-i18n-aria-label="topbar.brand"><svg class="brand-mark" aria-hidden="true"><use href="#i-brand"/></svg></a>
+                <div class="tab-strip">
+                    <button type="button" class="icon-circle tab-scroll" data-dir="prev" data-i18n-aria-label="tabs.prev" hidden>
+                        <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+                    </button>
+                    <div class="tab-viewport">
+                        <div id="tab-bar" class="tab-bar" role="tablist" data-i18n-aria-label="tabs.list"></div>
+                    </div>
+                    <button type="button" class="icon-circle tab-scroll tab-scroll--next" data-dir="next" data-i18n-aria-label="tabs.next" hidden>
+                        <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+                    </button>
+                    <button type="button" id="tab-add" class="icon-circle tab-add" data-i18n-title="tabs.add" data-i18n-aria-label="tabs.add">
+                        <svg aria-hidden="true"><use href="#i-plus"/></svg>
+                    </button>
                 </div>
-                <button type="button" class="icon-circle tab-scroll tab-scroll--next" data-dir="next" data-i18n-aria-label="tabs.next" hidden>
-                    <svg aria-hidden="true"><use href="#i-chevron"/></svg>
-                </button>
-                <button type="button" id="tab-add" class="icon-circle tab-add" data-i18n-title="tabs.add" data-i18n-aria-label="tabs.add">
-                    <svg aria-hidden="true"><use href="#i-plus"/></svg>
-                </button>
-            </div>
+                <div class="stage-actions">
+                    <div class="stage-more-group" id="stage-more-group">
+                        <!-- Undo / redo for the current page (also Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z).
+                             Enabled by state/history.js. -->
+                        <div class="history-buttons" role="group" data-i18n-aria-label="history.group">
+                            <button type="button" id="undo-btn" class="btn btn-ghost history-btn" data-i18n-aria-label="history.undo" data-i18n-title="history.undo" disabled>
+                                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 14 4 9l5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </button>
+                            <button type="button" id="redo-btn" class="btn btn-ghost history-btn" data-i18n-aria-label="history.redo" data-i18n-title="history.redo" disabled>
+                                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m15 14 5-5-5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </button>
+                        </div>
+
+                        <!-- New project, or save / open pages as a .kvapka.json file.
+                             The menu is positioned against .project-wrap, like the bell's panel.
+                             Wired in ui/projectMenu.js. -->
+                        <div class="project-wrap">
+                            <button type="button" id="project-menu-btn" class="btn btn-ghost project-menu-btn" data-i18n-aria-label="project.menu" aria-haspopup="menu" aria-expanded="false" aria-controls="project-menu">
+                                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                                <span data-i18n="project.menu" data-i18n-stable></span>
+                            </button>
+                            <div id="project-menu" class="project-menu" role="menu" data-i18n-aria-label="project.menu">
+                                <button type="button" id="project-new" class="project-menu-item" role="menuitem">
+                                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5M12 11v6m-3-3h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                    <span data-i18n="project.new"></span>
+                                </button>
+                                <button type="button" id="project-save" class="project-menu-item" role="menuitem">
+                                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 3v5h7V3M8 21v-6h8v6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                                    <span data-i18n="project.save"></span>
+                                </button>
+                                <button type="button" id="project-open" class="project-menu-item" role="menuitem">
+                                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                    <span data-i18n="project.open"></span>
+                                </button>
+                            </div>
+                            <input type="file" id="project-file" accept=".json,application/json" hidden tabindex="-1" />
+                        </div>
+                    </div>
+
+                    <button id="export-layout" class="btn btn-primary">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <span data-i18n="topbar.export" data-i18n-stable></span>
+                    </button>
+
+                    <!-- Stacked only: opens the group above. -->
+                    <button type="button" id="stage-more" class="icon-circle stage-more" aria-haspopup="true" aria-expanded="false" aria-controls="stage-more-group" data-i18n-aria-label="stage.more" data-i18n-title="stage.more">
+                        <svg aria-hidden="true"><use href="#i-more"/></svg>
+                    </button>
+                </div>
+            </header>
             <!-- The sheet is centred in here, in a fixed padding. The fit measures this box. -->
             <div class="stage-viewport">
                 <div id="canvas-wrapper">

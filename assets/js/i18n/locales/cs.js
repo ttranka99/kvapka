@@ -24,6 +24,7 @@ export default {
   "stage.fit": "{pct} %",
   // Its tooltip, and the Ctrl+0 row in Help (ui/camera.js).
   "stage.fitAll": "Zobrazit celou stránku",
+  "stage.more": "Více: zpět, znovu a projekt",
   "topbar.subtitle": "Návrhář rozložení reportu",
   "topbar.export": "Exportovat rozložení",
   "topbar.notifications": "Oznámení",

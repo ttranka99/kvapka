@@ -113,13 +113,11 @@ function measure() {
   // margin still to go, its right edge stays.
   const shift = push && main ? push.to - px(getComputedStyle(main).marginLeft) : 0;
   if (shift) r = { left: r.left + shift, top: r.top, right: r.right, bottom: r.bottom, width: r.width - shift, height: r.height };
-  // The viewport runs under the page tabs, which float over the sheet, so
-  // the free area starts the stage padding below their bottom edge.
-  const tabs = document.querySelector(".main > .tab-strip");
-  const tabsBottom = tabs ? Math.max(0, tabs.getBoundingClientRect().bottom - r.top) : 0;
+  // The viewport is the card's body, under the stage head (page pills and actions),
+  // and clips the sheet at the head: its own top is where the free area starts.
   const content = {
     left: px(cs.paddingLeft),
-    top: tabsBottom + px(cs.paddingTop),
+    top: px(cs.paddingTop),
     right: r.width - px(cs.paddingRight),
     bottom: r.height - px(cs.paddingBottom)
   };
@@ -139,7 +137,7 @@ function measure() {
     free: M.freeRect(content, local),
     sheet: { w: state.CANVAS_WIDTH, h: state.CANVAS_HEIGHT },
     local,
-    // How far what the panel covers reaches into .main (the tab inset).
+    // How far what the panel covers reaches into .main (the head's pill inset).
     reach: Math.max(10, local ? local.right - mainLeft : 0)
   };
 }
@@ -308,8 +306,8 @@ export function placeCamera() {
   wrapper.style.transform = M.cssTransform(M.flipTransform(view, drawn || view.scale));
 }
 
-// The page tabs start clear of the panel, wherever it reaches: how far the
-// covered area reaches into .main, as --stage-occluded (style.css).
+// The stage head's page pills start clear of the panel, wherever it reaches: how far
+// the covered area reaches into .main, as --stage-occluded (style.css).
 function syncTabInset(g) {
   const main = mainEl();
   if (!main || !g) return;

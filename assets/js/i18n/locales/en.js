@@ -24,6 +24,7 @@ export default {
   "stage.fit": "{pct} %",
   // Its tooltip, and the Ctrl+0 row in Help (ui/camera.js).
   "stage.fitAll": "Show the whole page",
+  "stage.more": "More: undo, redo and project",
   "topbar.subtitle": "Report Layout Designer",
   "topbar.export": "Export Layout",
   "topbar.notifications": "Notifications",
