@@ -57,7 +57,6 @@ export function makeContext(page, theme) {
     columnFill: settings.slicerColumnFill === true,
     maxSlicers: perRow(t, maxPerRow.slicers),
     maxKpis: perRow(t, maxPerRow.kpis),
-    secondRowMaxItems: t.secondRowMaxItems,
     // normalizeTheme() fills theme.maxBandRows (1-4, default 2).
     maxBandRows: Number.isFinite(t.maxBandRows) ? t.maxBandRows : DEFAULT_MAX_BAND_ROWS,
     elements: page.elements || {}

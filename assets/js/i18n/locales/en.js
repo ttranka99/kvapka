@@ -384,7 +384,7 @@ export default {
   "dnd.deny.rowCap": "Row limit reached: at most {max} per row.",
   "dnd.deny.maxRows": "Row limit reached: this band can have at most {max} rows.",
   "dnd.deny.bandMaxRows": "Row limit reached: the {name} can have at most {max} rows.",
-  "dnd.deny.extraRowCap": "Row limit reached: rows after the first hold at most {max} per row.",
+  "dnd.deny.bandRowHeight": "Not enough page height for another {name} row.",
   "dnd.label.newRow": "New row",
   "dnd.label.span": "{n} rows",
   "canvas.spanHandle": "Drag to span more rows",
@@ -427,11 +427,7 @@ export default {
   "canvas.addChartRowBelow": "Add Chart Row Below",
 
   // --- Notifications: slicers -------------------------------------------
-  "warnings.slicer.limit": "Maximum number of slicers reached.",
   "warnings.slicer.columnFull": "The next slicer won't fit in the column; unlock heights or remove a slicer.",
-  "warnings.slicer.maxPerRow": "Maximum slicers per row reached. Following slicers will be placed on the next row.",
-  "warnings.slicer.secondRowLimit": "The second row of slicers exceeds the selected limit.",
-  "warnings.slicer.secondRowOverflow": "Slicers won't fit in the second row; adjust widths or remove a slicer.",
   "warnings.slicer.columnOverflow": "Slicers won't fit in the column; reduce locked heights or remove a slicer.",
   "warnings.slicer.manualWidthSum": "The sum of manually set slicer widths exceeds available width.",
   "warnings.slicer.tightFit": "Insufficient space; some slicers may be too narrow.",
@@ -444,18 +440,12 @@ export default {
   // --- Notifications: KPI -----------------------------------------------
   "warnings.kpi.limit": "Maximum number of KPIs reached.",
   "warnings.kpi.bandFull": "The {band} is full; increase the per-row limit or remove a KPI.",
-  "warnings.kpi.maxPerRow": "Maximum KPIs per row reached. Following KPIs will be placed on the next row.",
-  "warnings.kpi.hardLimit": "Maximum number of KPIs reached.",
-  "warnings.kpi.secondRowLimit": "The second row of KPIs exceeds the selected limit.",
   "warnings.kpi.row1ManualWidthSum": "The sum of manually set KPI widths exceeds the maximum value.",
   "warnings.kpi.row1Overflow": "KPIs won't fit in available width; adjust widths or remove a KPI.",
   "warnings.kpi.row2ManualWidthSum": "The sum of manually set KPI widths on the second row exceeds the maximum value.",
-  "warnings.kpi.row2Overflow": "KPIs won't fit in available width; adjust width or remove a KPI.",
   "warnings.kpi.bandOverflow": "KPIs won't fit in the available width; adjust width or remove a KPI. Affects: {band}.",
-  "warnings.kpi.bandLimit": "KPIs exceed the selected per-row limit. Affects: {band}.",
   "warnings.kpi.minHeight": "Minimum KPI height is {min}px.",
   "warnings.kpi.bandHeightNoFit": "KPIs can't be this tall; the charts below wouldn't fit.",
-  "warnings.kpi.secondRowNoFit": "A second KPI row won't fit; the charts below need the space. Lower the KPI height first.",
   "warnings.kpi.cardsDropped": "Template without KPI band - {count} KPIs from the removed band were dropped.",
 
   // --- Notifications: charts --------------------------------------------
@@ -498,6 +488,11 @@ export default {
   "diagnostics.band.itemTooNarrow": "A card in this band can't be narrower than {min}px.",
   "diagnostics.band.tooNarrow": "Items won't fit at their minimum width; they need {need}px of {available}px. Affects: {band}.",
   "diagnostics.band.spanNoFit": "An item spanning several rows can't be placed so that every row fits. Affects: {band}.",
+  "diagnostics.band.rowCap": "Row {row} of the {band} holds {count} cards; the limit is {max} per row.",
+  "diagnostics.band.maxRows": "Only {max} of the {band}'s {rows} rows are shown. Move or remove the cards in the rows below.",
+  "diagnostics.band.rowFull": "Row {row} of the {band} is full ({max} per row). The next card starts a new row.",
+  "diagnostics.band.full": "The {band} is full: {rows} rows of {max}.",
+  "diagnostics.band.rowOverflow": "Row {row} of the {band} won't fit in the available width; adjust widths or remove a card.",
 
   // --- Notifications: templates -----------------------------------------
   "warnings.theme.deleted": "Template deleted.",
@@ -658,10 +653,6 @@ export default {
   "themeField.maxPerRow.verticalLabel": "Max. KPIs per Row",
   "themeField.maxBandRows.label": "Max. Band Rows",
   "themeField.maxBandRows.hint": "How many rows a slicer or KPI band can have (1–4). Rows are added by dragging, as long as they fit.",
-  "themeField.secondRowMaxItems.label": "Extra Row Max Items",
-  "themeField.secondRowMaxItems.hint": "How many slicers or KPIs each row after the first holds. A span counts in every row it covers. 0 allows only the first row. A KPI band without a second row stays single-row.",
-  "themeField.secondRowMaxItems.verticalLabel": "Extra Row Max KPIs",
-  "themeField.secondRowMaxItems.verticalHint": "How many KPIs each row after the first holds. A span counts in every row it covers. 0 allows only the first row. A KPI band without a second row stays single-row.",
   "themeField.defaultSlicersPerRow.label": "Default Slicers per Row",
   "themeField.defaultSlicersPerRow.hint": "Value the page starts with when using this template. Can be changed anytime in the sidebar.",
   "themeField.defaultKpisPerRow.label": "Default KPIs per Row",

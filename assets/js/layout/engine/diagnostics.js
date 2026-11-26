@@ -11,10 +11,6 @@ import { t } from "../../i18n/i18n.js";
 
 export const MSG = {
   slicer: {
-    secondRowLimit: () => t("warnings.slicer.secondRowLimit"),
-    maxPerRow: () => t("warnings.slicer.maxPerRow"),
-    limit: () => t("warnings.slicer.limit"),
-    secondRowOverflow: () => t("warnings.slicer.secondRowOverflow"),
     columnOverflow: () => t("warnings.slicer.columnOverflow"),
     manualWidthSum: () => t("warnings.slicer.manualWidthSum"),
     tightFit: () => t("warnings.slicer.tightFit")
@@ -22,15 +18,10 @@ export const MSG = {
   kpi: {
     // The two-row KPI band's messages take the band's tag (see kpiBandTag),
     // so each band has its own text and its own code.
-    maxPerRow: tag => () => t("warnings.kpi.maxPerRow") + tag,
-    hardLimit: tag => () => t("warnings.kpi.hardLimit") + tag,
-    secondRowLimit: tag => () => t("warnings.kpi.secondRowLimit") + tag,
     row1ManualWidthSum: tag => () => t("warnings.kpi.row1ManualWidthSum") + tag,
     row1Overflow: tag => () => t("warnings.kpi.row1Overflow") + tag,
     row2ManualWidthSum: tag => () => t("warnings.kpi.row2ManualWidthSum") + tag,
-    row2Overflow: tag => () => t("warnings.kpi.row2Overflow") + tag,
-    bandOverflow: band => () => t("warnings.kpi.bandOverflow", { band }),
-    bandLimit: band => () => t("warnings.kpi.bandLimit", { band })
+    bandOverflow: band => () => t("warnings.kpi.bandOverflow", { band })
   },
   // Fit-only texts, each with its own key and params.
   content: {
@@ -42,11 +33,15 @@ export const MSG = {
     tooNarrow: p => () => t("diagnostics.band.tooNarrow", p),
     itemTooNarrow: p => () => t("diagnostics.band.itemTooNarrow", p),
     spanNoFit: p => () => t("diagnostics.band.spanNoFit", p),
-    // Phase-D §2-3: a row past its cap, a band past its row limit. Engine-only
-    // texts in the words a refused drop uses; a drop maps the codes to its own
-    // reasons (dnd.deny.rowCap / extraRowCap / maxRows) from params.
-    rowCap: p => () => t("dnd.deny.rowCap", { max: p.max }),
-    maxRows: p => () => t("dnd.deny.bandFull", { name: p.name })
+    // Decision F3: one cap for every row. These name the band and the row, and
+    // reach the warning list (they replace the slicer and KPI count warnings
+    // and the second-row ones); a drop maps them to its own reasons
+    // (dnd.deny.rowCap / maxRows) from params.
+    rowCap: p => () => t("diagnostics.band.rowCap", { band: p.name, row: p.row, count: p.count, max: p.max }),
+    maxRows: p => () => t("diagnostics.band.maxRows", { band: p.name, rows: p.rows, max: p.max }),
+    rowFull: p => () => t("diagnostics.band.rowFull", { band: p.name, row: p.row, max: p.max }),
+    full: p => () => t("diagnostics.band.full", { band: p.name, rows: p.rows, max: p.max }),
+    rowOverflow: p => () => t("diagnostics.band.rowOverflow", { band: p.name, row: p.row })
   }
 };
 
@@ -64,13 +59,15 @@ export function report(diag, active, code, severity, message, params) {
 // Conditions that make a page not fit: what today refuses an add or a resize
 // for, or renders nothing for. fits() is false while any of them is active.
 const BLOCKING = new Set([
-  "slicer.secondRowOverflow", "slicer.columnOverflow", "slicer.manualWidthSum",
-  "slicer.limit", "slicer.tightFit",
-  "kpi.hardLimit", "kpi.row1ManualWidthSum", "kpi.row1Overflow",
-  "kpi.row2ManualWidthSum", "kpi.row2Overflow", "kpi.bandOverflow",
+  "slicer.columnOverflow", "slicer.manualWidthSum", "slicer.tightFit",
+  "kpi.row1ManualWidthSum", "kpi.row1Overflow", "kpi.row2ManualWidthSum", "kpi.bandOverflow",
   "content.squeezed", "content.tooTall", "content.tooWide",
-  "band.tooNarrow", "band.itemTooNarrow", "band.spanNoFit", "band.rowCap", "band.maxRows"
+  "band.tooNarrow", "band.itemTooNarrow", "band.spanNoFit", "band.rowCap", "band.maxRows", "band.rowOverflow"
 ]);
+
+// The band codes that reach the warning list: the per-row limits and a later
+// row too wide (decision F3). The other band.* codes are fit-only.
+const SHOWN = new Set(["band.rowCap", "band.maxRows", "band.rowFull", "band.rowOverflow"]);
 
 /**
  * " Affects: KPI band 2." for a KPI band when the theme has more than one, so
@@ -101,5 +98,5 @@ const baseCode = code => code.split(":")[0];
 
 export const isBlocking = code => BLOCKING.has(baseCode(code));
 
-/** A code only the engine reports (not one of today's warnings). */
-export const isEngineOnly = code => /^(content|band)\./.test(code);
+/** A code only the engine reports (not one of the warning list's). */
+export const isEngineOnly = code => /^(content|band)\./.test(code) && !SHOWN.has(baseCode(code));

@@ -117,10 +117,6 @@ export const FIELDS = [
     get verticalLabel() { return t("themeField.minPerRow.verticalLabel"); } },
   { key: "maxPerRow", group: "limits", get label() { return t("themeField.maxPerRow.label"); }, min: 1, max: 12, step: 1, region: null,
     get verticalLabel() { return t("themeField.maxPerRow.verticalLabel"); } },
-  { key: "secondRowMaxItems", group: "limits", get label() { return t("themeField.secondRowMaxItems.label"); }, min: 0, max: 12, step: 1, region: null,
-    get hint() { return t("themeField.secondRowMaxItems.hint"); },
-    get verticalLabel() { return t("themeField.secondRowMaxItems.verticalLabel"); },
-    get verticalHint() { return t("themeField.secondRowMaxItems.verticalHint"); } },
   // How many rows a slicer or KPI band may grow to by dragging (decision 8).
   // A KPI section without allowSecondRow stays at one.
   { key: "maxBandRows", group: "limits", get label() { return t("themeField.maxBandRows.label"); }, min: 1, max: 4, step: 1, region: null,
@@ -222,7 +218,6 @@ const BASE = {
   hardMinChartHeight: 40,
   minPerRow: 4,
   maxPerRow: 7,
-  secondRowMaxItems: 7,
   maxBandRows: 2,
   defaultSlicersPerRow: 7,
   defaultKpisPerRow: 6,

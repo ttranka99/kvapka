@@ -116,13 +116,16 @@ These come from the theme and the page settings. They are not checked by `valida
 
 **Band rows.**
 
-- Row 1 takes at most `settings.maxPerRow` of the band's kind: `slicers` for the slicer band, `kpis` for a KPI band.
-- Each later row takes at most the theme's `secondRowMaxItems` ("extra row max items").
+- Every row takes at most `settings.maxPerRow` of the band's kind: `slicers` for the slicer band, `kpis` for a KPI band. There is one cap for all rows; a theme's old `secondRowMaxItems` is ignored when it loads and is not written.
 - A spanning card counts in every row it covers.
 - A band has at most the theme's `maxBandRows` rows (1 to 4, default 2). A KPI section without `allowSecondRow` keeps to 1 row.
-- Rows past the limit are not drawn, and the page is reported as not fitting. A page saved by an older kvapka with too many cards keeps the way it looked then.
+- Rows past the limit are not drawn, and the page is reported as not fitting. A page from kvapka 1 is wrapped at the one cap when it opens, so its cards may take one row more than they did then.
+- A drop goes into the row under the pointer while that row is under its cap, whatever the other rows hold. The place in the row follows the card centres; the end of a row can always be reached. A new row is made only by dropping below the band's last row, and only while the page has the height for it. A card spans rows only through its span grip.
+- These conditions reach the warning list under the band's name and the row's number: a row past the cap, rows past the limit, and the last row at its cap (an info: the next card starts a new row, or the band is full).
 
-**Band heights.** Every row of a band is `rowHeight` tall, with the theme's small gap between rows. A card spanning rows *r* to *k* is (k − r + 1) × rowHeight + (k − r) × gap tall. Its width is its locked width, or the narrowest it would get in any of those rows.
+**Band widths.** The cards of a row share the band's width with the template gap between them; up to three cards stay at their compact width while it fits. Cards that can't fit at their minimum width make the page not fit (row 1 included). Locked widths that overflow a row are reported; a later row that doesn't fit, or a KPI band row that doesn't, makes the band draw nothing, and the export refuses the page. Nothing is drawn outside the band and cards never overlap.
+
+**Band heights.** Every row of a band is `rowHeight` tall, with the theme's small gap between rows. A card spanning rows *r* to *k* is (k − r + 1) × rowHeight + (k − r) × gap tall. Its width is its locked width, or the narrowest it would get in any of those rows, but no wider than every row it covers leaves it beside its other cards at their minimum. It sits where it would sit in the row that puts it furthest right, moved only as far as those rows need. The cards beside it share what is left on each side, a template gap from it.
 
 **KPIs take the rules of their zone.**
 

@@ -4,7 +4,7 @@
 // column-heights rule), pure. Heights are recomputed every solve
 // and never written back; only a locked item keeps a height.
 
-import { report, MSG } from "./diagnostics.js";
+import { report, MSG, bandName } from "./diagnostics.js";
 import { isLocked, sizeOf, typeMin } from "./context.js";
 
 /** A column zone's items. A band zone read on a vertical theme keeps reading order. */
@@ -64,10 +64,14 @@ export function columnHeights(c, items, columnHeight) {
 
 /** Lays out the column; the row conditions are reported inactive, as today. */
 export function solveColumn(c, zone, v, diag) {
-  report(diag, false, "slicer.maxPerRow", "info", MSG.slicer.maxPerRow);
-  report(diag, false, "slicer.limit", "error", MSG.slicer.limit);
-  report(diag, false, "slicer.secondRowLimit", "warning", MSG.slicer.secondRowLimit);
-  report(diag, false, "slicer.secondRowOverflow", "error", MSG.slicer.secondRowOverflow);
+  // The band's row conditions (a layout switched from horizontal), cleared.
+  const key = (c.theme.sections || []).find(s => s.type === "slicers")?.id ?? "slicers";
+  const name = bandName(c.theme, key);
+  const p = { band: key, name, row: 1, rows: 0, count: 0, max: 0 };
+  report(diag, false, `band.rowCap:${key}`, "error", MSG.band.rowCap(p));
+  report(diag, false, `band.maxRows:${key}`, "error", MSG.band.maxRows(p));
+  report(diag, false, `band.rowFull:${key}`, "info", MSG.band.rowFull(p));
+  report(diag, false, `band.rowOverflow:${key}`, "error", MSG.band.rowOverflow(p));
 
   const items = itemsOf(c, columnIds(zone));
   if (items.length === 0) {
