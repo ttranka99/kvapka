@@ -226,6 +226,27 @@ export function interpolate(from, to, p) {
 }
 
 /**
+ * The FLIP transform for #canvas-wrapper: the sheet is drawn at drawnScale
+ * (EFFECTIVE_SCALE) and shown at view. k is the scale on screen over the
+ * drawn one (1 at rest); the translate is the view's corner, as before,
+ * with the scale about the wrapper's top-left corner.
+ */
+export function flipTransform(view, drawnScale) {
+  return { x: view.x, y: view.y, k: drawnScale > 0 ? view.scale / drawnScale : 1 };
+}
+
+/** The transform as CSS; a plain translate at rest. */
+export function cssTransform({ x, y, k }) {
+  const t = "translate(" + x + "px, " + y + "px)";
+  return Math.abs(k - 1) < 1e-6 ? t : t + " scale(" + k + ")";
+}
+
+/** Screen px per canvas px while a move runs: the drawn scale times k. */
+export function visualScale(effective, k = 1) {
+  return effective * k;
+}
+
+/**
  * A CSS cubic-bezier(x1, y1, x2, y2) as a function of time (0..1), so the
  * camera's JS tween runs on the same motion token as the CSS.
  */

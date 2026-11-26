@@ -5,6 +5,7 @@ import { initResizeEvents } from "./events/resizeEvents.js";
 import { initExportEvents } from "./export/exportPowerBI.js";
 import { initProjectMenu } from "./ui/projectMenu.js";
 import { renderLayout } from "./ui/renderLayout.js";
+import { stageMoving } from "./ui/camera.js";
 import { initTabs } from "./state/tabs.js";
 import { restoreSession, initSessionPersistence, storageAvailable, scheduleSave } from "./state/persist.js";
 import { initHistory } from "./state/history.js";
@@ -241,6 +242,9 @@ function initCanvasRefit() {
     if (width === 0 || !changed || queued) return;
     lastWidth = width;
     lastHeight = height;
+    // The docked panel pushing the stage: the camera refits it in one move
+    // (ui/camera.js), so no render per frame here.
+    if (stageMoving()) return;
     queued = true;
     // Same frame, so the sheet follows the window instead of jumping after it.
     requestAnimationFrame(() => { queued = false; renderLayout(); });

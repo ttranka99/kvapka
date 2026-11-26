@@ -45,9 +45,10 @@ window.addEventListener("pointermove", (e) => {
 // in renderLayout, because #canvas persists across renders.
 canvas.addEventListener("click", () => setSelected(null));
 
-// The camera (ui/camera.js) redraws at its new scale once per frame while it
-// moves. Mid-drag that redraws the projection on screen (the last preview
-// render), not the live page; card motion is skipped either way.
+// The camera (ui/camera.js) redraws once per move, at the scale the move ends
+// on, and eases the rest by transform. Mid-drag that redraws the projection
+// on screen (the last preview render), not the live page; card motion is
+// skipped either way.
 let lastPreview = null;
 setCameraRenderer(() => renderLayout(lastPreview ? { preview: lastPreview, motion: false, camera: true } : { motion: false, camera: true }));
 

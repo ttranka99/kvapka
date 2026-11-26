@@ -30,7 +30,9 @@ import { buildTargets, hitTest, rejectedZones, outsideCanvas, HOLD_PAD } from ".
 import { project } from "./project.js";
 import * as feedback from "./feedback.js";
 import { renderLayout } from "../ui/renderLayout.js";
-import { selectElement } from "../ui/selection.js";
+import { setSelected } from "../ui/selection.js";
+import { cameraK } from "../ui/camera.js";
+import { visualScale as visual } from "../ui/cameraMath.js";
 import { noteLineage, reducedMotion } from "../ui/motion.js";
 import { bandIds } from "../model/reflow.js";
 import { t } from "../i18n/i18n.js";
@@ -149,7 +151,7 @@ function lockedSize(dragged, layout) {
   const el = dragged.id && state.getPage().elements[dragged.id];
   const box = el && el.lock && el.lock.length ? layout.boxes.get(dragged.id) : null;
   if (!box) return null;
-  const s = state.EFFECTIVE_SCALE;
+  const s = visualScale();
   return { w: box.w * s, h: box.h * s };
 }
 
@@ -167,18 +169,27 @@ function onMove(e) {
   if (drag.raf === null) drag.raf = requestAnimationFrame(frame);
 }
 
+/**
+ * Screen px per canvas px as the sheet is on screen now: EFFECTIVE_SCALE
+ * times the camera's FLIP scale k (ui/camera.js), which is 1 at rest and
+ * eases to 1 during a camera move. A drag that starts mid-move maps right.
+ */
+export function visualScale() {
+  return visual(state.EFFECTIVE_SCALE, cameraK());
+}
+
 // Screen px -> canvas px.
 function toCanvas(p) {
   const c = canvasEl();
   const r = c.getBoundingClientRect();
-  const s = state.EFFECTIVE_SCALE;
+  const s = visualScale();
   return { x: (p.x - r.left - c.clientLeft) / s, y: (p.y - r.top - c.clientTop) / s };
 }
 
 // The canvas size in canvas px (the box the pointer must stay in).
 function canvasBounds() {
   const r = canvasEl().getBoundingClientRect();
-  const s = state.EFFECTIVE_SCALE;
+  const s = visualScale();
   return { w: r.width / s, h: r.height / s };
 }
 
@@ -194,13 +205,13 @@ function frame() {
   // While a projection is up the neighbours have moved but the targets are
   // still the drag-start rects: the target holds while the pointer is on its
   // own rect or on the placeholder, so a stale rect can't steal it.
-  if (d.projected && d.target && holdsPointer(cp, [d.target.rect, d.landing], HOLD_PAD / state.EFFECTIVE_SCALE)) {
+  if (d.projected && d.target && holdsPointer(cp, [d.target.rect, d.landing], HOLD_PAD / visualScale())) {
     clearTimeout(d.grace);
     d.grace = null;
     pace();
     return;
   }
-  const { hit, target } = hitTest(d.targets, cp, d.hit, { scale: state.EFFECTIVE_SCALE, bounds: canvasBounds() });
+  const { hit, target } = hitTest(d.targets, cp, d.hit, { scale: visualScale(), bounds: canvasBounds() });
   if (hit) {
     clearTimeout(d.grace);
     d.grace = null;
@@ -332,7 +343,7 @@ function onUp(e) {
     frame();
   }
   // Released off the canvas: cancel, even if the target is still in its grace.
-  const off = outsideCanvas(toCanvas({ x: e.clientX, y: e.clientY }), canvasBounds(), state.EFFECTIVE_SCALE);
+  const off = outsideCanvas(toCanvas({ x: e.clientX, y: e.clientY }), canvasBounds(), visualScale());
   const target = off ? null : d.target;
   const v = target ? verdictFor(target) : null;
   finish();
@@ -428,5 +439,8 @@ function commit(d, target, v, e) {
   }
   feedback.endGhost({ to: landing, fromPalette: d.fromPalette });
   renderLayout();
-  selectElement(id);
+  // A drop is a layout change, not a pick (R-D15): nothing is selected
+  // afterwards, the dropped element nor the one selected before, so the
+  // camera stays on the whole sheet. A click still selects and frames.
+  setSelected(null);
 }
