@@ -20,6 +20,7 @@ import { elementIdsInReadingOrder } from "../model/page.js";
 import { syncSlicerFill } from "./slicerFill.js";
 import { icon } from "../ui/icon.js";
 import { updateFitChip } from "./fitChip.js";
+import { cameraScale, placeCamera, baseFit, setCameraRenderer } from "./camera.js";
 import { scheduleInspectorPlacement } from "./inspector.js";
 import { t } from "../i18n/i18n.js";
 import { scheduleSave } from "../state/persist.js";
@@ -44,6 +45,12 @@ window.addEventListener("pointermove", (e) => {
 // Clicking the empty canvas background deselects. Registered once here, not
 // in renderLayout, because #canvas persists across renders.
 canvas.addEventListener("click", () => setSelected(null));
+
+// The camera (ui/camera.js) redraws at its new scale once per frame while it
+// moves. Mid-drag that redraws the projection on screen (the last preview
+// render), not the live page; card motion is skipped either way.
+let lastPreview = null;
+setCameraRenderer(() => renderLayout(lastPreview ? { preview: lastPreview, motion: false, camera: true } : { motion: false, camera: true }));
 
 function setVar(el, name, value) {
   if (value == null) el.style.removeProperty(name);
@@ -285,48 +292,41 @@ function inspectorFieldOpen() {
   });
 }
 
-// Fits the canvas to the content box of .stage-viewport (width and height)
-// instead of capping at the base SCALE, so it grows on large windows and
-// shrinks on small ones with no scrollbars. The viewport's own padding is the
-// stage margin, and it never scrolls, so nothing here depends on scroll.
-// Floors at 0.12 so tiny windows still render something usable.
+// The plain fit, before the camera (ui/camera.js) zooms on top of it. On the
+// desktop it fits the sheet into the content box of .stage-viewport less the
+// strip that floats over its left edge (camera.js baseFit), so a closed card
+// leaves the sheet as large as it can be. Stacked, it fits the width and the
+// page scrolls. Floors at 0.12 so tiny windows still render something usable.
+const isStacked = () => getComputedStyle(document.querySelector(".app")).flexDirection === "column";
+
 function computeEffectiveScale() {
+  if (!isStacked()) {
+    const fit = baseFit();
+    // Nothing to measure (another section has the work area): keep the last scale.
+    return fit == null ? state.EFFECTIVE_SCALE || state.SCALE : Math.max(0.12, fit);
+  }
+  return computeStackedScale();
+}
+
+// Stacked (below the .app breakpoint in style.css) the panels sit above the
+// sheet. The viewport's width is unreliable there: its parent's width can be
+// driven by its content, which is the canvas we are about to size, so a stale
+// wide canvas would keep measuring a stale wide width. The document root's
+// clientWidth is the true viewport (minus scrollbar), less the stage's own
+// gutters. Fitting by height would shrink the sheet to almost nothing (the
+// panels push it far down the page), so it fits the width and the page
+// scrolls.
+function computeStackedScale() {
   const viewport = document.querySelector(".stage-viewport");
   if (!viewport) return state.SCALE;
-
   const styles = getComputedStyle(viewport);
-  const availableWidth = viewport.clientWidth - parseFloat(styles.paddingLeft || 0) - parseFloat(styles.paddingRight || 0);
-
-  // Below the responsive breakpoint (.app media query in style.css) the
-  // sidebar panels stack above the canvas.
-  const stacked = getComputedStyle(document.querySelector(".app")).flexDirection === "column";
-
-  // The viewport's width is unreliable once stacked: its parent's width can
-  // be driven by its content, which is the canvas we are about to size. That
-  // is circular: a stale wide canvas keeps measuring a stale wide "available"
-  // width. The document root's clientWidth is the true viewport (minus
-  // scrollbar), so use it while stacked, less the stage's own gutters.
-  let width = availableWidth;
-  if (stacked) {
-    const mainStyles = getComputedStyle(viewport.parentElement);
-    width = document.documentElement.clientWidth - parseFloat(mainStyles.paddingLeft || 0) - parseFloat(mainStyles.paddingRight || 0) -
-      parseFloat(styles.paddingLeft || 0) - parseFloat(styles.paddingRight || 0);
-  }
-
-  // Nothing to measure (e.g. .main is display:none while another rail
-  // section is up): keep the last fitted scale, don't snap to the base one.
+  const mainStyles = getComputedStyle(viewport.parentElement);
+  const width = document.documentElement.clientWidth - parseFloat(mainStyles.paddingLeft || 0) - parseFloat(mainStyles.paddingRight || 0) -
+    parseFloat(styles.paddingLeft || 0) - parseFloat(styles.paddingRight || 0);
+  // Nothing to measure (.main is display:none while another section is up):
+  // keep the last fitted scale, don't snap to the base one.
   if (width <= 0) return state.EFFECTIVE_SCALE || state.SCALE;
-  const fitScaleW = width / state.CANVAS_WIDTH;
-
-  // Fitting by height when stacked would shrink the canvas to almost nothing
-  // (the stacked panels push the sheet far down the page). Fit by width only
-  // and let the page scroll.
-  if (stacked) return Math.max(0.12, fitScaleW);
-
-  const availableHeight = viewport.clientHeight - parseFloat(styles.paddingTop || 0) - parseFloat(styles.paddingBottom || 0);
-  if (availableHeight <= 0) return state.SCALE;
-  const fitScaleH = availableHeight / state.CANVAS_HEIGHT;
-  return Math.max(0.12, Math.min(fitScaleW, fitScaleH));
+  return Math.max(0.12, width / state.CANVAS_WIDTH);
 }
 
 // Appends a hover-activated "+" control at an element edge or gap. Three
@@ -409,7 +409,10 @@ export function renderLayout(opts) {
   // Every element gets its id before anything is keyed by it.
   if (!preview) ensureIds();
   const before = snapshotCanvas(canvas);
-  state.setEffectiveScale(computeEffectiveScale());
+  // A drag's projection is remembered, so a camera frame mid-drag redraws it
+  // instead of the live page.
+  if (!opts || !opts.camera) lastPreview = preview;
+  state.setEffectiveScale(cameraScale(computeEffectiveScale(), { stacked: isStacked() }));
   updateFitChip();
 
   const page = preview ? preview.page : state.getPage();
@@ -467,6 +470,7 @@ export function renderLayout(opts) {
   // computeEffectiveScale() measured.
   canvas.style.width = Math.floor(scale(state.CANVAS_WIDTH)) + "px";
   canvas.style.height = Math.floor(scale(state.CANVAS_HEIGHT)) + "px";
+  placeCamera();
   // Drives the font-size of every generic element label (.canvas-element-label
   // in assets/style.css), so names scale with the canvas. It is 10px at the
   // base SCALE, clamped to stay legible.
@@ -865,6 +869,15 @@ export function renderLayout(opts) {
     else if (!inspectorFieldOpen()) setSelected(now, { preservePending: true });
   }
 
+  // A camera frame changed only the scale: the page, its warnings, the
+  // session and the undo history are as they were.
+  if (opts && opts.camera) {
+    syncSelectionLockState();
+    syncSlicerFill();
+    scheduleInspectorPlacement();
+    playCanvas(canvas, before, opts);
+    return;
+  }
   // Layout conditions become warnings here, once per render. The engine's
   // fit-only codes are for refusals, not the bell.
   syncLayoutDiagnostics(layout.diagnostics.filter(d => !isEngineOnly(d.code)));

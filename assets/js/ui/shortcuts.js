@@ -10,6 +10,7 @@
 //   [                 collapse / expand the left panel (ui/leftPanel.js)
 //   /                 search the visual library
 //   ?                 open Help
+//   Ctrl+0            show the whole sheet (handled in ui/camera.js)
 //
 // Every action calls the same function as its button (for Delete, the card's
 // own ×), so locks, warnings, autosave and undo behave the same either way.
@@ -44,6 +45,7 @@ export const SHORTCUTS = [
   { keys: [["F2"]], text: "help.keys.rename" },
   { keys: [["["]], text: "help.keys.panel" },
   { keys: [["/"]], text: "help.keys.search" },
+  { keys: [[MOD_LABEL, "0"]], text: "stage.fitAll" },
   { keys: [["?"]], text: "help.keys.help" },
 ];
 

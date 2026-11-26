@@ -270,11 +270,14 @@ function start() {
   requestAnimationFrame(() => maybeShowWelcome({ restored }));
 }
 
-// Refits the canvas in the same frame the workspace changes width (window
-// drag, snap, scrollbar, stacked breakpoint), not 150ms after the last
-// resize event, when the old wider sheet would push the page sideways. The
-// debounced resize stays for everything else (a height-only change matters
-// to the desktop fit) and as the fallback without ResizeObserver.
+// Refits the canvas in the same frame the stage changes size (window drag,
+// snap, scrollbar, stacked breakpoint), not 150ms after the last resize
+// event, when the old wider sheet would push the page sideways. The camera
+// (ui/camera.js) sees the new size and cuts to its shot, with no tween. The
+// panel floats over the stage, so opening or morphing it doesn't resize
+// anything here: it says what it covers (kvapka:occlusion) and the camera
+// moves the sheet. The debounced resize stays for everything else and as the
+// fallback without ResizeObserver.
 function initCanvasRefit() {
   window.addEventListener("resize", debounce(renderLayout, 150));
   const main = document.querySelector(".stage-viewport");
@@ -296,8 +299,7 @@ function initCanvasRefit() {
     lastWidth = width;
     lastHeight = height;
     queued = true;
-    // Same frame, so the sheet follows the easing side panel (see .sidebar)
-    // instead of jumping after it.
+    // Same frame, so the sheet follows the window instead of jumping after it.
     requestAnimationFrame(() => { queued = false; renderLayout(); });
   }).observe(main);
 }
