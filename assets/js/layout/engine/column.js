@@ -69,7 +69,6 @@ export function solveColumn(c, zone, v, diag) {
   const name = bandName(c.theme, key);
   const p = { band: key, name, row: 1, rows: 0, count: 0, max: 0 };
   report(diag, false, `band.rowCap:${key}`, "error", MSG.band.rowCap(p));
-  report(diag, false, `band.maxRows:${key}`, "error", MSG.band.maxRows(p));
   report(diag, false, `band.rowFull:${key}`, "info", MSG.band.rowFull(p));
   report(diag, false, `band.rowOverflow:${key}`, "error", MSG.band.rowOverflow(p));
 

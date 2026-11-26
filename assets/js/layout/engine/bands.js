@@ -1,260 +1,213 @@
 // assets/js/layout/engine/bands.js
 //
-// Slicer and KPI bands: rows of cards sharing one height. Today's row rules
-// (v1's slicer row-width, KPI and slicer-band solvers)
-// as pure functions of the solve context, plus row spans (page-format §5.1,
-// §7). With no spans a band reduces to today's rules, except that every row
-// has the same cap and a compact width never leaves the band (decisions F2, F3).
+// Slicer and KPI bands: rows of cards sharing one height, as pure functions
+// of the solve context. One row rule for both kinds (decision G1): each row is
+// compact or fills, a span counts as a card in every row it covers and keeps
+// one width across them (page-format §5.1, §7). Rows are unlimited (G4): the
+// per-row cap and the page height are the only limits.
 
 import { report, MSG, bandName, kpiBandTag } from "./diagnostics.js";
 import { isLocked, sizeOf, typeMin } from "./context.js";
 
-// Share of the row a short, partly locked row stays compact in before its
-// unlocked items fill the rest (v1's row-fit helper, COMPACT_ROW_SHARE rule; that module
-// reads state, so the value is repeated here until wave 2 deletes it).
-export const COMPACT_ROW_SHARE = 0.65;
-const COMPACT_SLICER_WIDTH = 350;
-const COMPACT_KPI_WIDTH = 250;
+// A row with locks stays compact only while its cards fit in this share of
+// the band (decision G1; it was 0.65 before).
+export const COMPACT_ROW_SHARE = 0.5;
+// The compact card width per band kind: a KPI in the slicer band is
+// slicer-like (decision 2).
+const COMPACT_WIDTH = { slicers: 350, band: 250 };
+export const compactWidthOf = rule => (rule === "slicers" ? COMPACT_WIDTH.slicers : COMPACT_WIDTH.band);
 
-// --- row rules ---------------------------------------------------------
-// Each takes the row's items ({ id, locked, width }) and the width they
-// share, and returns one width per item.
+const sumOf = list => list.reduce((s, v) => s + v, 0);
 
-/** v1's slicer row-width rule, with the usable width passed in. */
-export function slicerRowWidths(c, row, available, diag) {
-  const n = row.length;
-  if (n === 0) return [];
-  const totalGaps = (n - 1) * c.gap;
-
-  // Up to 3 slicers stay compact; once one is locked, only while the row
-  // fits in COMPACT_ROW_SHARE of the width.
-  if (n <= 3) {
-    const compact = row.map(s => (s.locked ? s.width : COMPACT_SLICER_WIDTH));
-    const compactTotal = compact.reduce((sum, w) => sum + w, 0) + totalGaps;
-    const anyLocked = row.some(s => s.locked);
-    // The compact widths never push a card past the band (a narrow segment
-    // beside a span): then the slicers share it like a longer row.
-    if (compactTotal <= available && (!anyLocked || compactTotal <= COMPACT_ROW_SHARE * available)) {
-      report(diag, false, "slicer.manualWidthSum", "error", MSG.slicer.manualWidthSum);
-      report(diag, false, "slicer.tightFit", "warning", MSG.slicer.tightFit);
-      return compact;
-    }
-  }
-
-  const lockedSum = row.filter(s => s.locked).reduce((sum, s) => sum + (s.width ?? 0), 0);
-  let remaining = available - totalGaps - lockedSum;
-  const exceeded = remaining < 0;
-  report(diag, exceeded, "slicer.manualWidthSum", "error", MSG.slicer.manualWidthSum);
-  if (exceeded) remaining = 0;
-
-  const m = row.filter(s => !s.locked).length;
-  if (m === 0) {
-    report(diag, false, "slicer.tightFit", "warning", MSG.slicer.tightFit);
-    return row.map(s => s.width);
-  }
-  report(diag, remaining < m * c.theme.minSlicerWidth, "slicer.tightFit", "warning", MSG.slicer.tightFit);
-
-  // Symmetric when nothing is locked, so rows with the same count line up.
-  if (m === n) return c.distribute(remaining, n);
-  const shares = c.distribute(remaining, m, false);
-  let next = 0;
-  return row.map(s => (s.locked ? s.width : shares[next++]));
-}
-
-const lockedWidthSum = row => row.filter(k => k.locked).reduce((sum, k) => sum + (k.width ?? 0), 0);
-
-// Locked cards keep their width; the rest split what is left, left to right.
-function widthsWithLocked(c, row, remaining) {
-  const unlocked = row.filter(k => !k.locked).length;
-  if (unlocked === 0) return row.map(k => k.width);
-  const shares = c.distribute(Math.max(0, remaining), unlocked, false);
-  let next = 0;
-  return row.map(k => (k.locked ? k.width : shares[next++]));
-}
-
-/**
- * v1's KPI solver, kpiRowWidths rule: a band's first row. Cases in order:
- * three or fewer unlocked stay COMPACT_KPI_WIDTH; two with one locked stay
- * compact within COMPACT_ROW_SHARE; any locked share the rest (a negative
- * remainder is `manualSumExceeded`, fatal for the band); else an even split.
- * Unlike v1 it still returns widths when fatal (locked at theirs, the rest
- * 0), since the engine never returns an empty layout.
- */
-export function kpiRowWidths(c, row, available) {
-  const n = row.length;
-  const totalGaps = (n - 1) * c.gap;
-  const usable = available - totalGaps;
-  const anyLocked = row.some(k => k.locked);
-
-  // Compact only while it fits (a narrow segment beside a span shares instead).
-  if (!anyLocked && n <= 3 && n * COMPACT_KPI_WIDTH + totalGaps <= available) return { widths: Array(n).fill(COMPACT_KPI_WIDTH), manualSumExceeded: false };
-
-  if (anyLocked && n === 2) {
-    const compact = row.map(k => (k.locked ? k.width : COMPACT_KPI_WIDTH));
-    const total = compact.reduce((s, w) => s + w, 0) + totalGaps;
-    if (total <= COMPACT_ROW_SHARE * available) return { widths: compact, manualSumExceeded: false };
-  }
-
-  if (anyLocked) {
-    const remaining = usable - lockedWidthSum(row);
-    return { widths: widthsWithLocked(c, row, remaining), manualSumExceeded: remaining < 0 };
-  }
-  return { widths: c.distribute(usable, n), manualSumExceeded: false };
-}
-
-/**
- * A later row of a two-row KPI band (computeTwoRowLayout's row 2). Any
- * locked: the shared rule, a too-wide locked sum flagged but not fatal. Four
- * or more: an even split. One to three: row 1's first width, so a short later
- * row continues row 1 ("a short later row follows row 1").
- */
-export function laterKpiRowWidths(c, row, available, firstWidth, firstItem) {
-  const n = row.length;
-  const gaps = (n - 1) * c.gap;
-  const usable = available - gaps;
-  if (row.some(k => k.locked)) {
-    const remaining = usable - lockedWidthSum(row);
-    return { widths: widthsWithLocked(c, row, remaining), manualSumExceeded: remaining < 0 };
-  }
-  if (n >= 4) return { widths: c.distribute(usable, n), manualSumExceeded: false };
-  const base = firstWidth ?? 0;
-  const firstPart = base * (n - 1) + gaps;
-  const isCustomWidth = !!firstItem && (!!firstItem.locked || !!firstItem.width);
-  const widths = (n > 1 && isCustomWidth && firstPart > usable / 2)
-    ? [...Array(n - 1).fill(base), Math.max(usable - firstPart, 0)]
-    : Array(n).fill(base);
-  return { widths, manualSumExceeded: false };
-}
-
-// --- rows with spans ----------------------------------------------------
-
-// A row's widths fitted into `available`: as solved while they fit, else the
-// locked cards keep theirs and the rest share what is left, so a compact or
-// row-1 width never pushes a card past the band. Locked widths that alone
-// overflow are left as they are: the row is flagged, never quietly resized.
-function fitWidths(c, items, widths, available) {
-  const gaps = (items.length - 1) * c.gap;
-  if (widths.reduce((s, w) => s + w, 0) + gaps <= available + 0.5) return widths;
-  const m = items.filter(it => !it.locked).length;
-  const remaining = available - gaps - lockedWidthSum(items);
-  if (m === 0 || remaining < 0) return widths;
-  const shares = c.distribute(remaining, m, m === items.length);
-  let k = 0;
-  return items.map((it, j) => (it.locked ? widths[j] : shares[k++]));
-}
-
-/**
- * Places a band's rows from `left` in `available` width.
- * `solveRow(items, available, rowIndex, natural)` gives one width per item;
- * `natural` is true for the whole-row pass (the one that reports), false for
- * a segment between spans. `minWidth(item)` is an item's narrowest size.
- *
- * Returns { rows: [[{ id, x, w }]], rights, over, spanOk }: `rights` are the
- * rows' right edges and `over[r]` whether row r didn't fit, both before the
- * final clamp; the placed rows are always inside the band, never overlapping.
- *
- * Spans (an id in consecutive rows, decision F2): each row is solved
- * naturally first. A span's width is its lock or the narrowest candidate,
- * snapped, never more than every row it crosses leaves beside its other items
- * at their minimum. Its x is the largest candidate, clamped so each of those
- * rows still fits them (spanOk false when no x does). The cards between spans
- * then share each segment by the same row rule, a template gap from the span
- * on both sides.
- */
-export function layoutRows(c, rows, left, available, solveRow, minWidth) {
-  const end = left + available;
-  const natural = rows.map((row, i) => fitWidths(c, row, solveRow(row, available, i, true), available));
-  const place = (row, widths, x0) => {
-    let x = x0;
-    return row.map((item, j) => {
-      const out = { id: item.id, x, w: widths[j] };
-      x += widths[j] + c.gap;
-      return out;
-    });
-  };
-  const rightOf = row => (row.length ? row[row.length - 1].x + row[row.length - 1].w : left);
-
+// Each span's rows, as [[row, index]], in an order where every span left of
+// another in some row comes first. Spans never cross (validator), so that
+// order exists; a malformed page falls back to reading order.
+function spansInOrder(rows) {
   const occ = new Map();
   rows.forEach((row, i) => row.forEach((item, j) => {
     const list = occ.get(item.id);
     if (list) list.push([i, j]); else occ.set(item.id, [[i, j]]);
   }));
-  const spans = [...occ].filter(([, list]) => list.length > 1);
-
-  let placed, spanOk = true;
-  if (spans.length === 0) {
-    placed = rows.map((row, i) => place(row, natural[i], left));
-  } else {
-    const placedNat = rows.map((row, i) => place(row, natural[i], left));
-    // 1. Each span's width, capped by the room its rows leave it.
-    const width = new Map();
-    for (const [id, list] of spans) {
-      const item = rows[list[0][0]][list[0][1]];
-      let w = item.locked ? item.width : c.snap(Math.min(...list.map(([i, j]) => placedNat[i][j].w)));
-      if (!item.locked) {
-        let room = Infinity;
-        for (const [i] of list) {
-          const others = rows[i].filter(it => it.id !== id);
-          const need = others.reduce((s, it) => s + (it.locked ? it.width : minWidth(it)), 0) + others.length * c.gap;
-          room = Math.min(room, available - need);
-        }
-        w = Math.max(minWidth(item), Math.min(w, Math.floor(room / c.step) * c.step));
-      }
-      width.set(id, w);
+  const spans = new Map([...occ].filter(([, list]) => list.length > 1));
+  const before = new Map([...spans.keys()].map(id => [id, new Set()]));
+  for (const [id, list] of spans) {
+    for (const [i, j] of list) {
+      for (let k = 0; k < j; k++) if (spans.has(rows[i][k].id)) before.get(id).add(rows[i][k].id);
     }
-    const sizeOf = it => (width.has(it.id) ? width.get(it.id) : it.locked ? it.width : minWidth(it));
-
-    // 2. Each span's x, in reading order (first row, then column).
-    const fixed = new Map();
-    for (const [id, list] of spans) {
-      const w = width.get(id);
-      let lo = left, hi = end - w;
-      for (const [i, j] of list) {
-        const row = rows[i];
-        // Left of the span: the last fixed span's edge, then the rest at min.
-        let from = left;
-        for (let k = 0; k < j; k++) {
-          const f = fixed.get(row[k].id);
-          from = f ? f.x + f.w + c.gap : from + sizeOf(row[k]) + c.gap;
-        }
-        lo = Math.max(lo, from);
-        // Right of it: the items up to the next fixed span (or the band's end) at min.
-        let acc = 0, limit = end;
-        for (let k = j + 1; k < row.length; k++) {
-          const f = fixed.get(row[k].id);
-          if (f) { limit = f.x - c.gap; break; }
-          acc += c.gap + sizeOf(row[k]);
-        }
-        hi = Math.min(hi, limit - w - acc);
-      }
-      if (lo > hi + 0.5) spanOk = false;
-      const x = Math.max(...list.map(([i, j]) => placedNat[i][j].x));
-      fixed.set(id, { x: Math.max(lo, Math.min(x, hi)), w });
-    }
-
-    // 3. The segments between the spans, per row.
-    placed = rows.map((row, i) => {
-      const result = [];
-      let segStart = left;
-      let buffer = [];
-      const flush = segEnd => {
-        if (!buffer.length) return;
-        const avail = segEnd - segStart;
-        const widths = fitWidths(c, buffer, solveRow(buffer, avail, i, false), avail);
-        result.push(...place(buffer, widths, segStart));
-        buffer = [];
-      };
-      row.forEach(item => {
-        const f = fixed.get(item.id);
-        if (!f) { buffer.push(item); return; }
-        flush(f.x - c.gap);
-        result.push({ id: item.id, x: f.x, w: f.w });
-        segStart = f.x + f.w + c.gap;
-      });
-      flush(end);
-      return result;
-    });
   }
+  const out = [], done = new Set();
+  while (out.length < spans.size) {
+    const next = [...spans.keys()].find(id => !done.has(id) && [...before.get(id)].every(b => done.has(b)))
+      ?? [...spans.keys()].find(id => !done.has(id));
+    done.add(next);
+    out.push([next, spans.get(next)]);
+  }
+  return out;
+}
+
+/**
+ * Places a band's rows from `left` in `available` width (decision G1).
+ * Items are { id, locked, width }; `compact` is the kind's compact width and
+ * `minWidth(item)` an item's narrowest size.
+ *
+ *   - A row is compact when it has at most 3 cards (spans included) and, if
+ *     any is locked, its compact and locked widths with the gaps stay within
+ *     half the band. Its cards keep those widths, left-aligned.
+ *   - Otherwise it fills: its unlocked cards that don't span share what is
+ *     left after the locked ones and the spans.
+ *   - A span keeps one width: its lock, else the compact width. It stretches
+ *     only when a covered fill row has no other unlocked card, to that row's
+ *     leftover. It never leaves its rows less than their other cards'
+ *     minimums.
+ *   - A span's x is the furthest right its rows' left neighbours end, plus a
+ *     gap; cards right of it start a gap after it. So a row has a hole only
+ *     before a span (when its left cards end sooner) or at its right end when
+ *     it is compact or has nothing unlocked to fill with.
+ *   - What doesn't fit at those widths shrinks as a fill row does, down to
+ *     the minimums; past them the row is flagged, never quietly overlapped.
+ *
+ * Returns { rows: [[{ id, x, w }]], rights, over, spanOk, manual, tight }:
+ * `rights` are the rows' right edges and `over[r]` whether row r didn't fit,
+ * both before the final clamp; `manual[r]` whether row r's locked widths alone
+ * overflow; `tight[r]` whether its unlocked cards got less than their
+ * minimums. The placed rows are always inside the band, never overlapping.
+ */
+export function layoutRows(c, rows, left, available, compact, minWidth) {
+  const end = left + available;
+  const gapsOf = n => Math.max(0, n - 1) * c.gap;
+  const spanList = spansInOrder(rows);
+  const spanIds = new Set(spanList.map(([id]) => id));
+  const isSpan = it => spanIds.has(it.id);
+  const spanRows = new Map(spanList.map(([id, list]) => [id, list.map(([i]) => i)]));
+  const occOf = id => spanRows.get(id) || [];
+  const base = it => (it.locked ? it.width : compact);
+
+  // 1. Each row compact or filling, on compact and locked widths.
+  const compactRow = rows.map(row => {
+    const total = sumOf(row.map(base)) + gapsOf(row.length);
+    const anyLocked = row.some(it => it.locked);
+    return row.length <= 3 && total <= available + 0.5 && (!anyLocked || total <= COMPACT_ROW_SHARE * available + 0.5);
+  });
+  const manual = rows.map(row => sumOf(row.filter(it => it.locked).map(it => it.width)) + gapsOf(row.length) > available + 0.5);
+
+  // 2. Span widths: the lock, else compact. A fill row with no unlocked card
+  // of its own gives its leftover to its unlocked spans, never so much that
+  // another of a span's rows' free cards drop below the compact width (its
+  // cap). Spans held by their cap leave the rest to the others; a span takes
+  // the least it gets in any such row.
+  const capOf = id => Math.min(...occOf(id).map(i => {
+    const others = rows[i].filter(it => it.id !== id);
+    return available - gapsOf(rows[i].length) - sumOf(others.map(it => (it.locked ? it.width : compact)));
+  }));
+  const stretchTo = new Map();
+  rows.forEach((row, i) => {
+    if (compactRow[i] || row.some(it => !it.locked && !isSpan(it))) return;
+    const loose = row.filter(it => !it.locked).map(it => ({ id: it.id, cap: Math.max(compact, capOf(it.id)) }));
+    if (!loose.length) return;
+    let rest = available - gapsOf(row.length) - sumOf(row.filter(it => it.locked).map(it => it.width));
+    loose.sort((a, b) => a.cap - b.cap).forEach((s, k) => {
+      const left_ = loose.length - k;
+      const share = left_ === 1 ? rest : Math.floor(rest / left_ / c.step) * c.step;
+      const w = Math.min(s.cap, share);
+      rest -= w;
+      stretchTo.set(s.id, Math.min(stretchTo.get(s.id) ?? Infinity, w));
+    });
+  });
+  const width = new Map();
+  for (const [id, list] of spanList) {
+    const item = rows[list[0][0]][list[0][1]];
+    if (item.locked) { width.set(id, item.width); continue; }
+    let w = stretchTo.has(id) ? Math.max(compact, stretchTo.get(id)) : compact;
+    // Never more than its rows leave beside their other cards at minimum.
+    for (const [i] of list) {
+      const others = rows[i].filter(it => it.id !== id);
+      const need = sumOf(others.map(it => (it.locked ? it.width : minWidth(it)))) + others.length * c.gap;
+      w = Math.min(w, Math.floor((available - need) / c.step) * c.step);
+    }
+    width.set(id, Math.max(minWidth(item), w));
+  }
+  const spanW = it => width.get(it.id);
+  const minOf = it => (isSpan(it) ? spanW(it) : it.locked ? it.width : minWidth(it));
+
+  // 3. Each row's natural widths: compact, or the fill share.
+  const natural = rows.map((row, i) => {
+    if (compactRow[i]) return row.map(it => (isSpan(it) ? spanW(it) : base(it)));
+    const free = row.filter(it => !it.locked && !isSpan(it));
+    const taken = sumOf(row.filter(it => it.locked || isSpan(it)).map(it => (isSpan(it) ? spanW(it) : it.width)));
+    const shares = c.distribute(available - gapsOf(row.length) - taken, free.length, free.length === row.length);
+    let k = 0;
+    return row.map(it => (isSpan(it) ? spanW(it) : it.locked ? it.width : shares[k++]));
+  });
+
+  // 4. Each span's x, left spans first: the furthest right its rows' left
+  // neighbours end (at natural widths), clamped so every row still fits its
+  // cards at their minimums (spanOk false when no x does).
+  const fixed = new Map();
+  let spanOk = true;
+  for (const [id, list] of spanList) {
+    const w = width.get(id);
+    let want = left, lo = left, hi = end - w;
+    for (const [i, j] of list) {
+      const row = rows[i];
+      let nat = left, min = left;
+      for (let k = 0; k < j; k++) {
+        const f = fixed.get(row[k].id);
+        if (f) { nat = min = f.x + f.w + c.gap; continue; }
+        nat += natural[i][k] + c.gap;
+        min += minOf(row[k]) + c.gap;
+      }
+      want = Math.max(want, nat);
+      lo = Math.max(lo, min);
+      let acc = 0, limit = end;
+      for (let k = j + 1; k < row.length; k++) {
+        const f = fixed.get(row[k].id);
+        if (f) { limit = f.x - c.gap; break; }
+        acc += c.gap + minOf(row[k]);
+      }
+      hi = Math.min(hi, limit - w - acc);
+    }
+    if (lo > hi + 0.5) spanOk = false;
+    fixed.set(id, { x: Math.max(lo, Math.min(want, hi)), w });
+  }
+
+  // 5. Each row, segment by segment between its spans. A segment keeps its
+  // natural widths, shrinking only if they don't fit before the next span;
+  // a fill row's last segment fills to the band's end.
+  const tight = rows.map(() => false);
+  const placed = rows.map((row, i) => {
+    const out = [];
+    let segStart = left, buffer = [];
+    const flush = (segEnd, last) => {
+      if (!buffer.length) return;
+      const avail = segEnd - segStart;
+      const items = buffer.map(([it]) => it);
+      let widths = buffer.map(([, w]) => w);
+      const free = items.filter(it => !it.locked).length;
+      const lockedSum = sumOf(items.filter(it => it.locked).map(it => it.width));
+      const over = sumOf(widths) + gapsOf(items.length) > avail + 0.5;
+      if (free && (over || (last && !compactRow[i]))) {
+        const shares = c.distribute(avail - gapsOf(items.length) - lockedSum, free, free === items.length);
+        let k = 0;
+        widths = items.map(it => (it.locked ? it.width : shares[k++]));
+      }
+      let x = segStart;
+      items.forEach((it, k) => {
+        if (!it.locked && widths[k] < minWidth(it) - 0.5) tight[i] = true;
+        out.push({ id: it.id, x, w: widths[k] });
+        x += widths[k] + c.gap;
+      });
+      buffer = [];
+    };
+    row.forEach((it, j) => {
+      const f = fixed.get(it.id);
+      if (!f) { buffer.push([it, natural[i][j]]); return; }
+      flush(f.x - c.gap, false);
+      out.push({ id: it.id, x: f.x, w: f.w });
+      segStart = f.x + f.w + c.gap;
+    });
+    flush(end, true);
+    return out;
+  });
 
   // A row doesn't fit when a card starts before its left neighbour's gap or
   // ends past the band. The clamp keeps whatever is drawn inside the band, in
@@ -263,7 +216,7 @@ export function layoutRows(c, rows, left, available, solveRow, minWidth) {
     const from = j === 0 ? left : row[j - 1].x + row[j - 1].w + c.gap;
     return p.x < from - 0.5 || p.x + p.w > end + 0.5;
   }));
-  const rights = placed.map(rightOf);
+  const rights = placed.map(row => (row.length ? row[row.length - 1].x + row[row.length - 1].w : left));
   const clamped = placed.map((row, i) => {
     if (!over[i]) return row;
     let from = left;
@@ -274,7 +227,7 @@ export function layoutRows(c, rows, left, available, solveRow, minWidth) {
       return { id: p.id, x, w };
     });
   });
-  return { rows: clamped, rights, over, spanOk };
+  return { rows: clamped, rights, over, spanOk, manual, tight };
 }
 
 // --- bands ----------------------------------------------------------------
@@ -289,16 +242,6 @@ export function bandRowIds(zone) {
 
 export const distinctCount = rows => new Set(rows.flat()).size;
 
-/**
- * How many of a band's rows are laid out: theme.maxBandRows (default 2, v1's
- * two), one for a KPI band without allowSecondRow. Rows past it are not drawn
- * (v1 never drew items past its hard limit) and raise band.maxRows.
- */
-export function maxRowsOf(c, section) {
-  if (section && section.type === "kpi" && section.allowSecondRow !== true) return 1;
-  return c.maxBandRows;
-}
-
 /** The shared card height of a band (setSlicerRowHeight / setKpiBandHeight). */
 export function bandRowHeight(c, section, zone) {
   const min = section && section.type === "kpi" ? c.theme.kpiMinHeight : c.theme.slicerHeight;
@@ -306,9 +249,12 @@ export function bandRowHeight(c, section, zone) {
   return Number.isFinite(v) ? Math.max(min, c.snap(v)) : min;
 }
 
-/** The rendered rows (ids) of a band and its height on the page (0 when empty). */
+/**
+ * The rows (ids) of a band and its height on the page (0 when empty). Every
+ * row is drawn (decision G4): too many rows squeeze the page instead.
+ */
 export function measureBand(c, section, zone) {
-  const rows = bandRowIds(zone).slice(0, maxRowsOf(c, section));
+  const rows = bandRowIds(zone);
   const h = bandRowHeight(c, section, zone);
   return { rows, rowHeight: h, height: rows.length ? rows.length * h + (rows.length - 1) * c.gap : 0 };
 }
@@ -325,25 +271,19 @@ function itemOf(c, id) {
 
 /**
  * The band's row limits (decision F3), counting a span in every row it
- * covers, each under the band's name: a drawn row past the cap
- * (band.rowCap), rows past the row limit, which are never drawn
- * (band.maxRows), and the last row at its cap (band.rowFull, info: the next
- * card starts a new row, or the band is full).
+ * covers, each under the band's name: a row past the cap (band.rowCap), and
+ * the last row at its cap (band.rowFull, info: the next card starts a new
+ * row). Rows themselves are unlimited (decision G4).
  */
-function reportLimits(c, diag, zoneKey, rule, allRows, maxRows, name) {
+function reportLimits(c, diag, zoneKey, rule, rows, name) {
   const cap = rowCapOf(c, rule);
-  const drawn = allRows.slice(0, maxRows);
-  const r = drawn.findIndex(row => row.length > cap);
-  const hit = { band: zoneKey, row: r + 1 || 1, count: r >= 0 ? drawn[r].length : 0, max: cap };
+  const r = rows.findIndex(row => row.length > cap);
+  const hit = { band: zoneKey, row: r + 1 || 1, count: r >= 0 ? rows[r].length : 0, max: cap };
   report(diag, r >= 0, `band.rowCap:${zoneKey}`, "error", MSG.band.rowCap({ ...hit, name }), hit);
-  const extra = allRows.length > maxRows;
-  const rowsP = { band: zoneKey, rows: allRows.length, max: maxRows };
-  report(diag, extra, `band.maxRows:${zoneKey}`, "error", MSG.band.maxRows({ ...rowsP, name }), rowsP);
-  const last = drawn.length - 1;
-  const full = r < 0 && !extra && last >= 0 && drawn[last].length === cap;
-  const fullP = { band: zoneKey, row: last + 1, rows: drawn.length, max: cap };
-  report(diag, full, `band.rowFull:${zoneKey}`, "info",
-    drawn.length >= maxRows ? MSG.band.full({ ...fullP, name }) : MSG.band.rowFull({ ...fullP, name }), fullP);
+  const last = rows.length - 1;
+  const full = r < 0 && last >= 0 && rows[last].length === cap;
+  const fullP = { band: zoneKey, row: last + 1, rows: rows.length, max: cap };
+  report(diag, full, `band.rowFull:${zoneKey}`, "info", MSG.band.rowFull({ ...fullP, name }), fullP);
 }
 
 // A later row too wide for the band (0-based index, -1 for none): the band
@@ -354,87 +294,50 @@ function reportRowOverflow(diag, zoneKey, r, name) {
 }
 
 /**
- * Lays out one band. `rule`: "slicers" (the horizontal slicer band),
- * "kpi2" (a KPI band with allowSecondRow) or "kpi1" (a single-row band). The
- * rule follows the zone, not the element type, so a KPI dropped in the slicer
- * band is slicer-like (decision 2).
+ * Lays out one band. `rule`: "slicers" (the horizontal slicer band) or "kpi"
+ * (a KPI band). The rule follows the zone, not the element type, so a KPI
+ * dropped in the slicer band is slicer-like (decision 2). Both share one row
+ * rule (layoutRows); they differ in the compact width and the diagnostics.
  *
  * Returns { boxes: [{ id, x, y, w, h }] in reading order (a span at its first
  * row), invalid } where `invalid` is today's "render nothing" (the export
- * refuses the page). Rows past the band's row limit get no boxes: v1 never
- * drew items past the hard limit.
+ * refuses the page).
  */
-export function solveBand(c, { zoneKey, section, zone, rule, left, available, top }, diag) {
-  const allRows = bandRowIds(zone);
-  const count = distinctCount(allRows);
+export function solveBand(c, { zoneKey, zone, rule, left, available, top }, diag) {
+  const section = { type: rule === "slicers" ? "slicers" : "kpi" };
   const { rows: idRows, rowHeight } = measureBand(c, section, zone);
   const rows = idRows.map(r => r.map(id => itemOf(c, id)));
   // The slicer band makes every card slicer-like, a KPI too (decision 2).
   const zoneKind = rule === "slicers" ? "slicers" : "band";
   const minWidth = item => (item.locked ? item.width : typeMin(c, item.type, zoneKind, "w"));
   const name = bandName(c.theme, zoneKey);
-  reportLimits(c, diag, zoneKey, rule, allRows, maxRowsOf(c, section), name);
+  reportLimits(c, diag, zoneKey, rule, idRows, name);
   let invalid = false;
-  let laid = { rows: [], rights: [], over: [], spanOk: true };
+  const laid = rows.length
+    ? layoutRows(c, rows, left, available, compactWidthOf(rule), minWidth)
+    : { rows: [], rights: [], over: [], spanOk: true, manual: [], tight: [] };
   const laterOver = () => laid.over.findIndex((o, i) => i > 0 && o);
 
   if (rule === "slicers") {
     report(diag, false, "slicer.columnOverflow", "error", MSG.slicer.columnOverflow);
-    laid = layoutRows(c, rows, left, available,
-      (items, avail, i, natural) => slicerRowWidths(c, items, avail, natural ? diag : null), minWidth);
+    report(diag, laid.manual.some(Boolean), "slicer.manualWidthSum", "error", MSG.slicer.manualWidthSum);
+    report(diag, laid.tight.some(Boolean), "slicer.tightFit", "warning", MSG.slicer.tightFit);
     const r = laterOver();
     reportRowOverflow(diag, zoneKey, r, name);
     invalid = r >= 0;
-  } else if (rule === "kpi2") {
-    const tag = kpiBandTag(c.theme, zoneKey);
-    const offRows = () => {
-      report(diag, false, `kpi.row2ManualWidthSum:${zoneKey}`, "error", MSG.kpi.row2ManualWidthSum(tag));
-      reportRowOverflow(diag, zoneKey, -1, name);
-    };
-    if (count === 0) {
-      report(diag, false, `kpi.row1ManualWidthSum:${zoneKey}`, "error", MSG.kpi.row1ManualWidthSum(tag));
-      report(diag, false, `kpi.row1Overflow:${zoneKey}`, "error", MSG.kpi.row1Overflow(tag));
-      offRows();
-      return { boxes: [], invalid: false };
-    }
-    let manual0 = false, laterManual = false, first = null;
-    laid = layoutRows(c, rows, left, available, (items, avail, i, natural) => {
-      if (i === 0) {
-        const r = kpiRowWidths(c, items, avail);
-        if (natural) { manual0 = r.manualSumExceeded; first = { width: r.widths[0], item: items[0] }; }
-        return r.widths;
-      }
-      const r = laterKpiRowWidths(c, items, avail, first?.width, first?.item);
-      if (natural && r.manualSumExceeded) laterManual = true;
-      return r.widths;
-    }, minWidth);
-    report(diag, manual0, `kpi.row1ManualWidthSum:${zoneKey}`, "error", MSG.kpi.row1ManualWidthSum(tag));
-    const row1Overflow = !manual0 && !!laid.over[0];
-    report(diag, row1Overflow, `kpi.row1Overflow:${zoneKey}`, "error", MSG.kpi.row1Overflow(tag));
-    if (manual0 || row1Overflow) {
-      offRows();
-      invalid = true;
-    } else {
-      report(diag, laterManual, `kpi.row2ManualWidthSum:${zoneKey}`, "error", MSG.kpi.row2ManualWidthSum(tag));
-      const r = laterOver();
-      reportRowOverflow(diag, zoneKey, r, name);
-      invalid = r >= 0;
-    }
   } else {
-    const overflow = MSG.kpi.bandOverflow(name);
-    if (count === 0) {
-      report(diag, false, `kpi.bandOverflow:${zoneKey}`, "error", overflow);
-      return { boxes: [], invalid: false };
-    }
-    let manual = false;
-    laid = layoutRows(c, rows, left, available, (items, avail, i, natural) => {
-      const r = kpiRowWidths(c, items, avail);
-      if (natural && r.manualSumExceeded) manual = true;
-      return r.widths;
-    }, minWidth);
-    const fits = !manual && !laid.over.some(Boolean);
-    report(diag, !fits, `kpi.bandOverflow:${zoneKey}`, "error", overflow);
-    invalid = !fits;
+    // Row 1 too wide (its locks, or its cards) renders nothing; a later row's
+    // locks are flagged, and a later row too wide renders nothing too.
+    const tag = kpiBandTag(c.theme, zoneKey);
+    const manual0 = !!laid.manual[0];
+    const row1Overflow = !manual0 && !!laid.over[0];
+    report(diag, manual0, `kpi.row1ManualWidthSum:${zoneKey}`, "error", MSG.kpi.row1ManualWidthSum(tag));
+    report(diag, row1Overflow, `kpi.row1Overflow:${zoneKey}`, "error", MSG.kpi.row1Overflow(tag));
+    const blocked = manual0 || row1Overflow;
+    report(diag, !blocked && laid.manual.some((m, i) => i > 0 && m), `kpi.row2ManualWidthSum:${zoneKey}`, "error", MSG.kpi.row2ManualWidthSum(tag));
+    const r = blocked ? -1 : laterOver();
+    reportRowOverflow(diag, zoneKey, r, name);
+    invalid = blocked || r >= 0;
   }
 
   // A KPI in the slicer band is slicer-like, minimum width included: a locked

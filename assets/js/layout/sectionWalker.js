@@ -37,13 +37,13 @@ function boundaryGap(theme, stack, i, vertical) {
   return entry.type === "charts" ? theme.gapKpiToCharts : theme.gapSmall;
 }
 
-// A KPI band's height. Every card in the band shares `rowHeight`. Up to two
-// rows when allowSecondRow is set, as for the header band. Otherwise one
-// row, as for the "second" band that interrupts the charts.
-function measureKpiHeight(theme, kpisPerRow, cards, allowSecondRow, rowHeight) {
-  if (cards.length === 0) return 0;
-  const hasRow2 = allowSecondRow && cards.length > kpisPerRow;
-  return hasRow2 ? rowHeight * 2 + theme.gapSmall : rowHeight;
+// A band's height from its card count: as many rows as the per-row cap
+// needs, each `rowHeight` tall, a small gap apart. Rows are unlimited
+// (decision G4); the engine passes its measured heights instead.
+function measureBandHeight(theme, perRow, count, rowHeight) {
+  if (count <= 0) return 0;
+  const rows = Math.ceil(count / Math.max(1, perRow));
+  return rows * rowHeight + (rows - 1) * theme.gapSmall;
 }
 
 // Walks a slice of `sections`, dropping those that take no space and adding
@@ -51,7 +51,7 @@ function measureKpiHeight(theme, kpisPerRow, cards, allowSecondRow, rowHeight) {
 // is built once in walkSections() so row assignment is consistent across the
 // two slices this is called on (prefix and chart region).
 function buildEffectiveStack(theme, sectionsSlice, ctx) {
-  const { vertical, slicerCount, hasRow2, slicerRowHeight, kpisPerRow, kpiCardsBySectionId, kpiBandHeights, chartGroupBySectionId, sectionHeights } = ctx;
+  const { vertical, slicerCount, slicersPerRow, slicerRowHeight, kpisPerRow, kpiCardsBySectionId, kpiBandHeights, chartGroupBySectionId, sectionHeights } = ctx;
   // A band the caller already measured (the engine's bands can have any row
   // count) takes that height instead of the count-based one below.
   const measured = id => (sectionHeights ? sectionHeights.get(id) : undefined);
@@ -63,7 +63,7 @@ function buildEffectiveStack(theme, sectionsSlice, ctx) {
     }
     if (s.type === "slicers") {
       if (vertical || slicerCount === 0) return;
-      const height = measured(s.id) ?? (hasRow2 ? slicerRowHeight * 2 + theme.gapSmall : slicerRowHeight);
+      const height = measured(s.id) ?? measureBandHeight(theme, slicersPerRow, slicerCount, slicerRowHeight);
       out.push({ ...s, height });
       return;
     }
@@ -71,7 +71,7 @@ function buildEffectiveStack(theme, sectionsSlice, ctx) {
       const cards = kpiCardsBySectionId.get(s.id) || [];
       if (cards.length === 0) return;
       const rowHeight = kpiBandHeights[s.id] ?? theme.kpiMinHeight;
-      const height = measured(s.id) ?? measureKpiHeight(theme, kpisPerRow, cards, s.allowSecondRow, rowHeight);
+      const height = measured(s.id) ?? measureBandHeight(theme, kpisPerRow, cards.length, rowHeight);
       out.push({ ...s, height, cards });
       return;
     }
@@ -126,7 +126,7 @@ function placeStack(theme, effectiveStack, startY, vertical, rowHeights, rowTops
  * @param {object} content
  * @param {number} content.slicerCount - how many slicers exist.
  * @param {number} content.slicersPerRow - per-row cap; more slicers than this
- *   need a second row in the horizontal band.
+ *   need more rows in the horizontal band.
  * @param {number} content.kpisPerRow - per-row cap for a KPI band.
  * @param {Map<string, Array>} content.kpiCardsBySectionId - a `kpi`
  *   section's id -> its cards (each needs at most a `.height`).
@@ -181,7 +181,6 @@ export function walkSections(theme, content) {
     ? TITLE_Y + theme.titleHeight + theme.gapKpiToCharts
     : TITLE_Y + theme.titleHeight + theme.gapSmall;
 
-  const hasRow2 = !vertical && slicerCount > slicersPerRow;
   const slicerRowHeight = content.slicerRowHeight ?? theme.slicerHeight;
 
   // The column reserves width only while slicers exist, so an empty page
@@ -209,7 +208,7 @@ export function walkSections(theme, content) {
   const chartGroupBySectionId = new Map(content.chartGroups.map(g => [g.sectionId, g]));
 
   const kpiBandHeights = content.kpiBandHeights ?? {};
-  const ctx = { vertical, slicerCount, hasRow2, slicerRowHeight, kpisPerRow, kpiCardsBySectionId, kpiBandHeights, chartGroupBySectionId, sectionHeights: content.sectionHeights };
+  const ctx = { vertical, slicerCount, slicersPerRow, slicerRowHeight, kpisPerRow, kpiCardsBySectionId, kpiBandHeights, chartGroupBySectionId, sectionHeights: content.sectionHeights };
 
   // The stack splits at the first charts section (normalizeSections()
   // guarantees one). Above it is the prefix (title, slicers, header KPI),
