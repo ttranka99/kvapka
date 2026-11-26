@@ -344,9 +344,6 @@ export default {
 
   // --- Sidebar: selected element panel ----------------------------------
   "selection.title": "Selected Element",
-  "selection.empty": "Click an element in the preview. Hover to show controls.",
-  "selection.type": "Type",
-  "selection.index": "Index",
   "selection.width": "Width",
   "selection.height": "Height",
   "selection.x": "X",
@@ -361,6 +358,8 @@ export default {
   "selection.copyX": "Copy X Value",
   "selection.copyY": "Copy Y Value",
   "selection.apply": "Apply Changes",
+  "selection.chip": "{label} · {w} × {h}",
+  "selection.compact": "Shrink or expand",
   // The "Type" value for each kind of element.
   "selection.kind.header": "Header",
   "selection.kind.slicer": "Slicer",

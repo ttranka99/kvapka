@@ -316,45 +316,6 @@
                             </div>
                         </section>
 
-                        <section class="panel">
-                            <h2 data-i18n="selection.title"></h2>
-                            <div id="no-selection" class="collapsible expanded">
-                                <div class="collapsible-inner"><p class="empty-hint" data-i18n="selection.empty"></p></div>
-                            </div>
-
-                            <div id="selection-details" class="collapsible">
-                                <div class="collapsible-inner">
-                                    <div class="sel-row"><strong data-i18n="selection.type"></strong> <span id="sel-type" class="sel-value"></span></div>
-                                    <div class="sel-row"><strong data-i18n="selection.index"></strong> <span id="sel-index" class="sel-value"></span></div>
-                                    <div class="sel-row" id="sel-row-height">
-                                        <strong data-i18n="selection.height"></strong>
-                                        <span class="editable-value" id="edit-height-wrapper" tabindex="0" data-i18n-title="selection.editHint">
-                                            <span id="sel-height"></span><span class="unit">px</span>
-                                        </span>
-                                        <input id="input-height" type="number" class="inline-edit-input m-reveal hidden" />
-                                        <button class="icon-swap copy-btn edit-pencil-btn push-right" type="button" id="edit-height-pencil" data-i18n-title="selection.editValue" data-i18n-aria-label="selection.editHeight"><svg aria-hidden="true"><use href="#i-pencil"/></svg></button>
-                                        <button class="icon-swap copy-btn" type="button" data-copy-target="sel-height" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyHeight"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
-                                    </div>
-                                    <div class="sel-row" id="sel-row-width">
-                                        <strong data-i18n="selection.width"></strong>
-                                        <span class="editable-value" id="edit-width-wrapper" tabindex="0" data-i18n-title="selection.editHint">
-                                            <span id="sel-width"></span><span class="unit">px</span>
-                                        </span>
-                                        <input id="input-width" type="number" class="inline-edit-input m-reveal hidden" />
-                                        <button class="icon-swap copy-btn edit-pencil-btn push-right" type="button" id="edit-width-pencil" data-i18n-title="selection.editValue" data-i18n-aria-label="selection.editWidth"><svg aria-hidden="true"><use href="#i-pencil"/></svg></button>
-                                        <button class="icon-swap copy-btn" type="button" data-copy-target="sel-width" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyWidth"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
-                                    </div>
-                                    <div class="sel-row"><strong data-i18n="selection.x"></strong> <span class="editable-value"><span id="sel-x"></span><span class="unit">px</span></span>
-                                        <button class="icon-swap copy-btn push-right" type="button" data-copy-target="sel-x" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyX"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
-                                    </div>
-                                    <div class="sel-row"><strong data-i18n="selection.y"></strong> <span class="editable-value"><span id="sel-y"></span><span class="unit">px</span></span>
-                                        <button class="icon-swap copy-btn push-right" type="button" data-copy-target="sel-y" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyY"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
-                                    </div>
-
-                                    <button id="apply-selection" class="btn btn-primary full-btn m-reveal hidden" disabled data-i18n="selection.apply"></button>
-                                </div>
-                            </div>
-                        </section>
 
                         <!-- The visual library, built by ui/palette.js from the registry's
                              categories: search, Recent, then one group per category. -->
@@ -452,6 +413,45 @@
             </div>
             <!-- Display only (ui/fitChip.js). -->
             <div id="fit-chip" class="fit-chip" aria-hidden="true"></div>
+            <!-- The selected element's details, floating over the stage (ui/inspector.js).
+                 Outside .stage-viewport, so it never changes the fit. Shown only while
+                 something is selected; the ids belong to ui/selection.js. -->
+            <aside id="inspector" class="inspector" data-i18n-aria-label="selection.title">
+                <div class="insp-head">
+                    <svg class="insp-icon" aria-hidden="true"><use id="inspector-icon" href="#i-chart"/></svg>
+                    <div class="insp-title"><span id="sel-type"></span> <span id="sel-index"></span></div>
+                    <span id="inspector-chip" class="insp-chip"></span>
+                    <button type="button" id="inspector-compact" class="icon-swap copy-btn insp-toggle" aria-expanded="true" data-i18n-title="selection.compact" data-i18n-aria-label="selection.compact"><svg aria-hidden="true"><use href="#i-chevron"/></svg></button>
+                </div>
+                <div id="selection-details" class="insp-body">
+                    <div class="sel-row" id="sel-row-height">
+                    <strong data-i18n="selection.height"></strong>
+                    <span class="editable-value" id="edit-height-wrapper" tabindex="0" data-i18n-title="selection.editHint">
+                        <span id="sel-height"></span><span class="unit">px</span>
+                    </span>
+                    <input id="input-height" type="number" class="inline-edit-input m-reveal hidden" />
+                    <button class="icon-swap copy-btn edit-pencil-btn push-right" type="button" id="edit-height-pencil" data-i18n-title="selection.editValue" data-i18n-aria-label="selection.editHeight"><svg aria-hidden="true"><use href="#i-pencil"/></svg></button>
+                    <button class="icon-swap copy-btn" type="button" data-copy-target="sel-height" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyHeight"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+                </div>
+                <div class="sel-row" id="sel-row-width">
+                    <strong data-i18n="selection.width"></strong>
+                    <span class="editable-value" id="edit-width-wrapper" tabindex="0" data-i18n-title="selection.editHint">
+                        <span id="sel-width"></span><span class="unit">px</span>
+                    </span>
+                    <input id="input-width" type="number" class="inline-edit-input m-reveal hidden" />
+                    <button class="icon-swap copy-btn edit-pencil-btn push-right" type="button" id="edit-width-pencil" data-i18n-title="selection.editValue" data-i18n-aria-label="selection.editWidth"><svg aria-hidden="true"><use href="#i-pencil"/></svg></button>
+                    <button class="icon-swap copy-btn" type="button" data-copy-target="sel-width" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyWidth"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+                </div>
+                <div class="sel-row"><strong data-i18n="selection.x"></strong> <span class="editable-value"><span id="sel-x"></span><span class="unit">px</span></span>
+                    <button class="icon-swap copy-btn push-right" type="button" data-copy-target="sel-x" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyX"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+                </div>
+                <div class="sel-row"><strong data-i18n="selection.y"></strong> <span class="editable-value"><span id="sel-y"></span><span class="unit">px</span></span>
+                    <button class="icon-swap copy-btn push-right" type="button" data-copy-target="sel-y" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyY"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+                </div>
+
+                <button id="apply-selection" class="btn btn-primary full-btn m-reveal hidden" disabled data-i18n="selection.apply"></button>
+                </div>
+            </aside>
         </main>
 
         <!-- The rail's "Customize Elements" section (ui/rail.js), built by

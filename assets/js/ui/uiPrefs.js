@@ -6,7 +6,8 @@
 //
 //   { panelMode: "auto" | "pinned" | "collapsed",
 //     groupsOpen: { <categoryId>: bool },   // a group not listed is open
-//     recent: [typeId…] }                   // newest first, at most RECENT_MAX
+//     recent: [typeId…],                    // newest first, at most RECENT_MAX
+//     inspectorCompact: bool }              // the floating inspector as a one-line chip
 //
 // Guarded the way state/persist.js guards the session: blocked storage, bad
 // JSON or a value written by something else falls back to the defaults, and
@@ -19,7 +20,7 @@ const MAX_STORED_LENGTH = 16 * 1024;
 export const PANEL_MODES = ["auto", "pinned", "collapsed"];
 export const RECENT_MAX = 4;
 
-export const defaultPrefs = () => ({ panelMode: "auto", groupsOpen: {}, recent: [] });
+export const defaultPrefs = () => ({ panelMode: "auto", groupsOpen: {}, recent: [], inspectorCompact: false });
 
 const isId = v => typeof v === "string" && v.length > 0 && v.length <= 64;
 
@@ -33,6 +34,7 @@ export function repairPrefs(raw) {
       if (isId(id) && typeof open === "boolean") out.groupsOpen[id] = open;
     }
   }
+  if (typeof raw.inspectorCompact === "boolean") out.inspectorCompact = raw.inspectorCompact;
   if (Array.isArray(raw.recent)) {
     for (const type of raw.recent) {
       if (isId(type) && !out.recent.includes(type) && out.recent.length < RECENT_MAX) out.recent.push(type);
