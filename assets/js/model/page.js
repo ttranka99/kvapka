@@ -67,7 +67,7 @@ export const VALIDATION_CODES = codes([
   "bad-zones", "bad-zone-key", "bad-zone", "bad-zone-kind", "bad-row-height", "bad-rows", "bad-items",
   "empty-row", "bad-ref", "unknown-element", "duplicate-placement", "unplaced-element",
   "span-gap", "span-cross", "bad-container", "bad-dir", "dir-not-alternating", "bad-children",
-  "too-deep", "small-container", "type-not-allowed"
+  "small-container", "type-not-allowed"
 ]);
 
 export const NORMALIZE_CODES = codes([
@@ -77,7 +77,7 @@ export const NORMALIZE_CODES = codes([
   "zone-added", "zone-repaired", "zone-kind-changed", "zone-removed",
   "element-moved", "orphan-placed", "placement-dropped", "duplicate-placement-dropped",
   "span-repaired", "empty-row-removed", "container-added", "container-removed",
-  "container-unwrapped", "dir-fixed", "nesting-flattened"
+  "container-unwrapped", "dir-fixed"
 ]);
 
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -91,7 +91,6 @@ const TOP_KEYS = ["format", "version", "theme", "settings", "elements", "zones",
 const ELEMENT_KEYS = ["type", "size", "lock", "props", "styleOverrides"];
 const CONTAINER_KEYS = ["id", "dir", "size", "lock", "children"];
 const AXES = ["w", "h"];
-const MAX_DEPTH = 3;
 
 // ---------------------------------------------------------------- ids
 
@@ -360,7 +359,7 @@ function run(page, err) {
       validateBand(zone.rows, zp, key, err, placeOnce);
     } else {
       if (!Array.isArray(zone.rows)) { err(zp + "/rows", "bad-rows", "rows must be a list of rows."); continue; }
-      zone.rows.forEach((node, i) => validateNode(node, zp + "/rows/" + i, key, 1, null, ids, err, placeOnce));
+      zone.rows.forEach((node, i) => validateNode(node, zp + "/rows/" + i, key, null, ids, err, placeOnce));
     }
   }
 
@@ -414,7 +413,7 @@ function validateBand(rows, zp, key, err, placeOnce) {
   }
 }
 
-function validateNode(node, path, zoneKey, depth, parentDir, ids, err, placeOnce) {
+function validateNode(node, path, zoneKey, parentDir, ids, err, placeOnce) {
   if (typeof node === "string") {
     if (parentDir === null) return err(path, "bad-container", "A top-level row must be a container object, not an element id.");
     return placeOnce(node, path, zoneKey, "content");
@@ -430,12 +429,11 @@ function validateNode(node, path, zoneKey, depth, parentDir, ids, err, placeOnce
     err(path + "/dir", "dir-not-alternating", top ? 'A top-level row must have dir "row".' : "Directions must alternate: a " + parentDir + " holds " + opp(parentDir) + "s.");
   }
   checkSizeLock(node, path, err);
-  if (depth > MAX_DEPTH) return err(path, "too-deep", "Containers nest at most 3 levels: row, col, row.");
   if (!Array.isArray(node.children)) return err(path + "/children", "bad-children", "children must be a list.");
   if (top && node.children.length === 0) err(path, "empty-row", "A row must not be empty.");
   else if (!top && node.children.length < 2) err(path, "small-container", "A nested container needs at least 2 children.");
   const dir = node.dir === "row" || node.dir === "col" ? node.dir : (top ? "row" : opp(parentDir));
-  node.children.forEach((c, i) => validateNode(c, path + "/children/" + i, zoneKey, depth + 1, dir, ids, err, placeOnce));
+  node.children.forEach((c, i) => validateNode(c, path + "/children/" + i, zoneKey, dir, ids, err, placeOnce));
 }
 
 // ---------------------------------------------------------------- normalize
@@ -578,7 +576,7 @@ export function normalize(input, theme) {
     });
   }
 
-  function cleanNode(node, expectedDir, depth, path, zoneKey, top) {
+  function cleanNode(node, expectedDir, path, zoneKey, top) {
     if (typeof node === "string") {
       const id = tryPlace(node, zoneKey, "content", path);
       return id ? [id] : [];
@@ -586,10 +584,6 @@ export function normalize(input, theme) {
     if (!isObj(node) || !Array.isArray(node.children)) {
       fix(path, "container-removed", "Removed a container with no children list.");
       return [];
-    }
-    if (depth > MAX_DEPTH) {
-      fix(path, "nesting-flattened", "Nested more than 3 levels deep; flattened into its parent.");
-      return contentIds(node.children).flatMap((raw, i) => cleanNode(raw, "row", MAX_DEPTH, path + "/children/" + i, zoneKey, false));
     }
     let id = node.id;
     if (typeof id !== "string" || !ID_PATTERN.test(id) || taken.has(id)) {
@@ -599,7 +593,7 @@ export function normalize(input, theme) {
     if (node.dir !== expectedDir) fix(path + "/dir", "dir-fixed", 'Set dir to "' + expectedDir + '".');
     for (const k of Object.keys(node)) if (!CONTAINER_KEYS.includes(k)) fix(path + "/" + esc(k), "unknown-key-dropped", 'Dropped the unknown key "' + k + '".');
     const sl = cleanSizeLock(node, path);
-    const kids = node.children.flatMap((c, i) => cleanNode(c, opp(expectedDir), depth + 1, path + "/children/" + i, zoneKey, false));
+    const kids = node.children.flatMap((c, i) => cleanNode(c, opp(expectedDir), path + "/children/" + i, zoneKey, false));
     if (kids.length === 0) {
       fix(path, top ? "empty-row-removed" : "container-removed", top ? "Removed an empty row." : "Removed an empty container.");
       return [];
@@ -648,7 +642,7 @@ export function normalize(input, theme) {
         const np = zp + "/rows/" + i;
         let n = node;
         if (typeof node === "string") { fix(np, "container-added", "Wrapped a bare element in a row."); n = { children: [node] }; }
-        out.push(...cleanNode(n, "row", 1, np, key, true));
+        out.push(...cleanNode(n, "row", np, key, true));
       });
       zone.rows = out;
     }

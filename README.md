@@ -37,7 +37,7 @@ kvapka is a static web app that helps you plan the grid of a Power BI report pag
 
 - **Layout templates** for common resolutions, with slicers in a band at the top or in a column on the left or right.
 - **Slicers, KPI cards and charts.** Add them by click or drag, move them by dragging, with per-row limits and clear reasons when a layout doesn't fit. See [Drag and drop](#drag-and-drop).
-- **Precise resizing.** Chart widths and row heights snap to a 5 px grid, to neighbouring edges and to chart columns in other rows.
+- **Precise resizing.** Chart widths and row heights snap to a 5 px grid, to neighbouring edges and to chart columns in other rows. Dragging the handle beside a group of charts resizes the whole group, and the charts inside keep their proportions.
 - **Size locks** on every card. Cards that block an action pulse to show where the conflict is.
 - **Custom template editor** for canvas size, margins, gaps, header and KPI bands, with drag-and-drop band reordering that also works from the keyboard. Templates can be imported and exported as JSON.
 - **Multiple pages** in tabs, each with its own template.
@@ -58,7 +58,7 @@ kvapka is a static web app that helps you plan the grid of a Power BI report pag
 Press a card and drag it (it lifts after 4 px). A placeholder shows where it will land and its exact size, and the neighbours slide aside. Release to drop. Esc, or releasing off the canvas, cancels. Every drop is one undo step.
 
 - **Add.** Drag a Slicer, KPI or Chart tile from the Add panel onto the canvas. A click still adds at the default spot.
-- **Drop spots.** The left or right edge of a chart puts two cards side by side, the top or bottom edge stacks them, a gap inserts between cards, and a strip below a band or between rows starts a new row. Content nests up to three levels: row, stack, side by side.
+- **Drop spots.** The left or right edge of a chart puts two cards side by side, the top or bottom edge stacks them, a gap inserts between cards, and a strip below a band or between rows starts a new row. Content nests to any depth; a split is refused only when the page would not fit.
 - **Band rows and spans.** Slicers and KPIs sit in bands. A band keeps the rows you add, up to *Max band rows* in the template editor. A tall slot, or the grip on a card's bottom edge, spans a card across several rows.
 - **KPIs anywhere.** A KPI follows the rules of where it lands: under the slicers it joins the KPI band, among the charts it acts like a chart, in the slicer row or column it acts like a slicer.
 - **Sizes.** A locked size travels with the card. An unlocked size resets to auto.

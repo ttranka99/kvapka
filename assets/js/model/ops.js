@@ -15,9 +15,10 @@
 // Nothing here reads state, DOM, the theme or the engine, and the input is
 // never mutated. Ops don't reflow: the app calls reflow() after each one
 // (content rows are re-split across the content zones; band rows are explicit
-// and only lose empty rows). An op that can't be done (unknown id, a target
-// that makes a 4th level under strictDepth) throws an OpError with a stable
-// `code` and, where a message needs them, `params`. Whether an edit *fits*
+// and only lose empty rows). An op that can't be done (unknown id, a move into
+// itself) throws an OpError with a stable `code` and, where a message needs
+// them, `params`. Content nests to any depth (decision F1): a split never
+// fails for depth, only the engine's fit can refuse it. Whether an edit *fits*
 // the canvas is the engine's question, not an op's; the one theme rule an op
 // checks is the click-add append (caps and the band row limit).
 //
@@ -45,19 +46,6 @@ export class OpError extends Error {
     this.code = code;
     if (params) this.params = params;
   }
-}
-
-// Nesting under a content zone: row -> col -> row (page-format §5.3).
-const MAX_DEPTH = 3;
-const depthError = () => new OpError("depth", "Too deep: containers nest at most 3 levels (row, col, row)");
-
-// The deepest container level in a content zone's rows (1 = a top-level row).
-function maxDepth(list, depth = 1) {
-  let m = 0;
-  list.forEach(n => {
-    if (typeof n === "object") m = Math.max(m, depth, maxDepth(n.children, depth + 1));
-  });
-  return m;
 }
 
 const AXES = ["w", "h"];
@@ -235,10 +223,10 @@ const sideAxis = side => (side === "left" || side === "right" ? "h" : "v"); // h
 
 // Puts `node` (an element id, or a container for a content move) at `target`.
 // Returns the id the new card should glide from, if a container was made.
-function attach(page, node, target, { reset, strictDepth, theme }) {
+function attach(page, node, target, { reset, theme }) {
   const id = typeof node === "string" ? node : node.id;
 
-  if (target.beside !== undefined) return attachBeside(page, node, id, target, reset, strictDepth);
+  if (target.beside !== undefined) return attachBeside(page, node, id, target, reset);
 
   const zone = page.zones[target.zone];
   if (!zone) throw new OpError("bad-target", "No such zone: " + target.zone);
@@ -328,7 +316,7 @@ function attachAppend(page, node, id, zoneKey, zone, theme) {
   return null;
 }
 
-function attachBeside(page, node, id, target, reset, strictDepth) {
+function attachBeside(page, node, id, target, reset) {
   const { beside, side } = target;
   if (!["left", "right", "top", "bottom"].includes(side)) throw new OpError("bad-target", "Bad side: " + side);
   const loc = locate(page, beside);
@@ -347,10 +335,8 @@ function attachBeside(page, node, id, target, reset, strictDepth) {
     return null;
   }
 
-  const { list, index, parent, depth } = loc;
+  const { list, index, parent } = loc;
   const bNode = loc.node;
-  const insertAt = i => list.splice(i, 0, node);
-  const parentAxisIsRow = parent === null ? false : parent.dir === "row";
 
   // Beside a top-level row: only above or below, as a row of its own.
   if (parent === null) {
@@ -361,56 +347,50 @@ function attachBeside(page, node, id, target, reset, strictDepth) {
     return null;
   }
 
-  const along = parentAxisIsRow ? sideAxis(side) === "h" : sideAxis(side) === "v";
+  const along = parent.dir === "row" ? sideAxis(side) === "h" : sideAxis(side) === "v";
   if (along) {
-    insertAt(index + (after ? 1 : 0));
+    list.splice(index + (after ? 1 : 0), 0, ...fitDir(node, parent.dir));
     if (reset) resetChildren(page, parent);
     return null;
   }
 
-  // Across the parent's axis: the target needs a container around it.
-  if (typeof bNode !== "string") throw new OpError("bad-target", "Can't put a container beside another across its parent's axis");
-  if (typeof node !== "string") throw new OpError("bad-target", "Can't wrap with a container");
-
-  if (parentAxisIsRow && depth >= MAX_DEPTH) {
-    // A row at the deepest level can't hold another col. Under strictDepth
-    // that is a refusal; otherwise the new card goes beside the whole row, in
-    // the col above it.
-    if (strictDepth) throw depthError();
-    const pLoc = locate(page, parent.id);
-    pLoc.list.splice(pLoc.index + (after ? 1 : 0), 0, id);
-    if (reset) resetChildren(page, pLoc.parent);
+  // Across the parent's axis. A container there already runs that way (dirs
+  // alternate), so the card joins it at that end: beside the whole group.
+  if (typeof bNode !== "string") {
+    const kids = fitDir(node, bNode.dir);
+    bNode.children.splice(after ? bNode.children.length : 0, 0, ...kids);
+    if (reset) resetChildren(page, bNode);
     return null;
   }
 
-  // Wrap: a col (in a row) or a row (in a col). It takes the target's size and
-  // lock on the parent's axis; the target starts clean inside it.
+  // A chart: wrap it and the card in a container of the other direction, at
+  // any depth (decision F1). It takes the target's size and lock on the
+  // parent's axis; the target starts clean inside it.
   const axis = axisIn(parent);
   const el = page.elements[bNode];
-  const wrapper = { id: makeId("ct_", collectIds(page)), dir: parentAxisIsRow ? "col" : "row" };
+  const wrapper = { id: makeId("ct_", collectIds(page)), dir: parent.dir === "row" ? "col" : "row" };
   if (el.size?.[axis] !== undefined) {
     wrapper.size = { [axis]: el.size[axis] };
     if (isLocked(el, axis)) wrapper.lock = [axis];
   }
   delete el.size;
   delete el.lock;
-  wrapper.children = after ? [bNode, id] : [id, bNode];
+  const kids = fitDir(node, wrapper.dir);
+  wrapper.children = after ? [bNode, ...kids] : [...kids, bNode];
   list[index] = wrapper;
   return beside;
 }
 
+// What `node` becomes as children of a container of direction `dir`: itself,
+// or, for a container running the same way, its children (dirs alternate).
+function fitDir(node, dir) {
+  return typeof node !== "string" && node.dir === dir ? node.children : [node];
+}
+
 // --- public ops ----------------------------------------------------------
 
-const withOpts = o => ({ resetSiblings: true, strictDepth: false, theme: null, ...(o || {}) });
-
-// Under strictDepth a result nested deeper than MAX_DEPTH is refused, whatever
-// made it (a container moved into a deep spot, say).
-function checkDepth(page, strictDepth) {
-  if (!strictDepth) return;
-  for (const zone of Object.values(page.zones)) {
-    if (zone.kind === "content" && maxDepth(zone.rows) > MAX_DEPTH) throw depthError();
-  }
-}
+// strictDepth is retired (decision F1: no depth cap); callers may still pass it.
+const withOpts = o => ({ resetSiblings: true, theme: null, ...(o || {}) });
 
 /**
  * Adds `element` ({ type, size?, lock?, props?, ... }; an optional valid
@@ -426,25 +406,25 @@ function checkDepth(page, strictDepth) {
  *                               a column's end; content: a new last row.
  *                               Needs opts.theme for a band.
  *   { zone, newRowAt }          content: a new top-level row (also frees all row heights)
- *   { beside, side }            next to `beside`; makes or reuses the containers
+ *   { beside, side }            next to `beside`; makes or reuses the containers.
+ *                               Across its parent's axis a chart is wrapped in
+ *                               a new container with the card; a container
+ *                               takes the card at that end (beside the group).
  * Returns { page, lineage, created }; `lineage` has { created: beside } when
  * the insert wrapped it in a new container (the v1 split).
  * opts:
  *   resetSiblings (default true)  see the header;
- *   strictDepth (default false)   a target past 3 levels throws "depth" instead
- *                                 of landing one level up;
  *   theme                         the theme by value, for append.
  */
 export function insert(page, element, target, opts) {
-  const { resetSiblings, strictDepth, theme } = withOpts(opts);
+  const { resetSiblings, theme } = withOpts(opts);
   const out = clone(page);
   const taken = collectIds(out);
   const { id: wanted, ...rest } = element || {};
   const id = typeof wanted === "string" && /^[a-z][a-z0-9_-]{0,39}$/.test(wanted) && !taken.has(wanted) ? wanted : makeId("el_", taken);
   out.elements[id] = clone(rest);
-  const from = attach(out, id, target, { reset: resetSiblings, strictDepth, theme });
+  const from = attach(out, id, target, { reset: resetSiblings, theme });
   tidyAll(out);
-  checkDepth(out, strictDepth);
   return { page: out, lineage: from ? { [id]: from } : {}, created: id };
 }
 
@@ -475,7 +455,7 @@ export function remove(page, id, opts) {
  * Returns { page, lineage: {} }.
  */
 export function move(page, id, target, opts) {
-  const { resetSiblings, strictDepth, theme } = withOpts(opts);
+  const { resetSiblings, theme } = withOpts(opts);
   const out = clone(page);
   const at = locate(out, id);
   if (!at) throw new OpError("unknown-id", "No such id on the page: " + id);
@@ -487,9 +467,8 @@ export function move(page, id, target, opts) {
   const { node } = detach(out, id, { reset: resetSiblings, drop: false });
   const holder = holderOf(out, node);
   AXES.forEach(a => freeAxis(holder, a));
-  attach(out, node, target, { reset: resetSiblings, strictDepth, theme });
+  attach(out, node, target, { reset: resetSiblings, theme });
   tidyAll(out);
-  checkDepth(out, strictDepth);
   return { page: out, lineage: {} };
 }
 
