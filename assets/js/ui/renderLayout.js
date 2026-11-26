@@ -718,6 +718,15 @@ export function renderLayout(opts) {
     });
   }
 
+  // How many nested cols end on col's bottom edge below it: the cols in its
+  // last child row, and theirs, counted down the deepest chain.
+  const EDGE_ADD_STEP = 16;
+  function colsBelow(col) {
+    const lastKid = col.children[col.children.length - 1];
+    if (typeof lastKid === "string") return 0;
+    return lastKid.children.reduce((m, k) => (typeof k === "string" ? m : Math.max(m, 1 + colsBelow(k))), 0);
+  }
+
   function colChrome(col) {
     const kids = col.children;
     const cr = rectOf(col.id, layout);
@@ -750,10 +759,13 @@ export function renderLayout(opts) {
     // The col's bottom edge: a "+" that adds below its last chart. It sits a
     // few px above the row boundary, so it doesn't overlap the row's own "+"
     // and handle there; the scope still draws on the last chart's real edge.
+    // Nested cols ending on the same edge each sit one step higher than the
+    // ones inside them (the outer cols are the taller ones), so no "+" covers
+    // another and each stays in its own col.
     const lastId = idOf(kids[kids.length - 1]);
     const last = rectOf(lastId, layout);
     if (!cr || !last) return;
-    const btnY = scale(cr.y + cr.h) - 10;
+    const btnY = Math.max(scale(cr.y) + 10, scale(cr.y + cr.h) - 10 - EDGE_ADD_STEP * colsBelow(col));
     chrome.push(() => appendEdgeAddControl({
       zone: { left: scale(cr.x), top: btnY - 7, width: scale(cr.w), height: 14 },
       btnPos: { x: scale(cr.x + cr.w / 2), y: btnY },
