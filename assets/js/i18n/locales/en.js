@@ -154,7 +154,7 @@ export default {
     "help.keys.deselect": "Clear the selection, or cancel a move in progress",
   "help.keys.arrows": "Select the neighbouring element",
   "help.keys.rename": "Rename the focused page tab",
-  "help.keys.panel": "Collapse or expand the left panel",
+  "help.keys.panel": "Open or close the left panel card",
   "help.keys.search": "Search the visuals",
   "help.keys.help": "Open this help",
 
@@ -334,14 +334,6 @@ export default {
   // Shown when no default template can be found.
   "template.noDefault": "—",
 
-  // The folded panel's summary.
-  "template.summary.resolution": "Resolution",
-  "template.summary.scope": "Scope",
-  "template.summary.slicers": "Slicers",
-  "template.summary.kpi": "KPI",
-  "template.summary.perRow": "{count} per Row",
-  "template.summary.placementPerRow": "{placement} · {count} per Row",
-
   // --- Sidebar: selected element panel ----------------------------------
   "selection.title": "Selected Element",
   "selection.width": "Width",
@@ -358,35 +350,18 @@ export default {
   "selection.copyX": "Copy X Value",
   "selection.copyY": "Copy Y Value",
   "selection.apply": "Apply Changes",
-  "selection.chip": "{label} · {w} × {h}",
-  "selection.compact": "Shrink or expand",
   // The "Type" value for each kind of element.
   "selection.kind.header": "Header",
   "selection.kind.slicer": "Slicer",
   "selection.kind.kpi": "KPI",
   "selection.kind.chart": "Chart",
   "selection.kind.unknown": "Unknown visual “{type}”",
-
-  // --- Sidebar: Add panel -----------------------------------------------
-  "add.splitChart": "Split chart",
-  // Buttons for KPI bands below the header band.
-  "add.kpiBand": "KPI – band {n}",
-  "add.kpiBandMiddle": "KPI – middle band",
-
   // --- Left panel and visual library (ui/leftPanel.js, ui/palette.js) ------
   "panel.label": "Tools",
-  "panel.section.studio": "Studio",
-  "panel.section.layout": "Layout",
-  "panel.section.elements": "Elements",
-  "panel.collapse": "Collapse panel",
-  "panel.expand": "Expand panel",
-  "panel.pin": "Keep the panel open",
-  "panel.unpin": "Unpin: the panel folds away after canvas work",
   "library.title": "Visuals",
   "library.search": "Search visuals",
   "library.recent": "Recent",
   "library.noMatch": "No visual matches the search.",
-  "library.layoutActions": "Layout actions",
   "library.cat.filters": "Filters",
   "library.cat.cards": "Cards",
   "library.cat.barColumn": "Bar & column",
@@ -398,6 +373,9 @@ export default {
 
   // --- Palette and drag-and-drop ------------------------------------------
   "palette.dragHint": "Click to add, or drag onto the canvas",
+  // The morphing card (ui/leftPanel.js): its close button and the Element card's subtitle.
+  "card.close": "Close",
+  "card.sub.element": "{w} × {h} px",
   "shortcuts.move": "Move the selected element",
   "dnd.deny.noFit": "It doesn't fit here. The page has no room left.",
   "dnd.deny.locked": "“{name}” is locked, so it can't make room.",

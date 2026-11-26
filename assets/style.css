@@ -560,7 +560,7 @@ button:active:not(:disabled),
   /* Horizontal overscroll here would trigger the browser's back gesture. */
   overscroll-behavior-x: contain;
   /* No bar inside a 60px chrome row: the fade and arrows are the cue (as with
-     the .sidebar-panels). */
+     the left panel). */
   scrollbar-width: none;
   /* Only the side with hidden tabs gets a fade. ui/tabs.js toggles the classes
      from the scroll position. */
@@ -761,7 +761,7 @@ button:active:not(:disabled),
 }
 
 /* ----------------------------------------------------
-   LAYOUT — rail | inspector | workspace
+   LAYOUT — left panel | workspace
 -----------------------------------------------------*/
 /* Fills whatever the top bar leaves, however tall the bar is. The old
    calc(100vh - var(--topbar)) assumed a 60px bar and overshot once the bar
@@ -774,217 +774,48 @@ button:active:not(:disabled),
 }
 
 /* ----------------------------------------------------
-   LEFT PANEL — one floating card (ui/leftPanel.js), expanded or collapsed
-   to an icon strip. Its width eases and the sheet re-fits every frame to
-   follow it (app.js initCanvasRefit). The two layers lie in the same place
-   and cross-fade, each at its own fixed width, so no label squeezes or
-   rewraps on the way: the panel's clip does the rest.
+   LEFT PANEL (ui/leftPanel.js) — a slim strip of round icon buttons that is
+   always there, and one floating card beside it that morphs between Template,
+   the selected Element and the visual groups. The outer .left-panel is placed
+   by the shell (the stage section); this section styles what is inside it:
+   .lp-shell is the box both hang from, the card overflows it to the right.
+   The card's size is eased by ui/leftPanel.js (it measures both ends), so no
+   CSS transition on width or height here.
 -----------------------------------------------------*/
-.left-panel {
+.lp-shell {
   position: relative;
-  flex-shrink: 0;
-  width: var(--panel);
-  min-height: 0;
-  margin: 0 0 var(--gutter) var(--gutter);
-  overflow: hidden;
+  z-index: 3;
+  width: var(--strip);
+  height: 100%;
+}
+
+/* ---- The strip */
+.lp-strip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 0;
   border-radius: var(--r-panel);
   background: var(--surface-float);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
   box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
-  transition: width var(--slow) var(--ease-in-out);
 }
 
-/* Collapsed by choice, or because another section has the work area: the
-   Template and the library act on a canvas that isn't on screen. */
-.left-panel[data-view="collapsed"],
-body.theme-editor-open .left-panel,
-body.section-prvky .left-panel {
-  width: var(--strip);
-}
-
-/* The view a page loads with is not a change. */
-.left-panel.is-instant,
-.left-panel.is-instant * {
-  transition: none !important;
-}
-
-.lp-full,
-.lp-strip {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-/* Arriving layers fade in on --base; leaving ones go on --fast, then hide, so
-   they leave the tab order and can't be clicked through the other. */
-.lp-full {
-  width: var(--panel);
-  transition: opacity var(--base) var(--ease-fade), visibility 0s;
-}
-
-.lp-strip {
-  width: var(--strip);
-  align-items: center;
-  padding: 12px 0;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity var(--fast) var(--ease-fade), visibility 0s linear var(--fast);
-}
-
-.left-panel[data-view="collapsed"] .lp-full,
-body.theme-editor-open .lp-full,
-body.section-prvky .lp-full {
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity var(--fast) var(--ease-fade), visibility 0s linear var(--fast);
-}
-
-.left-panel[data-view="collapsed"] .lp-strip,
-body.theme-editor-open .lp-strip,
-body.section-prvky .lp-strip {
-  opacity: 1;
-  visibility: visible;
-  transition: opacity var(--base) var(--ease-fade), visibility 0s;
-}
-
-/* ---- Expanded: head, scrolling body, foot. */
-.lp-head {
-  flex: none;
-  padding: 12px 10px 6px;
-}
-
-/* The section switch: a segmented pill whose slate thumb slides (thumb.js). */
-.lp-sections .rail-btn {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 0;
-  height: 32px;
-  padding: 0 4px;
-  border-radius: var(--r-pill);
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-}
-
-.lp-sections .rail-btn svg {
-  flex-shrink: 0;
-  width: 15px;
-  height: 15px;
-}
-
-.lp-sections .rail-btn span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.lp-sections .rail-btn:hover:not(.is-active) {
-  color: var(--pink);
-}
-
-.lp-sections .rail-btn.is-active {
-  color: #fff;
-  font-weight: 600;
-}
-
-/* The scroll body. Its slim bar shows only when needed; the gutter is kept,
-   so its arrival doesn't rewrap the panels and toggle itself back. */
-.sidebar {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-gutter: stable;
-  scrollbar-color: var(--line-strong) transparent;
-}
-
-.sidebar-panels {
-  display: flex;
-  flex-direction: column;
-}
-
-.lp-foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 8px 10px 10px;
-  box-shadow: 0 -1px 0 var(--line);
-}
-
-.lp-foot-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: var(--r-pill);
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-}
-
-.lp-foot-btn svg {
-  width: 16px;
-  height: 16px;
-}
-
-.lp-foot-btn:hover {
-  color: var(--ink);
-  background: var(--surface-2);
-}
-
-.lp-icon-btn {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  color: var(--ink-3);
-}
-
-.lp-icon-btn svg {
-  width: 16px;
-  height: 16px;
-}
-
-.lp-icon-btn:hover {
-  color: var(--pink);
-  background: var(--pink-soft);
-}
-
-.lp-pin {
-  margin-left: auto;
-}
-
-.lp-pin[aria-pressed="true"] {
-  color: var(--pink);
-  background: var(--pink-soft);
-}
-
-/* ---- Collapsed: the strip. */
 .lp-strip-sections,
 .lp-strip-foot,
 .lp-strip-canvas {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   width: 100%;
 }
 
-/* Template and the groups take the middle and scroll there if there are
-   many; the foot stays at the bottom. */
+/* Template, Element and the groups take the middle and scroll there if there
+   are many; the foot stays at the bottom. */
 .lp-strip-canvas {
   flex: 1;
   min-height: 0;
@@ -997,14 +828,11 @@ body.section-prvky .lp-strip {
   display: contents;
 }
 
+/* Custom Layout and Customize Elements have no canvas: the buttons that act on
+   one hide, but keep their room so the strip doesn't change. */
 body.theme-editor-open .lp-strip-canvas,
 body.section-prvky .lp-strip-canvas {
   visibility: hidden;
-}
-
-body.theme-editor-open #panel-expand,
-body.section-prvky #panel-expand {
-  display: none;
 }
 
 .lp-divider {
@@ -1015,6 +843,8 @@ body.section-prvky #panel-expand {
   background: var(--line-strong);
 }
 
+/* Round, like the reference's rail. The lit one is a filled ink circle; pink
+   stays for the primary action and the selection. */
 .lp-strip-btn {
   position: relative;
   flex: none;
@@ -1023,8 +853,9 @@ body.section-prvky #panel-expand {
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: var(--r-control);
+  border-radius: 50%;
   color: var(--ink-2);
+  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
 }
 
 .lp-strip-btn svg {
@@ -1032,21 +863,21 @@ body.section-prvky #panel-expand {
   height: 20px;
 }
 
-.lp-strip-btn:hover,
-.lp-strip-btn[aria-expanded="true"] {
+.lp-strip-btn:hover {
   color: var(--ink);
   background: var(--surface-2);
 }
 
 .lp-strip-btn.is-active,
 .lp-strip-btn.is-active:hover {
-  color: var(--pink);
-  background: var(--pink-soft);
+  color: #fff;
+  background: var(--ink);
 }
 
-/* The collapse glyph points left; expanding points right. */
-.lp-expand svg {
-  transform: rotate(180deg);
+.lp-strip-btn:disabled {
+  color: var(--ink-4);
+  background: none;
+  cursor: default;
 }
 
 /* A dot on a section: something there needs attention (Customize Elements:
@@ -1054,10 +885,10 @@ body.section-prvky #panel-expand {
 .rail-btn::after {
   content: "";
   position: absolute;
-  top: 5px;
-  right: 7px;
-  width: 7px;
-  height: 7px;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--pink);
   box-shadow: 0 0 0 2px var(--surface);
@@ -1072,69 +903,159 @@ body.section-prvky #panel-expand {
   scale: 1;
 }
 
-/* ---- Flyouts and tooltips: built into <body> by ui/leftPanel.js, beside the
-   strip and over the stage, so nothing refits. */
-.lp-flyout {
-  position: fixed;
-  z-index: 70;
-  width: 252px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  padding: 12px;
-  border-radius: 18px;
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translateX(calc(-1 * var(--motion-shift)));
-  transform-origin: left center;
-  transition: opacity var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out),
-    visibility 0s linear var(--fast);
+/* ---- The card. Its width is per card; its height is its content's, up to the
+   shell's. .sidebar on it keeps the stacked layout's pinning and the other
+   sections' hide rules working, so the desktop's scrolling is undone here. */
+.lp-card {
+  --card-w: 320px;
+  position: absolute;
+  top: 0;
+  left: calc(100% + 8px);
+  display: none;
+  flex-direction: column;
+  flex: none;
+  width: var(--card-w);
+  max-height: 100%;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+  border-radius: var(--r-panel);
+  background: var(--surface-float);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
 }
 
-.lp-flyout.is-open {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: none;
-  transition: opacity var(--base) var(--ease-out), transform var(--base) var(--ease-out), visibility 0s;
+.lp-card[data-kind="element"] {
+  --card-w: 288px;
 }
 
-/* A drag starting: gone at once, so the drop target shows. */
-.lp-flyout.is-instant {
-  transition: none;
+.lp-card[data-kind="group"] {
+  --card-w: 304px;
 }
 
-.lp-fly-head {
+.lp-card.is-open {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 4px 10px;
-  font-weight: 600;
 }
 
-.lp-fly-title {
+/* No canvas to act on. */
+body.theme-editor-open .lp-card,
+body.section-prvky .lp-card {
+  display: none !important;
+}
+
+/* The head, as in the reference: a large title, a muted subtitle and a round
+   close button. */
+.lp-card-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 18px 14px 8px 20px;
+}
+
+.lp-card-titles {
   flex: 1;
   min-width: 0;
 }
 
-/* The Template panel brings its own head and padding. */
-.lp-flyout[data-kind="template"] {
-  width: 300px;
-  padding: 0;
+.lp-card-title {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.lp-flyout[data-kind="template"] .lp-fly-head {
+.lp-card-title [hidden] {
   display: none;
 }
 
-.lp-fly-tiles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+.lp-card-sub {
+  margin: 2px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--ink-3);
 }
 
+.lp-card-count {
+  flex: none;
+  margin-top: 3px;
+}
+
+.lp-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
+}
+
+.lp-close svg {
+  width: 14px;
+  height: 14px;
+}
+
+.lp-close:hover {
+  color: var(--ink);
+  background: var(--line-strong);
+}
+
+/* The body scrolls. Its slim bar shows only when needed; the gutter is kept, so
+   its arrival doesn't rewrap the panes and toggle itself back. */
+.lp-card-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* No bar flicker while the card's height is moving. */
+.lp-card.is-morphing .lp-card-body {
+  overflow: hidden;
+}
+
+/* One pane per card kind; only the active one is laid out. While a morph runs
+   the old one lies over the new, at its own width (set by JS), and fades. */
+.lp-card .lp-pane {
+  display: none;
+  padding: 4px 10px 18px 20px;
+}
+
+.lp-card .lp-pane.is-active,
+.lp-card .lp-pane.is-leaving {
+  display: block;
+}
+
+.lp-pane.is-leaving {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+/* The Element pane's rows: a touch tighter than the old sidebar's, pill Apply. */
+.lp-pane[data-pane="element"] .sel-row {
+  min-height: 34px;
+}
+
+.lp-pane[data-pane="element"] #apply-selection {
+  margin-top: 12px;
+  border-radius: var(--r-pill);
+}
+
+/* ---- Tooltips: built into <body> by ui/leftPanel.js, beside the strip, for the
+   sections, Help and About. */
 .lp-tip {
   position: fixed;
   z-index: 75;
@@ -1172,12 +1093,6 @@ body.section-prvky #panel-expand {
   display: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .left-panel {
-    transition: none;
-  }
-}
-
 /* ----------------------------------------------------
    PANELS — the sections inside the left panel's body.
 -----------------------------------------------------*/
@@ -1189,13 +1104,6 @@ body.section-prvky #panel-expand {
   padding-top: 2px;
 }
 
-/* The reserved scrollbar gutter (~8–11px) stands in for the rest of the right
-   padding, so content keeps its width. The 260px tier has none to spare for
-   the three-way placement switch. */
-.sidebar-panels > .panel {
-  padding-right: 10px;
-}
-
 .panel h2 {
   margin: 0 0 12px;
   font-size: var(--fs-lg);
@@ -1203,189 +1111,8 @@ body.section-prvky #panel-expand {
   letter-spacing: -0.01em;
 }
 
-/* Icon + title, on the first panel only. The whole head is the toggle that
-   folds the panel (ui/templatePanel.js). The h2 around it only carries the
-   heading role. */
-.panel .panel-head-title {
-  margin: 0;
-  font: inherit;
-  letter-spacing: normal;
-}
-
-.panel-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  text-align: left;
-  border-radius: var(--r-sm);
-}
-
-.panel-head:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--line);
-}
-
-/* The icons overhang the title's 18px line by a pixel each way instead of
-   making the head taller. The stacked layout's columns are tuned to it. */
-.panel-head svg {
-  width: 20px;
-  height: 20px;
-  margin: -1px 0;
-  flex-shrink: 0;
-  color: var(--ink-2);
-}
-
-.panel-head-name {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--fs-lg);
-  line-height: 1.2;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-/* The subtitle opens the body, lined up under the title, so it folds away with
-   the controls it introduces. Its 2px + the 16px under it are the gap the head
-   used to carry. */
-.panel-sub {
-  margin: 2px 0 0 32px;
-  font-size: var(--fs-xs);
-  letter-spacing: 0.01em;
-  color: var(--ink-3);
-}
-
-.panel-sub + .panel-field,
 #reset-layout {
   margin-top: 16px;
-}
-
-/* The sprite's chevron points left: turned down while open, right while folded. */
-.panel-head .panel-head-chevron {
-  width: 16px;
-  height: 16px;
-  color: var(--ink-3);
-  transform: rotate(-90deg);
-  transition: transform var(--slower) var(--ease-panel), color var(--fast) var(--ease-fade);
-}
-
-.panel-head:hover .panel-head-chevron {
-  color: var(--pink);
-}
-
-.panel-template.is-collapsed .panel-head-chevron {
-  transform: rotate(-180deg);
-}
-
-/* The folded panel's spec sheet: what the controls are set to, as a quiet
-   inset card. It is part of the toggle's target, so clicking it opens the panel. */
-.spec-sheet {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 16px;
-  row-gap: 6px;
-  margin: 12px 0 0;
-  padding: 10px 12px;
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px transparent;
-  cursor: pointer;
-  transition: box-shadow var(--fast) var(--ease-fade);
-}
-
-.spec-sheet:hover {
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-
-.spec-row {
-  display: contents;
-}
-
-.spec-sheet dt {
-  font-size: var(--fs-xs);
-  letter-spacing: 0.01em;
-  line-height: 20px;
-  color: var(--ink-3);
-}
-
-.spec-sheet dd {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  line-height: 20px;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-/* A long custom theme name gives way before the canvas size does. */
-#sum-res {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.spec-muted {
-  flex-shrink: 0;
-  font-weight: 400;
-  color: var(--ink-3);
-}
-
-/* Where the slicers sit, drawn: the sheet with its slicer strip filled. */
-.spec-glyph {
-  display: inline-flex;
-  flex-shrink: 0;
-  color: var(--ink-2);
-}
-
-.spec-glyph svg {
-  width: 14px;
-  height: 14px;
-}
-
-/* ---- The fold. The controls and the spec sheet are two layers in one place.
-   The one that is in sits in the flow and sets the height. The one going out
-   lies over it and fades. Both start fading together, the outgoing one quicker
-   (R2), so the panel never passes through empty and neither pushes the other.
-   The height between them is eased by ui/templatePanel.js from where it really
-   is, so a toggle caught mid-way turns around smoothly. */
-.template-fold {
-  position: relative;
-}
-
-/* Only while the height moves. At rest, nothing clips the focus rings. */
-.template-fold.is-animating {
-  overflow: hidden;
-}
-
-/* flow-root keeps each layer's first margin inside it, so the height the fold
-   measures is the height it shows. */
-.fold-layer {
-  display: flow-root;
-}
-
-.fold-layer.is-in {
-  opacity: 1;
-  transition: opacity var(--base) var(--ease-out);
-}
-
-.fold-layer.is-out {
-  position: absolute;
-  inset: 0 0 auto 0;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity var(--fast) var(--ease-out),
-    visibility 0s linear var(--fast);
-}
-
-/* The state a page loads with is not a change; it just is. */
-.panel-template.is-instant,
-.panel-template.is-instant * {
-  transition: none !important;
 }
 
 .field-label {
@@ -1402,11 +1129,6 @@ body.section-prvky #panel-expand {
 
 .panel-section {
   margin-top: 12px;
-}
-
-.empty-hint {
-  color: var(--ink-3);
-  line-height: 1.5;
 }
 
 .field-note {
@@ -1729,19 +1451,18 @@ select {
   gap: 6px;
 }
 
+/* A search names the groups its hits come from. The card's own head names the
+   group it shows, so there are no heads outside a search. */
+.lib-group + .lib-group {
+  margin-top: 10px;
+}
+
 .lib-group-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
-  height: 34px;
+  height: 30px;
   padding: 0 8px;
-  border-radius: var(--r-control);
-  text-align: left;
-}
-
-.lib-group-head:hover {
-  background: var(--surface-2);
 }
 
 .lib-group-icon {
@@ -1774,49 +1495,25 @@ select {
   background: var(--surface-2);
 }
 
-.lib-group-head:hover .lib-count {
-  background: var(--surface);
-}
-
 .lib-count[hidden] {
   display: none;
 }
 
-/* The sprite's chevron points left: down while open, right while closed. */
-.lib-group-chevron {
-  flex-shrink: 0;
-  width: 14px;
-  height: 14px;
-  color: var(--ink-3);
-  transform: rotate(-90deg);
-  transition: transform var(--slower) var(--ease-panel), opacity var(--fast) var(--ease-fade);
-}
-
-.lib-group-head[aria-expanded="false"] .lib-group-chevron {
-  transform: rotate(-180deg);
-}
-
-/* While searching every hit group is open and the heads don't toggle. */
-.is-searching .lib-group-chevron {
-  opacity: 0;
-}
-
-.is-searching .lib-group-head {
-  cursor: default;
-}
-
-/* The tree: rows hang off a hairline under the group's icon. */
 .lib-items {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  margin: 2px 0 6px 16px;
+  gap: 2px;
+}
+
+/* In a search the rows hang off a hairline under their group's icon. */
+.is-searching .lib-items {
+  margin: 2px 0 0 16px;
   padding-left: 8px;
   box-shadow: inset 1px 0 0 var(--line);
 }
 
-/* Rows, Recent chips and flyout tiles. A drag starts on them, so no text
-   selection and no touch scroll. */
+/* Rows and Recent chips. A drag starts on them, so no text selection and no
+   touch scroll. */
 .lib-item {
   display: flex;
   align-items: center;
@@ -1854,7 +1551,7 @@ select {
 
 .lib-item--row {
   width: 100%;
-  height: 32px;
+  height: 38px;
   padding: 0 8px;
   border-radius: var(--r-control);
   text-align: left;
@@ -1879,92 +1576,10 @@ select {
   box-shadow: inset 0 0 0 1px var(--pink);
 }
 
-.lib-item--tile {
-  flex-direction: column;
-  justify-content: center;
-  gap: 8px;
-  height: 78px;
-  padding: 8px;
-  border-radius: var(--r-control);
-  font-size: var(--fs-sm);
-  text-align: center;
-  background: var(--surface-2);
-}
-
-.lib-item--tile svg {
-  width: 22px;
-  height: 22px;
-}
-
-.lib-item--tile .lib-item-label {
-  max-width: 100%;
-}
-
 .lib-empty {
   padding: 4px 8px 8px;
   font-size: var(--fs-sm);
   color: var(--ink-3);
-}
-
-/* Layout actions: the split for a selected chart and the extra KPI bands.
-   The row hides while neither has anything to offer. */
-.lib-actions {
-  margin-top: 14px;
-}
-
-.lib-actions:not(:has(#add-chart-split:not(.hidden), #add-kpi-bands:not(:empty))) {
-  display: none;
-}
-
-#add-kpi-bands:not(:empty) {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.lib-action,
-.band2-btn {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  height: 32px;
-  padding: 0 8px;
-  border-radius: var(--r-control);
-  color: var(--ink);
-  text-align: left;
-}
-
-.lib-action svg {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  color: var(--ink-3);
-  transition: color var(--fast) var(--ease-fade);
-}
-
-/* Extra KPI band buttons, built in app.js: the KPI glyph as a mask. */
-.band2-btn::before {
-  content: "";
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  background: currentColor;
-  color: var(--ink-3);
-  -webkit-mask: var(--glyph-kpi) center / contain no-repeat;
-  mask: var(--glyph-kpi) center / contain no-repeat;
-  transition: color var(--fast) var(--ease-fade);
-}
-
-.lib-action:hover,
-.band2-btn:hover {
-  color: var(--pink);
-  background: var(--pink-soft);
-}
-
-.lib-action:hover svg,
-.band2-btn:hover::before {
-  color: var(--pink);
 }
 
 /* ----------------------------------------------------
@@ -2080,183 +1695,6 @@ select {
 
 #apply-selection {
   margin-top: 10px;
-}
-
-/* ----------------------------------------------------
-   INSPECTOR — the selected element's card, floating over the stage
-   (ui/inspector.js). Absolute inside .main and outside .stage-viewport, so
-   it never changes the fit. Top-right by default; .at-bottom puts it above
-   the fit chip when the top would cover the element.
------------------------------------------------------*/
-.inspector {
-  position: absolute;
-  z-index: 5;
-  right: 16px;
-  top: 56px;                      /* JS sets the real one, below the tab strip */
-  width: 240px;
-  max-width: calc(100% - 32px);
-  padding: 10px 12px 12px;
-  border-radius: calc(var(--r-panel) - 6px);
-  background: var(--surface-float);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  /* Fades and lifts in; out is a plain fade. Hidden it is neither seen nor
-     tabbable (visibility), but still laid out, so JS can measure it. */
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(6px);
-  pointer-events: none;
-  transition: opacity 160ms var(--ease-fade), transform 160ms var(--ease-out), visibility 0s linear 160ms;
-}
-
-.inspector.at-bottom {
-  top: auto;
-  bottom: 44px;
-}
-
-.inspector.is-shown {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  pointer-events: auto;
-  transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out), visibility 0s;
-}
-
-/* Another section owns the work area, or a drag is running: out of the way. */
-body.theme-editor-open .inspector,
-body.section-prvky .inspector {
-  display: none;
-}
-
-body.is-dnd-dragging .inspector {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.insp-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-}
-
-.insp-icon {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  color: var(--ink-3);
-}
-
-.insp-title {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.insp-chip {
-  display: none;
-  flex: 1;
-  min-width: 0;
-  font-size: var(--fs-md);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.insp-toggle svg {
-  transition: transform var(--fast) var(--ease-out);
-  transform: rotate(90deg);       /* the chevron points left; this one points up */
-}
-
-.insp-body {
-  display: flex;
-  flex-direction: column;
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
-}
-
-.inspector .sel-row {
-  min-height: 30px;
-  gap: 6px;
-}
-
-.inspector .sel-row strong {
-  width: 44px;
-}
-
-.inspector .editable-value {
-  font-size: var(--fs-md);
-}
-
-.inspector .inline-edit-input {
-  width: 72px;
-  font-size: var(--fs-md);
-}
-
-.inspector #apply-selection {
-  margin-top: 8px;
-  border-radius: var(--r-pill);
-}
-
-/* Compact: one line, "Chart 3 · 640 × 360". A click on it expands. */
-.inspector.is-compact {
-  width: auto;
-  padding: 6px 8px 6px 12px;
-  border-radius: var(--r-pill);
-  cursor: pointer;
-}
-
-.inspector.is-compact .insp-title,
-.inspector.is-compact .insp-body {
-  display: none;
-}
-
-.inspector.is-compact .insp-chip {
-  display: block;
-  flex: none;
-  max-width: 260px;
-}
-
-.inspector.is-compact .insp-toggle svg {
-  transform: rotate(-90deg);
-}
-
-/* Unapplied edits can't show Apply while compact: a pink dot stands in. */
-.inspector.is-compact.has-pending .insp-chip::after {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-left: 6px;
-  border-radius: 50%;
-  background: var(--pink);
-  vertical-align: middle;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .inspector,
-  .inspector.is-shown,
-  .insp-toggle svg {
-    transition: none;
-    transform: none;
-  }
-
-  .insp-toggle svg {
-    transform: rotate(90deg);
-  }
-
-  .inspector.is-compact .insp-toggle svg {
-    transform: rotate(-90deg);
-  }
 }
 
 /* ----------------------------------------------------
@@ -2506,7 +1944,7 @@ body.is-dnd-dragging .inspector {
 /* ...and its own lock button stays put to say what it means (see
    `.element-controls .icon-btn.is-on` below). */
 
-/* The inspector names the locked dimension next to its label. */
+/* The Element card names the locked dimension next to its label. */
 .sel-row.is-locked strong::after {
   content: "";
   width: 11px;
@@ -2515,11 +1953,6 @@ body.is-dnd-dragging .inspector {
   background: var(--pink);
   mask: var(--glyph-lock) center / contain no-repeat;
   -webkit-mask: var(--glyph-lock) center / contain no-repeat;
-}
-
-/* Previews which chart the sidebar "Graf" split button will act on. */
-.canvas-element.chart.split-target-highlight {
-  background: var(--pink-soft);
 }
 
 .canvas-element.selected,
@@ -3823,59 +3256,74 @@ html.legal-page body {
     flex-direction: column;
   }
 
-  /* The left panel is no card here: its head is a row across the top (the
-     section switch, with Help and About at its right end), and its body is
-     the block of panels pinned under the bar. No strip, no flyouts. */
+  /* The strip is a row across the top, Help and About at its right end, and the
+     card a block under it, pinned under the bar by the cover below. No morph, no
+     hover preview, no camera. */
   .left-panel,
-  .left-panel .lp-full {
+  .lp-shell {
     display: contents;
   }
 
-  /* display: contents passes visibility down, and the other sections' strip
-     rules would hide the head. */
-  .left-panel .lp-full {
-    visibility: visible !important;
+  .lp-strip {
+    position: static;
+    flex-direction: row;
+    gap: 4px;
+    margin: var(--gutter) var(--gutter) 0;
+    padding: 6px 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-radius: var(--r-pill);
   }
 
-  .lp-strip,
-  .lp-flyout,
-  .lp-tip,
-  #panel-pin,
-  #panel-collapse {
+  .lp-strip-sections,
+  .lp-strip-canvas,
+  .lp-strip-foot {
+    flex-direction: row;
+    flex: none;
+    width: auto;
+    padding: 0;
+    gap: 4px;
+    overflow: visible;
+  }
+
+  .lp-strip-foot {
+    margin-left: auto;
+  }
+
+  .lp-divider {
+    width: 1px;
+    height: 24px;
+    margin: 0 6px;
+  }
+
+  body.theme-editor-open .lp-strip-canvas,
+  body.section-prvky .lp-strip-canvas {
     display: none;
   }
 
-  .lp-head {
-    padding: 8px calc(var(--gutter) + 84px) 8px var(--gutter);
-    box-shadow: 0 1px 0 var(--line);
-  }
-
-  .lp-foot {
-    position: absolute;
-    top: 8px;
-    right: var(--gutter);
-    padding: 0;
-    box-shadow: none;
-  }
-
-  .lp-foot-btn {
-    justify-content: center;
-    width: 38px;
-    height: 38px;
-    padding: 0;
-  }
-
-  .lp-foot-btn span {
+  .lp-tip {
     display: none;
+  }
+
+  .lp-card {
+    left: auto;
+    width: auto;
+    max-height: none;
+    margin: var(--gutter) var(--gutter) 0;
+  }
+
+  .lp-card-body {
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
+
+  .lp-card .lp-pane {
+    padding-right: 20px;
   }
 
   .sidebar {
     flex: none;
-    width: 100%;
-    overflow: visible;
-    padding: var(--gutter);
-    scrollbar-gutter: auto;
-    /* A change of layout, not a move: the panels go from beside the sheet to above
+    /* A change of layout, not a move: the card goes from beside the sheet to above
        it. Only the reveal fade stays. */
     transition: opacity var(--base) var(--ease-fade);
   }
@@ -3895,24 +3343,6 @@ html.legal-page body {
        reachable. */
     top: min(var(--topbar-h, 60px), calc(100vh - var(--sidebar-h, 0px)));
     z-index: 0;
-  }
-
-  /* The inspector leaves the corner: a full-width card under the sheet that
-     sticks to the bottom of the screen while the sheet is in view. It takes
-     room only while something is selected. */
-  .inspector {
-    display: none;
-    position: sticky;
-    top: auto;
-    bottom: var(--gutter);
-    right: auto;
-    width: auto;
-    max-width: none;
-    margin-top: var(--gutter);
-  }
-
-  .inspector.is-shown {
-    display: block;
   }
 
   /* The stage loses its card look: the sheet sits straight on the page. */
@@ -3978,72 +3408,6 @@ html.legal-page body {
     }
   }
 
-  /* Two columns: Šablona takes the whole left one, and the selection and add
-     panels auto-place into the right. Folded, Šablona is a slim bar across both
-     and the other two sit side by side under it. Never a horizontal scroll. */
-  .sidebar-panels {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto 1fr;
-    overflow: visible;
-    /* The card the left panel was on the desktop. */
-    background: var(--surface);
-    border-radius: var(--r-lg);
-    box-shadow: 0 0 0 1px var(--line), var(--shadow-card);
-  }
-
-  /* Nothing scrolls here, so no gutter: the full right padding comes back. */
-  .sidebar-panels > .panel {
-    padding-right: 20px;
-  }
-
-  .sidebar-panels > .panel-template {
-    grid-row: 1 / 3;
-  }
-
-  .sidebar-panels > .panel-template.is-collapsed {
-    grid-row: auto;
-    grid-column: 1 / -1;
-  }
-
-  .sidebar-panels .panel + .panel {
-    padding-top: 18px;
-  }
-
-  /* The right column is tuned to sit on the left one's rows. With nothing
-     selected, the add buttons line up with "Vlastní šablona…". With a selection,
-     "Použít změny" lines up with the scope switch and the add buttons with the
-     placement switch. The offsets hold while neither column wraps text, i.e.
-     down to 600px with a one-line scope note. */
-  .sidebar-panels .panel + .add-elements {
-    padding-top: 14px;
-  }
-
-  /* Side by side under the folded bar there is no left column to line up with,
-     so both panels start level. */
-  .sidebar-panels .panel-template.is-collapsed ~ .add-elements {
-    padding-top: 18px;
-  }
-
-  .sidebar-panels .add-elements {
-    transition: padding-top var(--slower) var(--ease-panel);
-  }
-
-  /* Folded, the bar spans the full width. The spec sheet lays its four entries
-     side by side, label over value, so the bar stays short. */
-  .spec-sheet {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-auto-flow: column;
-    grid-template-rows: auto auto;
-    row-gap: 0;
-  }
-
-  /* The unselected state needs 14px more. The hint carries them and gives them
-     up when it collapses. */
-  .empty-hint {
-    margin-bottom: 14px;
-  }
-
   .sel-row {
     min-height: 30px;
   }
@@ -4077,26 +3441,6 @@ html.legal-page body {
     animation: none;
   }
 }
-
-/* Phones: one column. Below 600px a half-width column is under 275px and the
-   hint and panel subtitle start wrapping, which breaks the alignment. */
-@media (max-width: 600px) {
-  .sidebar-panels {
-    grid-template-columns: 1fr;
-  }
-
-  /* Four across doesn't fit a phone: two by two, still label over value. */
-  .spec-sheet {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(4, auto);
-  }
-
-  /* Air between the two pairs stacked in each column. */
-  .spec-row:nth-child(odd) dd {
-    margin-bottom: 6px;
-  }
-}
-
 
 /* ----------------------------------------------------
    DRAG AND DROP FEEDBACK (dnd/feedback.js)

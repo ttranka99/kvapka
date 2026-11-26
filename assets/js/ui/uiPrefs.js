@@ -1,13 +1,17 @@
 // assets/js/ui/uiPrefs.js
 //
-// How the left panel was left: its mode, which library groups are open and
-// the visual types added last. Kept in localStorage under its own key, so it
-// is a preference of this browser, never part of a project or the autosave.
+// How the left panel was left: the card it had open, which library groups are
+// open in a search and the visual types added last. Kept in localStorage under
+// its own key, so it is a preference of this browser, never part of a project
+// or the autosave.
 //
-//   { panelMode: "auto" | "pinned" | "collapsed",
-//     groupsOpen: { <categoryId>: bool },   // a group not listed is open
-//     recent: [typeId…],                    // newest first, at most RECENT_MAX
-//     inspectorCompact: bool }              // the floating inspector as a one-line chip
+//   { lastCard: "template" | <categoryId> | null,   // the card open when last left; null = closed
+//     groupsOpen: { <categoryId>: bool },           // a group not listed is open
+//     recent: [typeId…] }                           // newest first, at most RECENT_MAX
+//
+// The Element card is never stored: it only exists while something is
+// selected. An old blob (panelMode, inspectorCompact) is repaired to this
+// shape, the dropped fields going away.
 //
 // Guarded the way state/persist.js guards the session: blocked storage, bad
 // JSON or a value written by something else falls back to the defaults, and
@@ -17,10 +21,9 @@ const STORAGE_KEY = "kvapka-ui-v1";
 // A few hundred bytes in practice. Anything much larger wasn't written here.
 const MAX_STORED_LENGTH = 16 * 1024;
 
-export const PANEL_MODES = ["auto", "pinned", "collapsed"];
 export const RECENT_MAX = 4;
 
-export const defaultPrefs = () => ({ panelMode: "auto", groupsOpen: {}, recent: [], inspectorCompact: false });
+export const defaultPrefs = () => ({ lastCard: "template", groupsOpen: {}, recent: [] });
 
 const isId = v => typeof v === "string" && v.length > 0 && v.length <= 64;
 
@@ -28,13 +31,16 @@ const isId = v => typeof v === "string" && v.length > 0 && v.length <= 64;
 export function repairPrefs(raw) {
   const out = defaultPrefs();
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
-  if (PANEL_MODES.includes(raw.panelMode)) out.panelMode = raw.panelMode;
+  // null is a real value (the card was closed); a missing or bad one opens on Template.
+  if (raw.lastCard === null) out.lastCard = null;
+  else if (isId(raw.lastCard) && raw.lastCard !== "element") out.lastCard = raw.lastCard;
+  // An old blob that kept the panel collapsed keeps the card closed.
+  else if (raw.lastCard === undefined && raw.panelMode === "collapsed") out.lastCard = null;
   if (raw.groupsOpen && typeof raw.groupsOpen === "object" && !Array.isArray(raw.groupsOpen)) {
     for (const [id, open] of Object.entries(raw.groupsOpen)) {
       if (isId(id) && typeof open === "boolean") out.groupsOpen[id] = open;
     }
   }
-  if (typeof raw.inspectorCompact === "boolean") out.inspectorCompact = raw.inspectorCompact;
   if (Array.isArray(raw.recent)) {
     for (const type of raw.recent) {
       if (isId(type) && !out.recent.includes(type) && out.recent.length < RECENT_MAX) out.recent.push(type);

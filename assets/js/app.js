@@ -1,8 +1,7 @@
 // assets/js/app.js
-import { setSelected, selectedCard, initSelectionCopyButtons, initSelectionInlineEditing, refreshSelection } from "./ui/selection.js";
+import { setSelected, initSelectionCopyButtons, initSelectionInlineEditing, refreshSelection } from "./ui/selection.js";
 import { addWarning, renderWarnings } from "./ui/warnings.js";
 import { initResizeEvents } from "./events/resizeEvents.js";
-import { handleSplitChart } from "./events/stackEvents.js";
 import { initExportEvents } from "./export/exportPowerBI.js";
 import { initProjectMenu } from "./ui/projectMenu.js";
 import { renderLayout } from "./ui/renderLayout.js";
@@ -24,19 +23,18 @@ import {
 } from "./ui/themePicker.js";
 import { initPalette } from "./ui/palette.js";
 import { initLeftPanel } from "./ui/leftPanel.js";
-import { initInspector } from "./ui/inspector.js";
 import { handleAddChartRow } from "./events/chartEvents.js";
 import { topLevelRows } from "./events/edit.js";
 import { initRail, activeSection, onSectionChange } from "./ui/rail.js";
 import { initElementsSection } from "./elements/elementsSection.js";
 import { onStylesChange } from "./elements/elementStyles.js";
-import { initAbout, openAbout } from "./ui/about.js";
+import { initAbout } from "./ui/about.js";
 import { initHelp, openHelp, maybeShowWelcome } from "./ui/help.js";
 import { rewrapBand } from "./model/reflow.js";
 import { initShortcuts } from "./ui/shortcuts.js";
 import { initStackedCover } from "./ui/stackedCover.js";
 import { initThumb, syncThumb } from "./ui/thumb.js";
-import { initTemplatePanel, syncTemplateSummary, syncTemplateFoldForPage } from "./ui/templatePanel.js";
+import { syncTemplateSummary } from "./ui/templatePanel.js";
 import { t, applyStaticText, getLocale, setLocale, onLocaleChange } from "./i18n/i18n.js";
 
 // The static text in index.html, filled before anything reads or measures it.
@@ -56,33 +54,10 @@ initPalette(document.getElementById("visual-library"), {
 });
 applyStaticText();
 
-const addKpiBandsContainer = document.getElementById("add-kpi-bands");
-const addChartSplitBtn = document.getElementById("add-chart-split");
 const scopeNote = document.getElementById("theme-scope-note");
 const slicersPerRowSelect = document.getElementById("slicers-per-row");
 const slicersPerRowField = document.getElementById("slicers-per-row-field");
 const kpisPerRowSelect = document.getElementById("kpis-per-row");
-
-// The sidebar buttons append; the canvas "+" controls insert beside a card.
-
-// Splits the selected chart into a col of two. The button is shown only for
-// a chart in a row whose width isn't locked (updateSplitChartButtonVisibility
-// in ui/selection.js); handleSplitChart checks again.
-addChartSplitBtn.addEventListener("click", () => {
-  const id = state.selectedElement?.id;
-  if (id) handleSplitChart(id);
-});
-
-// Hovering the split button tints the chart it would split
-// (.split-target-highlight in style.css, the same tint as the reset/export
-// buttons). Toggled on the DOM node directly, not by re-render, since
-// hovering changes no state.
-addChartSplitBtn.addEventListener("mouseenter", () => {
-  selectedCard()?.classList.add("split-target-highlight");
-});
-addChartSplitBtn.addEventListener("mouseleave", () => {
-  selectedCard()?.classList.remove("split-target-highlight");
-});
 
 function syncTemplateControls() {
   renderThemeSelector();
@@ -102,24 +77,6 @@ function syncSlicerRowVisibility() {
   // A collapsed .collapsible is 0px tall but its contents stay in the tab
   // order. Disabling the select keeps focus off an invisible control.
   slicersPerRowSelect.disabled = vertical;
-}
-
-// One "add KPI" button per band beyond the first (the header band uses the
-// static #add-kpi). Rebuilt on every sync because the band count can change
-// (theme switch or section reorder). The first generated button keeps the id
-// "add-kpi-band2" so the two-band case stays addressable by it.
-function syncKpiBandControls() {
-  const extraIds = state.kpiBandIds().slice(1);
-  addKpiBandsContainer.innerHTML = "";
-
-  extraIds.forEach((id, i) => {
-    const btn = document.createElement("button");
-    btn.className = "full-btn band2-btn";
-    if (i === 0) btn.id = "add-kpi-band2";
-    btn.textContent = extraIds.length > 1 ? t("add.kpiBand", { n: i + 2 }) : t("add.kpiBandMiddle");
-    btn.addEventListener("click", () => handleAppendKpi(id));
-    addKpiBandsContainer.appendChild(btn);
-  });
 }
 
 function syncRowLimitControls() {
@@ -162,12 +119,9 @@ function initRowLimitControls() {
 // redo passes "move", so the change plays as movement.
 function refreshUIFromState({ motion = "swap" } = {}) {
   setSelected(null);
-  // A new page opens the Šablona panel; one already worked on stays folded.
-  syncTemplateFoldForPage();
   syncTemplateControls();
   syncPlacementControls();
   syncSlicerRowVisibility();
-  syncKpiBandControls();
   syncRowLimitControls();
   // Another page or theme is new content, not moved content (see motion.js
   // R3), so it fades in instead of morphing card by card.
@@ -178,7 +132,7 @@ function refreshUIFromState({ motion = "swap" } = {}) {
 // The CS / EN switch in the top bar. The language changes in place: i18n.js
 // refills the static markup and each module converts its own text. This file
 // re-renders the text parts of the sidebar and canvas. Unlike
-// refreshUIFromState it keeps the selection and the Šablona fold, and the
+// refreshUIFromState it keeps the selection, and the
 // canvas relabels without motion.
 const localeSwitch = document.querySelector(".lang-switch");
 const localeButtons = localeSwitch.querySelectorAll("[data-locale]");
@@ -205,7 +159,6 @@ function initLocaleSwitch() {
   onLocaleChange(() => {
     syncLocaleButtons();
     syncTemplateControls();
-    syncKpiBandControls();
     syncRowLimitControls();
     renderTabBar();
     // The cards are patched in place, so the selection mark stays, and the
@@ -236,9 +189,6 @@ function start() {
   // editing and re-rendered on return (rail.js).
   onStylesChange(info => { if (info.saved || info.replaced) scheduleSave(); });
   initRail({ openEditor: openActiveThemeEditor });
-  // The section switch's sliding pill, like the other switchers.
-  const sectionSwitch = document.querySelector(".lp-sections");
-  if (sectionSwitch) initThumb(sectionSwitch);
   initHelp();
   initAbout();
   initLocaleSwitch();
@@ -247,12 +197,9 @@ function start() {
   initSlicerFill({ onChange: () => { renderLayout(); refreshSelection(); } });
   syncTemplateControls();
   syncSlicerRowVisibility();
-  syncKpiBandControls();
   syncRowLimitControls();
   renderLayout();
-  // After the first render, so it can tell whether the sidebar fits.
-  initTemplatePanel();
-  initLeftPanel({ activeSection, onSectionChange, openHelp, openAbout });
+  initLeftPanel({ activeSection, onSectionChange });
   initStackedCover();
   initResizeEvents();
   initExportEvents();
@@ -260,7 +207,6 @@ function start() {
   initHistory({ refreshUI: () => refreshUIFromState({ motion: "move" }) });
   initSelectionCopyButtons();
   initSelectionInlineEditing();
-  initInspector();
   initShortcuts({ openHelp });
   setSelected(null);
   initCanvasRefit();

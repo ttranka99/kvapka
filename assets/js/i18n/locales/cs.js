@@ -153,7 +153,7 @@ export default {
     "help.keys.deselect": "Zrušit označení nebo probíhající přesun",
   "help.keys.arrows": "Označit sousední prvek",
   "help.keys.rename": "Přejmenovat stránku, na které je fokus",
-  "help.keys.panel": "Sbalit nebo rozbalit levý panel",
+  "help.keys.panel": "Otevřít nebo zavřít kartu levého panelu",
   "help.keys.search": "Hledat ve vizuálech",
   "help.keys.help": "Otevřít tuto nápovědu",
 
@@ -333,14 +333,6 @@ export default {
   // Shown when no default template can be found.
   "template.noDefault": "—",
 
-  // The folded panel's summary.
-  "template.summary.resolution": "Rozlišení",
-  "template.summary.scope": "Platnost",
-  "template.summary.slicers": "Slicery",
-  "template.summary.kpi": "KPI",
-  "template.summary.perRow": "{count} na řádek",
-  "template.summary.placementPerRow": "{placement} · {count} na řádek",
-
   // --- Sidebar: selected element panel ----------------------------------
   "selection.title": "Označený element",
   "selection.width": "Šířka",
@@ -357,35 +349,18 @@ export default {
   "selection.copyX": "Kopírovat hodnotu X",
   "selection.copyY": "Kopírovat hodnotu Y",
   "selection.apply": "Použít změny",
-  "selection.chip": "{label} · {w} × {h}",
-  "selection.compact": "Zmenšit nebo rozbalit",
   // The "Typ" value for each kind of element.
   "selection.kind.header": "Hlavička",
   "selection.kind.slicer": "Slicer",
   "selection.kind.kpi": "KPI",
   "selection.kind.chart": "Graf",
   "selection.kind.unknown": "Neznámý vizuál „{type}“",
-
-  // --- Sidebar: Přidat panel --------------------------------------------
-  "add.splitChart": "Rozdělit graf",
-  // Buttons for KPI bands below the header band.
-  "add.kpiBand": "KPI – pás {n}",
-  "add.kpiBandMiddle": "KPI – prostřední pás",
-
   // --- Levý panel a knihovna vizuálů (ui/leftPanel.js, ui/palette.js) ------
   "panel.label": "Nástroje",
-  "panel.section.studio": "Studio",
-  "panel.section.layout": "Layout",
-  "panel.section.elements": "Prvky",
-  "panel.collapse": "Sbalit panel",
-  "panel.expand": "Rozbalit panel",
-  "panel.pin": "Nechat panel otevřený",
-  "panel.unpin": "Odepnout: po práci na plátně se panel sbalí",
   "library.title": "Vizuály",
   "library.search": "Hledat vizuály",
   "library.recent": "Nedávné",
   "library.noMatch": "Hledání neodpovídá žádný vizuál.",
-  "library.layoutActions": "Akce rozložení",
   "library.cat.filters": "Filtry",
   "library.cat.cards": "Karty",
   "library.cat.barColumn": "Pruhové a sloupcové",
@@ -397,6 +372,9 @@ export default {
 
   // --- Paleta a přetahování -----------------------------------------------
   "palette.dragHint": "Kliknutím přidáte, nebo přetáhněte na plátno",
+  // The morphing card (ui/leftPanel.js): its close button and the Element card's subtitle.
+  "card.close": "Zavřít",
+  "card.sub.element": "{w} × {h} px",
   "shortcuts.move": "Přesunout vybraný prvek",
   "dnd.deny.noFit": "Sem se to nevejde, na stránce už není místo.",
   "dnd.deny.locked": "„{name}“ je zamčený, takže neuvolní místo.",
