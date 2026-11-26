@@ -1770,6 +1770,11 @@ select {
   cursor: ew-resize;
 }
 
+/* A band card's width seam: same grip as the chart one, a column-resize cursor. */
+.band-seam-handle {
+  cursor: col-resize;
+}
+
 .row-resize-handle {
   height: 16px;
   transform: translateY(-50%);
