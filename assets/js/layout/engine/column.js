@@ -2,7 +2,8 @@
 //
 // The vertical slicer column (v1's slicer solver, column branch, and its
 // column-heights rule), pure. Heights are recomputed every solve
-// and never written back; only a locked item keeps a height.
+// and never written back; a locked item keeps its height, an unlocked item
+// with a soft height keeps it too but bends (see columnHeights).
 
 import { report, MSG, bandName } from "./diagnostics.js";
 import { isLocked, sizeOf, typeMin } from "./context.js";
@@ -19,7 +20,9 @@ function itemsOf(c, ids) {
   return ids.map(id => {
     const el = c.elements[id] || {};
     const locked = isLocked(el, "h");
-    return { id, locked, height: locked ? sizeOf(el, "h") : null, min: typeMin(c, el.type, "column", "h") };
+    const h = sizeOf(el, "h");
+    const soft = !locked && h !== null && h > 0 ? h : null;
+    return { id, locked, soft, height: locked ? h : null, min: typeMin(c, el.type, "column", "h") };
   });
 }
 
@@ -41,15 +44,33 @@ export function columnHeights(c, items, columnHeight) {
     heights = items.map(it => it.height);
   } else {
     const remaining = Math.max(0, columnHeight - gaps - lockedSum);
-    const natural = unlocked.reduce((s, it) => s + it.min, 0);
+    // A soft item counts its height here, as a locked one does.
+    const natural = unlocked.reduce((s, it) => s + (it.soft ?? it.min), 0);
     const shouldFill =
       c.columnFill ||
       natural > remaining ||
       lockedSum + natural + gaps >= c.theme.slicerFillThreshold * columnHeight;
     // Symmetric only when nothing is locked, as the width solvers.
-    const shares = shouldFill
-      ? c.distribute(remaining, unlocked.length, unlocked.length === n)
-      : unlocked.map(it => it.min);
+    const soft = unlocked.filter(it => it.soft !== null);
+    let shares;
+    if (soft.length === 0) {
+      shares = shouldFill
+        ? c.distribute(remaining, unlocked.length, unlocked.length === n)
+        : unlocked.map(it => it.min);
+    } else {
+      // Soft heights are kept; the rest share what's left (or stay minimal
+      // without fill). When short, soft ones bend toward their minimums first.
+      const free = unlocked.filter(it => it.soft === null);
+      const freeMin = free.reduce((s, it) => s + it.min, 0);
+      const softSum = soft.reduce((s, it) => s + it.soft, 0);
+      let scale = softSum + freeMin > remaining ? Math.max(0, remaining - freeMin) / softSum : 1;
+      if (free.length === 0 && shouldFill) scale = remaining / softSum;
+      const softH = unlocked.map(it => (it.soft === null ? 0 : Math.max(it.min, scale === 1 ? it.soft : c.snap(it.soft * scale))));
+      const left = Math.max(0, remaining - softH.reduce((s, h) => s + h, 0));
+      const fs = shouldFill && free.length ? c.distribute(left, free.length, false) : free.map(it => it.min);
+      let f = 0;
+      shares = unlocked.map((it, k) => (it.soft === null ? Math.max(it.min, fs[f++]) : softH[k]));
+    }
     let next = 0;
     heights = items.map(it => (it.locked ? it.height : shares[next++]));
   }

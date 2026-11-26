@@ -14,9 +14,12 @@
 //                        has no width to take the rest; when every child has
 //                        one, the soft ones scale to fill, as in a col
 //                        (decision F6);
-//   col:  "proportional" soft heights in a col scale with the cell, so a
-//                        row-height change keeps dragged proportions
-//                        (v1 stack-height rule).
+//   col:  "proportional" soft heights in a col scale with the cell when every
+//                        unlocked child has one, so a row-height change keeps
+//                        dragged proportions (v1 stack-height rule). While
+//                        some child has none, soft heights are kept and the
+//                        unsized children share the rest; if that doesn't fit
+//                        the soft ones bend toward their minimums first.
 export const softPolicy = Object.freeze({ root: "ignore", row: "fixed", col: "proportional" });
 
 import { isLocked, sizeOf, typeMin } from "./context.js";
@@ -277,7 +280,8 @@ function fitTo(c, heights, idx, target) {
 /**
  * Heights of a col's children in a cell (v1 stack-height rule): locked keep
  * theirs; unlocked with soft heights all round scale proportionally
- * (softPolicy.col), else split evenly; each at least its minimum, then
+ * (softPolicy.col); with only some soft, those keep their height (bending
+ * down first when short) and the unsized split the rest; each at least its minimum, then
  * squeezed toward the hard floor if the cell is short.
  */
 export function colHeights(c, col, cellHeight) {
@@ -308,6 +312,22 @@ export function colHeights(c, col, cellHeight) {
       else { h = c.snap(soft[k] * (remaining / softSum)); assigned += h; }
       heights[i] = Math.max(mins[i], h);
     });
+  } else if (soft.some(h => h !== null && h > 0)) {
+    const isSized = k => soft[k] !== null && soft[k] > 0;
+    const sizedK = unlockedIdx.map((_, k) => k).filter(isSized);
+    const freeK = unlockedIdx.map((_, k) => k).filter(k => !isSized(k));
+    const sizedSum = sizedK.reduce((s, k) => s + soft[k], 0);
+    const freeMin = freeK.reduce((s, k) => s + mins[unlockedIdx[k]], 0);
+    // Bend before squeeze: soft heights shrink first when the rest won't fit.
+    const scale = sizedSum + freeMin > remaining ? Math.max(0, remaining - freeMin) / sizedSum : 1;
+    let used = 0;
+    sizedK.forEach(k => {
+      const i = unlockedIdx[k];
+      heights[i] = Math.max(mins[i], scale < 1 ? c.snap(soft[k] * scale) : soft[k]);
+      used += heights[i];
+    });
+    const shares = c.distribute(Math.max(0, remaining - used), freeK.length, false);
+    freeK.forEach((k, j) => { const i = unlockedIdx[k]; heights[i] = Math.max(mins[i], shares[j]); });
   } else {
     const shares = c.distribute(remaining, unlockedIdx.length, false);
     unlockedIdx.forEach((i, k) => { heights[i] = Math.max(mins[i], shares[k]); });
