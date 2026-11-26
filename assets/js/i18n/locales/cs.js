@@ -163,7 +163,7 @@ export default {
     "help.keys.deselect": "Zrušit označení nebo probíhající přesun",
   "help.keys.arrows": "Označit sousední prvek",
   "help.keys.rename": "Přejmenovat stránku, na které je fokus",
-  "help.keys.panel": "Otevřít nebo zavřít kartu levého panelu",
+  "help.keys.panel": "Rozbalit nebo sbalit levý panel",
   "help.keys.search": "Hledat ve vizuálech",
   "help.keys.help": "Otevřít tuto nápovědu",
 
@@ -367,7 +367,6 @@ export default {
   // --- Levý panel a knihovna vizuálů (ui/leftPanel.js, ui/palette.js) ------
   "panel.label": "Nástroje",
   "library.search": "Hledat vizuály",
-  "library.recent": "Nedávné",
   "library.noMatch": "Hledání neodpovídá žádný vizuál.",
   "library.cat.filters": "Filtry",
   "library.cat.cards": "Karty",
@@ -383,6 +382,9 @@ export default {
   // The morphing card (ui/leftPanel.js): its close button and the Element card's subtitle.
   "card.close": "Zavřít",
   "card.sub.element": "{w} × {h} px",
+  // R5-a: the strip's expand / collapse toggle (labelled in expanded mode, a tooltip in compact).
+  "strip.expand": "Rozbalit panel",
+  "strip.collapse": "Sbalit panel",
   "shortcuts.move": "Přesunout vybraný prvek",
   "dnd.deny.noFit": "Sem se to nevejde, na stránce už není místo.",
   "dnd.deny.locked": "„{name}“ je zamčený, takže neuvolní místo.",

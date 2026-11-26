@@ -940,24 +940,54 @@ button:active:not(:disabled),
    the selected Element and the visual groups. The outer .left-panel is placed
    by the shell (the stage section); this section styles what is inside it:
    .lp-shell is the box both hang from, the card overflows it to the right.
-   The card's size is eased by ui/leftPanel.js (it measures both ends), so no
-   CSS transition on width or height here.
+
+   R5-a. Studio is the parent icon; Template, Element and one icon per group are
+   its children (.lp-children) and fold into it in the other sections. One ink
+   blob (.lp-blob, the goo filter in index.html) sits behind the active icon.
+   data-mode on .left-panel is "compact" (icons only, 64px) or "expanded"
+   (labels, 220px, the card docked). The buttons keep one fixed geometry in both
+   modes and the strip, which clips, is what widens: the labels are revealed,
+   never squeezed. The card is one fixed width; its height is eased by JS.
 -----------------------------------------------------*/
+:root {
+  /* R5-a motion. The blob's move: ease-in-out, no bounce. */
+  --ease-liquid: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.left-panel {
+  --lp-expanded-w: 220px;
+  --lp-row-w: 196px;
+  --lp-mode-dur: 300ms;
+}
+
 .lp-shell {
   position: relative;
   z-index: 3;
   width: var(--strip);
   height: 100%;
+  transition: width var(--lp-mode-dur) var(--ease-panel);
 }
 
-/* ---- The strip */
+.left-panel[data-mode="expanded"] .lp-shell {
+  width: var(--lp-expanded-w);
+}
+
+.lp-goo {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* ---- The strip. It clips: in compact mode the rows are wider than it is and
+   only their icons show. */
 .lp-strip {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding: 12px 0;
+  overflow: hidden;
+  overflow: clip;
   border-radius: var(--r-panel);
   background: var(--surface-float);
   -webkit-backdrop-filter: blur(16px);
@@ -965,85 +995,273 @@ button:active:not(:disabled),
   box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
 }
 
-.lp-strip-sections,
-.lp-strip-foot,
-.lp-strip-canvas {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-}
-
-/* Template, Element and the groups take the middle and scroll there if there
-   are many; the foot stays at the bottom. */
-.lp-strip-canvas {
+/* Sections and their children take the middle and scroll there if there are
+   many; the foot stays at the bottom. Both are as wide as the expanded strip. */
+.lp-strip-main {
   flex: 1;
   min-height: 0;
+  width: var(--lp-expanded-w);
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: none;
-  padding-bottom: 8px;
 }
 
-.lp-strip-groups {
-  display: contents;
+.lp-track {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 12px 8px;
 }
 
-/* Custom Layout and Customize Elements have no canvas: the buttons that act on
-   one hide, but keep their room so the strip doesn't change. */
-body.theme-editor-open .lp-strip-canvas,
-body.section-prvky .lp-strip-canvas {
-  visibility: hidden;
-}
-
-.lp-divider {
+.lp-strip-foot {
   flex: none;
-  width: 24px;
-  height: 1px;
-  margin: 6px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: var(--lp-expanded-w);
+  padding: 8px 12px 12px;
+}
+
+/* ---- The tree: the children hang off Studio's guide line. */
+.lp-children {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 12px;
+}
+
+.lp-children::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: -2px;
+  bottom: 18px;
+  width: 1.5px;
+  border-radius: 1px;
   background: var(--line-strong);
 }
 
-/* Round, like the reference's rail. The lit one is a filled ink circle; pink
-   stays for the primary action and the selection. */
+/* Folded into Studio (other sections). While it folds or unfolds it leaves the
+   flow at once, so the icons below close up by transform (JS), and stays
+   drawn where it was until its own exit ends. */
+.lp-children.is-folded {
+  display: none;
+}
+
+.lp-children.is-leaving {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* ---- The icons. Round, like the reference's rail. A row is its icon cell and,
+   in expanded mode, a label and a badge. */
 .lp-strip-btn {
   position: relative;
+  z-index: 1;
   flex: none;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
+  width: var(--lp-row-w);
+  height: 40px;
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  text-align: left;
+  white-space: nowrap;
+  /* The press scale pivots on the icon, not the (clipped) row's middle. */
+  transform-origin: 20px 50%;
+  transition: color 100ms var(--ease-fade), transform var(--fast) var(--ease-out);
+}
+
+.lp-ico {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  color: var(--ink-2);
-  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
+  transition: background var(--fast) var(--ease-fade);
 }
 
-.lp-strip-btn svg {
+.lp-ico svg {
   width: 20px;
   height: 20px;
 }
 
-.lp-strip-btn:hover {
-  color: var(--ink);
+.lp-child {
+  width: calc(var(--lp-row-w) - 12px);
+  height: 36px;
+  transform-origin: 18px 50%;
+}
+
+.lp-child .lp-ico {
+  width: 36px;
+  height: 36px;
+}
+
+.lp-child .lp-ico svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* The tree's branch into each child. */
+.lp-child::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 50%;
+  width: 7px;
+  height: 1.5px;
+  background: var(--line-strong);
+}
+
+/* Labels start at the compact strip's edge, so they are clipped away there and
+   revealed as it widens: a mask, not a squish. */
+.lp-label {
+  flex: 1;
+  min-width: 0;
+  padding-left: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-md);
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity 100ms var(--ease-fade), transform 100ms var(--ease-out);
+}
+
+.lp-badge,
+.lp-kbd {
+  flex: none;
+  margin-right: 10px;
+  opacity: 0;
+  transition: opacity 100ms var(--ease-fade);
+}
+
+.lp-kbd {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
   background: var(--surface-2);
 }
 
-.lp-strip-btn.is-active,
-.lp-strip-btn.is-active:hover {
+.left-panel[data-mode="expanded"] .lp-label {
+  opacity: 1;
+  transform: none;
+  transition: opacity 160ms var(--ease-fade) 120ms, transform 200ms var(--ease-out) 120ms;
+}
+
+.left-panel[data-mode="expanded"] .lp-badge,
+.left-panel[data-mode="expanded"] .lp-kbd {
+  opacity: 1;
+  transition: opacity 160ms var(--ease-fade) 160ms;
+}
+
+.lp-strip-btn:hover {
+  color: var(--ink);
+}
+
+/* The lit one sits on the ink blob. Its colour waits for the blob to arrive and
+   lets go at once when the blob leaves. */
+.lp-strip-btn.is-lit,
+.lp-strip-btn.is-lit:hover {
   color: #fff;
-  background: var(--ink);
+  transition: color 140ms var(--ease-fade) 110ms, transform var(--fast) var(--ease-out);
+}
+
+.lp-strip-btn.is-lit .lp-badge {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.lp-strip-btn.is-lit .lp-kbd {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* Studio while one of its children is the active one: its section, softly. */
+.lp-strip-btn.is-active:not(.is-lit) {
+  color: var(--ink);
+}
+
+.lp-strip-btn.is-active:not(.is-lit) .lp-ico {
+  background: var(--surface-2);
 }
 
 .lp-strip-btn:disabled {
   color: var(--ink-4);
-  background: none;
   cursor: default;
 }
 
+/* ---- The mercury blob. Two ink shapes behind the icons, under a goo filter
+   that melts them together while they move; at rest they overlap into one. The
+   filter is on this layer only, never on text. JS places them by transform. */
+.lp-blob {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  filter: url(#goo);
+  opacity: 0;
+  transition: opacity 120ms var(--ease-fade);
+}
+
+.lp-blob.is-on {
+  opacity: 1;
+}
+
+.lp-blob-head,
+.lp-blob-tail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 40px;
+  height: 40px;
+  will-change: transform;
+}
+
+.lp-blob-tail {
+  border-radius: var(--r-pill);
+  background: var(--ink);
+}
+
+.lp-blob-head i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+}
+
+/* A faint ghost under the pointer, so hovering previews where the blob goes. */
+.lp-ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 180ms var(--ease-out), width 180ms var(--ease-out), height 180ms var(--ease-out), opacity 120ms var(--ease-fade);
+}
+
+.lp-ghost.is-on {
+  opacity: 0.85;
+}
+
+.lp-ghost.is-placing {
+  transition: opacity 120ms var(--ease-fade);
+}
+
 /* A dot on a section: something there needs attention (Customize Elements:
-   unsaved edits). */
-.rail-btn::after {
+   unsaved edits). It sits on the icon cell, which stays in view when compact. */
+.rail-btn .lp-ico::after {
   content: "";
   position: absolute;
   top: 6px;
@@ -1059,16 +1277,18 @@ body.section-prvky .lp-strip-canvas {
   pointer-events: none;
 }
 
-.rail-btn.has-dot::after {
+.rail-btn.has-dot .lp-ico::after {
   opacity: 1;
   scale: 1;
 }
 
-/* ---- The card. Its width is per card; its height is its content's, up to the
-   shell's. .sidebar on it keeps the stacked layout's pinning and the other
-   sections' hide rules working, so the desktop's scrolling is undone here. */
+/* ---- The card. One width for every card; its height is its content's, up to
+   the shell's, and JS eases it. .sidebar on it keeps the stacked layout's
+   pinning and the other sections' hide rules working, so the desktop's
+   scrolling is undone here. Docked (expanded mode) it sits at the same place:
+   the strip is wider and the stage steps aside (--lp-dock-w). */
 .lp-card {
-  --card-w: 320px;
+  --card-w: 300px;
   position: absolute;
   top: 0;
   left: calc(100% + 8px);
@@ -1086,22 +1306,20 @@ body.section-prvky .lp-strip-canvas {
   box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
 }
 
-.lp-card[data-kind="element"] {
-  --card-w: 288px;
-}
-
-.lp-card[data-kind="group"] {
-  --card-w: 304px;
-}
-
 .lp-card.is-open {
   display: flex;
 }
 
-/* No canvas to act on. */
+/* No canvas to act on. While the card folds away with the section change it
+   stays drawn until its exit ends (ui/leftPanel.js). */
 body.theme-editor-open .lp-card,
 body.section-prvky .lp-card {
   display: none !important;
+}
+
+body .lp-card.is-folding {
+  display: flex !important;
+  pointer-events: none;
 }
 
 /* The head, as in the reference: a large title, a muted subtitle and a round
@@ -1156,7 +1374,7 @@ body.section-prvky .lp-card {
   border-radius: 50%;
   color: var(--ink-2);
   background: var(--surface-2);
-  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
+  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out);
 }
 
 .lp-close svg {
@@ -1187,7 +1405,8 @@ body.section-prvky .lp-card {
 }
 
 /* One pane per card kind; only the active one is laid out. While a morph runs
-   the old one lies over the new, at its own width (set by JS), and fades. */
+   the old one lies over the new, at its own width (set by JS), and fades out
+   with a little blur. */
 .lp-card .lp-pane {
   display: none;
   padding: 4px 10px 18px 20px;
@@ -1213,6 +1432,29 @@ body.section-prvky .lp-card {
 .lp-pane[data-pane="element"] #apply-selection {
   margin-top: 12px;
   border-radius: var(--r-pill);
+}
+
+/* Expanded mode docks the strip and the card, so Customize Elements and the
+   template editor (which sit beside the strip) make room for its width too.
+   --lp-dock-w is set by ui/leftPanel.js (the strip alone in those sections). */
+@media (min-width: 901px) {
+  body.lp-docked.section-prvky .app,
+  body.lp-docked.theme-editor-open .app {
+    padding-left: var(--lp-dock-w);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-shell,
+  .lp-label,
+  .lp-badge,
+  .lp-kbd,
+  .lp-blob,
+  .lp-ghost,
+  .lp-strip-btn,
+  .lp-ico {
+    transition: none !important;
+  }
 }
 
 /* ---- Tooltips: built into <body> by ui/leftPanel.js, beside the strip, for the
@@ -1516,7 +1758,7 @@ select {
 }
 
 /* ----------------------------------------------------
-   VISUAL LIBRARY (ui/palette.js) — search, Recent, then
+   VISUAL LIBRARY (ui/palette.js) — search, then
    the groups as a quiet tree with count badges. Rows are
    icon + label so it stays readable at 30+ types.
 -----------------------------------------------------*/
@@ -1588,28 +1830,8 @@ select {
   opacity: 0;
 }
 
-.lib-sub {
-  margin: 0 0 6px;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-
-.lib-recent {
-  margin-bottom: 12px;
-}
-
-.lib-recent[hidden],
 .lib-empty[hidden] {
   display: none;
-}
-
-.lib-recent-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 /* A search names the groups its hits come from. The card's own head names the
@@ -1673,7 +1895,7 @@ select {
   box-shadow: inset 1px 0 0 var(--line);
 }
 
-/* Rows and Recent chips. A drag starts on them, so no text selection and no
+/* Rows. A drag starts on them, so no text selection and no
    touch scroll. */
 .lib-item {
   display: flex;
@@ -1716,25 +1938,6 @@ select {
   padding: 0 8px;
   border-radius: var(--r-control);
   text-align: left;
-}
-
-.lib-item--chip {
-  height: 28px;
-  padding: 0 10px 0 8px;
-  gap: 6px;
-  border-radius: var(--r-pill);
-  font-size: var(--fs-sm);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-
-.lib-item--chip svg {
-  width: 14px;
-  height: 14px;
-}
-
-.lib-item--chip:hover {
-  box-shadow: inset 0 0 0 1px var(--pink);
 }
 
 .lib-empty {
@@ -3454,7 +3657,8 @@ html.legal-page body {
 
   /* The strip is a row across the top, Help and About at its right end, and the
      card a block under it, pinned under the bar by the cover below. No morph, no
-     hover preview, no camera. */
+     hover preview, no camera, no blob (the lit icon is filled itself), no labels
+     and no expanded mode. */
   .left-panel,
   .lp-shell {
     display: contents;
@@ -3467,34 +3671,60 @@ html.legal-page body {
     margin: var(--gutter) var(--gutter) 0;
     padding: 6px 10px;
     overflow-x: auto;
+    overflow-y: hidden;
     scrollbar-width: none;
     border-radius: var(--r-pill);
   }
 
-  .lp-strip-sections,
-  .lp-strip-canvas,
-  .lp-strip-foot {
+  .lp-strip-main,
+  .lp-track {
+    display: contents;
+  }
+
+  .lp-strip-foot,
+  .lp-children {
     flex-direction: row;
     flex: none;
     width: auto;
     padding: 0;
     gap: 4px;
-    overflow: visible;
   }
 
   .lp-strip-foot {
     margin-left: auto;
   }
 
-  .lp-divider {
-    width: 1px;
-    height: 24px;
-    margin: 0 6px;
+  .lp-children::before,
+  .lp-child::before,
+  .lp-blob,
+  .lp-ghost,
+  .lp-label,
+  .lp-badge,
+  .lp-kbd,
+  #lp-expand {
+    display: none;
   }
 
-  body.theme-editor-open .lp-strip-canvas,
-  body.section-prvky .lp-strip-canvas {
-    display: none;
+  .lp-strip-btn,
+  .lp-child {
+    width: 40px;
+    height: 40px;
+    transform-origin: 50% 50%;
+  }
+
+  .lp-child .lp-ico {
+    width: 40px;
+    height: 40px;
+  }
+
+  .lp-child .lp-ico svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .lp-strip-btn.is-lit,
+  .lp-strip-btn.is-lit:hover {
+    background: var(--ink);
   }
 
   .lp-tip {
