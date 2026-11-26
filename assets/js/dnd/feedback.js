@@ -174,7 +174,7 @@ function dropGhost() {
  * The one line (or bar) on a target, from target.rect (canvas px) × EFFECTIVE_SCALE.
  * Classes on #dnd-layer > .dnd-indicator, always .dnd-ind--bar plus
  * .is-vertical | .is-horizontal:
- *   gap, tall   a 4px bar centred in the rect
+ *   gap         a 4px bar centred in the rect
  *   seam, newRow  the same, full rect width (.dnd-ind--seam for a seam)
  *   edge        a bar on the card's side the drop goes to
  *   end, empty  a bar centred in the rect
@@ -203,9 +203,9 @@ export function showIndicator(target, { denied = false } = {}) {
       ? [(x + (side === "right" ? w : 0)) * s - BAR / 2, y * s, BAR, h * s]
       : [x * s, (y + (side === "bottom" ? h : 0)) * s - BAR / 2, w * s, BAR];
   } else {
-    // A bar, a seam or a new row runs along its rect; a gap, a tall slot, an
+    // A bar, a seam or a new row runs along its rect; a gap, an
     // end strip or an empty zone is a bar down its longer side's middle.
-    vertical = target.kind === "tall" || (target.kind !== "seam" && target.kind !== "newRow" && h >= w);
+    vertical = target.kind !== "seam" && target.kind !== "newRow" && h >= w;
     box = vertical
       ? [x * s + (w * s - BAR) / 2, y * s, BAR, h * s]
       : [x * s, y * s + (h * s - BAR) / 2, w * s, BAR];

@@ -238,13 +238,31 @@ export function pairDrag(aId, bId) {
   const gap = theme.gapSmall ?? state.GAP_SMALL;
   const scaleA = groupScaler(page, theme, layout, a.ref.children ? a.ref : aId, axis, gap);
   const scaleB = groupScaler(page, theme, layout, b.ref.children ? b.ref : bId, axis, gap);
-  const minA = Math.max(scaleA.least(startA), 1);
-  const minB = Math.max(scaleB.least(size(rb)), 1);
+  let minA = Math.max(scaleA.least(startA), 1);
+  let minB = Math.max(scaleB.least(size(rb)), 1);
   // Row widths and row heights lock what they set (v1); heights in a col
   // stay soft, so the col's charts still share a row-height change.
   const lock = a.parentDir !== "col" ? true : undefined;
   const moving = new Set([...elementsUnder(a.ref.children ? a.ref : aId), ...elementsUnder(b.ref.children ? b.ref : bId)]);
   const origin = axis === "w" ? ra.x : ra.y;
+
+  const project = v => {
+    let out = ops.setSize(page, aId, axis, v, lock);
+    out = ops.setSize(out.page, bId, axis, total - v, lock);
+    out = scaleA.apply(out, v);
+    out = scaleB.apply(out, total - v);
+    // A col whose width gets locked locks its charts' heights too, so each
+    // has a lock to release and the col's lock can clear again (v1).
+    if (axis === "w") [aId, bId].forEach(id => { out = lockColCharts(out, id, layout); });
+    return out.page;
+  };
+  // The card minimums are a lower bound: the engine splits a soft row evenly,
+  // so a snapped share can still be a few px short. Walk in until the page
+  // really fits, so the drag stops on the last value that does.
+  const fitsAt = v => state.checkFit(project(v), layout).ok;
+  const startB = total - startA;
+  for (let n = 0; n < 40 && minA < startA && !fitsAt(minA); n++) minA++;
+  for (let n = 0; n < 40 && minB < startB && !fitsAt(total - minB); n++) minB++;
 
   return {
     axis: axis === "w" ? "x" : "y",
@@ -256,16 +274,7 @@ export function pairDrag(aId, bId) {
     edgeOf: v => origin + v,
     valueAt: edge => edge - origin,
     guideAt: v => origin + v + state.GAP_SMALL / 2,
-    project: v => {
-      let out = ops.setSize(page, aId, axis, v, lock);
-      out = ops.setSize(out.page, bId, axis, total - v, lock);
-      out = scaleA.apply(out, v);
-      out = scaleB.apply(out, total - v);
-      // A col whose width gets locked locks its charts' heights too, so each
-      // has a lock to release and the col's lock can clear again (v1).
-      if (axis === "w") [aId, bId].forEach(id => { out = lockColCharts(out, id, layout); });
-      return out.page;
-    }
+    project
   };
 }
 

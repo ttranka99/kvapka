@@ -386,7 +386,6 @@ export default {
   "dnd.deny.bandMaxRows": "Row limit reached: the {name} can have at most {max} rows.",
   "dnd.deny.bandRowHeight": "Not enough page height for another {name} row.",
   "dnd.label.newRow": "New row",
-  "dnd.label.span": "{n} rows",
   "canvas.spanHandle": "Drag to span more rows",
   "dnd.deny.bandFull": "The {name} is full.",
   "dnd.deny.minSize": "Too small here: it needs {need} px, only {available} px are free.",
@@ -438,7 +437,6 @@ export default {
   "warnings.slicer.secondRowNoFit": "A second slicer row won't fit; the charts below need the space. Lower the slicer height first.",
 
   // --- Notifications: KPI -----------------------------------------------
-  "warnings.kpi.limit": "Maximum number of KPIs reached.",
   "warnings.kpi.bandFull": "The {band} is full; increase the per-row limit or remove a KPI.",
   "warnings.kpi.row1ManualWidthSum": "The sum of manually set KPI widths exceeds the maximum value.",
   "warnings.kpi.row1Overflow": "KPIs won't fit in available width; adjust widths or remove a KPI.",

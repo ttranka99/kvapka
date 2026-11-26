@@ -281,11 +281,10 @@ function showProjection(d, v) {
   }
 }
 
-// "420 × 260", led by what is special about the slot: a new band row, or a span.
+// "420 × 260", led by what is special about the slot: a new band row.
 function placeholderLabel(target, box) {
   const size = Math.round(box.w) + " × " + Math.round(box.h);
   if (target.kind === "newRow") return t("dnd.label.newRow") + " · " + size;
-  if (target.kind === "tall") return t("dnd.label.span", { n: target.span }) + " · " + size;
   return size;
 }
 
