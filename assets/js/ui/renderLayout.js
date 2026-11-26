@@ -9,7 +9,7 @@ import { handleAddSlicer, handleAddSlicerRow, handleRemoveSlicer, handleToggleSl
 import { handleAddKpi, handleAddKpiRow, handleRemoveKpi, handleToggleKpiLock } from "../events/kpiEvents.js";
 import { handleAddChartBeside, handleAddChartRow, handleRemoveChart, handleToggleChartLock } from "../events/chartEvents.js";
 import { handleAddStackChart, handleRemoveStackChart, handleToggleStackLock } from "../events/stackEvents.js";
-import { attachDrag, attachSpanDrag, pairDrag, bandDrag, columnDrag, itemDrag } from "../events/dragResize.js";
+import { attachDrag, attachSpanDrag, pairDrag, bandDrag, columnDrag, itemDrag, bandSeams, bandRowRect, bandSeamDrag, bandEdgeDrag } from "../events/dragResize.js";
 import { bandLimits } from "../model/reflow.js";
 import { isLocked, slicerZoneKey, rectOf } from "../events/edit.js";
 import { snapshotCanvas, playCanvas } from "./motion.js";
@@ -604,16 +604,32 @@ export function renderLayout(opts) {
 
     const ids = [...new Set(zone.rows.flat())];
     const isSlicers = section.id === slicerKey;
-    ids.forEach(id => {
-      const b = layout.boxes.get(id);
-      if (!b) return;
-      chrome.push(() => appendEdgeAddControl({
-        zone: { left: scale(b.x + b.w) - 8, top: scale(b.y), width: 16, height: scale(b.h) },
-        btnPos: { x: scale(b.x + b.w), y: scale(b.y + b.h / 2) },
-        scope: { left: scale(b.x), top: scale(b.y), width: scale(b.w), height: scale(b.h), edge: "right" },
-        onClick: () => (isSlicers ? handleAddSlicer(id) : handleAddKpi(id)),
-        title: t(isSlicers ? "canvas.addSlicer" : "canvas.addKpi")
-      }));
+    // Each card's right edge: a width handle (G3) with the "+" it triggers.
+    // A seam between two neighbours is one handle trading their widths; the
+    // last card of a row has its own, up to the band's edge. A span's handle
+    // runs the height of the rows it covers. Kept 8 px short of the bottom so
+    // the band-height handle and the span grips stay reachable.
+    bandSeams(zone.rows).forEach(s => {
+      const own = s.kind === "seam" ? s.a : s.id;
+      const b = layout.boxes.get(own);
+      const first = b && bandRowRect(zone, layout, own, s.rows[0]);
+      const last = b && bandRowRect(zone, layout, own, s.rows[1]);
+      const next = s.kind === "seam" ? layout.boxes.get(s.b) : null;
+      if (!first || !last || (s.kind === "seam" && !next)) return;
+      const x = s.kind === "seam" ? (scale(b.x + b.w) + scale(next.x)) / 2 : scale(b.x + b.w);
+      const top = scale(first.y);
+      const height = Math.max(scale(last.y + last.h) - top - 8, 12);
+      chrome.push(() => {
+        handle("chart-resize-handle band-seam-handle", { left: x, top, height },
+          () => (s.kind === "seam" ? bandSeamDrag(s.a, s.b) : bandEdgeDrag(s.id)));
+        appendEdgeAddControl({
+          zone: null,
+          btnPos: { x, y: top + height / 2 },
+          scope: { left: scale(b.x), top: scale(b.y), width: scale(b.w), height: scale(b.h), edge: "right" },
+          onClick: () => (isSlicers ? handleAddSlicer(own) : handleAddKpi(own)),
+          title: t(isSlicers ? "canvas.addSlicer" : "canvas.addKpi")
+        });
+      });
     });
     const boxes = boxesOf(ids);
     const rect = layout.zones.get(section.id);

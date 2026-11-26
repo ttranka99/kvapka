@@ -13,6 +13,10 @@
 //   band     a band's bottom edge: the zone's shared rowHeight.
 //   column   the vertical slicer column's inner edge: settings.slicerColumnWidth.
 //   item     a column item's bottom edge: that item's height, locked.
+//   bandSeam a band row's seam between two neighbouring cards: both get a locked
+//            width, the pair's total stays fixed (G3, bandSeamDrag).
+//   bandEdge a band row's last card's right edge: that card's locked width, up
+//            to the band's right edge (bandEdgeDrag).
 //   span     a band card's bottom grip: which rows it spans (attachSpanDrag;
 //            whole rows, not px, so it has its own loop below).
 //
@@ -26,7 +30,7 @@
 
 import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
-import { minSize } from "../layout/engine/solve.js";
+import { minSize, typeMinWidth } from "../layout/engine/solve.js";
 import { snapToStep, STEP } from "../layout/sizeStep.js";
 import { addWarning } from "../ui/warnings.js";
 import { refreshSelection } from "../ui/selection.js";
@@ -125,16 +129,17 @@ function fitting(value) {
   return state.checkFit(candidate, active.baseline).ok ? candidate : null;
 }
 
-function onMove(event) {
-  const d = active;
-  if (!d) return;
-  const pointer = d.axis === "x" ? event.clientX : event.clientY;
-  const delta = Math.round((pointer - d.startPointer) / state.EFFECTIVE_SCALE);
-  const raw = d.startValue + d.sign * delta / d.divisor;
-
+/**
+ * The value a drag `d` lands on when the pointer is `delta` page px from where
+ * it started: always from the drag-start value (so many ticks don't drift),
+ * on the step or snapped to a target edge, then clamped to d.min / d.max.
+ * Pure: no page, no DOM. { value, snapped }.
+ */
+export function dragValue(d, delta) {
+  const raw = d.startValue + (d.sign ?? 1) * delta / (d.divisor ?? 1);
   let value = snapToStep(raw);
   let snapped = false;
-  if (d.targets.length) {
+  if (d.targets?.length) {
     const hit = nearest(d.edgeOf(raw), d.targets, STRONG_SNAP_SCREEN_PX / state.EFFECTIVE_SCALE);
     if (hit !== null) {
       // Rounded so a fractional solved edge can't end up in the page.
@@ -143,7 +148,16 @@ function onMove(event) {
     }
   }
   if (value < d.min) { value = d.min; snapped = false; }
-  if (value > d.max) { value = d.max; snapped = false; }
+  if (value > (d.max ?? Infinity)) { value = d.max; snapped = false; }
+  return { value, snapped };
+}
+
+function onMove(event) {
+  const d = active;
+  if (!d) return;
+  const pointer = d.axis === "x" ? event.clientX : event.clientY;
+  const delta = Math.round((pointer - d.startPointer) / state.EFFECTIVE_SCALE);
+  let { value, snapped } = dragValue(d, delta);
 
   const guide = () => updateSnapGuide(snapped ? d.guideAt(value) * state.EFFECTIVE_SCALE : null, d.axis);
   if (value === d.value) { guide(); return; }
@@ -188,7 +202,7 @@ function start(event, drag, render) {
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", finish);
   window.addEventListener("pointercancel", finish);
-  document.body.style.cursor = drag.axis === "x" ? "ew-resize" : "ns-resize";
+  document.body.style.cursor = drag.cursor || (drag.axis === "x" ? "ew-resize" : "ns-resize");
   // The chrome is rebuilt on every tick; this hides the hover controls for
   // the whole drag so they don't flicker (.is-resizing-chart in style.css).
   document.body.classList.add("is-resizing-chart");
@@ -361,6 +375,152 @@ function lockColCharts(out, id, layout) {
     if (h) out = ops.setSize(out.page, c, "h", Math.round(h), true);
   });
   return out;
+}
+
+// --- band edges (G3) -----------------------------------------------------------
+//
+// A horizontal band's cards (slicers, KPIs) resize by their vertical edges, like
+// chart columns: a seam trades width between its two cards, the last card's
+// right edge moves alone. Every width a drag sets is a locked one; how the
+// row then fills (compact or stretched) is the engine's call, so a drag only
+// ever sets locks. A span is one element: its width changes in every row it
+// covers, and a tick that breaks any covered row doesn't fit and falls back.
+
+/** The rows [first, last] a band element covers. */
+function rowsOfId(zone, id) {
+  let first = -1;
+  let last = -1;
+  zone.rows.forEach((row, r) => { if (row.includes(id)) { if (first < 0) first = r; last = r; } });
+  return [first, last];
+}
+
+/**
+ * Every handle a band's rows need, from the rows alone: a "seam" for each pair
+ * of neighbours { kind, a, b, rows: [first, last] } and an "end" for each row's
+ * last card { kind, id, rows }. The same pair or card in consecutive rows (spans)
+ * is one handle running through those rows; a pair that meets again after a gap
+ * of rows is two.
+ */
+export function bandSeams(rows) {
+  const runs = new Map();
+  const add = (key, item, r) => {
+    if (!runs.has(key)) runs.set(key, { item, rows: [] });
+    runs.get(key).rows.push(r);
+  };
+  rows.forEach((row, r) => {
+    row.forEach((id, i) => {
+      if (i < row.length - 1) add("s|" + id + "|" + row[i + 1], { kind: "seam", a: id, b: row[i + 1] }, r);
+      else add("e|" + id, { kind: "end", id }, r);
+    });
+  });
+  const out = [];
+  runs.forEach(({ item, rows: rs }) => {
+    let from = rs[0];
+    rs.forEach((r, k) => {
+      if (k === rs.length - 1 || rs[k + 1] !== r + 1) { out.push({ ...item, rows: [from, r] }); from = rs[k + 1]; }
+    });
+  });
+  return out;
+}
+
+/** The y and height of row `r` of band element `id`, from its solved box (a span's box covers its rows and the gaps). */
+export function bandRowRect(zone, layout, id, r, gap = state.GAP_SMALL) {
+  const box = layout.boxes.get(id);
+  const [first, last] = rowsOfId(zone, id);
+  if (!box || first < 0 || r < first || r > last) return null;
+  const k = last - first + 1;
+  const h = (box.h - (k - 1) * gap) / k;
+  return { y: box.y + (r - first) * (h + gap), h };
+}
+
+// The width a band card may not go below: the engine's own minimum by zone.
+function bandMinWidth(page, theme, id) {
+  return Math.max(typeMinWidth(page, theme, id)
+    ?? (page.elements[id]?.type === "kpi" ? state.MIN_KPI_WIDTH : state.MIN_SLICER_WIDTH), 1);
+}
+
+// Ids in any row `ids` cover: they move with the drag, so they're not snap
+// targets (the other rows' edges are).
+function bandRowMates(zone, ids) {
+  const own = new Set();
+  ids.forEach(id => {
+    const [first, last] = rowsOfId(zone, id);
+    for (let r = first; r >= 0 && r <= last; r++) zone.rows[r].forEach(x => own.add(x));
+  });
+  return own;
+}
+
+/**
+ * The seam between neighbours `aId` and `bId` of a band row: a's width is the
+ * drag value, b gets what is left of their total, both locked. The values come
+ * from the sizes at drag start, so many ticks don't drift. Snaps to the card
+ * edges of the band's other rows (and charts below).
+ */
+export function bandSeamDrag(aId, bId) {
+  const page = state.getPage();
+  const theme = state.activeTheme;
+  const layout = state.getLayout();
+  const at = ops.locate(page, aId);
+  const bt = ops.locate(page, bId);
+  if (!at || !bt || at.kind !== "band" || bt.kind !== "band" || at.zoneKey !== bt.zoneKey) return null;
+  const ba = layout.boxes.get(aId);
+  const bb = layout.boxes.get(bId);
+  if (!ba || !bb) return null;
+
+  const startA = Math.round(ba.w);
+  const total = startA + Math.round(bb.w);
+  // Already under the minimum (a page that was over its limits): the drag can still go up.
+  const minA = Math.min(bandMinWidth(page, theme, aId), startA);
+  const minB = Math.min(bandMinWidth(page, theme, bId), total - startA);
+  const mates = bandRowMates(at.zone, [aId, bId]);
+  const origin = ba.x;
+  return {
+    axis: "x",
+    cursor: "col-resize",
+    startValue: startA,
+    min: minA,
+    max: total - minB,
+    baseline: layout,
+    targets: snapTargets(layout, "x", id => mates.has(id)),
+    edgeOf: v => origin + v,
+    valueAt: edge => edge - origin,
+    guideAt: v => origin + v + state.GAP_SMALL / 2,
+    blockedMessage: "warnings.size.widthNoFit",
+    project: v => {
+      const out = ops.setSize(page, aId, "w", v, true);
+      return ops.setSize(out.page, bId, "w", total - v, true).page;
+    }
+  };
+}
+
+/** A band row's last card's right edge: its own width, locked, up to the band's right edge. */
+export function bandEdgeDrag(id) {
+  const page = state.getPage();
+  const theme = state.activeTheme;
+  const layout = state.getLayout();
+  const at = ops.locate(page, id);
+  const box = layout.boxes.get(id);
+  const zr = at && layout.zones.get(at.zoneKey);
+  if (!at || at.kind !== "band" || !box || !zr) return null;
+
+  const startValue = Math.round(box.w);
+  const bandRight = zr.x + zr.w;
+  const mates = bandRowMates(at.zone, [id]);
+  const origin = box.x;
+  return {
+    axis: "x",
+    cursor: "col-resize",
+    startValue,
+    min: Math.min(bandMinWidth(page, theme, id), startValue),
+    max: Math.max(Math.floor(bandRight - origin), startValue),
+    baseline: layout,
+    targets: [...snapTargets(layout, "x", other => mates.has(other)), bandRight],
+    edgeOf: v => origin + v,
+    valueAt: edge => edge - origin,
+    guideAt: v => origin + v,
+    blockedMessage: "warnings.size.widthNoFit",
+    project: v => ops.setSize(page, id, "w", v, true).page
+  };
 }
 
 /** A band's bottom edge: the zone's shared row height. */
