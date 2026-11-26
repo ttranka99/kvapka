@@ -1,8 +1,7 @@
 // assets/js/ui/rail.js
 //
-// The section switch: three sections, exactly one lit at a time. It lives in
-// the left panel twice, as the segmented pill of the expanded panel and as
-// the icons of the collapsed strip (ui/leftPanel.js); both are lit together.
+// The section switch: three sections, exactly one lit at a time. They are the
+// first three icons of the left panel's strip (ui/leftPanel.js).
 //
 //   studio  — the Template panel, the visual library and the canvas
 //   layout  — the theme editor, shown as a section rather than a dialog
@@ -17,7 +16,6 @@ import { closeThemeEditor } from "../theme/themeEditor.js";
 import { renderLayout } from "./renderLayout.js";
 import { openElementsSection, confirmLeaveElements } from "../elements/elementsSection.js";
 import { syncHistoryButtons } from "../state/history.js";
-import { syncThumb } from "./thumb.js";
 
 let buttons = [];
 let openEditor;
@@ -74,8 +72,6 @@ function lightSection(section) {
     button.classList.toggle("is-active", active);
     button.setAttribute("aria-current", active ? "page" : "false");
   });
-  // The segmented switch slides its thumb to the lit option.
-  document.querySelectorAll(".lp-sections.has-thumb").forEach(syncThumb);
   document.body.classList.toggle("section-prvky", section === "prvky");
   // Built (and fitted) once it is visible, so it can measure itself.
   if (section === "prvky") openElementsSection();

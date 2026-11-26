@@ -1,10 +1,11 @@
 // assets/js/ui/palette.js
 //
-// The visual library in the left panel: a search field, a Recent row, then
-// one collapsible group per category (visuals/registry.js categories()). It is
-// built from the registry alone, so a new descriptor file shows up in its
-// group with no change here. ui/leftPanel.js uses visualButton() for the
-// collapsed strip's flyout tiles, so both places add and drag the same way.
+// The visual library in the left panel's group cards: a search field, a Recent
+// row, then the visuals of the group the card shows (visuals/registry.js
+// categories()). A search looks in every group at once and its results take
+// the list's place, grouped, so the card can find anything. It is built from
+// the registry alone, so a new descriptor file shows up in its group with no
+// change here. ui/leftPanel.js picks the group with setLibraryGroup().
 //
 // Every row, chip and tile is a button: a click adds the way the old Add
 // buttons did; a press that moves DRAG_PX hands over to the drag
@@ -18,7 +19,7 @@
 import { categories } from "../visuals/registry.js";
 import { getPage } from "../state/state.js";
 import { icon } from "./icon.js";
-import { getPrefs, updatePrefs, noteRecent } from "./uiPrefs.js";
+import { getPrefs, noteRecent } from "./uiPrefs.js";
 import { t, applyStaticText, onLocaleChange } from "../i18n/i18n.js";
 
 const DRAG_PX = 4;   // screen px of travel that turns a press into a drag
@@ -48,10 +49,11 @@ export function matchesTokens(tokens, words) {
  *     hits: [typeId…], single: typeId | null, recent: [typeId…] }
  * `groups` is categories() (or a test's own), `labelOf` translates a key.
  * Searching, only groups with hits remain, all open. Without a search the
- * stored open state applies (a group not listed is open). Recent drops types
- * this build doesn't know and hides while searching.
+ * stored open state applies (a group not listed is open), and `only` (a group
+ * id) narrows the list to that group, which is what a group card shows.
+ * Recent drops types this build doesn't know and hides while searching.
  */
-export function libraryView({ groups, query = "", labelOf = key => key, recent = [], groupsOpen = {} }) {
+export function libraryView({ groups, query = "", labelOf = key => key, recent = [], groupsOpen = {}, only = null }) {
   const tokens = queryTokens(query);
   const searching = tokens.length > 0;
   const known = new Set(groups.flatMap(g => g.visuals.map(v => v.id)));
@@ -69,13 +71,13 @@ export function libraryView({ groups, query = "", labelOf = key => key, recent =
         items: visuals.map(v => ({ id: v.id, labelKey: v.labelKey, icon: v.icon || v.id })),
       };
     })
-    .filter(g => !searching || g.items.length > 0);
+    .filter(g => (searching ? g.items.length > 0 : !only || g.id === only));
   const hits = out.flatMap(g => g.items.map(item => item.id));
   return {
     searching,
     groups: out,
     hits,
-    single: hits.length === 1 ? hits[0] : null,
+    single: searching && hits.length === 1 ? hits[0] : null,
     recent: searching ? [] : recent.filter(type => known.has(type)),
   };
 }
@@ -102,6 +104,8 @@ let recentEl = null;
 let groupsEl = null;
 let emptyEl = null;
 let view = null;
+// The group the card shows while nothing is searched (a category id).
+let currentGroup = null;
 
 let controller = null;
 // The controller is loaded on first use, so the panel works (clicks, KPI
@@ -208,6 +212,7 @@ function currentView() {
     labelOf: key => t(key),
     recent: prefs.recent,
     groupsOpen: prefs.groupsOpen,
+    only: currentGroup,
   });
 }
 
@@ -229,22 +234,17 @@ function renderGroups() {
     wrap.className = "lib-group";
     wrap.dataset.category = group.id;
 
-    const bodyId = `lib-group-${group.id}`;
-    const head = document.createElement("button");
-    head.type = "button";
-    head.className = "lib-group-head";
-    head.setAttribute("aria-expanded", String(group.open));
-    head.setAttribute("aria-controls", bodyId);
-    head.innerHTML = icon(group.icon, "lib-group-icon")
-      + `<span class="lib-group-name" data-i18n="${group.labelKey}"></span>`
-      + `<span class="lib-count">${group.items.length}</span>`
-      + icon("chevron", "lib-group-chevron");
+    // Only a search shows group names: the card's own head names the group
+    // it is showing.
+    if (view.searching) {
+      const head = document.createElement("div");
+      head.className = "lib-group-head";
+      head.innerHTML = icon(group.icon, "lib-group-icon")
+        + `<span class="lib-group-name" data-i18n="${group.labelKey}"></span>`
+        + `<span class="lib-count">${group.items.length}</span>`;
+      wrap.appendChild(head);
+    }
 
-    const body = document.createElement("div");
-    body.className = "collapsible" + (group.open ? " expanded" : "");
-    body.id = bodyId;
-    const inner = document.createElement("div");
-    inner.className = "collapsible-inner";
     const list = document.createElement("div");
     list.className = "lib-items";
     group.items.forEach(item => {
@@ -252,22 +252,7 @@ function renderGroups() {
       if (LEGACY_ID[item.id] && !view.searching) row.id = LEGACY_ID[item.id];
       list.appendChild(row);
     });
-    inner.appendChild(list);
-    body.appendChild(inner);
-    // Closed, the rows are clipped, not gone: inert keeps them out of the tab order.
-    body.inert = !group.open;
-
-    head.addEventListener("click", () => {
-      // A search shows every group it hits; the stored state is for browsing.
-      if (view.searching) return;
-      const open = head.getAttribute("aria-expanded") !== "true";
-      head.setAttribute("aria-expanded", String(open));
-      body.classList.toggle("expanded", open);
-      body.inert = !open;
-      updatePrefs(p => ({ groupsOpen: { ...p.groupsOpen, [group.id]: open } }));
-    });
-
-    wrap.append(head, body);
+    wrap.appendChild(list);
     groupsEl.appendChild(wrap);
   }
   applyStaticText(groupsEl);
@@ -278,6 +263,15 @@ function renderGroups() {
 function render() {
   renderGroups();
   renderRecent();
+}
+
+/** Shows group `id`'s visuals. The search starts afresh: it belongs to the
+ *  card it was typed in. */
+export function setLibraryGroup(id) {
+  if (!root) return;
+  currentGroup = id;
+  if (searchEl) searchEl.value = "";
+  render();
 }
 
 /** Focuses the search field (the / shortcut). */

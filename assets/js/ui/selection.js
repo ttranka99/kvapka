@@ -5,7 +5,6 @@ import { t, onLocaleChange } from "../i18n/i18n.js";
 import { locate, readingNumbers } from "../state/ids.js";
 import { cardEl } from "./motion.js";
 import { sizeTarget } from "../events/edit.js";
-import { syncInspector, syncInspectorChip, markInspectorPending } from "./inspector.js";
 
 // Unsaved width/height edits typed into the panel, not yet applied to app
 // state. Seeded from the selected element's values on each fresh selection
@@ -24,7 +23,7 @@ export function isAxisEditable(info, axis) {
 const isWidthEditable = info => isAxisEditable(info, "w");
 const isHeightEditable = info => isAxisEditable(info, "h");
 
-// The inspector's type name for an element type. An unknown type (from a
+// The Element card's type name for an element type. An unknown type (from a
 // newer file) is named by its type string.
 function typeLabel(type) {
   if (type === "slicer") return t("selection.kind.slicer");
@@ -92,8 +91,37 @@ export function getPendingHeight() {
 // current kind differs from its last-applied value.
 function updateApplyButtonState() {
   syncApplyButton();
-  syncInspectorChip();
-  markInspectorPending(!document.getElementById("apply-selection").disabled);
+  syncElementSub();
+}
+
+// The Element card's subtitle: the size the fields show, so a typed size that
+// isn't applied yet reads as typed.
+function syncElementSub() {
+  const sub = document.getElementById("lp-sub");
+  const info = state.selectedElement;
+  // Only while the Element card is the one showing (ui/leftPanel.js marks it).
+  if (!sub || !info || document.getElementById("lp-card")?.dataset.kind !== "element") return;
+  const text = t("card.sub.element", {
+    w: document.getElementById("sel-width").textContent,
+    h: document.getElementById("sel-height").textContent
+  });
+  if (sub.textContent !== text) sub.textContent = text;
+}
+
+// The panel and the camera follow the selection through this event, not an
+// import. Only a change of the selected element counts; a refresh of the same
+// one (a drag tick, an Apply) doesn't. `kind` tells the header, which has no
+// id, from nothing.
+let announcedId = null;
+let announcedKind = null;
+function announceSelection(info) {
+  const id = info?.id ?? null;
+  const kind = info?.kind ?? null;
+  if (id === announcedId && kind === announcedKind) return;
+  announcedId = id;
+  announcedKind = kind;
+  if (typeof CustomEvent === "undefined" || typeof document?.dispatchEvent !== "function") return;
+  document.dispatchEvent(new CustomEvent("kvapka:selection", { detail: { id, kind } }));
 }
 
 function syncApplyButton() {
@@ -233,24 +261,6 @@ export function initSelectionInlineEditing() {
   });
 }
 
-// Shows the sidebar "Graf" split button only for a chart in a row whose
-// width isn't locked (a KPI in content edits like a chart, but splitting it
-// is not what the chart button means). Mirrors canSplitChart in stackEvents.js without
-// importing it (that module imports selectElement from here).
-function updateSplitChartButtonVisibility(info) {
-  const btn = document.getElementById("add-chart-split");
-  if (!btn) return;
-
-  let show = false;
-  if (info?.id) {
-    const at = locate(info.id);
-    show = !!at && at.kind === "element" && at.type === "chart" && at.zoneKind === "content" && at.parentDir === "row"
-      && !(at.ref.lock || []).includes("w");
-  }
-
-  btn.classList.toggle("hidden", !show);
-}
-
 // opts.preservePending: refresh the panel's geometry (after a drag tick or an
 // Apply attempt) without resetting `pending`, so a field that failed
 // validation keeps the attempted value. A new selection (the default) resets
@@ -277,8 +287,7 @@ export function setSelected(info, opts = {}) {
     pending = { width: null, height: null };
     document.querySelectorAll(".canvas-element").forEach(el => el.classList.remove("selected"));
     updateApplyButtonState();
-    updateSplitChartButtonVisibility(null);
-    syncInspector(null);
+    announceSelection(null);
     return;
   }
 
@@ -314,10 +323,10 @@ export function setSelected(info, opts = {}) {
   document.querySelectorAll(".canvas-element").forEach(el => el.classList.remove("selected"));
   selectedCard(info)?.classList.add("selected");
 
+  // The card shows before its subtitle is read (the event switches it).
+  announceSelection(info);
   updateApplyButtonState();
-  updateSplitChartButtonVisibility(info);
   syncSelectionLockState();
-  syncInspector(info);
 }
 
 // The canvas node of a selection: the element's card, or the title bar
@@ -334,7 +343,6 @@ onLocaleChange(convert => {
   if (!info) return;
   info.labelType = convert(info.labelType);
   document.getElementById("sel-type").textContent = info.labelType;
-  syncInspectorChip();
 });
 
 /* Marks the inspector's width/height rows with the selected card's lock. The

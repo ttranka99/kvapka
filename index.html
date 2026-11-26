@@ -65,15 +65,14 @@
             <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
             <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
             <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3" fill="currentColor"/></symbol>
-            <!-- The left panel: sections, Template, search, pin, collapse (ui/leftPanel.js). -->
+            <!-- The left panel: sections, Template, Element, search (ui/leftPanel.js). -->
             <symbol id="i-sec-studio" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="18" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="14" width="8" height="7" rx="1.5"/></g></symbol>
             <symbol id="i-sec-layout" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h3M11 7h9M4 12h9M17 12h3M4 17h2M10 17h10"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></g></symbol>
             <symbol id="i-sec-elements" viewBox="0 0 24 24"><path d="M10 4a2 2 0 1 1 4 0v1h4v4h1a2 2 0 1 1 0 4h-1v4h-4v-1a2 2 0 1 0-4 0v1H6v-4H5a2 2 0 1 1 0-4h1V5h4V4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+            <symbol id="i-element" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="1.5"/><path d="M3 3h3v3H3zM18 3h3v3h-3zM3 18h3v3H3zM18 18h3v3h-3z"/></g></symbol>
             <symbol id="i-template" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></g></symbol>
             <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.85.85c0 1.7-2.45 2.2-2.45 3.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="16.9" r="1.15" fill="currentColor"/></symbol>
             <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></g></symbol>
-            <symbol id="i-pin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6M10 4l-.5 5.5L6.5 13h11l-3-3.5L14 4M12 13v7"/></g></symbol>
-            <symbol id="i-collapse" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 6l-6 6 6 6M18.5 6l-6 6 6 6"/></g></symbol>
             <!-- The visual library groups (visuals/registry.js CATEGORIES): one per Power BI family. -->
             <symbol id="i-cat-filters" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></g></symbol>
             <symbol id="i-cat-cards" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 10h4M7 14.5h10"/></g></symbol>
@@ -171,200 +170,14 @@
     </header>
 
     <div class="app">
-        <!-- The left panel (ui/leftPanel.js): one floating card, expanded or collapsed
-             to an icon strip. Two layers in one place that cross-fade while the width
-             eases: .lp-full (everything, with labels) and .lp-strip (icons). The
-             strip's flyouts are built into <body>, over the stage. -->
-        <nav class="left-panel" id="left-panel" data-view="expanded" data-i18n-aria-label="panel.label">
-            <div class="lp-full">
-                <div class="lp-head">
-                    <!-- The section switch (ui/rail.js), a sliding pill (ui/thumb.js). The strip
-                         repeats it as icons; both are lit together. -->
-                    <div class="segmented segmented--3 lp-sections" role="group" data-i18n-aria-label="rail.label">
-                        <button type="button" class="rail-btn" data-section="studio" data-i18n-title="rail.studio">
-                            <svg aria-hidden="true"><use href="#i-sec-studio"/></svg>
-                            <span data-i18n="panel.section.studio"></span>
-                        </button>
-                        <button type="button" class="rail-btn" data-section="layout" data-i18n-title="rail.layout">
-                            <svg aria-hidden="true"><use href="#i-sec-layout"/></svg>
-                            <span data-i18n="panel.section.layout"></span>
-                        </button>
-                        <button type="button" class="rail-btn" data-section="prvky" data-i18n-title="rail.elements">
-                            <svg aria-hidden="true"><use href="#i-sec-elements"/></svg>
-                            <span data-i18n="panel.section.elements"></span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- The scrolling body. It keeps the .sidebar classes: the other sections
-                     hide it by them, and the stacked layout pins it under the top bar. -->
-                <div class="lp-body sidebar m-reveal">
-                    <div class="sidebar-panels">
-                        <!-- Folds to its head once the canvas is set up, so the everyday panels sit
-                             higher (ui/templatePanel.js). -->
-                        <section class="panel panel-template">
-                            <!-- Accordion pattern: the heading holds the toggle, so the panel stays a
-                                 landmark for screen readers. -->
-                            <h2 class="panel-head-title">
-                                <button type="button" class="panel-head" id="template-toggle" aria-expanded="true" aria-controls="template-body">
-                                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="3" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="13" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="13" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.8"/></svg>
-                                    <span class="panel-head-name" data-i18n="template.title"></span>
-                                    <svg class="panel-head-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
-                                </button>
-                            </h2>
-
-                            <!-- Two layers in one place: the controls, and a spec sheet of their values
-                                 that stands in when the panel is folded (filled by ui/templatePanel.js).
-                                 One fades out over the other while the fold's height eases. -->
-                            <div class="template-fold">
-                                <div class="fold-layer is-out" id="template-summary">
-                                    <dl class="spec-sheet">
-                                        <div class="spec-row">
-                                            <dt data-i18n="template.summary.resolution"></dt>
-                                            <dd><span id="sum-res"></span> <span class="spec-muted" id="sum-size"></span></dd>
-                                        </div>
-                                        <div class="spec-row">
-                                            <dt data-i18n="template.summary.scope"></dt>
-                                            <dd id="sum-scope"></dd>
-                                        </div>
-                                        <div class="spec-row">
-                                            <dt data-i18n="template.summary.slicers"></dt>
-                                            <dd><span class="spec-glyph" id="sum-placement-glyph" aria-hidden="true"></span><span id="sum-placement"></span></dd>
-                                        </div>
-                                        <div class="spec-row">
-                                            <dt data-i18n="template.summary.kpi"></dt>
-                                            <dd id="sum-kpi"></dd>
-                                        </div>
-                                    </dl>
-                                </div>
-
-                                <div class="fold-layer is-in" id="template-body">
-                                    <p class="panel-sub" data-i18n="template.intro"></p>
-
-                                    <div class="panel-field">
-                                        <h3 class="field-label" id="label-resolution" data-i18n="template.resolution"></h3>
-                                        <!-- Chips are built by ui/themePicker.js: the two built-in presets, then
-                                             every saved custom theme. -->
-                                        <div class="theme-selector" id="theme-selector" role="group" aria-labelledby="label-resolution"></div>
-                                    </div>
-
-                                    <div class="panel-field">
-                                        <h3 class="field-label" data-i18n="template.custom"></h3>
-                                        <button type="button" class="btn btn-secondary full-btn" id="new-theme">
-                                            <svg aria-hidden="true"><use href="#i-plus"/></svg>
-                                            <span data-i18n="template.customButton"></span>
-                                        </button>
-                                    </div>
-
-                                    <div class="panel-field">
-                                        <h3 class="field-label" id="label-theme-scope" data-i18n="template.scope"></h3>
-                                        <div class="template-selector segmented" role="group" aria-labelledby="label-theme-scope">
-                                            <button type="button" class="template-option theme-scope-option active" data-scope="page" data-i18n="template.scopePage"></button>
-                                            <button type="button" class="template-option theme-scope-option" data-scope="global" data-i18n="template.scopeAll"></button>
-                                        </div>
-                                        <p class="field-note m-reveal" id="theme-scope-note"></p>
-                                    </div>
-
-                                    <div class="panel-field">
-                                        <h3 class="field-label" id="label-slicer-placement" data-i18n="template.slicers"></h3>
-                                        <!-- Each option is a whole layout, not a view of one. Picking it switches to
-                                             a template built for that shape (ui/themePicker.js). An option with no
-                                             template is disabled. -->
-                                        <div class="template-selector segmented segmented--3" role="group" aria-labelledby="label-slicer-placement">
-                                            <button type="button" class="template-option active" data-placement="horizontal" data-i18n="placement.horizontal"></button>
-                                            <button type="button" class="template-option" data-placement="vertical-left" data-i18n="placement.verticalLeft"></button>
-                                            <button type="button" class="template-option" data-placement="vertical-right" data-i18n="placement.verticalRight"></button>
-                                        </div>
-                                        <p class="field-note m-reveal" id="placement-note"></p>
-                                    </div>
-
-                                    <div class="panel-section panel-rows">
-                                        <!-- Hidden in vertical mode: a single slicer column has no per-row limit. -->
-                                        <div class="collapsible expanded" id="slicers-per-row-field">
-                                            <div class="collapsible-inner">
-                                                <div class="panel-row">
-                                                    <label for="slicers-per-row" data-i18n="template.slicersPerRow"></label>
-                                                    <!-- Options come from the active theme's per-row min/max (themePicker.js). -->
-                                                    <select id="slicers-per-row"></select>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <!-- Vertical mode only: stretch the unlocked slicers to the column's full height. -->
-                                        <div class="collapsible" id="slicer-fill-field">
-                                            <div class="collapsible-inner">
-                                                <div class="panel-row">
-                                                    <label id="label-slicer-fill" data-i18n="template.slicerFill"></label>
-                                                    <!-- The switch is built by app.js (ui/switch.js). -->
-                                                    <span id="slicer-fill-mount"></span>
-                                                </div>
-                                                <p class="field-note" id="slicer-fill-note"></p>
-                                            </div>
-                                        </div>
-
-                                        <div class="panel-row">
-                                            <label for="kpis-per-row" data-i18n="template.kpisPerRow"></label>
-                                            <select id="kpis-per-row"></select>
-                                        </div>
-                                    </div>
-
-                                    <button id="reset-layout" class="btn btn-ghost full-btn">
-                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                        <span data-i18n="template.reset"></span>
-                                    </button>
-                                </div>
-                            </div>
-                        </section>
-
-
-                        <!-- The visual library, built by ui/palette.js from the registry's
-                             categories: search, Recent, then one group per category. -->
-                        <section class="panel add-elements lp-library" id="visual-library">
-                            <h2 data-i18n="library.title"></h2>
-                            <div class="lib-search">
-                                <svg aria-hidden="true"><use href="#i-search"/></svg>
-                                <input type="search" id="library-search" autocomplete="off" spellcheck="false" data-i18n-placeholder="library.search" data-i18n-aria-label="library.search" />
-                                <kbd class="lib-search-hint" aria-hidden="true">/</kbd>
-                            </div>
-                            <div class="lib-recent" id="library-recent" hidden>
-                                <h3 class="lib-sub" data-i18n="library.recent"></h3>
-                                <div class="lib-recent-row"></div>
-                            </div>
-                            <div class="lib-groups" id="library-groups"></div>
-                            <p class="lib-empty" id="library-empty" data-i18n="library.noMatch" hidden></p>
-                            <!-- Shown only while one of them is: the split for a selected chart
-                                 (ui/selection.js), one add per KPI band beyond the first
-                                 (syncKpiBandControls in app.js). -->
-                            <div class="lib-actions">
-                                <h3 class="lib-sub" data-i18n="library.layoutActions"></h3>
-                                <button type="button" id="add-chart-split" class="lib-action m-reveal hidden"><svg aria-hidden="true"><use href="#i-chart"/></svg><span data-i18n="add.splitChart"></span></button>
-                                <div id="add-kpi-bands"></div>
-                            </div>
-                        </section>
-                    </div>
-                </div>
-
-                <!-- Help and About open modals (ui/help.js, ui/about.js), not sections. -->
-                <div class="lp-foot">
-                    <button type="button" id="help-btn" class="lp-foot-btn" aria-haspopup="dialog" data-i18n-title="help.button">
-                        <svg aria-hidden="true"><use href="#i-help"/></svg>
-                        <span data-i18n="rail.help"></span>
-                    </button>
-                    <button type="button" id="about-btn" class="lp-foot-btn" aria-haspopup="dialog">
-                        <svg aria-hidden="true"><use href="#i-info"/></svg>
-                        <span data-i18n="rail.about"></span>
-                    </button>
-                    <button type="button" id="panel-pin" class="lp-icon-btn lp-pin" aria-pressed="false">
-                        <svg aria-hidden="true"><use href="#i-pin"/></svg>
-                    </button>
-                    <button type="button" id="panel-collapse" class="lp-icon-btn" data-i18n-aria-label="panel.collapse">
-                        <svg aria-hidden="true"><use href="#i-collapse"/></svg>
-                    </button>
-                </div>
-            </div>
-
-            <!-- The strip. Every icon has a tooltip (ui/leftPanel.js); Template and the
-                 groups open flyouts. -->
+        <!-- The left panel (ui/leftPanel.js): a slim icon strip that is always there, and
+             one card beside it that morphs between Template, the selected Element and the
+             visual groups. R4-b positions .left-panel over the stage; .lp-shell is the
+             box the card hangs from. -->
+        <nav class="left-panel" id="left-panel" data-i18n-aria-label="panel.label">
+          <div class="lp-shell">
+            <!-- The strip. Icons only: the card names what it shows. Template, Element and
+                 the groups open the card; Help and About have a tooltip each. -->
             <div class="lp-strip">
                 <div class="lp-strip-sections">
                     <button type="button" class="rail-btn lp-strip-btn" data-section="studio" data-i18n-aria-label="rail.studio"><svg aria-hidden="true"><use href="#i-sec-studio"/></svg></button>
@@ -373,16 +186,156 @@
                 </div>
                 <div class="lp-strip-canvas">
                     <span class="lp-divider" aria-hidden="true"></span>
-                    <button type="button" class="lp-strip-btn" data-flyout="template" aria-haspopup="true" aria-expanded="false" data-i18n-aria-label="template.title"><svg aria-hidden="true"><use href="#i-template"/></svg></button>
+                    <button type="button" class="lp-strip-btn" data-card="template" aria-expanded="false" aria-controls="lp-card" data-i18n-aria-label="template.title"><svg aria-hidden="true"><use href="#i-template"/></svg></button>
+                    <!-- Off until something is selected (ui/leftPanel.js). -->
+                    <button type="button" class="lp-strip-btn" id="strip-element" data-card="element" aria-expanded="false" aria-controls="lp-card" data-i18n-aria-label="selection.title" disabled><svg aria-hidden="true"><use href="#i-element"/></svg></button>
                     <!-- One icon per library group, built from the registry. -->
                     <div class="lp-strip-groups" id="lp-strip-groups"></div>
                 </div>
                 <div class="lp-strip-foot">
-                    <button type="button" id="strip-help" class="lp-strip-btn" aria-haspopup="dialog" data-i18n-aria-label="rail.help" data-kbd="?"><svg aria-hidden="true"><use href="#i-help"/></svg></button>
-                    <button type="button" id="strip-about" class="lp-strip-btn" aria-haspopup="dialog" data-i18n-aria-label="rail.about"><svg aria-hidden="true"><use href="#i-info"/></svg></button>
-                    <button type="button" id="panel-expand" class="lp-strip-btn lp-expand" data-i18n-aria-label="panel.expand" data-kbd="["><svg aria-hidden="true"><use href="#i-collapse"/></svg></button>
+                    <button type="button" id="help-btn" class="lp-strip-btn" aria-haspopup="dialog" data-i18n-aria-label="rail.help" data-kbd="?"><svg aria-hidden="true"><use href="#i-help"/></svg></button>
+                    <button type="button" id="about-btn" class="lp-strip-btn" aria-haspopup="dialog" data-i18n-aria-label="rail.about"><svg aria-hidden="true"><use href="#i-info"/></svg></button>
                 </div>
             </div>
+
+            <!-- The card. .sidebar keeps the stacked layout's pinning and the other
+                 sections' hide rules working. Its head follows the active card: a
+                 large title, a muted subtitle and a round close button. -->
+            <section class="lp-card sidebar" id="lp-card" data-kind="template" aria-labelledby="lp-title">
+                <header class="lp-card-head">
+                    <div class="lp-card-titles">
+                        <h2 class="lp-card-title" id="lp-title"><span id="lp-title-static"></span><span id="lp-title-element" hidden><span id="sel-type"></span> <span id="sel-index"></span></span></h2>
+                        <p class="lp-card-sub" id="lp-sub"></p>
+                    </div>
+                    <span class="lib-count lp-card-count" id="lp-count" hidden></span>
+                    <button type="button" id="lp-close" class="lp-close" data-i18n-aria-label="card.close" data-i18n-title="card.close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+                </header>
+
+                <div class="lp-card-body">
+                    <!-- Template: the page's resolution, scope and slicer placement. -->
+                    <section class="lp-pane" data-pane="template">
+                            <div class="panel-field">
+                                <h3 class="field-label" id="label-resolution" data-i18n="template.resolution"></h3>
+                                <!-- Chips are built by ui/themePicker.js: the two built-in presets, then
+                                     every saved custom theme. -->
+                                <div class="theme-selector" id="theme-selector" role="group" aria-labelledby="label-resolution"></div>
+                            </div>
+
+                            <div class="panel-field">
+                                <h3 class="field-label" data-i18n="template.custom"></h3>
+                                <button type="button" class="btn btn-secondary full-btn" id="new-theme">
+                                    <svg aria-hidden="true"><use href="#i-plus"/></svg>
+                                    <span data-i18n="template.customButton"></span>
+                                </button>
+                            </div>
+
+                            <div class="panel-field">
+                                <h3 class="field-label" id="label-theme-scope" data-i18n="template.scope"></h3>
+                                <div class="template-selector segmented" role="group" aria-labelledby="label-theme-scope">
+                                    <button type="button" class="template-option theme-scope-option active" data-scope="page" data-i18n="template.scopePage"></button>
+                                    <button type="button" class="template-option theme-scope-option" data-scope="global" data-i18n="template.scopeAll"></button>
+                                </div>
+                                <p class="field-note m-reveal" id="theme-scope-note"></p>
+                            </div>
+
+                            <div class="panel-field">
+                                <h3 class="field-label" id="label-slicer-placement" data-i18n="template.slicers"></h3>
+                                <!-- Each option is a whole layout, not a view of one. Picking it switches to
+                                     a template built for that shape (ui/themePicker.js). An option with no
+                                     template is disabled. -->
+                                <div class="template-selector segmented segmented--3" role="group" aria-labelledby="label-slicer-placement">
+                                    <button type="button" class="template-option active" data-placement="horizontal" data-i18n="placement.horizontal"></button>
+                                    <button type="button" class="template-option" data-placement="vertical-left" data-i18n="placement.verticalLeft"></button>
+                                    <button type="button" class="template-option" data-placement="vertical-right" data-i18n="placement.verticalRight"></button>
+                                </div>
+                                <p class="field-note m-reveal" id="placement-note"></p>
+                            </div>
+
+                            <div class="panel-section panel-rows">
+                                <!-- Hidden in vertical mode: a single slicer column has no per-row limit. -->
+                                <div class="collapsible expanded" id="slicers-per-row-field">
+                                    <div class="collapsible-inner">
+                                        <div class="panel-row">
+                                            <label for="slicers-per-row" data-i18n="template.slicersPerRow"></label>
+                                            <!-- Options come from the active theme's per-row min/max (themePicker.js). -->
+                                            <select id="slicers-per-row"></select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Vertical mode only: stretch the unlocked slicers to the column's full height. -->
+                                <div class="collapsible" id="slicer-fill-field">
+                                    <div class="collapsible-inner">
+                                        <div class="panel-row">
+                                            <label id="label-slicer-fill" data-i18n="template.slicerFill"></label>
+                                            <!-- The switch is built by app.js (ui/switch.js). -->
+                                            <span id="slicer-fill-mount"></span>
+                                        </div>
+                                        <p class="field-note" id="slicer-fill-note"></p>
+                                    </div>
+                                </div>
+
+                                <div class="panel-row">
+                                    <label for="kpis-per-row" data-i18n="template.kpisPerRow"></label>
+                                    <select id="kpis-per-row"></select>
+                                </div>
+                            </div>
+
+                            <button id="reset-layout" class="btn btn-ghost full-btn">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                <span data-i18n="template.reset"></span>
+                            </button>
+                    </section>
+
+                    <!-- Element: the selected element's size and position. The ids belong to
+                         ui/selection.js and events/edit.js. -->
+                    <section class="lp-pane" data-pane="element" id="selection-details">
+                            <div class="sel-row" id="sel-row-height">
+                                <strong data-i18n="selection.height"></strong>
+                                <span class="editable-value" id="edit-height-wrapper" tabindex="0" data-i18n-title="selection.editHint">
+                                    <span id="sel-height"></span><span class="unit">px</span>
+                                </span>
+                                <input id="input-height" type="number" class="inline-edit-input m-reveal hidden" />
+                                <button class="icon-swap copy-btn edit-pencil-btn push-right" type="button" id="edit-height-pencil" data-i18n-title="selection.editValue" data-i18n-aria-label="selection.editHeight"><svg aria-hidden="true"><use href="#i-pencil"/></svg></button>
+                                <button class="icon-swap copy-btn" type="button" data-copy-target="sel-height" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyHeight"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+                            </div>
+                            <div class="sel-row" id="sel-row-width">
+                                <strong data-i18n="selection.width"></strong>
+                                <span class="editable-value" id="edit-width-wrapper" tabindex="0" data-i18n-title="selection.editHint">
+                                    <span id="sel-width"></span><span class="unit">px</span>
+                                </span>
+                                <input id="input-width" type="number" class="inline-edit-input m-reveal hidden" />
+                                <button class="icon-swap copy-btn edit-pencil-btn push-right" type="button" id="edit-width-pencil" data-i18n-title="selection.editValue" data-i18n-aria-label="selection.editWidth"><svg aria-hidden="true"><use href="#i-pencil"/></svg></button>
+                                <button class="icon-swap copy-btn" type="button" data-copy-target="sel-width" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyWidth"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+                            </div>
+                            <div class="sel-row"><strong data-i18n="selection.x"></strong> <span class="editable-value"><span id="sel-x"></span><span class="unit">px</span></span>
+                                <button class="icon-swap copy-btn push-right" type="button" data-copy-target="sel-x" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyX"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+                            </div>
+                            <div class="sel-row"><strong data-i18n="selection.y"></strong> <span class="editable-value"><span id="sel-y"></span><span class="unit">px</span></span>
+                                <button class="icon-swap copy-btn push-right" type="button" data-copy-target="sel-y" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyY"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+                            </div>
+
+                            <button id="apply-selection" class="btn btn-primary full-btn m-reveal hidden" disabled data-i18n="selection.apply"></button>
+                    </section>
+
+                    <!-- A visual group, built by ui/palette.js from the registry's categories:
+                         search across all groups, Recent, then this group's visuals. -->
+                    <section class="lp-pane lp-library" data-pane="group" id="visual-library">
+                        <div class="lib-search">
+                            <svg aria-hidden="true"><use href="#i-search"/></svg>
+                            <input type="search" id="library-search" autocomplete="off" spellcheck="false" data-i18n-placeholder="library.search" data-i18n-aria-label="library.search" />
+                            <kbd class="lib-search-hint" aria-hidden="true">/</kbd>
+                        </div>
+                        <div class="lib-recent" id="library-recent" hidden>
+                            <h3 class="lib-sub" data-i18n="library.recent"></h3>
+                            <div class="lib-recent-row"></div>
+                        </div>
+                        <div class="lib-groups" id="library-groups"></div>
+                        <p class="lib-empty" id="library-empty" data-i18n="library.noMatch" hidden></p>
+                    </section>
+                </div>
+            </section>
+          </div>
         </nav>
 
         <main class="main stage m-reveal">
@@ -413,45 +366,6 @@
             </div>
             <!-- Display only (ui/fitChip.js). -->
             <div id="fit-chip" class="fit-chip" aria-hidden="true"></div>
-            <!-- The selected element's details, floating over the stage (ui/inspector.js).
-                 Outside .stage-viewport, so it never changes the fit. Shown only while
-                 something is selected; the ids belong to ui/selection.js. -->
-            <aside id="inspector" class="inspector" data-i18n-aria-label="selection.title">
-                <div class="insp-head">
-                    <svg class="insp-icon" aria-hidden="true"><use id="inspector-icon" href="#i-chart"/></svg>
-                    <div class="insp-title"><span id="sel-type"></span> <span id="sel-index"></span></div>
-                    <span id="inspector-chip" class="insp-chip"></span>
-                    <button type="button" id="inspector-compact" class="icon-swap copy-btn insp-toggle" aria-expanded="true" data-i18n-title="selection.compact" data-i18n-aria-label="selection.compact"><svg aria-hidden="true"><use href="#i-chevron"/></svg></button>
-                </div>
-                <div id="selection-details" class="insp-body">
-                    <div class="sel-row" id="sel-row-height">
-                    <strong data-i18n="selection.height"></strong>
-                    <span class="editable-value" id="edit-height-wrapper" tabindex="0" data-i18n-title="selection.editHint">
-                        <span id="sel-height"></span><span class="unit">px</span>
-                    </span>
-                    <input id="input-height" type="number" class="inline-edit-input m-reveal hidden" />
-                    <button class="icon-swap copy-btn edit-pencil-btn push-right" type="button" id="edit-height-pencil" data-i18n-title="selection.editValue" data-i18n-aria-label="selection.editHeight"><svg aria-hidden="true"><use href="#i-pencil"/></svg></button>
-                    <button class="icon-swap copy-btn" type="button" data-copy-target="sel-height" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyHeight"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
-                </div>
-                <div class="sel-row" id="sel-row-width">
-                    <strong data-i18n="selection.width"></strong>
-                    <span class="editable-value" id="edit-width-wrapper" tabindex="0" data-i18n-title="selection.editHint">
-                        <span id="sel-width"></span><span class="unit">px</span>
-                    </span>
-                    <input id="input-width" type="number" class="inline-edit-input m-reveal hidden" />
-                    <button class="icon-swap copy-btn edit-pencil-btn push-right" type="button" id="edit-width-pencil" data-i18n-title="selection.editValue" data-i18n-aria-label="selection.editWidth"><svg aria-hidden="true"><use href="#i-pencil"/></svg></button>
-                    <button class="icon-swap copy-btn" type="button" data-copy-target="sel-width" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyWidth"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
-                </div>
-                <div class="sel-row"><strong data-i18n="selection.x"></strong> <span class="editable-value"><span id="sel-x"></span><span class="unit">px</span></span>
-                    <button class="icon-swap copy-btn push-right" type="button" data-copy-target="sel-x" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyX"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
-                </div>
-                <div class="sel-row"><strong data-i18n="selection.y"></strong> <span class="editable-value"><span id="sel-y"></span><span class="unit">px</span></span>
-                    <button class="icon-swap copy-btn push-right" type="button" data-copy-target="sel-y" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyY"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
-                </div>
-
-                <button id="apply-selection" class="btn btn-primary full-btn m-reveal hidden" disabled data-i18n="selection.apply"></button>
-                </div>
-            </aside>
         </main>
 
         <!-- The rail's "Customize Elements" section (ui/rail.js), built by

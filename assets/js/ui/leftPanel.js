@@ -1,200 +1,460 @@
 // assets/js/ui/leftPanel.js
 //
-// The left panel: one floating card that holds the section switch, the
-// Template panel, the selection panel and the visual library. Two views:
+// The left panel: a slim strip of icons that is always there, and one card
+// beside it that morphs between what it shows.
 //
-//   expanded   ~288px: everything, with labels. The body scrolls; the head
-//              (section switch) and the foot (Help, About, pin, collapse)
-//              stay put.
-//   collapsed  a 64px strip of icons: the sections, then Template and one
-//              icon per library group (visuals/registry.js categories()),
-//              then Help, About and expand. Hovering an icon for HOVER_MS or
-//              clicking it opens a flyout beside the strip, over the stage,
-//              so nothing refits. A group's flyout has its visuals as tiles
-//              that click to add and drag onto the canvas; the Template
-//              flyout holds the real Template panel, moved in while open.
+//   strip   the sections (Studio, Layout, Elements), then Template, Element
+//           (off until something is selected) and one icon per visual group
+//           (visuals/registry.js categories()), then Help and About. Icons
+//           only; Help and About have tooltips. The active one is a filled
+//           ink circle.
+//   card    one floating window: Template, the selected Element or a group
+//           of visuals. Switching animates its size and content from the old
+//           to the new (FLIP on the card, measured target); opening grows it
+//           from the strip icon and closing shrinks it back. Reduced motion,
+//           the stacked layout and the other sections jump instead.
 //
-// The width animates in CSS and the canvas follows it frame by frame (the
-// ResizeObserver in app.js initCanvasRefit). The two layers cross-fade
-// instead of squeezing their text.
+// Which card shows:
+//   - a click on a strip icon commits that card; a second click on the open
+//     one closes it. Hovering an icon for HOVER_MS previews its card without
+//     committing; leaving the strip and the card (LEAVE_MS) puts the
+//     committed one back, and touching the preview (a click, a focus) keeps it.
+//   - selecting an element switches to Element, opening the card if it was
+//     closed. Deselecting returns to the card that was open before, or closes
+//     it if none was. The selection comes in as the kvapka:selection event
+//     (ui/selection.js).
+//   - real canvas work (a move, a resize, a drop, an add) closes a Template or
+//     group card so the sheet has the room back, never the Element card.
+//   - Esc closes the card (when nothing is selected: then Esc deselects);
+//     [ toggles it; / opens a group's search.
 //
-// Modes (ui/uiPrefs.js panelMode, remembered across visits):
-//   auto       the default. The first real canvas action collapses the panel
-//              (see workReaction). Expanding it re-arms that, so in auto the
-//              panel is a drawer that gets out of the way after each use.
-//   pinned     stays expanded. Canvas work folds the Template instead.
-//   collapsed  stays collapsed: a manual collapse while pinned.
-// The toggle rule (the collapse / expand buttons and the [ key):
-//   collapsing a pinned panel saves "collapsed"; expanding a "collapsed" one
-//   saves "pinned"; in auto both only change the view. The pin button in the
-//   expanded panel switches auto <-> pinned. Opening Studio from the strip
-//   expands it too, unless the mode is "collapsed".
+// The panel tells the camera what it covers: on every change, and on every
+// frame of a morph, it dispatches kvapka:occlusion on the document with
+// { left, top, right, bottom } in viewport px (the strip and the open card),
+// or null when it covers nothing that matters (stacked, or another section is
+// on screen). The camera never reads this DOM.
 //
-// Other rules:
-//   - Under NARROW_PX the panel starts collapsed whatever the mode (the mode
-//     itself is not changed), and collapses when the window shrinks past it.
-//   - At the stacked breakpoint (900px) the panel is the full-width block it
-//     always was (CSS): no strip, no flyouts, and canvas work folds the
-//     Template.
-//   - Custom Layout and Customize Elements replace the work area as before.
-//     The panel shows as the strip there (CSS, from the body classes), with
-//     only the section icons, Help and About: Template and the library act
-//     on a canvas that isn't on screen.
+// Remembered across visits (ui/uiPrefs.js): the card that was open. Under
+// NARROW_PX the card starts closed whatever was saved.
+//
+// Stacked (900px): the strip is a row across the top and the card a block
+// under it (CSS); nothing animates. Custom Layout and Customize Elements hide
+// the card and the Template / group icons (CSS, from the body classes).
 
 import { categories } from "../visuals/registry.js";
-import { getPage } from "../state/state.js";
-import { icon } from "./icon.js";
+import * as state from "../state/state.js";
 import { getPrefs, updatePrefs } from "./uiPrefs.js";
-import { visualButton, onLibraryEvent, focusLibrarySearch } from "./palette.js";
-import { setTemplateCollapsed } from "./templatePanel.js";
+import { onLibraryEvent, focusLibrarySearch, setLibraryGroup } from "./palette.js";
+import { reducedMotion } from "./motion.js";
 import { t, applyStaticText, onLocaleChange } from "../i18n/i18n.js";
+import { icon } from "./icon.js";
 
-const HOVER_MS = 150;       // hover on a strip icon before its flyout opens
-const LEAVE_MS = 300;       // the pointer away from strip and flyout before it closes
+const HOVER_MS = 150;       // hover on a strip icon before its card previews
+const LEAVE_MS = 300;       // the pointer away from strip and card before a preview ends
 const TIP_MS = 400;         // hover before a strip icon's tooltip shows
-const NARROW_PX = 1280;     // narrower windows start collapsed
-const FLYOUT_GAP = 8;       // px between the strip and a flyout
+const NARROW_PX = 1280;     // narrower windows start with the card closed
+const TIP_GAP = 8;          // px between the strip and a tooltip
+const ICON_PX = 40;         // a strip button: the card grows from and shrinks to this
+
+// --- Pure rules (the tests call these) -----------------------------------------
+
+/** "template", "element" or "group" for a card id (a group's id is its category). */
+export const cardKind = card => (card === "template" || card === "element" ? card : "group");
+
+/**
+ * What a selection change does to the card. `card` is the committed one (null
+ * = closed), `back` the card to return to when the selection goes.
+ * Selecting opens Element and remembers what was open; deselecting returns to
+ * it (or closes). Anything else is untouched.
+ */
+export function reduceSelect({ card, back }, selected) {
+  if (selected) return card === "element" ? { card, back } : { card: "element", back: card };
+  if (card === "element") return { card: back ?? null, back: null };
+  return { card, back: null };
+}
+
+/** What real canvas work does: closes a Template or group card, never Element
+ *  (which also forgets the card it would return to: the work closed that). */
+export function reduceWork({ card, back }) {
+  return card === "element" ? { card, back: null } : { card: null, back: null };
+}
+
+/** The card to start with: the saved one if this build still has it, closed
+ *  on a narrow window or when it was closed, otherwise Template. */
+export function startCard({ lastCard, groupIds, narrow }) {
+  if (narrow || lastCard === null) return null;
+  return lastCard === "template" || groupIds.includes(lastCard) ? lastCard : "template";
+}
+
+/** The box that covers all of `rects` ({ left, top, right, bottom }), or null. */
+export function unionRect(rects) {
+  const list = rects.filter(Boolean);
+  if (!list.length) return null;
+  return {
+    left: Math.min(...list.map(r => r.left)),
+    top: Math.min(...list.map(r => r.top)),
+    right: Math.max(...list.map(r => r.right)),
+    bottom: Math.max(...list.map(r => r.bottom)),
+  };
+}
+
+// --- State -----------------------------------------------------------------------
 
 // Handed in by app.js (initLeftPanel), so this module stays free of the
 // render chain and its pure rules load in the tests.
 let deps = {
   activeSection: () => "studio",
   onSectionChange: () => {},
-  openHelp: () => {},
-  openAbout: () => {},
 };
 const activeSection = () => deps.activeSection();
 
-/**
- * What a real canvas action does to the panel:
- *   "collapse"  the panel collapses (auto mode, expanded, beside the canvas);
- *   "fold"      the Template folds, the panel stays (pinned, or stacked);
- *   null        nothing (already collapsed).
- */
-export function workReaction({ mode, view, stacked }) {
-  if (stacked) return "fold";
-  if (view === "collapsed") return null;
-  return mode === "auto" ? "collapse" : "fold";
-}
-
-/** The view the panel starts in. */
-export const initialView = ({ mode, narrow }) => (mode === "collapsed" || narrow ? "collapsed" : "expanded");
-
 let panel = null;
 let strip = null;
-let flyout = null;
+let card = null;
 let tip = null;
-let view = "expanded";
+let committed = null;       // the card the user chose, or Element while selected
+let shown = null;           // what the card shows: differs from committed while previewing
+let back = null;            // the card Element returns to on deselect
+let lastOpen = "template";  // what [ reopens
+let lastGroup = null;       // what / opens
+let hasSelection = false;
 
-const narrowQuery = () => window.matchMedia(`(max-width: ${NARROW_PX - 0.02}px)`);
 const stackedQuery = () => window.matchMedia("(max-width: 900px)");
+const narrowQuery = () => window.matchMedia(`(max-width: ${NARROW_PX - 0.02}px)`);
 const isStacked = () => stackedQuery().matches;
-// The panel can change view only beside the canvas in Studio.
-const canToggle = () => !isStacked() && activeSection() === "studio";
+const inStudio = () => activeSection() === "studio";
+// Whether the card can be toggled at all: only with the canvas on screen.
+const canToggle = () => !!card && inStudio();
 
-// --- View and mode -----------------------------------------------------------
+const $ = id => document.getElementById(id);
+const buttonFor = id => strip?.querySelector(`[data-card="${id}"]`);
+const pane = kind => card.querySelector(`.lp-pane[data-pane="${kind}"]`);
+const activePane = () => card.querySelector(".lp-pane.is-active");
 
-function setView(next, { instant = false } = {}) {
-  if (next !== "expanded" && next !== "collapsed") return;
-  closeFlyout({ instant: true });
-  hideTip();
-  if (instant) {
-    panel.classList.add("is-instant");
-    requestAnimationFrame(() => requestAnimationFrame(() => panel.classList.remove("is-instant")));
-  }
-  view = next;
-  panel.dataset.view = next;
-  syncControls();
+// --- Content --------------------------------------------------------------------
+
+function tokenMs(token) {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  const ms = raw.endsWith("ms") ? parseFloat(raw) : parseFloat(raw) * 1000;
+  return Number.isFinite(ms) ? ms : 0;
 }
 
-function syncControls() {
-  const mode = getPrefs().panelMode;
-  const pin = panel.querySelector("#panel-pin");
-  if (pin) {
-    pin.setAttribute("aria-pressed", String(mode === "pinned"));
-    const label = t(mode === "pinned" ? "panel.unpin" : "panel.pin");
-    pin.setAttribute("aria-label", label);
-    pin.title = label;
-  }
-  // The collapse button's tooltip names its key, as the spec of the strip's
-  // expand button does.
-  const collapse = panel.querySelector("#panel-collapse");
-  if (collapse) collapse.title = `${t("panel.collapse")}  [`;
+function motionTiming() {
+  const easing = getComputedStyle(document.documentElement).getPropertyValue("--ease-panel").trim();
+  return { duration: tokenMs("--slow") || 240, easing: easing || "ease-out" };
 }
 
-/** Collapses or expands the panel by the toggle rule (see the top). */
-export function togglePanel({ focus = false } = {}) {
-  if (!panel || !canToggle()) return false;
-  const mode = getPrefs().panelMode;
-  if (view === "expanded") {
-    if (mode === "pinned") updatePrefs({ panelMode: "collapsed" });
-    setView("collapsed");
-    if (focus) panel.querySelector("#panel-expand")?.focus();
+/** The Element card's subtitle: the size the fields show. */
+function elementSub() {
+  return t("card.sub.element", { w: $("sel-width")?.textContent ?? "", h: $("sel-height")?.textContent ?? "" });
+}
+
+/** Puts card `id` into the card's head and shows its pane. No animation. */
+function fill(id) {
+  const kind = cardKind(id);
+  card.dataset.kind = kind;
+  card.querySelectorAll(".lp-pane").forEach(p => p.classList.toggle("is-active", p.dataset.pane === kind));
+
+  const title = $("lp-title-static");
+  const elementTitle = $("lp-title-element");
+  const count = $("lp-count");
+  elementTitle.hidden = kind !== "element";
+  title.hidden = kind === "element";
+  count.hidden = kind !== "group";
+
+  if (kind === "template") {
+    title.textContent = t("template.title");
+    $("lp-sub").textContent = t("template.intro");
+  } else if (kind === "element") {
+    $("lp-sub").textContent = elementSub();
   } else {
-    if (mode === "collapsed") updatePrefs({ panelMode: "pinned" });
-    setView("expanded");
-    if (focus) panel.querySelector("#panel-collapse")?.focus();
+    const group = categories().find(g => g.id === id);
+    title.textContent = group ? t(group.labelKey) : "";
+    count.textContent = String(group?.visuals.length ?? 0);
+    $("lp-sub").textContent = t("palette.dragHint");
+    setLibraryGroup(id);
   }
+}
+
+function syncStrip() {
+  strip.querySelectorAll("[data-card]").forEach(button => {
+    const on = !!shown && button.dataset.card === shown;
+    button.classList.toggle("is-active", on);
+    button.setAttribute("aria-expanded", String(on));
+  });
+  const element = $("strip-element");
+  if (element) element.disabled = !hasSelection;
+}
+
+// --- Occlusion -------------------------------------------------------------------
+
+let lastOcclusion = "";
+let occlusionRaf = 0;
+let tracking = false;
+let trackRaf = 0;
+
+function occlusionNow() {
+  if (!strip || isStacked() || !inStudio()) return null;
+  const box = r => (r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null);
+  const rects = [box(strip.getBoundingClientRect())];
+  if (card.classList.contains("is-open")) rects.push(box(card.getBoundingClientRect()));
+  const u = unionRect(rects);
+  return u && { left: Math.round(u.left), top: Math.round(u.top), right: Math.round(u.right), bottom: Math.round(u.bottom) };
+}
+
+function publishOcclusion() {
+  const detail = occlusionNow();
+  const key = JSON.stringify(detail);
+  if (key === lastOcclusion) return;
+  lastOcclusion = key;
+  document.dispatchEvent(new CustomEvent("kvapka:occlusion", { detail }));
+}
+
+/** One publish a frame at most, for changes that come in bursts. */
+function scheduleOcclusion() {
+  if (occlusionRaf) return;
+  occlusionRaf = requestAnimationFrame(() => { occlusionRaf = 0; publishOcclusion(); });
+}
+
+/** Publishes on every frame while `tracking`, so the camera follows a morph. */
+function trackMorph() {
+  tracking = true;
+  cancelAnimationFrame(trackRaf);
+  const tick = () => {
+    publishOcclusion();
+    if (tracking) trackRaf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+function stopTracking() {
+  tracking = false;
+  cancelAnimationFrame(trackRaf);
+  publishOcclusion();
+}
+
+// --- The morph -------------------------------------------------------------------
+
+let anims = [];
+
+function stopAnims() {
+  // A morph cut short stops following the card; whoever cut it publishes.
+  tracking = false;
+  cancelAnimationFrame(trackRaf);
+  anims.forEach(a => { try { a.cancel(); } catch { /* already gone */ } });
+  anims = [];
+  card.classList.remove("is-morphing");
+  card.querySelectorAll(".lp-pane.is-leaving").forEach(p => { p.classList.remove("is-leaving"); p.style.width = ""; });
+}
+
+const canAnimate = () => !reducedMotion() && !isStacked() && inStudio() && typeof card.animate === "function";
+
+/** The strip button's box, or a stand-in at the strip's top. */
+function iconBox(id) {
+  const r = buttonFor(id)?.getBoundingClientRect();
+  if (r && r.width > 0) return r;
+  const s = strip.getBoundingClientRect();
+  return { left: s.left + (s.width - ICON_PX) / 2, top: s.top + 12, width: ICON_PX, height: ICON_PX };
+}
+
+function settle(list, done) {
+  anims = list;
+  card.classList.add("is-morphing");
+  trackMorph();
+  Promise.allSettled(list.map(a => a.finished)).then(() => {
+    // A newer morph took over: it owns the cleanup.
+    if (anims !== list) return;
+    anims = [];
+    done?.();
+    // Fills (a close holds its last frame) end with the morph.
+    list.forEach(a => { try { a.cancel(); } catch { /* already gone */ } });
+    card.classList.remove("is-morphing");
+    card.querySelectorAll(".lp-pane.is-leaving").forEach(p => { p.classList.remove("is-leaving"); p.style.width = ""; });
+    stopTracking();
+  });
+}
+
+/**
+ * Shows card `next` (null closes). `instant` skips the animation. The old
+ * size is read before anything changes and the new one after the content is
+ * swapped in, so the card eases between two measured boxes.
+ */
+function show(next, { instant = false } = {}) {
+  if (!card || next === shown) return;
+  const prevId = shown;
+  shown = next;
+  if (next) { lastOpen = next === "element" ? lastOpen : next; if (cardKind(next) === "group") lastGroup = next; }
+  syncStrip();
+
+  const wasOpen = card.classList.contains("is-open");
+  const from = wasOpen ? card.getBoundingClientRect() : null;
+  const outgoing = wasOpen ? activePane() : null;
+  const outgoingWidth = outgoing ? outgoing.offsetWidth : 0;
+  stopAnims();
+  const animate = !instant && canAnimate();
+
+  if (next === null) {
+    if (!wasOpen) { scheduleOcclusion(); return; }
+    if (!animate) {
+      card.classList.remove("is-open");
+      publishOcclusion();
+      return;
+    }
+    // Shrinks back into the icon it grew from.
+    const to = iconBox(prevId || "template");
+    const timing = motionTiming();
+    const rect = from;
+    const shrink = card.animate([
+      { width: `${rect.width}px`, height: `${rect.height}px`, opacity: 1, transform: "none" },
+      { offset: 0.6, opacity: 1 },
+      { width: `${ICON_PX}px`, height: `${ICON_PX}px`, opacity: 0, transform: `translate(${to.left - rect.left}px, ${to.top - rect.top}px)` },
+    ], { ...timing, duration: timing.duration * 0.85, fill: "forwards" });
+    const fade = card.querySelectorAll(".lp-card-head, .lp-card-body");
+    settle([shrink, ...[...fade].map(el => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: timing.duration * 0.4, fill: "forwards" }))],
+      () => { card.classList.remove("is-open"); });
+    return;
+  }
+
+  fill(next);
+
+  if (!wasOpen) {
+    card.classList.add("is-open");
+    if (!animate) { publishOcclusion(); return; }
+    const to = card.getBoundingClientRect();
+    const icon = iconBox(next);
+    const timing = motionTiming();
+    const grow = card.animate([
+      { width: `${ICON_PX}px`, height: `${ICON_PX}px`, opacity: 0, transform: `translate(${icon.left - to.left}px, ${icon.top - to.top}px)` },
+      { offset: 0.35, opacity: 1 },
+      { width: `${to.width}px`, height: `${to.height}px`, opacity: 1, transform: "none" },
+    ], timing);
+    const fade = [...card.querySelectorAll(".lp-card-head, .lp-card-body")].map(el =>
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: timing.duration * 0.6, delay: timing.duration * 0.3, fill: "backwards" }));
+    settle([grow, ...fade]);
+    return;
+  }
+
+  // Open to open: the card eases to the new size while the old content fades
+  // out (kept at its own width, so it doesn't rewrap) and the new fades in.
+  const incoming = activePane();
+  card.querySelector(".lp-card-body").scrollTop = 0;
+  if (!animate) {
+    publishOcclusion();
+    return;
+  }
+  if (outgoing && outgoing !== incoming) {
+    outgoing.style.width = `${outgoingWidth}px`;
+    outgoing.classList.add("is-leaving");
+  }
+  card.classList.add("is-morphing");
+  const to = card.getBoundingClientRect();
+  const timing = motionTiming();
+  const list = [];
+  if (Math.abs(to.width - from.width) >= 1 || Math.abs(to.height - from.height) >= 1) {
+    list.push(card.animate([
+      { width: `${from.width}px`, height: `${from.height}px` },
+      { width: `${to.width}px`, height: `${to.height}px` },
+    ], timing));
+  }
+  if (outgoing && outgoing !== incoming) {
+    list.push(outgoing.animate([{ opacity: 1 }, { opacity: 0 }], { duration: timing.duration * 0.45, fill: "forwards" }));
+  }
+  if (incoming) {
+    list.push(incoming.animate([{ opacity: 0 }, { opacity: 1 }], { duration: timing.duration * 0.6, delay: timing.duration * 0.3, fill: "backwards" }));
+  }
+  list.push(card.querySelector(".lp-card-head").animate([{ opacity: 0 }, { opacity: 1 }], { duration: timing.duration * 0.6, fill: "backwards" }));
+  settle(list);
+}
+
+// --- Committing ------------------------------------------------------------------
+
+function persist(next) {
+  if (next !== "element") updatePrefs({ lastCard: next });
+}
+
+/** The user chose `next` (null closes). */
+function commit(next, { save = true, instant = false } = {}) {
+  committed = next;
+  back = null;
+  if (save) persist(next);
+  show(next, { instant });
+}
+
+/** Touching a preview keeps it. */
+function adoptPreview() {
+  if (shown === committed) return;
+  commit(shown);
+}
+
+function onSelection(detail) {
+  hasSelection = !!detail && (detail.id != null || detail.kind != null);
+  const next = reduceSelect({ card: committed, back }, hasSelection);
+  committed = next.card;
+  back = next.back;
+  show(committed);
+  syncStrip();
+}
+
+/** Real work on the canvas happened (see watchCanvasWork). */
+function onCanvasWork() {
+  if (!inStudio()) return;
+  const next = reduceWork({ card: committed, back });
+  if (next.card === committed && next.back === back) return;
+  committed = next.card;
+  back = next.back;
+  // The work closed it; that isn't a choice to remember.
+  show(committed);
+}
+
+/** The [ shortcut: closes the open card, or opens the Element card for a
+ *  selection, otherwise the last one. */
+export function togglePanel() {
+  if (!canToggle()) return false;
+  commit(committed ? null : hasSelection ? "element" : lastOpen);
   return true;
 }
 
-function togglePin() {
-  const mode = getPrefs().panelMode;
-  updatePrefs({ panelMode: mode === "pinned" ? "auto" : "pinned" });
-  syncControls();
-}
-
-/** Real work on the canvas happened: collapse or fold, per workReaction. */
-function onCanvasWork() {
-  if (activeSection() !== "studio") return;
-  const reaction = workReaction({ mode: getPrefs().panelMode, view, stacked: isStacked() });
-  if (reaction === "collapse") setView("collapsed");
-  else if (reaction === "fold") setTemplateCollapsed(true);
-}
-
-/** The / shortcut: the library's search, opening the panel if needed. */
+/** The / shortcut: a group's search, opening the group card if needed. */
 export function searchVisuals() {
-  if (!panel || activeSection() !== "studio") return false;
-  if (view === "collapsed" && !isStacked()) {
-    if (getPrefs().panelMode === "collapsed") updatePrefs({ panelMode: "pinned" });
-    setView("expanded");
+  if (!canToggle()) return false;
+  if (cardKind(shown) !== "group") {
+    const group = lastGroup && categories().some(g => g.id === lastGroup) ? lastGroup : categories()[0]?.id;
+    if (!group) return false;
+    commit(group);
+  } else {
+    adoptPreview();
   }
   focusLibrarySearch();
   return true;
 }
 
-// A gesture on the sheet (a move, a resize, a "+", a lock) or a click on a
-// layout action is work when it changed the page. A plain selection doesn't.
-// The page is replaced on every edit (state.js), so identity says it all. The
-// edit commits in the handlers' own pointerup / click, after this one, so it
-// is read a task later. A cancelled gesture (a touch turned scroll) isn't work.
+// A gesture on the sheet (a move, a resize, a "+", a lock) is work when it
+// changed the page. A plain selection doesn't. The page is replaced on every
+// edit (state.js), so identity says it all. The edit commits in the handlers'
+// own pointerup / click, after this one, so it is read a task later. A
+// cancelled gesture (a touch turned scroll) isn't work.
 function watchCanvasWork() {
   let before = null;
   window.addEventListener("pointerdown", e => {
-    before = e.target?.closest?.("#canvas") ? getPage() : null;
+    before = e.target?.closest?.("#canvas") ? state.getPage() : null;
   }, true);
   window.addEventListener("pointerup", () => {
     if (!before) return;
     const page = before;
     before = null;
-    setTimeout(() => { if (getPage() !== page) onCanvasWork(); }, 0);
+    setTimeout(() => { if (state.getPage() !== page) onCanvasWork(); }, 0);
   }, true);
   window.addEventListener("pointercancel", () => { before = null; }, true);
 
-  window.addEventListener("click", e => {
-    if (!e.target?.closest?.(".lib-actions button")) return;
-    const page = getPage();
-    setTimeout(() => { if (getPage() !== page) onCanvasWork(); }, 0);
-  }, true);
-
-  // Adds and drops from the library or a flyout.
+  // Adds and drops from the library. A drag starting keeps the card open (the
+  // camera shows the whole sheet beside it); only a drop that lands closes it.
   onLibraryEvent(event => {
-    if (event.kind === "drag") closeFlyout({ instant: true });
+    if (event.kind === "drag") adoptPreview();
     else onCanvasWork();
   });
 }
 
-// --- The strip -----------------------------------------------------------------
+// --- The strip -------------------------------------------------------------------
 
 function buildStripGroups() {
   const holder = strip.querySelector("#lp-strip-groups");
@@ -204,9 +464,9 @@ function buildStripGroups() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "lp-strip-btn";
-    button.dataset.flyout = group.id;
-    button.setAttribute("aria-haspopup", "true");
+    button.dataset.card = group.id;
     button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-controls", "lp-card");
     button.setAttribute("data-i18n-aria-label", group.labelKey);
     button.innerHTML = icon(group.icon);
     holder.appendChild(button);
@@ -214,185 +474,88 @@ function buildStripGroups() {
   applyStaticText(holder);
 }
 
-// --- Flyouts -------------------------------------------------------------------
-
-let open = null;            // { key, button } of the open flyout
-let openTimer = 0;
+let hoverTimer = 0;
 let leaveTimer = 0;
-let hideTimer = 0;
-let templateHome = null;    // where the Template panel goes back to
 
-function fillFlyout(key) {
-  restoreTemplate();
-  const body = flyout.querySelector(".lp-fly-body");
-  const title = flyout.querySelector(".lp-fly-title");
-  const count = flyout.querySelector(".lp-fly-count");
-  body.textContent = "";
-  flyout.dataset.kind = key === "template" ? "template" : "group";
-
-  if (key === "template") {
-    title.textContent = t("template.title");
-    count.hidden = true;
-    const node = document.querySelector(".panel-template");
-    if (node) {
-      // One Template panel: it moves in here and back on close.
-      templateHome = document.createComment("panel-template");
-      node.before(templateHome);
-      body.appendChild(node);
-      setTemplateCollapsed(false);
-    }
-    return;
-  }
-
-  const group = categories().find(g => g.id === key);
-  if (!group) return;
-  title.textContent = t(group.labelKey);
-  count.hidden = false;
-  count.textContent = String(group.visuals.length);
-  const grid = document.createElement("div");
-  grid.className = "lp-fly-tiles";
-  group.visuals.forEach(v => grid.appendChild(visualButton(v, "tile")));
-  body.appendChild(grid);
-}
-
-function restoreTemplate() {
-  if (!templateHome) return;
-  const node = flyout.querySelector(".panel-template");
-  if (node) templateHome.replaceWith(node);
-  else templateHome.remove();
-  templateHome = null;
-}
-
-function placeFlyout(button) {
-  const panelBox = panel.getBoundingClientRect();
-  const box = button.getBoundingClientRect();
-  const margin = 8;
-  flyout.style.left = `${panelBox.right + FLYOUT_GAP}px`;
-  flyout.style.maxHeight = `${window.innerHeight - 2 * margin}px`;
-  const height = flyout.offsetHeight;
-  const top = Math.min(Math.max(margin, box.top - 12), window.innerHeight - margin - height);
-  flyout.style.top = `${Math.max(margin, top)}px`;
-}
-
-function openFlyout(key, button, { focus = false } = {}) {
-  clearTimeout(openTimer);
-  clearTimeout(leaveTimer);
-  clearTimeout(hideTimer);
-  hideTip();
-  if (open?.button && open.button !== button) open.button.setAttribute("aria-expanded", "false");
-  if (open?.key !== key) fillFlyout(key);
-  open = { key, button };
-  button.setAttribute("aria-expanded", "true");
-  flyout.classList.remove("is-instant");
-  placeFlyout(button);
-  flyout.classList.add("is-open");
-  if (focus) flyout.querySelector(".lp-fly-body button, .lp-fly-body select, .lp-fly-body input")?.focus();
-}
-
-/** Closes the open flyout. `instant` skips the fade (a drag starting, the
- *  panel changing view). */
-function closeFlyout({ instant = false, returnFocus = false } = {}) {
-  clearTimeout(openTimer);
-  clearTimeout(leaveTimer);
-  if (!open) return;
-  const { button } = open;
-  open = null;
-  button.setAttribute("aria-expanded", "false");
-  if (returnFocus) button.focus();
-  flyout.classList.toggle("is-instant", instant);
-  flyout.classList.remove("is-open");
-  clearTimeout(hideTimer);
-  // The Template goes home once the fade is over (at once when instant).
-  const settle = () => { if (!open) restoreTemplate(); };
-  if (instant) settle();
-  else hideTimer = setTimeout(settle, 200);
-}
-
-// The pointer left the strip and the flyout. A focused field inside (a
-// select's list is open, a value being typed) keeps it open.
-function scheduleLeave() {
-  clearTimeout(leaveTimer);
-  leaveTimer = setTimeout(() => {
-    if (open && flyout.contains(document.activeElement)) return;
-    closeFlyout();
-  }, LEAVE_MS);
-}
-
-function bindFlyouts() {
-  strip.addEventListener("pointerover", e => {
+function bindStrip() {
+  panel.addEventListener("pointerover", e => {
     clearTimeout(leaveTimer);
-    const button = e.target.closest?.("[data-flyout]");
-    if (!button || e.pointerType !== "mouse") return;
-    if (open?.button === button) return;
-    clearTimeout(openTimer);
-    // From one open flyout to the next icon there is no wait.
-    if (open) openFlyout(button.dataset.flyout, button);
-    else openTimer = setTimeout(() => openFlyout(button.dataset.flyout, button), HOVER_MS);
+    const button = e.target.closest?.("[data-card]");
+    if (!button || !strip.contains(button) || button.disabled || e.pointerType !== "mouse") return;
+    const id = button.dataset.card;
+    clearTimeout(hoverTimer);
+    if (shown === id || !inStudio() || isStacked()) return;
+    hoverTimer = setTimeout(() => { if (shown !== id) show(id); }, HOVER_MS);
   });
-  strip.addEventListener("pointerout", e => {
-    const button = e.target.closest?.("[data-flyout]");
-    if (button && !button.contains(e.relatedTarget)) clearTimeout(openTimer);
+  panel.addEventListener("pointerout", e => {
+    const button = e.target.closest?.("[data-card]");
+    if (button && !button.contains(e.relatedTarget)) clearTimeout(hoverTimer);
   });
-  strip.addEventListener("pointerleave", scheduleLeave);
-  flyout.addEventListener("pointerenter", () => clearTimeout(leaveTimer));
-  flyout.addEventListener("pointerleave", scheduleLeave);
-  // Tabbing out of a flyout opened from the keyboard closes it.
-  flyout.addEventListener("focusout", e => {
-    const to = e.relatedTarget;
-    if (open && to && !flyout.contains(to) && !strip.contains(to)) closeFlyout();
+  panel.addEventListener("pointerleave", () => {
+    clearTimeout(hoverTimer);
+    clearTimeout(leaveTimer);
+    leaveTimer = setTimeout(() => {
+      if (shown === committed || card.contains(document.activeElement)) return;
+      show(committed);
+    }, LEAVE_MS);
   });
 
   strip.addEventListener("click", e => {
-    const button = e.target.closest?.("[data-flyout]");
-    if (!button) return;
+    const button = e.target.closest?.("[data-card]");
+    if (!button || button.disabled) return;
+    clearTimeout(hoverTimer);
+    const id = button.dataset.card;
     const keyboard = e.detail === 0;
-    if (open?.button === button) {
-      // A click after the hover opened it keeps it; a second one closes.
-      if (keyboard || open.clicked) closeFlyout({ returnFocus: keyboard });
-      else open.clicked = true;
+    // A click on the open card's icon closes it; on a preview, it keeps it.
+    if (committed === id && shown === id) {
+      commit(null);
       return;
     }
-    openFlyout(button.dataset.flyout, button, { focus: keyboard });
-    open.clicked = true;
+    commit(id);
+    if (keyboard) card.querySelector(".lp-pane.is-active button, .lp-pane.is-active input, .lp-pane.is-active select")?.focus();
   });
 
+  // Using a preview (a click, typing, tabbing in) makes it the choice.
+  card.addEventListener("pointerdown", adoptPreview);
+  card.addEventListener("focusin", adoptPreview);
+  card.addEventListener("pointerenter", () => clearTimeout(leaveTimer));
+
+  $("lp-close")?.addEventListener("click", e => {
+    const id = shown;
+    commit(null);
+    if (e.detail === 0 && id) buttonFor(id)?.focus();
+  });
+
+  // Esc closes the card, unless something is selected (then it deselects, in
+  // ui/shortcuts.js) or a field or a modal has its own use for it.
   document.addEventListener("keydown", e => {
-    if (!open || e.key !== "Escape" || e.defaultPrevented) return;
-    // A modal opened from the flyout (a confirm) owns its Escape.
+    if (e.key !== "Escape" || e.defaultPrevented || !shown || !inStudio()) return;
+    if (state.selectedElement) return;
     if (document.querySelector("dialog[open]")) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || "")) return;
     e.preventDefault();
-    e.stopPropagation();
-    closeFlyout({ returnFocus: flyout.contains(document.activeElement) || open.button === document.activeElement });
-  }, true);
+    const id = shown;
+    commit(null);
+    if (card.contains(e.target)) buttonFor(id)?.focus();
+  });
 
-  document.addEventListener("pointerdown", e => {
-    if (!open) return;
-    if (flyout.contains(e.target) || strip.contains(e.target)) return;
-    if (e.target.closest?.("dialog")) return;
-    closeFlyout();
-  }, true);
-
-  window.addEventListener("resize", () => closeFlyout({ instant: true }));
+  document.addEventListener("kvapka:selection", e => onSelection(e.detail));
 }
 
 // --- Tooltips ------------------------------------------------------------------
 
 let tipTimer = 0;
 
-function tipText(button) {
-  return button.getAttribute("aria-label") || "";
-}
-
 function showTip(button) {
-  if (!tip || open?.button === button) return;
-  const text = tipText(button);
+  if (!tip) return;
+  const text = button.getAttribute("aria-label") || "";
   if (!text) return;
   tip.querySelector(".lp-tip-text").textContent = text;
   const kbd = tip.querySelector("kbd");
   kbd.textContent = button.dataset.kbd || "";
   kbd.hidden = !button.dataset.kbd;
   const box = button.getBoundingClientRect();
-  tip.style.left = `${panel.getBoundingClientRect().right + FLYOUT_GAP}px`;
+  tip.style.left = `${strip.getBoundingClientRect().right + TIP_GAP}px`;
   tip.style.top = `${box.top + box.height / 2}px`;
   tip.classList.add("is-shown");
 }
@@ -402,19 +565,24 @@ function hideTip() {
   tip?.classList.remove("is-shown");
 }
 
+// Template, Element and the groups are named by their card's head, so only
+// the sections, Help and About get a tooltip.
+const tipTarget = e => {
+  const button = e.target.closest?.(".lp-strip-btn");
+  return button && !button.dataset.card ? button : null;
+};
+
 function bindTips() {
   strip.addEventListener("pointerover", e => {
-    const button = e.target.closest?.(".lp-strip-btn, .rail-btn");
-    if (!button || e.pointerType !== "mouse") return;
     hideTip();
-    // A group's flyout names it; its tooltip would only cover the flyout.
-    if (button.dataset.flyout) return;
+    const button = tipTarget(e);
+    if (!button || e.pointerType !== "mouse") return;
     tipTimer = setTimeout(() => showTip(button), TIP_MS);
   });
   strip.addEventListener("pointerleave", hideTip);
   strip.addEventListener("pointerdown", hideTip);
   strip.addEventListener("focusin", e => {
-    const button = e.target.closest?.(".lp-strip-btn, .rail-btn");
+    const button = tipTarget(e);
     if (button?.matches(":focus-visible")) showTip(button);
   });
   strip.addEventListener("focusout", hideTip);
@@ -423,21 +591,15 @@ function bindTips() {
 // --- Init ------------------------------------------------------------------------
 
 /**
- * options: { activeSection, onSectionChange } from ui/rail.js and
- * { openHelp, openAbout } for the strip's own Help and About buttons.
+ * options: { activeSection, onSectionChange } from ui/rail.js. Help and About
+ * are wired by ui/help.js and ui/about.js, by their ids.
  */
 export function initLeftPanel(options = {}) {
   deps = { ...deps, ...options };
   panel = document.getElementById("left-panel");
   strip = panel?.querySelector(".lp-strip");
-  if (!panel || !strip) return;
-
-  flyout = document.createElement("div");
-  flyout.className = "lp-flyout";
-  flyout.id = "lp-flyout";
-  flyout.setAttribute("role", "group");
-  flyout.innerHTML = `<div class="lp-fly-head"><span class="lp-fly-title"></span><span class="lib-count lp-fly-count"></span></div><div class="lp-fly-body"></div>`;
-  document.body.appendChild(flyout);
+  card = document.getElementById("lp-card");
+  if (!panel || !strip || !card) return;
 
   tip = document.createElement("div");
   tip.className = "lp-tip";
@@ -446,33 +608,40 @@ export function initLeftPanel(options = {}) {
   document.body.appendChild(tip);
 
   buildStripGroups();
-  bindFlyouts();
+  bindStrip();
   bindTips();
   watchCanvasWork();
 
-  panel.querySelector("#panel-collapse")?.addEventListener("click", e => togglePanel({ focus: e.detail === 0 }));
-  panel.querySelector("#panel-expand")?.addEventListener("click", e => togglePanel({ focus: e.detail === 0 }));
-  panel.querySelector("#panel-pin")?.addEventListener("click", togglePin);
-  strip.querySelector("#strip-help")?.addEventListener("click", e => deps.openHelp({ returnFocus: e.currentTarget }));
-  strip.querySelector("#strip-about")?.addEventListener("click", () => deps.openAbout());
+  // What the card covers changes with the section on screen, the window and
+  // the card's own content (a note appearing, a Recent row filling).
+  // A morph cut short by a section change still has to finish what it was doing.
+  const settleNow = () => { stopAnims(); if (!shown) card.classList.remove("is-open"); };
+  deps.onSectionChange(() => { hideTip(); settleNow(); publishOcclusion(); });
+  window.addEventListener("resize", scheduleOcclusion);
+  if (typeof ResizeObserver === "function") new ResizeObserver(scheduleOcclusion).observe(card);
 
-  // Opening Studio from the strip brings the panel back (not in "collapsed"
-  // mode, which is the user's own choice). rail.js switches the section.
-  strip.querySelectorAll('.rail-btn[data-section="studio"]').forEach(button => {
-    button.addEventListener("click", () => {
-      if (view === "collapsed" && getPrefs().panelMode !== "collapsed" && !isStacked()) setView("expanded");
-    });
+  narrowQuery().addEventListener?.("change", e => {
+    if (e.matches && committed && committed !== "element") commit(null, { save: false, instant: true });
+  });
+  stackedQuery().addEventListener?.("change", () => {
+    // The card is laid out another way: re-apply what it shows without a morph.
+    settleNow();
+    if (shown) fill(shown);
+    scheduleOcclusion();
   });
 
-  deps.onSectionChange(() => { closeFlyout({ instant: true }); hideTip(); });
+  onLocaleChange(() => { if (shown) fill(shown); });
 
-  narrowQuery().addEventListener?.("change", e => { if (e.matches && view === "expanded") setView("collapsed"); });
-  stackedQuery().addEventListener?.("change", () => { closeFlyout({ instant: true }); hideTip(); });
-
-  onLocaleChange(() => {
-    syncControls();
-    if (open) fillFlyout(open.key);
+  const start = startCard({
+    lastCard: getPrefs().lastCard,
+    groupIds: categories().map(g => g.id),
+    narrow: narrowQuery().matches,
   });
-
-  setView(initialView({ mode: getPrefs().panelMode, narrow: narrowQuery().matches }), { instant: true });
+  hasSelection = !!state.selectedElement;
+  committed = start;
+  if (start) lastOpen = start;
+  // Opens on the saved card with no animation: it isn't a change.
+  show(start, { instant: true });
+  syncStrip();
+  publishOcclusion();
 }
