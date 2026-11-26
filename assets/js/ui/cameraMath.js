@@ -174,6 +174,36 @@ export function frameSelection({ sheet, free, viewport, box, neighbours, current
   return { view: { scale, x, y }, region };
 }
 
+// The element labels' font (and the kind glyphs, sized from it in style.css):
+// LABEL_PX at the base SCALE, clamped to stay legible.
+export const LABEL_PX = 10;
+export const LABEL_MIN = 6;
+export const LABEL_MAX = 16;
+
+/** The label font at rest for the sheet drawn at `scale` (`base` is state.SCALE), in px. */
+export function labelSize(scale, base) {
+  return clamp(LABEL_PX * (scale / base), LABEL_MIN, LABEL_MAX);
+}
+
+/**
+ * The --label-font-size to write mid-move. The label's size on screen eases
+ * from `from` to `to` (screen px: the clamped sizes at the move's two ends)
+ * with the camera's own eased progress `e`, and the transform's k scales
+ * whatever is written, so it is divided back out. At e = 0 it is what was on
+ * screen before the move, at e = 1 (k = 1) what the end render draws: no jump.
+ */
+export function tweenLabel(from, to, e, k = 1) {
+  const onScreen = from + (to - from) * clamp(e, 0, 1);
+  return k > 0 ? onScreen / k : onScreen;
+}
+
+/** The p-quantile (0..1) of a list of numbers; 0 for none. */
+export function quantile(list, p) {
+  if (!list.length) return 0;
+  const s = [...list].sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.floor(s.length * p))];
+}
+
 /** Box (canvas px) on screen at view, as a rect. */
 export function screenRect(box, view) {
   return {
