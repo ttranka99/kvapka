@@ -1,8 +1,7 @@
 // assets/js/events/kpiEvents.js
 //
 // KPI cards: add, remove, lock, in any KPI band (a theme's `kpi` section).
-// Bands differ only in allowSecondRow (by convention only the header band
-// has it). A KPI owns its width; its height is its band's (zone rowHeight).
+// All KPI bands behave alike (decision G4: no row limit). A KPI owns its width; its height is its band's (zone rowHeight).
 // A KPI dragged into the slicer zone or content is handled there by the
 // slicer and chart handlers (renderLayout roleOf).
 
@@ -13,7 +12,6 @@ import { flash } from "../ui/motion.js";
 import { t, isFrom } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
 import { bandIds } from "../model/reflow.js";
-import { bandName } from "../layout/engine/diagnostics.js";
 import { isLocked, blockersOf, kpiWidthMessage, refuse, kpiNoFitText, sizeNow, tryAdd, afterInRow, newBandRow } from "./edit.js";
 
 function sectionFor(bandId) {
@@ -31,14 +29,12 @@ export function kpiCards(bandId, page = state.getPage()) {
  * limit are refused before it, by edit.js tryAdd).
  */
 export function kpiLimitMessage(bandId, diagnostics = []) {
-  const section = sectionFor(bandId);
   // Locked widths that leave no room say so (the engine's own message).
-  // A band without a second row reports it as band.tooNarrow instead.
+  // A band that can't hold the card reports it as band.tooNarrow instead.
   const width = kpiWidthMessage(diagnostics)
     ?? (diagnostics || []).find(d => String(d.code).split(":")[0] === "band.tooNarrow")?.message;
   if (width) return width;
-  if (section && !section.allowSecondRow) return t("warnings.kpi.bandFull", { band: bandName(state.activeTheme, bandId) });
-  return kpiNoFitText(state.getPage(), state.activeTheme, bandId);
+  return kpiNoFitText();
 }
 
 // Adds a KPI to band `bandId` at ops `target`, or refuses with the reason.
@@ -74,7 +70,7 @@ export function handleAddKpiRow(bandId) {
 
 /**
  * The palette click and the band buttons: a new card in the band's last row
- * while it has room, else in a new row while the band may grow, else refused.
+ * while it has room, else in a new row, else refused when the page has no height.
  */
 export function handleAppendKpi(bandId) {
   return add(bandId, { zone: bandId, append: true });

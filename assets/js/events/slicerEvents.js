@@ -3,7 +3,8 @@
 // Slicers: add, remove, lock. In a horizontal band a slicer owns its width;
 // in a vertical column, its height. Each change is an op run through
 // state.tryEdit (band rows are explicit; the engine decides whether it
-// fits). Adds check the band's row caps and row limit first (edit.js tryAdd).
+// fits). Adds check the band's row cap first (edit.js tryAdd); bands have no
+// row limit (decision G4), so a new row is refused only for page height.
 
 import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
@@ -22,7 +23,7 @@ export function slicerCount(page = state.getPage()) {
  * Today's message for a slicer add the engine refused. `diagnostics` are the
  * blocking codes: locked widths that leave no room get the width message; the
  * second-row one is for an add in a later row that doesn't fit vertically.
- * (Row caps and the row limit are refused before the engine, by tryAdd.)
+ * (The row cap and a new row's page height are refused before this, by tryAdd.)
  */
 export function slicerLimitMessage(diagnostics = [], laterRow = false) {
   if (state.isVerticalSlicers()) return t("warnings.slicer.columnFull");
@@ -60,7 +61,7 @@ export function handleAddSlicerRow() {
 
 /**
  * The palette click: a new slicer in the last row while it has room, else in
- * a new row while the band may grow, else refused (D §4). A column appends.
+ * a new row, else refused when the page has no height for it (D §4). A column appends.
  */
 export function handleAppendSlicer() {
   return add({ zone: slicerZoneKey(), append: true });

@@ -15,7 +15,9 @@
 //            left / right  one step within the row; past its end, the start of
 //                          the next row (past its start, the previous row's end)
 //            up / down     into the row above / below at the nearest x; below
-//                          the last row a new row while the band may grow;
+//                          the last row a new row (the page height refuses it);
+//                          a span keeps its rows (decision G2): the target
+//                          carries its row count, tried down to 1 row;
 //                          past the first / last row, the previous / next zone
 //                          in reading order that takes the type, else null
 //   column   (vertical slicers) up / down reorder, past the ends the next zone
@@ -30,7 +32,7 @@
 
 import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
-import { reflow, bandLimits } from "../model/reflow.js";
+import { reflow } from "../model/reflow.js";
 import { zoneAccepts } from "../model/page.js";
 
 const DIRS = {
@@ -225,11 +227,8 @@ function bandCandidates(page, layout, theme, id, at, dir) {
     return [rowTarget(layout, key, index[r], nearestIndex(layout, left[r], 0, centreX(layout, id)), left[r][0] ?? null)];
   }
   const out = [];
-  if (d.sign > 0) {
-    // Below the last row: a row of its own, while the band may grow.
-    const lim = bandLimits(page, theme, key);
-    if (lim && count < lim.maxRows) out.push(rowTarget(layout, key, count, 0, rows[last][0], "gap"));
-  }
+  // Below the last row: a row of its own (a band has no row limit, G4).
+  if (d.sign > 0) out.push(rowTarget(layout, key, count, 0, rows[last][0], "gap"));
   return out.concat(hopZone(page, layout, theme, id, key, d.sign));
 }
 
@@ -317,7 +316,23 @@ export function adjacentTarget(page, layout, theme, id, dir) {
   const list = at.kind === "band" ? bandCandidates(page, layout, theme, id, at, dir)
     : at.kind === "column" ? columnCandidates(page, layout, theme, id, at, dir)
     : contentCandidates(page, layout, theme, id, dir);
-  return list.find(target => trial(page, theme, id, target)) ?? null;
+  // A moved span keeps its rows (decision G2): each band slot is tried with
+  // the full count, then one fewer, down to 1.
+  const span = at.kind === "band" ? ops.spanOf(page, id) : 1;
+  for (const target of list) {
+    for (let n = target.op.target.row !== undefined ? span : 1; n >= 1; n--) {
+      const t = withSpan(target, n);
+      if (trial(page, theme, id, t)) return t;
+    }
+  }
+  return null;
+}
+
+// `target` with its op asking for `n` rows (a copy; n 1 asks for no span).
+function withSpan(target, n) {
+  const { span, ...rest } = target.op.target;
+  if (n === 1 && span === undefined) return target;
+  return { ...target, op: { ...target.op, target: n > 1 ? { ...rest, span: n } : rest } };
 }
 
 /**
@@ -347,6 +362,7 @@ export async function moveSelectedBy(dir) {
   };
   if (!verdict.ok) return refuse(verdict);
 
+  // project() fits the span (writes it into the target's op).
   const result = state.tryEdit(p => ops.move(p, id, target.op.target, { strictDepth: true, theme: state.activeTheme }));
   if (!result.ok) return refuse({ reason: { key: "dnd.deny.noFit", params: {} }, blockers: [] });
   renderLayout();

@@ -12,12 +12,12 @@
 // for each Ctrl+Arrow move.
 //
 // Reasons (dnd.deny.*), from the first rule that fails:
-//   an op that can't be done (OpError)    maxRows / rowCap {max} (append),
-//                                         else noFit
+//   an op that can't be done (OpError)    rowCap {max} (append), else noFit
 //   (content has no depth cap, decision F1: a split is refused only by fit)
 //   a band past a limit it kept before    rowCap {max} (any row: one cap,
-//                                         decision F3), maxRows {max}
-//   (the engine's band.rowCap / band.maxRows map the same way)
+//                                         decision F3; bands have no row limit,
+//                                         decision G4: the height decides)
+//   (the engine's band.rowCap maps the same way)
 //   the projection doesn't fit:
 //     with the dragged element's locks it doesn't, without them it does
 //                                         locked {name: the dragged element}
@@ -29,6 +29,10 @@
 //                                         bandRowHeight {name: the band}
 //     content.tooTall / tooWide           minSize {need, available}
 //     anything else (content.squeezed)    noFit
+// A dragged span (target.op.target.span, decision G2) is tried at its full row
+// count first, then one row fewer down to 1; the first that works is the
+// verdict, and its count is written back into the target (the drop re-runs
+// that op) and returned as 'span'. A refusal is shown only when 1 row fails too.
 // Blockers: the diagnostics' params.ids (a container stands for its locked
 // cards), plus a lock search in the target zone for band refusals, which carry
 // no ids (gate B note).
@@ -93,21 +97,15 @@ function lockedIn(page, zoneKey) {
   return ids.filter(id => isLocked(page.elements[id], axis));
 }
 
-// A band's standing against its limits (.specs phase-D §2-3): per drawn row
-// how far past its cap it is (a span counts in each row), and what lies past
-// the row limit (rows, and the cards in them, which are never drawn).
+// A band's standing against its cap (.specs phase-D §2-3): per row how far
+// past it is (a span counts in each row). Rows have no count limit (G4).
 function bandStats(page, theme, zoneKey) {
   const zone = page.zones[zoneKey];
   if (!zone || zone.kind !== "band") return null;
   const lim = bandLimits(page, theme, zoneKey);
   if (!lim) return null;
   const rows = zone.rows.filter(r => r.length);
-  return {
-    lim,
-    excess: rows.slice(0, lim.maxRows).map((r, i) => Math.max(0, r.length - lim.capOf(i))),
-    extra: Math.max(0, rows.length - lim.maxRows),
-    hidden: rows.slice(lim.maxRows).reduce((s, r) => s + r.length, 0)
-  };
+  return { lim, excess: rows.map((r, i) => Math.max(0, r.length - lim.capOf(i))) };
 }
 
 /**
@@ -115,15 +113,11 @@ function bandStats(page, theme, zoneKey) {
  * break on 'baselinePage' (so a legacy page over its limits can still be
  * edited), or null:
  *   a row past its cap    dnd.deny.rowCap {max} (every row has the same cap)
- *   past maxBandRows      dnd.deny.maxRows {max}
  */
 export function capProblem(page, theme, zoneKey, baselinePage = null) {
   const now = bandStats(page, theme, zoneKey);
   if (!now) return null;
   const before = baselinePage ? bandStats(baselinePage, theme, zoneKey) : null;
-  if (now.extra > (before?.extra ?? 0) || now.hidden > (before?.hidden ?? 0)) {
-    return { key: "dnd.deny.maxRows", params: { max: now.lim.maxRows } };
-  }
   for (let r = 0; r < now.excess.length; r++) {
     if (now.excess[r] > (before?.excess[r] ?? 0)) {
       return { key: "dnd.deny.rowCap", params: { max: now.lim.capOf(r) } };
@@ -132,10 +126,9 @@ export function capProblem(page, theme, zoneKey, baselinePage = null) {
   return null;
 }
 
-/** The reason for an op's OpError: the click-add limits, else noFit. */
+/** The reason for an op's OpError: the click-add cap, else noFit. */
 export function opErrorReason(error) {
   const code = error?.code;
-  if (code === "maxRows") return { key: "dnd.deny.maxRows", params: { max: error.params?.max ?? 0 } };
   if (code === "rowCap") return { key: "dnd.deny.rowCap", params: { max: error.params?.max ?? 0 } };
   return { key: "dnd.deny.noFit", params: {} };
 }
@@ -160,9 +153,7 @@ function grownBand(before, next, theme) {
   const drawn = (page, key) => {
     const z = page.zones[key];
     if (!z || z.kind !== "band") return 0;
-    const lim = bandLimits(page, theme, key);
-    const n = z.rows.filter(r => r.length).length;
-    return lim ? Math.min(n, lim.maxRows) : n;
+    return z.rows.filter(r => r.length).length;
   };
   return Object.keys(next.zones).find(k => drawn(next, k) > drawn(before, k)) ?? null;
 }
@@ -180,6 +171,20 @@ function fresh(layout, baseLayout) {
  */
 export function project(page, theme, dragged, target, baselinePage = page) {
   if (!target || target.noop || !target.op) return { ...deny("dnd.deny.noFit"), reason: null, noop: true };
+  const to = target.op.target;
+  if (target.op.fn !== "move" || !to || to.row === undefined || !(target.op.wantSpan > 1 || to.span > 1)) return projectOnce(page, theme, dragged, target, baselinePage);
+  // A dragged span: all its rows, else one fewer, down to one (decision G2).
+  const want = target.op.wantSpan ??= to.span;
+  let verdict;
+  for (let n = want; n >= 1; n--) {
+    if (n > 1) to.span = n; else delete to.span;
+    verdict = projectOnce(page, theme, dragged, target, baselinePage);
+    if (verdict.ok) break;
+  }
+  return { ...verdict, span: to.span ?? 1 };
+}
+
+function projectOnce(page, theme, dragged, target, baselinePage) {
   const op = target.op;
   const baseLayout = solved(baselinePage, theme);
 
@@ -235,11 +240,9 @@ function explain(page, theme, problems, zoneKey, extra, onScreen, grown = null) 
   if (has("slicer.manualWidthSum", "slicer.tightFit", "kpi.row1ManualWidthSum", "kpi.row2ManualWidthSum") && zoneLocks.length) {
     return deny("dnd.deny.locked", { name: elementName(page, theme, zoneLocks[0]) }, [...new Set([...blockers, ...zoneLocks])], extra);
   }
-  // The engine's own band limits (one cap for every row, decision F3).
+  // The engine's own band cap (one for every row, decision F3).
   const rowCap = problems.find(d => baseCode(d.code) === "band.rowCap");
   if (rowCap) return deny("dnd.deny.rowCap", { max: rowCap.params?.max ?? 0 }, blockers, extra);
-  const maxRows = problems.find(d => baseCode(d.code) === "band.maxRows");
-  if (maxRows) return deny("dnd.deny.maxRows", { max: maxRows.params?.max ?? 0 }, blockers, extra);
   const band = problems.find(d => /^(kpi\.bandOverflow|kpi\.row1Overflow|band\.|slicer\.(columnOverflow|manualWidthSum|tightFit)|kpi\.row[12]ManualWidthSum)/.test(d.code));
   if (band) {
     const name = band.params?.band || String(band.code).split(":")[1] || zoneKey || "";
