@@ -873,7 +873,6 @@ export function renderLayout(opts) {
   if (opts && opts.camera) {
     syncSelectionLockState();
     syncSlicerFill();
-    scheduleInspectorPlacement();
     playCanvas(canvas, before, opts);
     return;
   }
