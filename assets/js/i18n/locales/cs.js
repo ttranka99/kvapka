@@ -35,9 +35,16 @@ export default {
   "tabs.prev": "Předchozí stránky",
   "tabs.next": "Další stránky",
   "tabs.add": "Přidat stránku",
-  "tabs.close": "Odebrat stránku",
   // The name a new page gets until the user renames it.
   "tabs.defaultName": "Page {n}",
+  // Page pills (R5-c): the ⋯ menu, the copy's name and the delete confirmation.
+  "tabs.more": "Možnosti stránky",
+  "tabs.menu.rename": "Přejmenovat",
+  "tabs.menu.duplicate": "Duplikovat",
+  "tabs.menu.delete": "Smazat",
+  "tabs.copyName": "{name} (kopie)",
+  "tabs.deleteTitle": "Smazat tuto stránku?",
+  "tabs.deleteMessage": "„{name}“ obsahuje prvky ({n}). Tuto akci nelze vrátit zpět.",
   // Shown once at start when the browser won't keep pages between visits.
   "session.storageUnavailable": "Tento prohlížeč neuchovává data mezi návštěvami. Po jeho zavření o své stránky přijdete.",
 
