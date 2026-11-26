@@ -20,6 +20,7 @@ export default {
 
   // --- Top bar ----------------------------------------------------------
   "topbar.brand": "kvapka",
+  "stage.fit": "Fit · {pct} %",
   "topbar.subtitle": "Report Layout Designer",
   "topbar.export": "Export Layout",
   "topbar.notifications": "Notifications",
