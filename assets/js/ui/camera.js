@@ -345,10 +345,18 @@ document.addEventListener("kvapka:selection", e => {
   });
 });
 
+// Until the user first touches the page, the panel's occlusion cuts: a card that was
+// open on load (ui/leftPanel.js restores it) has the sheet placed beside it on the very
+// first paint, not tweened over from full width.
+let touched = false;
+for (const type of ["pointerdown", "keydown", "wheel", "touchstart"]) {
+  document.addEventListener(type, () => { touched = true; }, { capture: true, passive: true, once: true });
+}
+
 document.addEventListener("kvapka:occlusion", e => {
   occlusion = e.detail || undefined;
   cache = null;
-  retarget({ hold: true });
+  retarget({ hold: true, animate: touched });
 });
 
 // A drag starting (dnd/controller.js marks the body) pulls back to the whole
