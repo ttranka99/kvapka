@@ -12,9 +12,9 @@
 // for each Ctrl+Arrow move.
 //
 // Reasons (dnd.deny.*), from the first rule that fails:
-//   an op that can't be done (OpError)    depth (strictDepth), maxRows /
-//                                         rowCap {max} (append), else noFit
-//   a container deeper than 3             depth
+//   an op that can't be done (OpError)    maxRows / rowCap {max} (append),
+//                                         else noFit
+//   (content has no depth cap, decision F1: a split is refused only by fit)
 //   a band past a limit it kept before    rowCap {max} (row 1), extraRowCap
 //                                         {max} (rows 2+), maxRows {max}
 //   (the engine's band.rowCap / band.maxRows map the same way)
@@ -39,8 +39,6 @@ import { containersOf, elementIdsInReadingOrder } from "../model/page.js";
 import { solve } from "../layout/engine/solve.js";
 import { bandName } from "../layout/engine/diagnostics.js";
 import { t } from "../i18n/i18n.js";
-
-const MAX_DEPTH = 3;
 
 // One solve per baseline page, shared across a drag's projections.
 const baselines = new WeakMap();
@@ -134,18 +132,15 @@ export function capProblem(page, theme, zoneKey, baselinePage = null) {
   return null;
 }
 
-/** The reason for an op's OpError: depth, the click-add limits, else noFit. */
+/** The reason for an op's OpError: the click-add limits, else noFit. */
 export function opErrorReason(error) {
   const code = error?.code;
-  // Beside a container across its parent's axis would wrap it in one more level.
-  if (code === "depth" || (code === "bad-target" && /across its parent/.test(error.message))) return { key: "dnd.deny.depth", params: {} };
   if (code === "maxRows") return { key: "dnd.deny.maxRows", params: { max: error.params?.max ?? 0 } };
   if (code === "rowCap") return { key: "dnd.deny.rowCap", params: { max: error.params?.max ?? 0 } };
   return { key: "dnd.deny.noFit", params: {} };
 }
 
-// Every DnD and keyboard op refuses a 4th level instead of landing a level up.
-const OPTS = theme => ({ strictDepth: true, theme });
+const OPTS = theme => ({ theme });
 
 function run(page, theme, dragged, op, stripLocks) {
   let src = page;
@@ -185,8 +180,6 @@ export function project(page, theme, dragged, target, baselinePage = page) {
   }
   const next = reflow(result.page, theme).page;
   const id = dragged.id || result.created;
-
-  if (containersOf(next).some(c => c.depth > MAX_DEPTH)) return deny("dnd.deny.depth");
 
   const zoneKey = Object.keys(next.zones).find(k => {
     const z = next.zones[k];

@@ -381,7 +381,6 @@ export default {
   "dnd.deny.noFit": "Sem se to nevejde, na stránce už není místo.",
   "dnd.deny.locked": "„{name}“ je zamčený, takže neuvolní místo.",
   "dnd.deny.rowCap": "Počet prvků v jednom řádku je omezen na {max}.",
-  "dnd.deny.depth": "Hlouběji už se prvky vnořit nedají.",
   "dnd.deny.maxRows": "Počet řad v tomto pásu je omezen na {max}.",
   "dnd.deny.bandMaxRows": "Počet řad je pro {name} omezen na {max}.",
   "dnd.deny.extraRowCap": "Počet prvků v dalších řádcích je omezen na {max}.",

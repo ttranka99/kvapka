@@ -33,7 +33,16 @@
 //                   (horizontal bar), any depth, and the outer ends of a
 //                   top-level row
 //            edge   4 triangles of a chart card by its diagonals: top /
-//                   bottom stack, left / right side by side
+//                   bottom stack, left / right side by side (across its
+//                   container's axis it wraps the card, at any depth)
+//            gap    (key "group:") the outer end of a nested group along its
+//                   own axis, where its end child is itself a group: the card
+//                   goes beside that whole group. Its hit area is a strip just
+//                   inside the group's edge, GROUP_IN..GROUP_IN + GROUP_PAD
+//                   screen px in; a group nested at the same edge gets the
+//                   next strip in. So from an edge inward: the gap or seam
+//                   outside it, then each group outermost first, then the
+//                   chart's own triangle.
 // Zones that don't take the dragged type (ZONE_RULES) offer nothing.
 
 import * as ops from "../model/ops.js";
@@ -50,6 +59,8 @@ export const RIVAL_WIN = 8;       // a rival must be this much closer to win
 export const DEAD_CENTRE = 0.5;   // a chart card's middle half (each axis) keeps the previous target
 export const NEW_ROW_PX = 24;     // the new-row strip below a band's last row
 export const TALL_SHARE = 0.25;   // a tall slot reaches this share of the row height either side of a seam
+export const GROUP_IN = 8;        // a group-end strip starts this far inside the group's edge
+export const GROUP_PAD = 14;      // and is this deep; the next nested group's strip follows it
 
 // Tall slots win over gaps, gaps and seams over edges, edges over ends.
 // A tall slot sits on the seam part of a band gap, so it beats that gap. An
@@ -288,7 +299,8 @@ function contentTargets(out, layout, key, zone, fn, draggedId, gap) {
   }
 
   // Gaps between the children of every container, at any depth.
-  const visit = (node, top) => {
+  const groups = [];
+  const visit = (node, top, depth) => {
     const r = layout.containers.get(node.id);
     if (!r) return;
     const kids = node.children;
@@ -312,9 +324,36 @@ function contentTargets(out, layout, key, zone, fn, draggedId, gap) {
       }
       make(out, { key: "gap:" + key + ":" + node.id + ":" + i, kind: "gap", zone: key, refId: ref.refId, op: { fn, target: { beside: ref.beside, side: ref.side } }, rect, line: { axis, pad: GAP_PAD } });
     }
-    kids.forEach(k => { if (typeof k !== "string") visit(k, false); });
+    // A nested group's outer ends, where the end child is a group too (a
+    // chart there already has a triangle that does the same), while the group
+    // outlives the dragged card leaving it.
+    if (!top && gapRef(node, undefined, draggedId, axis)) {
+      [[0, axis === "x" ? "left" : "top"], [kids.length - 1, axis === "x" ? "right" : "bottom"]].forEach(([i, side]) => {
+        if (typeof kids[i] === "string") return;
+        const start = side === "left" || side === "top";
+        const border = axis === "x" ? (start ? r.x : r.x + r.w) : (start ? r.y : r.y + r.h);
+        const [lo, hi] = axis === "x" ? [r.y, r.y + r.h] : [r.x, r.x + r.w];
+        groups.push({ node, side, axis, border, inward: start ? 1 : -1, lo, hi, depth });
+      });
+    }
+    kids.forEach(k => { if (typeof k !== "string") visit(k, false, depth + 1); });
   };
-  rows.forEach(r => visit(r, true));
+  rows.forEach(r => visit(r, true, 1));
+
+  // Each group end is the k-th strip in from its edge, k counting the outer
+  // groups that end on the same edge around it.
+  groups.forEach(g => {
+    const k = groups.filter(o => o !== g && o.side === g.side && o.depth < g.depth && Math.abs(o.border - g.border) < 0.5 && o.lo <= g.lo + 0.5 && o.hi >= g.hi - 0.5).length;
+    // The bar sits k gaps in from the edge, so nested ends don't draw on top of each other.
+    const near = g.border + g.inward * k * gap;
+    const c0 = Math.min(near, near + g.inward * gap);
+    const rect = g.axis === "x" ? { x: c0, y: g.lo, w: gap, h: g.hi - g.lo } : { x: g.lo, y: c0, w: g.hi - g.lo, h: gap };
+    make(out, {
+      key: "group:" + key + ":" + g.node.id + ":" + g.side, kind: "gap", zone: key, edge: g.side, refId: g.node.id,
+      op: { fn, target: { beside: g.node.id, side: g.side } }, rect,
+      groupEdge: { axis: g.axis, border: g.border, inward: g.inward, lo: g.lo, hi: g.hi, k }
+    });
+  });
 
   // Chart cards: four triangles each; the dragged card is its own (noop) slot.
   const cards = [];
@@ -451,6 +490,7 @@ function measure(t, p, s) {
     const inY = pad => p.y >= st.y - pad && p.y <= st.y + h + pad;
     return { inArea: inX(0) && inY(0), inHold: inX(hold) && inY(hold), dist: Math.abs(p.y - (st.y + h / 2)) };
   }
+  if (t.groupEdge) return measureGroupEdge(t.groupEdge, p, s, hold);
   if (t.line) {
     const pad = t.line.pad / s;
     const r = t.rect;
@@ -482,6 +522,18 @@ function measure(t, p, s) {
     return { inArea: inside(p, r), inHold: inside(p, r, hold), dist: Math.max(0, Math.abs(p.y - (r.y + r.h / 2)) - 0.5) };
   }
   return { inArea: inside(p, r), inHold: inside(p, r, hold), dist: rectDist(p, r) };
+}
+
+// A group end: its strip, GROUP_IN + k * GROUP_PAD screen px inside the
+// group's edge, GROUP_PAD deep, along the whole edge; nearest by the strip's
+// centre line, as a gap is by its own.
+function measureGroupEdge(g, p, s, hold) {
+  const depth = ((g.axis === "x" ? p.x : p.y) - g.border) * g.inward;
+  const along = g.axis === "x" ? p.y : p.x;
+  const from = (GROUP_IN + g.k * GROUP_PAD) / s, to = from + GROUP_PAD / s;
+  const inX = pad => along >= g.lo - pad && along <= g.hi + pad;
+  const inD = pad => depth >= from - pad && depth <= to + pad;
+  return { inArea: inX(0) && inD(0), inHold: inX(hold) && inD(hold), dist: Math.abs(depth - (from + to) / 2) };
 }
 
 // A tall slot of rows r..k. Only the first one (k = r + 1) can be entered:

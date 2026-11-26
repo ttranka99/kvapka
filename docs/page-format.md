@@ -97,7 +97,7 @@ Every charts section: a list of top-level rows, each a tree of containers.
 
 A **container** is `{ id, dir, size?, lock?, children }`. `size` and `lock` work as on elements. Children are element ids or containers.
 
-**Nesting.** `dir` alternates: a top-level row is `"row"`, its container children are `"col"`, theirs `"row"`. At most three levels: row → col → row. Below that, a container with fewer than two children (a top-level row may have one), and an empty top-level row, are errors.
+**Nesting.** `dir` alternates: a top-level row is `"row"`, its container children are `"col"`, theirs `"row"`, and so on. Containers nest to any depth. A nested container with fewer than two children (a top-level row may have one), and an empty top-level row, are errors.
 
 ## Which types go where
 
@@ -130,7 +130,7 @@ These come from the theme and the page settings. They are not checked by `valida
 - In a content zone it is chart-like but keeps the KPI minimums: 50 px wide and `kpiMinHeight` tall. A content row's minimum height is the largest minimum among its members, so a row of KPIs can be lower than a row with a chart.
 - In a KPI band the KPI band rules apply.
 
-**Nesting.** Content nests at most three levels (row → col → row). kvapka refuses a drop that would go deeper; it does not move it up a level.
+**Nesting.** Content has no depth limit: any chart or group can be split left, right, top or bottom. A drop across a chart's container wraps the chart and the new card in a new container of the other direction; a drop across a group's edge puts the card beside the whole group. kvapka refuses a split only when the page would not fit (the small gap, the type minimums and the locks), and says which.
 
 **Export order.** Power BI visuals are written charts first, then slicers, then KPIs. Within each type they follow the page's reading order: zones in theme section order, each zone left to right and top to bottom (a span at its first row; content depth-first). A KPI keeps the KPI z-order range wherever it sits.
 
@@ -142,7 +142,7 @@ These come from the theme and the page settings. They are not checked by `valida
 
 - makes the zones match the theme (adds missing ones, moves elements out of removed ones, turns the slicer zone into a band or a column to match the placement, keeping reading order);
 - moves a slicer's lock (and a KPI's in the slicer zone) to the axis the placement uses;
-- removes empty rows and one-child containers, flattens too-deep nesting, keeps the first of a duplicate placement;
+- removes empty rows and one-child containers, keeps the first of a duplicate placement;
 - places orphans: an element placed nowhere goes to the default zone of its type (the slicer zone, a KPI band or a content zone), an unknown type to the last content zone;
 - snaps sizes to the theme step and drops invalid locks;
 - replaces invalid or clashing ids.
@@ -191,7 +191,6 @@ These come from the theme and the page settings. They are not checked by `valida
 | `bad-dir` | `dir` is not `"row"` or `"col"`. |
 | `dir-not-alternating` | A top-level row is not `row`, or a container has the same direction as its parent. |
 | `bad-children` | `children` is not a list. |
-| `too-deep` | Containers nest deeper than row → col → row. |
 | `small-container` | A nested container has fewer than 2 children. |
 | `type-not-allowed` | The element's type does not belong in that zone. |
 
@@ -224,7 +223,6 @@ These come from the theme and the page settings. They are not checked by `valida
 | `container-removed` | An empty or broken container was removed. |
 | `container-unwrapped` | A container with one child was replaced by that child. |
 | `dir-fixed` | A container's direction was set to the alternating one. |
-| `nesting-flattened` | A container below level 3 was flattened into its parent. |
 
 ## A full example
 
