@@ -98,7 +98,7 @@ body.theme-editor-reordering .theme-handle {
 }
 
 /* A section of .app, not an overlay. Like #section-prvky it takes the
-   sidebar + canvas's place beside the rail, so it needs no --topbar / --rail
+   sidebar + canvas's place beside the rail, so it needs no top-bar / rail
    offsets and the rail stays clickable at every width. */
 .theme-editor {
   flex: 1;

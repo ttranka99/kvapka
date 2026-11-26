@@ -500,33 +500,64 @@ function openMenu(tabEl, index, viaKeyboard) {
   if (viaKeyboard) buttons.find(b => !b.disabled)?.focus();
 }
 
-/* The strip sits at the top of .main, above the sheet and independent of its
-   size, so a page switch doesn't move it. In the stacked layout the sheet
-   scrolls away under the panels, so the strip takes its own row of the top
-   bar (style.css, max-width: 900px). It is one node that is moved, not
+/* The pills live in the stage head, the header row of the stage card (index.html),
+   above the sheet and independent of its size, so a page switch doesn't move them.
+   In the stacked layout the sheet scrolls away under the panels, so the whole head is
+   lifted out of the card to be the page's sticky top row (style.css, max-width: 900px);
+   there its ⋯ holds undo / redo and Project. It is one node that is moved, not
    duplicated, so its listeners and ResizeObserver come along. */
 function placeStrip() {
-  const strip = viewportEl.parentElement;
+  const head = document.getElementById("stage-head");
   const main = document.querySelector(".main");
-  const topbar = document.querySelector(".topbar");
+  const app = document.querySelector(".app");
 
   const stacked = window.matchMedia("(max-width: 900px)");
   const place = () => {
-    if (stacked.matches) topbar.insertBefore(strip, topbar.querySelector(".topbar-actions"));
-    else main.prepend(strip);
+    if (stacked.matches) document.body.insertBefore(head, app);
+    else main.prepend(head);
+    setMoreOpen(false);
     updateScrollAffordances();
     scrollActiveIntoView();
   };
   place();
   stacked.addEventListener("change", place);
+  bindMore(head);
+}
+
+/* Stacked only: the ⋯ opens the head's second group (undo / redo, Project). A click
+   outside or Esc closes it; picking something in it leaves it open, since Project
+   opens a menu of its own. */
+let headEl = null;
+
+function setMoreOpen(open) {
+  if (!headEl) return;
+  headEl.classList.toggle("more-open", open);
+  document.getElementById("stage-more")?.setAttribute("aria-expanded", String(open));
+}
+
+function bindMore(head) {
+  headEl = head;
+  const button = document.getElementById("stage-more");
+  if (!button) return;
+  button.addEventListener("click", () => setMoreOpen(!head.classList.contains("more-open")));
+  document.addEventListener("pointerdown", e => {
+    if (head.classList.contains("more-open") && !head.contains(e.target)) setMoreOpen(false);
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || e.defaultPrevented || !head.classList.contains("more-open")) return;
+    if (document.querySelector(".project-menu.open")) return;   // that menu's own Esc goes first
+    e.preventDefault();
+    setMoreOpen(false);
+    button.focus();
+  });
 }
 
 /* Scrolls the minimum distance to reveal the active tab. scrollIntoView()
    also scrolls every ancestor, which drags the whole page when stacked.
 
    Uses rects, not offsetLeft: the tabs' offsetParent is the positioned
-   ancestor holding the strip (the sticky .topbar when stacked), not
-   .tab-bar, so offsetLeft would have the wrong origin. */
+   ancestor holding the strip (the stage head), not .tab-bar, so offsetLeft
+   would have the wrong origin. */
 function scrollActiveIntoView(behavior) {
   const activeEl = tabBarEl.querySelector(".tab--active");
   if (!activeEl) return;

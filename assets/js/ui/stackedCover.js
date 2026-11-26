@@ -1,11 +1,12 @@
 // assets/js/ui/stackedCover.js
 //
-// Below the stacked breakpoint the sidebar panels are sticky under the top
-// bar and the sheet scrolls up over them. The browser does the moving (see
+// Below the stacked breakpoint the sidebar panels are sticky under the stage head
+// (the page's sticky top row there: ui/tabs.js lifts it out of the card) and the
+// sheet scrolls up over them. The browser does the moving (see
 // the stacked block in style.css).
 //
-// Sticky needs two numbers CSS can't know: the top bar height (it wraps to
-// two rows here) and the sidebar height (a sidebar taller than the viewport
+// Sticky needs two numbers CSS can't know: the stage head's height
+// and the sidebar height (a sidebar taller than the viewport
 // must pin by its bottom edge, or its last panel is unreachable). Both are
 // kept in custom properties on the root.
 //
@@ -24,14 +25,14 @@
 // The fade always spans at least this much scroll, or it doesn't run.
 const MIN_RECEDE_RUN = 160;
 
-let topbar;
+let head;
 let wrapper;
 let app;
 let sidebarHeight = null;
 
 export function initStackedCover() {
   if (typeof ResizeObserver !== "function") return;
-  topbar = document.querySelector(".topbar");
+  head = document.querySelector(".stage-head");
   wrapper = document.getElementById("canvas-wrapper");
   const root = document.documentElement.style;
 
@@ -43,7 +44,7 @@ export function initStackedCover() {
     }).observe(el);
   };
   app = document.querySelector(".app");
-  watch(topbar, "--topbar-h");
+  watch(head, "--head-h");
   const sidebar = document.querySelector(".sidebar");
   watch(sidebar, "--sidebar-h");
   if (sidebar) new ResizeObserver(() => holdSheet(sidebar.offsetHeight)).observe(sidebar);
@@ -66,8 +67,8 @@ function holdSheet(height) {
 }
 
 function syncRecede() {
-  if (!topbar || !wrapper) return;
-  const scrollport = window.innerHeight - topbar.offsetHeight;
+  if (!head || !wrapper) return;
+  const scrollport = window.innerHeight - head.offsetHeight;
   const roomy = wrapper.offsetHeight <= scrollport - MIN_RECEDE_RUN;
   document.documentElement.classList.toggle("cover-recede", roomy);
 }

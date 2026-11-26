@@ -3,13 +3,16 @@
 // The left panel: a slim strip of icons that is always there, and one card
 // beside it that morphs between what it shows.
 //
-//   strip   a tree. Studio is the parent; its children are Template, Element
-//           (off until something is selected) and one icon per visual group
-//           (treeChildren(), from visuals/registry.js categories()). Custom
-//           Layout and Customize Elements follow, then Help, About and the
-//           expand toggle. In the two other sections the children fold into
-//           Studio (they stagger out toward it, the icons below close up, the
-//           open card leaves in step); back in Studio they unfold again.
+//   strip   the logo on top, then Studio, then Template, Element (off until
+//           something is selected) and one icon per visual group
+//           (treeChildren(), from visuals/registry.js categories()), then Custom
+//           Layout and Customize Elements. Every one of them is the same kind of
+//           row (no indent, no guide line: R-D19); a hairline divides Studio's
+//           children from the sections. At the foot: the bell, the language pill,
+//           Help, About and the expand toggle. In the two other sections the
+//           children fold into Studio (they stagger out toward it, the icons
+//           below close up, the open card leaves in step); back in Studio they
+//           unfold again.
 //           One ink blob behind the icons marks the active one. It is two
 //           circles under an SVG goo filter (index.html #goo), so it stretches
 //           and melts as it travels. The filter is on that layer only.
@@ -62,7 +65,7 @@ import * as state from "../state/state.js";
 import { getPrefs, updatePrefs, PANEL_MODES } from "./uiPrefs.js";
 import { onLibraryEvent, focusLibrarySearch, setLibraryGroup } from "./palette.js";
 import { reducedMotion } from "./motion.js";
-import { t, applyStaticText, onLocaleChange } from "../i18n/i18n.js";
+import { t, applyStaticText, onLocaleChange, getLocale } from "../i18n/i18n.js";
 import { icon } from "./icon.js";
 
 const HOVER_MS = 150;       // hover on a strip icon before its card previews
@@ -118,8 +121,9 @@ export function unionRect(rects) {
 }
 
 /**
- * The strip's children of Studio, in order: Template, Element, then one per
- * group. `groups` is categories() (or a test's own).
+ * The strip rows that follow Studio, in order: Template, Element, then one per
+ * group (they fold into Studio in the other sections). `groups` is categories()
+ * (or a test's own).
  *   [{ id, kind: "template" | "element" | "group", labelKey, icon, count? }]
  */
 export function treeChildren(groups) {
@@ -857,7 +861,7 @@ function onSectionChanged() {
 
 // --- The strip -------------------------------------------------------------------
 
-/** One strip button for a child of Studio. */
+/** One strip button for a row that follows Studio. */
 function childButton(child) {
   const button = document.createElement("button");
   button.type = "button";
@@ -880,6 +884,40 @@ function buildChildren() {
   children.textContent = "";
   treeChildren(categories()).forEach(child => children.appendChild(childButton(child)));
   applyStaticText(children);
+}
+
+// The language pill: it shows the language the app is in, and opens a popover with
+// the two choices (the segmented .lang-switch, wired by app.js). The popover is a
+// flyout beside the strip (the strip clips); a click outside, a pick or Esc closes it.
+function bindLang() {
+  const button = $("lang-btn");
+  const pop = $("lang-pop");
+  const code = $("lang-code");
+  if (!button || !pop || !code) return;
+  const sync = () => {
+    code.textContent = getLocale().toUpperCase();
+    code.lang = getLocale();
+  };
+  const set = open => {
+    pop.classList.toggle("open", open);
+    button.classList.toggle("menu-open", open);
+    button.setAttribute("aria-expanded", String(open));
+  };
+  const isOpen = () => pop.classList.contains("open");
+  button.addEventListener("click", () => set(!isOpen()));
+  pop.addEventListener("click", e => { if (e.target.closest("[data-locale]")) set(false); });
+  document.addEventListener("pointerdown", e => {
+    if (isOpen() && !pop.contains(e.target) && !button.contains(e.target)) set(false);
+  });
+  // Before the card's own Esc handler (bindStrip), which skips a handled key.
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || e.defaultPrevented || !isOpen()) return;
+    e.preventDefault();
+    set(false);
+    button.focus();
+  });
+  sync();
+  onLocaleChange(sync);
 }
 
 let hoverTimer = 0;
@@ -982,7 +1020,8 @@ function hideTip() {
 }
 
 // Template, Element and the groups are named by their card's head, so only
-// the sections, Help, About and the toggle get a tooltip.
+// the logo, the sections, the bell, the language pill, Help, About and the
+// toggle get a tooltip.
 const tipTarget = e => {
   const button = e.target.closest?.(".lp-strip-btn");
   return button && !button.dataset.card ? button : null;
@@ -1030,6 +1069,7 @@ export function initLeftPanel(options = {}) {
   document.body.appendChild(tip);
 
   buildChildren();
+  bindLang();
   bindStrip();
   bindTips();
   watchCanvasWork();
