@@ -5,6 +5,7 @@ import { t, onLocaleChange } from "../i18n/i18n.js";
 import { locate, readingNumbers } from "../state/ids.js";
 import { cardEl } from "./motion.js";
 import { sizeTarget } from "../events/edit.js";
+import { syncInspector, syncInspectorChip, markInspectorPending } from "./inspector.js";
 
 // Unsaved width/height edits typed into the panel, not yet applied to app
 // state. Seeded from the selected element's values on each fresh selection
@@ -90,6 +91,12 @@ export function getPendingHeight() {
 // button:disabled in style.css) means at least one editable field of the
 // current kind differs from its last-applied value.
 function updateApplyButtonState() {
+  syncApplyButton();
+  syncInspectorChip();
+  markInspectorPending(!document.getElementById("apply-selection").disabled);
+}
+
+function syncApplyButton() {
   const applyBtn = document.getElementById("apply-selection");
   const info = state.selectedElement;
 
@@ -251,8 +258,6 @@ function updateSplitChartButtonVisibility(info) {
 export function setSelected(info, opts = {}) {
   const { preservePending = false } = opts;
 
-  const noSelectionEl = document.getElementById("no-selection");
-  const selectionDetailsEl = document.getElementById("selection-details");
   const selTypeEl = document.getElementById("sel-type");
   const selIndexEl = document.getElementById("sel-index");
   const selXEl = document.getElementById("sel-x");
@@ -270,16 +275,12 @@ export function setSelected(info, opts = {}) {
 
   if (!info) {
     pending = { width: null, height: null };
-    noSelectionEl.classList.add("expanded");
-    selectionDetailsEl.classList.remove("expanded");
     document.querySelectorAll(".canvas-element").forEach(el => el.classList.remove("selected"));
     updateApplyButtonState();
     updateSplitChartButtonVisibility(null);
+    syncInspector(null);
     return;
   }
-
-  noSelectionEl.classList.remove("expanded");
-  selectionDetailsEl.classList.add("expanded");
 
   selTypeEl.textContent = info.labelType;
   selIndexEl.textContent = info.labelIndex ?? "-";
@@ -316,6 +317,7 @@ export function setSelected(info, opts = {}) {
   updateApplyButtonState();
   updateSplitChartButtonVisibility(info);
   syncSelectionLockState();
+  syncInspector(info);
 }
 
 // The canvas node of a selection: the element's card, or the title bar
@@ -332,6 +334,7 @@ onLocaleChange(convert => {
   if (!info) return;
   info.labelType = convert(info.labelType);
   document.getElementById("sel-type").textContent = info.labelType;
+  syncInspectorChip();
 });
 
 /* Marks the inspector's width/height rows with the selected card's lock. The

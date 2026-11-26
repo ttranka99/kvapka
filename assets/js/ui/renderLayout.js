@@ -20,6 +20,7 @@ import { elementIdsInReadingOrder } from "../model/page.js";
 import { syncSlicerFill } from "./slicerFill.js";
 import { icon } from "../ui/icon.js";
 import { updateFitChip } from "./fitChip.js";
+import { scheduleInspectorPlacement } from "./inspector.js";
 import { t } from "../i18n/i18n.js";
 import { scheduleSave } from "../state/persist.js";
 import { noteChange } from "../state/history.js";
@@ -870,6 +871,8 @@ export function renderLayout(opts) {
   renderWarnings();
   syncSelectionLockState();
   syncSlicerFill();
+  // The selected card may have moved; the inspector dodges it.
+  scheduleInspectorPlacement();
   playCanvas(canvas, before, opts);
   // Every page change ends in a render, so this is the one place that saves
   // the session (state/persist.js) and records undo (state/history.js).

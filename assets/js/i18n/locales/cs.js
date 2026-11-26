@@ -343,9 +343,6 @@ export default {
 
   // --- Sidebar: selected element panel ----------------------------------
   "selection.title": "Označený element",
-  "selection.empty": "Klikněte na element v náhledu. Najetím kurzorem se zobrazí ovládací prvky.",
-  "selection.type": "Typ",
-  "selection.index": "Index",
   "selection.width": "Šířka",
   "selection.height": "Výška",
   "selection.x": "X",
@@ -360,6 +357,8 @@ export default {
   "selection.copyX": "Kopírovat hodnotu X",
   "selection.copyY": "Kopírovat hodnotu Y",
   "selection.apply": "Použít změny",
+  "selection.chip": "{label} · {w} × {h}",
+  "selection.compact": "Zmenšit nebo rozbalit",
   // The "Typ" value for each kind of element.
   "selection.kind.header": "Hlavička",
   "selection.kind.slicer": "Slicer",

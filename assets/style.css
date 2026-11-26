@@ -1971,11 +1971,6 @@ select {
    SELECTION — property rows with copy-to-clipboard and
    double-click-to-edit width/height
 -----------------------------------------------------*/
-#selection-details > .collapsible-inner {
-  display: flex;
-  flex-direction: column;
-}
-
 .sel-row {
   display: flex;
   align-items: center;
@@ -2085,6 +2080,183 @@ select {
 
 #apply-selection {
   margin-top: 10px;
+}
+
+/* ----------------------------------------------------
+   INSPECTOR — the selected element's card, floating over the stage
+   (ui/inspector.js). Absolute inside .main and outside .stage-viewport, so
+   it never changes the fit. Top-right by default; .at-bottom puts it above
+   the fit chip when the top would cover the element.
+-----------------------------------------------------*/
+.inspector {
+  position: absolute;
+  z-index: 5;
+  right: 16px;
+  top: 56px;                      /* JS sets the real one, below the tab strip */
+  width: 240px;
+  max-width: calc(100% - 32px);
+  padding: 10px 12px 12px;
+  border-radius: calc(var(--r-panel) - 6px);
+  background: var(--surface-float);
+  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  /* Fades and lifts in; out is a plain fade. Hidden it is neither seen nor
+     tabbable (visibility), but still laid out, so JS can measure it. */
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity 160ms var(--ease-fade), transform 160ms var(--ease-out), visibility 0s linear 160ms;
+}
+
+.inspector.at-bottom {
+  top: auto;
+  bottom: 44px;
+}
+
+.inspector.is-shown {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
+  transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out), visibility 0s;
+}
+
+/* Another section owns the work area, or a drag is running: out of the way. */
+body.theme-editor-open .inspector,
+body.section-prvky .inspector {
+  display: none;
+}
+
+body.is-dnd-dragging .inspector {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.insp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.insp-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--ink-3);
+}
+
+.insp-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.insp-chip {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.insp-toggle svg {
+  transition: transform var(--fast) var(--ease-out);
+  transform: rotate(90deg);       /* the chevron points left; this one points up */
+}
+
+.insp-body {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.inspector .sel-row {
+  min-height: 30px;
+  gap: 6px;
+}
+
+.inspector .sel-row strong {
+  width: 44px;
+}
+
+.inspector .editable-value {
+  font-size: var(--fs-md);
+}
+
+.inspector .inline-edit-input {
+  width: 72px;
+  font-size: var(--fs-md);
+}
+
+.inspector #apply-selection {
+  margin-top: 8px;
+  border-radius: var(--r-pill);
+}
+
+/* Compact: one line, "Chart 3 · 640 × 360". A click on it expands. */
+.inspector.is-compact {
+  width: auto;
+  padding: 6px 8px 6px 12px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+}
+
+.inspector.is-compact .insp-title,
+.inspector.is-compact .insp-body {
+  display: none;
+}
+
+.inspector.is-compact .insp-chip {
+  display: block;
+  flex: none;
+  max-width: 260px;
+}
+
+.inspector.is-compact .insp-toggle svg {
+  transform: rotate(-90deg);
+}
+
+/* Unapplied edits can't show Apply while compact: a pink dot stands in. */
+.inspector.is-compact.has-pending .insp-chip::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--pink);
+  vertical-align: middle;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inspector,
+  .inspector.is-shown,
+  .insp-toggle svg {
+    transition: none;
+    transform: none;
+  }
+
+  .insp-toggle svg {
+    transform: rotate(90deg);
+  }
+
+  .inspector.is-compact .insp-toggle svg {
+    transform: rotate(-90deg);
+  }
 }
 
 /* ----------------------------------------------------
@@ -3723,6 +3895,24 @@ html.legal-page body {
        reachable. */
     top: min(var(--topbar-h, 60px), calc(100vh - var(--sidebar-h, 0px)));
     z-index: 0;
+  }
+
+  /* The inspector leaves the corner: a full-width card under the sheet that
+     sticks to the bottom of the screen while the sheet is in view. It takes
+     room only while something is selected. */
+  .inspector {
+    display: none;
+    position: sticky;
+    top: auto;
+    bottom: var(--gutter);
+    right: auto;
+    width: auto;
+    max-width: none;
+    margin-top: var(--gutter);
+  }
+
+  .inspector.is-shown {
+    display: block;
   }
 
   /* The stage loses its card look: the sheet sits straight on the page. */

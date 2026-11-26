@@ -24,6 +24,7 @@ import {
 } from "./ui/themePicker.js";
 import { initPalette } from "./ui/palette.js";
 import { initLeftPanel } from "./ui/leftPanel.js";
+import { initInspector } from "./ui/inspector.js";
 import { handleAddChartRow } from "./events/chartEvents.js";
 import { topLevelRows } from "./events/edit.js";
 import { initRail, activeSection, onSectionChange } from "./ui/rail.js";
@@ -259,6 +260,7 @@ function start() {
   initHistory({ refreshUI: () => refreshUIFromState({ motion: "move" }) });
   initSelectionCopyButtons();
   initSelectionInlineEditing();
+  initInspector();
   initShortcuts({ openHelp });
   setSelected(null);
   initCanvasRefit();
