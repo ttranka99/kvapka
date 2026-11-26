@@ -9,6 +9,7 @@ import {
   isVerticalPlacement
 } from "../theme/themeModel.js";
 import { t, onLocaleChange } from "../i18n/i18n.js";
+import { layoutWarningTexts } from "../ui/warnings.js";
 import { getElementStyles, replaceElementStyles } from "../elements/elementStyles.js";
 import { defaultElementStyles, normalizeElementStyles } from "../elements/elementStyleModel.js";
 import { ID_PATTERN, validate, normalize, containersOf, PAGE_FORMAT } from "../model/page.js";
@@ -28,6 +29,11 @@ const clone = v => JSON.parse(JSON.stringify(v));
 
 // The tab snapshot (page-format-v2.md §1): the live v2 page, the theme by
 // value, and the warnings of the moment.
+function oneOffWarnings() {
+  const layout = layoutWarningTexts();
+  return state.warnings.filter(w => !layout.has(w));
+}
+
 export function captureSnapshot() {
   return {
     page: clone(state.getPage()),
@@ -36,7 +42,9 @@ export function captureSnapshot() {
     // edited or deleted. The id alone would re-point the page at something
     // else.
     theme: clone(state.activeTheme),
-    warnings: clone(state.warnings)
+    // Layout conditions are derived: the next render raises them again in
+    // the current language. Only one-off messages are kept.
+    warnings: clone(oneOffWarnings())
   };
 }
 
@@ -47,7 +55,10 @@ export function loadSnapshot(snap) {
   // the snapshot was taken, an in-memory snapshot).
   state.applyTheme(snap.theme ?? normalizeTheme({}));
   state.setPage(normalize(snap.page, snap.theme).page);
-  state.setWarnings(clone(snap.warnings ?? []));
+  // Nothing of the previous page stays. Its layout conditions come back from
+  // the next render.
+  const stored = Array.isArray(snap.warnings) ? snap.warnings.filter(w => typeof w === "string") : [];
+  state.setWarnings(clone(stored));
 }
 
 /**
@@ -83,7 +94,7 @@ function newTab() {
 onLocaleChange(convert => {
   tabs.forEach(tab => {
     if (!tab.named) tab.name = t("tabs.defaultName", { n: tab.number });
-    if (tab.snapshot) tab.snapshot.warnings = tab.snapshot.warnings.map(convert);
+    if (tab.snapshot) tab.snapshot.warnings = (tab.snapshot.warnings ?? []).map(convert);
   });
 });
 

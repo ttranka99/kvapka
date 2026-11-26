@@ -102,6 +102,15 @@ export function addWarning(msg, type = "warning") {
 // condition is currently shown under.
 const activeConditions = new Map();
 
+// The texts the layout conditions are shown under right now. They are derived
+// state: the next render recomputes them from the layout in the current
+// language, so they are never stored with a page (state/tabs.js) and never
+// run through a locale converter (a composite text such as "message + Affects:
+// band" can't be matched back to one key).
+export function layoutWarningTexts() {
+  return new Set(activeConditions.values());
+}
+
 // Gives a warning a new text without touching its place in the list, its type
 // or its toast/panel state. Used when a condition's text changed under it
 // (a language switch).
@@ -183,9 +192,13 @@ function ringBell() {
 // A language switch re-keys every warning under its translated text. Each
 // keeps its type and toast/panel state. A toast keeps the rest of its
 // countdown and is retitled in place, not rebuilt.
-onLocaleChange(convert => {
+onLocaleChange(rawConvert => {
   const now = Date.now();
   const next = new Map();
+  // Layout conditions keep their old text until the next render re-keys them
+  // by code (syncLayoutDiagnostics). Everything else converts.
+  const layout = layoutWarningTexts();
+  const convert = msg => (layout.has(msg) ? msg : rawConvert(msg));
   meta.forEach((m, msg) => {
     const text = convert(msg);
     clearTimeout(m.timerId);
@@ -203,7 +216,6 @@ onLocaleChange(convert => {
   });
   meta.clear();
   next.forEach((m, text) => meta.set(text, m));
-  activeConditions.forEach((msg, code) => activeConditions.set(code, convert(msg)));
   state.setWarnings(state.warnings.map(convert));
   renderWarnings();
 });
