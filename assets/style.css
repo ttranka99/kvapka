@@ -3753,9 +3753,14 @@ body.is-dnd-dragging .canvas-add-scope {
   }
 
   /* The camera places the sheet itself: a translate from the viewport's
-     corner (camera.js placeCamera), not flex centring. */
-  .stage-viewport {
-    position: relative;
+     corner (camera.js placeCamera), not flex centring. The viewport fills
+     the whole stage card, under the page tabs too: a zoomed sheet may pass
+     beneath them, clipped only by the card's rounded edge. The free area
+     starts below the tabs (camera.js geometry), so the whole-sheet fit and
+     every framed element stay clear of them. */
+  .main > .stage-viewport {
+    position: absolute;
+    inset: 0;
     display: block;
   }
 
@@ -3769,6 +3774,36 @@ body.is-dnd-dragging .canvas-add-scope {
   /* The page tabs start clear of whatever the panel covers (--stage-occluded,
      set by camera.js, measured from .main's left edge, past its 10px padding). */
   .main > .tab-strip {
+    position: relative;
+    z-index: 2;
     padding-left: calc(var(--stage-occluded, calc(var(--strip) + 8px)) - 10px + 8px);
+    /* The row itself is transparent and lets clicks through to the sheet;
+       only its pills catch them. */
+    pointer-events: none;
+  }
+
+  .main > .tab-strip > * {
+    pointer-events: auto;
+  }
+
+  /* Room for the pills' floating shadow inside the tab scroller's clip. */
+  .main > .tab-strip .tab-bar {
+    padding: 4px 3px 7px;
+  }
+
+  /* Floating pills, like the reference's: the sheet can slide under the row,
+     so each pill, the arrows and the + carry their own frosted surface and a
+     soft shadow. :where keeps the hover and editing rules on top, and the
+     active pill keeps its slate. */
+  :where(.main > .tab-strip) :is(.tab-add, .tab-scroll),
+  :where(.main > .tab-strip) .tab:where(:not(.tab--active)) {
+    background: var(--surface-float);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    backdrop-filter: blur(14px) saturate(1.4);
+    box-shadow: 0 0 0 1px var(--line), 0 2px 6px -2px rgba(28, 33, 40, 0.18);
+  }
+
+  :where(.main > .tab-strip) .tab--active {
+    box-shadow: 0 2px 6px -2px rgba(28, 33, 40, 0.3);
   }
 }
