@@ -33,7 +33,7 @@ export let CANVAS_HEIGHT = activeTheme.canvasHeight;
 export let MARGIN = activeTheme.margin;
 export let TITLE_HEIGHT = activeTheme.titleHeight;
 export let GAP_SMALL = activeTheme.gapSmall;
-export let GAP_KPI_TO_CHARTS = activeTheme.gapKpiToCharts;
+let GAP_KPI_TO_CHARTS = activeTheme.gapKpiToCharts;
 export let SLICER_HEIGHT = activeTheme.slicerHeight;
 // Vertical-slicer mode: slicers stack in one column instead of a horizontal
 // band under the title. SLICER_HEIGHT is still the per-slicer *minimum* (and
@@ -44,7 +44,7 @@ export let MAX_SLICER_COLUMN_WIDTH = activeTheme.maxSlicerColumnWidth;
 // Once the minimum-height stack fills this much of the column, unlocked
 // slicers stretch to fill it, since a nearly full column with a ragged empty
 // tail looks like a bug.
-export let SLICER_FILL_THRESHOLD = activeTheme.slicerFillThreshold;
+let SLICER_FILL_THRESHOLD = activeTheme.slicerFillThreshold;
 export let KPI_MIN_HEIGHT = activeTheme.kpiMinHeight;
 export let MIN_SLICER_WIDTH = activeTheme.minSlicerWidth;
 export let MIN_CHART_ROW_HEIGHT = activeTheme.minChartRowHeight;
@@ -53,7 +53,7 @@ export let MIN_CHART_WIDTH = activeTheme.minChartWidth;
 // (MIN_CHART_ROW_HEIGHT and stack minimums) don't fit the charts area, e.g.
 // many rows on HD. Rows still render within the canvas, and a warning tells
 // the user they were shrunk below the normal minimum.
-export let HARD_MIN_CHART_HEIGHT = activeTheme.hardMinChartHeight;
+let HARD_MIN_CHART_HEIGHT = activeTheme.hardMinChartHeight;
 export let USABLE_WIDTH = CANVAS_WIDTH - 2 * MARGIN;
 export const SCALE = DEFAULT_SCALE;
 // The scale actually used for rendering: SCALE, shrunk if the viewport is too
