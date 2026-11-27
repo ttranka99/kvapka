@@ -43,6 +43,19 @@ export const fold = (name, node) => {
   return outer;
 };
 
+/** Sets a node's text only if it differs, so a refill of the same text is free. */
+export function setText(node, text) {
+  if (node && node.textContent !== text) node.textContent = text;
+}
+
+/** An SVG element with attributes (the canvas drawings build theirs this way, no markup parsing). */
+export function svgEl(tag, attrs = {}, className) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  if (className) node.setAttribute("class", className);
+  return node;
+}
+
 export const svg = markup => {
   const wrap = document.createElement("span");
   wrap.innerHTML = markup;

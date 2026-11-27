@@ -3,28 +3,54 @@
 import { t } from "../i18n/i18n.js";
 import { SLICER_TEMPLATE } from "../export/visualTemplates.js";
 import { theme, num, bool, color, font, choice, background, border, shadow, padding, visualHeader } from "./styleFields.js";
-import { el, part, fold, svg, CHEVRON, textVars, colorOf } from "./previewDom.js";
+import { el, part, fold, svg, CHEVRON, textVars, colorOf, setText } from "./previewDom.js";
 
-function buildSlicer(mock) {
-  mock.appendChild(fold("header", part("div", "el-slicer__header", "header", t("elements.sample.slicerHeader"))));
+// The slicer's drawing, shared by the Customize Elements mock and the canvas
+// in visual mode (ui/canvasVisual.js): the header, a dropdown and a list.
+function buildSlicerBody(host) {
+  host.appendChild(fold("header", part("div", "el-slicer__header", "header")));
 
   const items = part("div", "el-slicer__items", "items");
-
   const dropdown = el("div", "el-dropdown");
-  dropdown.appendChild(el("span", null, t("elements.sample.all")));
+  dropdown.appendChild(el("span", "el-dropdown__text"));
   dropdown.appendChild(svg(CHEVRON));
   items.appendChild(dropdown);
+  items.appendChild(el("div", "el-list"));
+  host.appendChild(items);
+}
 
-  const list = el("div", "el-list");
-  ["europe", "americas", "asia", "africa"].forEach((key, i) => {
-    const row = el("div", "el-list__item" + (i === 0 ? " is-checked" : ""));
-    row.appendChild(el("span", "el-list__box"));
-    row.appendChild(el("span", null, t(`elements.sample.${key}`)));
-    list.appendChild(row);
+// sample: { header, items, selected, dropdown? }. The dropdown shows the
+// selected item unless the sample names its own text (the mock's "All").
+// ctx.tall: a card tall enough for the list under the dropdown too.
+function fillSlicer(host, sample, styles, ctx) {
+  setText(host.querySelector(".el-slicer__header"), sample.header);
+  setText(host.querySelector(".el-dropdown__text"), sample.dropdown ?? sample.items[sample.selected] ?? "");
+  const list = host.querySelector(".el-list");
+  // Rows are built only when the number of items changes.
+  if (list.children.length !== sample.items.length) {
+    list.replaceChildren(...sample.items.map(() => {
+      const row = el("div", "el-list__item");
+      row.appendChild(el("span", "el-list__box"));
+      row.appendChild(el("span", "el-list__text"));
+      return row;
+    }));
+  }
+  sample.items.forEach((text, i) => {
+    const row = list.children[i];
+    row.classList.toggle("is-checked", i === sample.selected);
+    setText(row.lastElementChild, text);
   });
-  items.appendChild(list);
+  host.classList.toggle("is-tall", !!(ctx && ctx.tall));
+}
 
-  mock.appendChild(items);
+function buildSlicer(mock) {
+  buildSlicerBody(mock);
+  fillSlicer(mock, {
+    header: t("elements.sample.slicerHeader"),
+    items: ["europe", "americas", "asia", "africa"].map(key => t(`elements.sample.${key}`)),
+    selected: 0,
+    dropdown: t("elements.sample.all")
+  });
 }
 
 export const slicer = {
@@ -64,6 +90,16 @@ export const slicer = {
       textVars(s, "items", values, "items", { sizeKey: "textSize", colorKey: "fontColor" });
       s.setProperty("--items-bg", colorOf(values["items.background"]));
     }
+  },
+  // Visual mode draws the slicer with dummy data (see registry.js, "sample").
+  sample: {
+    defaults: () => ({
+      header: t("visual.sample.header"),
+      items: t("visual.sample.items").split(","),
+      selected: 0
+    }),
+    build: buildSlicerBody,
+    fill: fillSlicer
   },
   pbir: { template: SLICER_TEMPLATE, zBase: 1000 }
 };

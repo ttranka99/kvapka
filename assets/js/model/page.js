@@ -62,7 +62,7 @@ export const VALIDATION_CODES = codes([
   "bad-format", "bad-version", "bad-theme", "bad-settings", "bad-max-per-row",
   "bad-column-width", "bad-column-fill", "bad-groups", "bad-meta",
   "bad-elements", "bad-id", "duplicate-id", "bad-element", "bad-type", "bad-size", "bad-lock",
-  "lock-without-size", "bad-props", "bad-title", "bad-style-overrides",
+  "lock-without-size", "bad-props", "bad-title", "bad-sample", "bad-style-overrides",
   "bad-zones", "bad-zone-key", "bad-zone", "bad-zone-kind", "bad-row-height", "bad-rows", "bad-items",
   "empty-row", "bad-ref", "unknown-element", "duplicate-placement", "unplaced-element",
   "span-gap", "span-cross", "bad-container", "bad-dir", "dir-not-alternating", "bad-children",
@@ -94,6 +94,55 @@ export const MAX_TITLE_LENGTH = 120;
 export function cleanTitle(value) {
   if (typeof value !== "string") return "";
   return value.replace(/[\x00-\x1f\x7f-\x9f]/g, " ").trim().slice(0, MAX_TITLE_LENGTH).trim();
+}
+
+// The dummy data a visual is drawn with in visual mode (props.sample). Text keys
+// hold one string, list keys a comma-separated list typed in the Element card.
+// Nothing here is exported to Power BI.
+export const SAMPLE_TEXT_LIMITS = { series: 40, header: 40, label: 40, value: 16 };
+export const SAMPLE_LIST_KEYS = ["categories", "items"];
+export const MAX_SAMPLE_LIST = 12;
+export const MAX_SAMPLE_ITEM = 40;
+export const SAMPLE_KEYS = [...Object.keys(SAMPLE_TEXT_LIMITS), ...SAMPLE_LIST_KEYS];
+
+const cleanText = (value, max) => (typeof value === "string"
+  ? value.replace(/[\x00-\x1f\x7f-\x9f]/g, " ").trim().slice(0, max).trim()
+  : "");
+
+/**
+ * props.sample as stored: only the known keys, strings cleaned and cut, lists
+ * of at most 12 items of at most 40 characters, empty values dropped. Not an
+ * object gives {}.
+ */
+export function cleanSample(raw) {
+  const out = {};
+  if (!isObj(raw)) return out;
+  for (const [key, max] of Object.entries(SAMPLE_TEXT_LIMITS)) {
+    const text = cleanText(raw[key], max);
+    if (text) out[key] = text;
+  }
+  for (const key of SAMPLE_LIST_KEYS) {
+    if (!Array.isArray(raw[key])) continue;
+    const list = raw[key].map(v => cleanText(v, MAX_SAMPLE_ITEM)).filter(Boolean).slice(0, MAX_SAMPLE_LIST);
+    if (list.length) out[key] = list;
+  }
+  return out;
+}
+
+// What validate() says about one props.sample, as [pointer suffix, message]
+// pairs: a non-object, an unknown key, a wrong type or a value over its cap.
+function sampleProblems(sample) {
+  if (!isObj(sample)) return [["", "props.sample must be an object."]];
+  const out = [];
+  for (const [key, value] of Object.entries(sample)) {
+    if (key in SAMPLE_TEXT_LIMITS) {
+      if (typeof value !== "string" || value.length > SAMPLE_TEXT_LIMITS[key]) out.push(["/" + key, "props.sample." + key + " must be a string of at most " + SAMPLE_TEXT_LIMITS[key] + " characters."]);
+    } else if (SAMPLE_LIST_KEYS.includes(key)) {
+      const ok = Array.isArray(value) && value.length <= MAX_SAMPLE_LIST && value.every(v => typeof v === "string" && v.length <= MAX_SAMPLE_ITEM);
+      if (!ok) out.push(["/" + key, "props.sample." + key + " must be a list of at most " + MAX_SAMPLE_LIST + " strings of at most " + MAX_SAMPLE_ITEM + " characters."]);
+    } else out.push(["/" + esc(key), 'props.sample has the unknown key "' + key + '".']);
+  }
+  return out;
 }
 
 const ELEMENT_KEYS = ["type", "size", "lock", "props", "styleOverrides"];
@@ -304,6 +353,9 @@ function run(page, err) {
     checkSizeLock(el, p, err);
     if ("props" in el && !isObj(el.props)) err(p + "/props", "bad-props", "props must be an object.");
     else if (isObj(el.props) && "title" in el.props && typeof el.props.title !== "string") err(p + "/props/title", "bad-title", "props.title must be a string.");
+    if (isObj(el.props) && "sample" in el.props) {
+      for (const [suffix, message] of sampleProblems(el.props.sample)) err(p + "/props/sample" + suffix, "bad-sample", message);
+    }
     if ("styleOverrides" in el && !(isObj(el.styleOverrides) && Object.keys(el.styleOverrides).length === 0)) {
       err(p + "/styleOverrides", "bad-style-overrides", "styleOverrides must be {} in version 2.");
     }
@@ -483,6 +535,11 @@ export function normalize(input, theme) {
           if (typeof el.props.title !== "string") fix(p + "/props/title", "element-repaired", "props.title must be a string; dropped.");
           else if (title !== el.props.title && title) fix(p + "/props/title", "element-repaired", "props.title was cleaned and cut to " + MAX_TITLE_LENGTH + " characters.");
           if (title) out.props.title = title; else delete out.props.title;
+        }
+        if ("sample" in el.props) {
+          const sample = cleanSample(el.props.sample);
+          if (sampleProblems(el.props.sample).length) fix(p + "/props/sample", "element-repaired", isObj(el.props.sample) ? "props.sample was cleaned: unknown keys dropped, text and lists cut to their caps." : "props.sample must be an object; dropped.");
+          if (Object.keys(sample).length) out.props.sample = sample; else delete out.props.sample;
         }
       } else { out.props = {}; fix(p + "/props", "element-repaired", "props must be an object; reset to {}."); }
     }

@@ -28,11 +28,21 @@
 //       build(mock),                     // fills the mock once
 //       applyStyles(frame, values)       // type-specific CSS vars / data attributes
 //     },
+//     sample: {                          // visual mode: the visual drawn with dummy data
+//       defaults(rng) -> sample,         // seeded numbers, texts from t() (visuals/sampleData.js)
+//       build(host),                     // the DOM, once, into host (shared with preview.build)
+//       fill(host, sample, styles, ctx)  // texts, numbers, colors; no new nodes unless the
+//     },                                 // shape changed. ctx: { w, h, tall } of the card
 //     pbir: { template, zBase }        // visual.json base, z-index band start
 //   }
 //
-// Reserved for phase B (not present yet): zones, minSize(theme, zoneKind),
-// defaultSize, props (title, titleSize, …), canvas.render(el, box, mode).
+// The canvas layer (ui/canvasVisual.js) builds one frame per card with a
+// "sample" hook, fills it from seededSample() and the project's element
+// styles, and draws it at Power BI px under the card's controls. A type
+// without the hook draws as the plain card.
+//
+// Reserved for later (not present yet): zones, minSize(theme, zoneKind),
+// defaultSize.
 
 import { slicer } from "./slicer.js";
 import { kpi } from "./kpi.js";

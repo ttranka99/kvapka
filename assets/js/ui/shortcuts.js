@@ -9,6 +9,7 @@
 //   Arrow keys        select the nearest element in that direction
 //   [                 collapse / expand the left panel (ui/leftPanel.js)
 //   /                 search the visual library
+//   V                 visual mode: draw the visuals with sample data
 //   ?                 open Help
 //   Ctrl+0            show the whole sheet (handled in ui/camera.js)
 //
@@ -25,7 +26,7 @@ import { isGestureActive } from "../state/history.js";
 import { setSelected } from "./selection.js";
 import { saveProject } from "./projectMenu.js";
 import { exportPowerBILayout } from "../export/exportPowerBI.js";
-import { removeElement } from "./renderLayout.js";
+import { removeElement, setVisualMode, isVisualMode } from "./renderLayout.js";
 import { cardEl } from "./motion.js";
 import { locate } from "../state/ids.js";
 import { moveSelectedBy } from "../dnd/keyboard.js";
@@ -45,6 +46,7 @@ export const SHORTCUTS = [
   { keys: [["F2"]], text: "help.keys.rename" },
   { keys: [["["]], text: "help.keys.panel" },
   { keys: [["/"]], text: "help.keys.search" },
+  { keys: [["V"]], text: "help.keys.visualMode" },
   { keys: [[MOD_LABEL, "0"]], text: "stage.fitAll" },
   { keys: [["?"]], text: "help.keys.help" },
 ];
@@ -104,6 +106,14 @@ function onKeydown(e) {
   if ((e.key === "[" || e.code === "BracketLeft") && !typing && !e.shiftKey && canvasShown()) {
     if (active && active.closest?.('[role="tablist"]')) return;
     if (togglePanel()) e.preventDefault();
+    return;
+  }
+
+  // V: visual mode. Plain key only (a layout with V on a modifier layer is left alone).
+  if (String(e.key).toLowerCase() === "v" && !typing && !e.shiftKey && canvasShown()) {
+    if (active && active.closest?.('[role="tablist"]')) return;
+    e.preventDefault();
+    setVisualMode(!isVisualMode());
     return;
   }
 

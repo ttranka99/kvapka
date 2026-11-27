@@ -16,10 +16,12 @@ import { slicerZoneKey, rectOf } from "../events/edit.js";
 import { isLocked } from "../model/util.js";
 import { snapshotCanvas, playCanvas, cardEl } from "./motion.js";
 import { initActionBar, syncActionBar, actionBarMode } from "./actionBar.js";
-import { setSelected, syncSelectionLockState, selectElement, selectionFor } from "../ui/selection.js";
+import { setSelected, syncSelectionLockState, selectElement, selectionFor, SAMPLE_FIELDS } from "../ui/selection.js";
+import { hasVisualLayer, buildVisualLayer, syncVisualLayer, showVisualLayer, hideVisualLayer, visualTitleNode } from "./canvasVisual.js";
+import { getPrefs, updatePrefs } from "./uiPrefs.js";
 import { renderWarnings, syncLayoutDiagnostics } from "../ui/warnings.js";
 import { isEngineOnly } from "../layout/engine/diagnostics.js";
-import { elementIdsInReadingOrder, cleanTitle, MAX_TITLE_LENGTH } from "../model/page.js";
+import { elementIdsInReadingOrder, cleanTitle, cleanSample, MAX_TITLE_LENGTH, SAMPLE_LIST_KEYS } from "../model/page.js";
 import { setProps } from "../model/ops.js";
 import { isTextField } from "./keys.js";
 import { syncSlicerFill } from "./slicerFill.js";
@@ -28,11 +30,11 @@ import { iconButton, setLabel } from "./iconButton.js";
 import { updateFitChip } from "./fitChip.js";
 import { cameraScale, placeCamera, baseFit, setCameraRenderer } from "./camera.js";
 import { labelSize } from "./cameraMath.js";
-import { t } from "../i18n/i18n.js";
+import { t, getLocale } from "../i18n/i18n.js";
 import { scheduleSave } from "../state/persist.js";
 import { noteChange } from "../state/history.js";
 import { ensureIds, locate, readingNumbers } from "../state/ids.js";
-import { getElementStyles } from "../elements/elementStyles.js";
+import { getElementStyles, onStylesChange } from "../elements/elementStyles.js";
 import { armCardDrag } from "../dnd/controller.js";
 import { resolveColor, rgba, shadowCss } from "../elements/elementStyleModel.js";
 
@@ -304,10 +306,11 @@ function buildCard(id, type) {
   // the click above. The lock and × buttons never arm one.
   el.addEventListener("pointerdown", (e) => armCardDrag(e, id, el));
   // A double-click on the label (the pointer-events of the label are off, so
-  // the point is tested against its box) renames the visual.
+  // the point is tested against its box) renames the visual. In visual mode the
+  // title is the one drawn inside the visual, so its box is the target.
   el.addEventListener("dblclick", (e) => {
     if (e.target.closest(".element-controls, button, input")) return;
-    const r = label.getBoundingClientRect();
+    const r = titleHost(el).getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
     e.stopPropagation();
     startTitleEdit(id, el);
@@ -335,7 +338,7 @@ export function commitTitle(id, value) {
 // startRename): the label stays as the sizer, the input sits over it, and
 // Enter or blur commits, Esc cancels.
 function startTitleEdit(id, el) {
-  const label = el._parts?.label;
+  const label = titleHost(el);
   if (!label || el.classList.contains("is-title-editing")) return;
   const input = document.createElement("input");
   input.type = "text";
@@ -407,13 +410,107 @@ document.addEventListener("keydown", e => {
   }
 }
 
+// ===== V2 visual mode =====
+// With body.visual-mode on, every card of a type that has a sample hook carries
+// one .canvas-visual layer (ui/canvasVisual.js): the visual drawn with dummy
+// data under the card's label and controls. The layer is built once, never
+// mid-drag, refilled only when its key changes and removed when the mode ends.
+
+const FADE_MS = 160;                       // the layers' fade; keep in step with style.css
+let visualEpoch = 0;                       // bumped when styles or theme colors change
+
+/** True while visual mode is on (body.visual-mode). */
+export const isVisualMode = () => document.body.classList.contains("visual-mode");
+
+const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// The node the card's title is edited in: the visual's own title in visual
+// mode, the card's label otherwise.
+function titleHost(el) {
+  const layer = el._parts?.visual;
+  return (isVisualMode() && layer && visualTitleNode(layer)) || el._parts?.label;
+}
+
+// A render that changes only what the layers show (no page change, no history).
+const redrawLayers = () => renderLayout(lastPreview ? { preview: lastPreview, motion: false, camera: true } : { motion: false, camera: true });
+
+/** Turns visual mode on or off, remembers it and redraws the cards. */
+export function setVisualMode(on) {
+  on = !!on;
+  document.body.classList.toggle("visual-mode", on);
+  document.getElementById("visual-mode-btn")?.setAttribute("aria-pressed", String(on));
+  updatePrefs({ visualMode: on });
+  redrawLayers();
+}
+
+// Restored on boot; the toggle button flips it.
+if (getPrefs().visualMode) document.body.classList.add("visual-mode");
+{
+  const button = document.getElementById("visual-mode-btn");
+  if (isVisualMode()) button?.setAttribute("aria-pressed", "true");
+  button?.addEventListener("click", () => setVisualMode(!isVisualMode()));
+}
+
+// Styles saved or replaced, or the theme's colors or fonts changed (v3 fires
+// kvapka:theme-palette): the cards restyle and every layer refills. Deferred
+// to the end of the current task, so a project load has finished replacing
+// the styles and the page before this reads them.
+let refreshQueued = false;
+function refreshVisuals() {
+  visualEpoch++;
+  if (refreshQueued) return;
+  refreshQueued = true;
+  queueMicrotask(() => { refreshQueued = false; redrawLayers(); });
+}
+onStylesChange(info => { if (info?.saved || info?.replaced) refreshVisuals(); });
+document.addEventListener("kvapka:theme-palette", refreshVisuals);
+
+/** Sets `key` of element `id`'s sample data from the typed text (a list key splits on commas). True if the page changed. */
+export function commitSample(id, key, raw) {
+  const page = state.getPage();
+  if (!page.elements[id]) return false;
+  const before = cleanSample(page.elements[id].props?.sample);
+  const after = cleanSample({ ...before, [key]: SAMPLE_LIST_KEYS.includes(key) ? String(raw).split(",") : raw });
+  if (JSON.stringify(after) === JSON.stringify(before)) return false;
+  // Like the title: no layout effect, an empty sample removes the key.
+  const r = state.tryEdit(p => setProps(p, id, { sample: Object.keys(after).length ? after : "" }), { reflow: false });
+  if (!r.ok) return false;
+  renderLayout();
+  return true;
+}
+
+// The Element card's sample fields commit at once, like the Title field.
+SAMPLE_FIELDS.forEach(({ id: fieldId, key }) => {
+  const field = document.getElementById(fieldId);
+  if (!field) return;
+  const stored = () => {
+    const value = state.getPage().elements[state.selectedElement?.id]?.props?.sample?.[key];
+    return Array.isArray(value) ? value.join(", ") : value || "";
+  };
+  field.addEventListener("change", () => {
+    const id = state.selectedElement?.id;
+    if (!id) return;
+    commitSample(id, key, field.value);
+    field.value = stored();
+  });
+  field.addEventListener("keydown", e => {
+    e.stopPropagation();          // typing, not a shortcut
+    if (e.key === "Enter") { e.preventDefault(); field.blur(); }
+    else if (e.key === "Escape") { e.preventDefault(); field.value = stored(); field.blur(); }
+  });
+});
+
 // An inspector width/height field is open for typing. Re-reading the
 // selection would close it and drop the caret, so the render leaves it be.
+// The size inputs are open while they are not hidden; the text fields (title,
+// sample data) while one of them has the focus.
 function inspectorFieldOpen() {
-  return ["input-width", "input-height", "input-title"].some(id => {
-    const input = document.getElementById(id);
+  const byId = id => document.getElementById(id);
+  const sizeOpen = ["input-width", "input-height"].some(id => {
+    const input = byId(id);
     return input && !input.classList.contains("hidden");
   });
+  return sizeOpen || ["input-title", ...SAMPLE_FIELDS.map(f => f.id)].some(id => byId(id) && document.activeElement === byId(id));
 }
 
 // The plain fit, before the camera (ui/camera.js) zooms on top of it: the
@@ -600,6 +697,58 @@ export function renderLayout(opts) {
     const flipped = syncLockButton(parts.lockBtn, lock.button, lock.title);
     if (flipped || parts.fresh) lockButtons.push(parts.lockBtn);
     parts.fresh = false;
+    syncVisual(el, type, box, labelText, placeholder);
+  }
+
+  // Visual mode: the card's layer. New layers fade in together once the cards
+  // are placed (`fresh`); a mid-drag projection only redraws layers that exist.
+  const fresh = [];
+  function syncVisual(el, type, box, labelText, placeholder) {
+    const parts = el._parts;
+    let layer = parts.visual;
+    if (!(isVisualMode() && hasVisualLayer(type))) {
+      if (layer && !layer._vz.leaving) dropLayer(el, layer);
+      return;
+    }
+    if (!layer) {
+      if (preview) return;
+      layer = buildVisualLayer(type);
+      el.insertBefore(layer, el.firstChild);      // under the label and the controls
+      parts.visual = layer;
+      el.classList.add("has-visual");
+      fresh.push(layer);
+    } else if (layer._vz.leaving) {
+      showVisualLayer(layer);
+    }
+    // An open title input lives in the layer: leave it be until it closes.
+    if (el.classList.contains("is-title-editing")) return;
+    const theme = state.activeTheme;
+    syncVisualLayer(layer, {
+      id: el.dataset.id,
+      userSample: page.elements[el.dataset.id]?.props?.sample,
+      title: labelText,
+      placeholder,
+      styles: getElementStyles()[type] || null,
+      w: box.w,
+      h: box.h,
+      scale: state.EFFECTIVE_SCALE,
+      minHeight: type === "slicer" ? theme.slicerHeight : type === "kpi" ? theme.kpiMinHeight : theme.minChartRowHeight,
+      epoch: visualEpoch,
+      locale: getLocale()
+    });
+  }
+
+  // The mode is off: the layer fades, then goes (at once under reduced motion).
+  function dropLayer(el, layer) {
+    hideVisualLayer(layer);
+    const remove = () => {
+      if (el._parts.visual !== layer || !layer._vz.leaving) return;    // shown again meanwhile
+      layer.remove();
+      el._parts.visual = null;
+      el.classList.remove("has-visual");
+    };
+    if (reducedMotion()) remove();
+    else setTimeout(remove, FADE_MS + 20);
   }
 
   // Floored so fractional scale math can't round the box up past the space
@@ -668,6 +817,11 @@ export function renderLayout(opts) {
     // (set by the controller); a projection hides it where it would land.
     el.style.visibility = id === hideId ? "hidden" : "";
   });
+
+  if (fresh.length) {
+    void canvas.offsetWidth;                    // the start state lands, then the fade runs
+    fresh.forEach(showVisualLayer);
+  }
 
   // A projection: the cards only. The gone ids leave as ghosts, as below.
   if (preview) {

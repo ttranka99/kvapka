@@ -4668,6 +4668,239 @@ body.is-dnd-dragging .canvas-add-scope {
   outline-offset: 1px;
 }
 
+/* ===== V2 visual mode ===== */
+/* Visual mode draws each visual with dummy data (ui/canvasVisual.js): one
+   .canvas-visual layer per card, under the label and the controls, at Power BI
+   px (--w, --h) scaled by the canvas scale (--vscale). It never takes a click. */
+
+/* The stage-head toggle. */
+.visual-mode-btn[aria-pressed="true"] {
+  color: var(--pink-text);
+  background: var(--pink-soft);
+}
+
+.canvas-visual {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms var(--ease-out);
+}
+
+.canvas-visual.is-shown {
+  opacity: 1;
+}
+
+.canvas-visual > .el-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--w, 100%);
+  height: var(--h, 100%);
+  transform: scale(var(--vscale, 1));
+  transform-origin: 0 0;
+  transition: none;
+}
+
+/* Nothing eases inside a layer: it is redrawn at the solved size every render. */
+.canvas-visual .el-fold,
+.canvas-visual .el-dropdown,
+.canvas-visual .el-list {
+  transition: none;
+}
+
+/* The card under a layer steps back: the layer draws the fill, border and shadow,
+   and its glyph and name give way. Hover and selection rings stay (outside the card). */
+.canvas-element.has-visual::before,
+.canvas-element.has-visual .canvas-element-label {
+  transition: opacity 160ms var(--ease-out);
+}
+
+body.visual-mode .canvas-element.has-visual {
+  background: transparent;
+}
+
+body.visual-mode .canvas-element.has-visual:not(:hover, .selected) {
+  box-shadow: none;
+}
+
+body.visual-mode .canvas-element.has-visual:hover:not(.selected) {
+  box-shadow: 0 0 0 1px var(--pink);
+}
+
+body.visual-mode .canvas-element.has-visual::before,
+body.visual-mode .canvas-element.has-visual .canvas-element-label {
+  opacity: 0;
+}
+
+/* The title, inside the visual. */
+.canvas-visual .el-title {
+  font-family: var(--title-font, inherit);
+  font-size: var(--title-size, 10pt);
+  color: var(--title-color, #252423);
+}
+
+.canvas-visual .el-title.is-placeholder {
+  opacity: 0.55;
+  font-style: italic;
+}
+
+/* While it is edited the title shows even if the style hides it. */
+.canvas-element.is-title-editing .canvas-visual .el-title.is-placeholder {
+  opacity: 1;
+  font-style: normal;
+}
+
+.canvas-element.is-title-editing .canvas-visual .el-fold[data-fold="title"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+/* A slicer card twice its minimum height shows the list under the dropdown. */
+.canvas-visual .el-frame[data-mode="dropdown"] .el-mock.is-tall .el-list {
+  grid-area: 2 / 1;
+  position: static;
+  margin-top: 4px;
+  opacity: 1;
+  translate: none;
+}
+
+/* The line chart: stretched grid, area and line; texts are HTML. */
+.vz-chart {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 8px;
+  font-size: 9pt;
+  color: #605e5c;
+}
+
+.vz-chart__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 1fr auto;
+  column-gap: 6px;
+}
+
+.vz-chart__y {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  line-height: 1;
+}
+
+.vz-chart__ymax {
+  transform: translateY(-50%);
+}
+
+.vz-chart__ymin {
+  transform: translateY(50%);
+}
+
+.vz-chart__plot {
+  margin-top: 0;
+}
+
+.vz-chart .el-chart__grid line {
+  vector-effect: non-scaling-stroke;
+}
+
+.vz-chart .el-chart__line {
+  stroke: var(--series, #118dff);
+}
+
+.vz-chart .el-chart__area {
+  fill: var(--series-area, rgba(17, 141, 255, 0.14));
+}
+
+.vz-chart__x {
+  grid-column: 2;
+  display: flex;
+}
+
+.vz-chart__tick {
+  flex: 1;
+  min-width: 0;
+  padding-top: 6px;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vz-chart__legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 0 2px;
+}
+
+.vz-chart__swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--series, #118dff);
+}
+
+/* The Element card's Sample data group (visual mode only). */
+body:not(.visual-mode) #sel-sample {
+  display: none;
+}
+
+.sel-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.sel-group-title {
+  margin-bottom: 2px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.sel-row-sample strong {
+  width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sel-row-sample .sel-sample-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-xs);
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  background: transparent;
+}
+
+.sel-row-sample .sel-sample-input:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-visual,
+  .canvas-element.has-visual::before,
+  .canvas-element.has-visual .canvas-element-label {
+    transition: none;
+  }
+}
+
 /* ===== V3 company theme ===== */
 .el-theme { display: flex; flex-direction: column; gap: 8px; padding: 12px 0 14px; margin-bottom: 8px; border-bottom: 1px solid var(--border, rgba(0, 0, 0, 0.1)); }
 .el-theme__title { margin: 0; font-size: 13px; font-weight: 600; }
