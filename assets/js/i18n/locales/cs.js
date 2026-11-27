@@ -97,7 +97,6 @@ export default {
   "dialog.cancel": "Zrušit",
 
   // --- Left rail --------------------------------------------------------
-  "rail.label": "Sekce",
   "rail.studio": "Studio",
   "rail.layout": "Vlastní layout",
   "rail.elements": "Přizpůsobit prvky",
@@ -123,7 +122,6 @@ export default {
   // --- Nápověda (tlačítko ? v liště nebo klávesa ?) ------------------------
   // Část v `obrácených apostrofech` se zobrazí jako kód (název souboru či složky).
   "rail.help": "Nápověda",
-  "help.button": "Nápověda (?)",
   "help.title": "Nápověda",
   "help.how.title": "Jak to funguje",
   "help.step1.title": "Vyberte šablonu",
@@ -390,6 +388,8 @@ export default {
   // R6-a: položka jazyka přepíná CS / EN jedním kliknutím; názvy říkají, kam přepne.
   "topbar.languageToEn": "Přepnout na angličtinu",
   "topbar.languageToCs": "Přepnout na češtinu",
+  // Audit: název položky jazyka začíná tím, co ukazuje (CS / EN), stejně jako její popisek.
+  "topbar.languageName": "Jazyk {code}: {action}",
   "shortcuts.move": "Přesunout vybraný prvek",
   "dnd.deny.noFit": "Sem se to nevejde, na stránce už není místo.",
   "dnd.deny.locked": "„{name}“ je zamčený, takže neuvolní místo.",

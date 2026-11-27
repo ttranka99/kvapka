@@ -7,7 +7,7 @@
 // Both are built on every open, so they are always in the current language.
 // Text comes from the locale files; a `backticked` part is shown as code.
 
-import { openModal, makeButton } from "./dialog.js";
+import { openModal, makeButton, modalCard, modalMessage, uniqueId } from "./dialog.js";
 import { SHORTCUTS } from "./shortcuts.js";
 import { storageAvailable } from "../state/persist.js";
 import { t } from "../i18n/i18n.js";
@@ -107,7 +107,7 @@ function shortcutTable() {
 }
 
 function heading(key) {
-  const h = document.createElement("h2");
+  const h = document.createElement("h3");
   h.textContent = t(key);
   return h;
 }
@@ -117,16 +117,12 @@ function heading(key) {
  * returnFocus: where focus goes on close (the focused element otherwise).
  */
 export function openHelp({ section, returnFocus } = {}) {
-  const titleId = "help-title";
-
-  const title = document.createElement("h2");
-  title.id = titleId;
-  title.className = "app-dialog__title";
-  title.textContent = t("help.title");
+  const titleId = uniqueId("help-title");
 
   const body = document.createElement("div");
   body.className = "legal-doc help-doc";
   body.tabIndex = 0;
+  body.setAttribute("role", "region");
   body.setAttribute("aria-labelledby", titleId);
 
   const importSteps = document.createElement("ol");
@@ -147,14 +143,14 @@ export function openHelp({ section, returnFocus } = {}) {
     shortcutTable(),
   );
 
-  const actions = document.createElement("div");
-  actions.className = "app-dialog__actions";
   const closeButton = makeButton(t("about.close"), "btn-secondary");
-  actions.appendChild(closeButton);
-
-  const card = document.createElement("div");
-  card.className = "app-dialog__card legal-card";
-  card.append(title, body, actions);
+  const card = modalCard({
+    title: t("help.title"),
+    titleId,
+    className: "legal-card",
+    content: [body],
+    actions: [closeButton]
+  });
 
   const { close } = openModal({
     card,
@@ -196,31 +192,21 @@ export function maybeShowWelcome({ restored }) {
   // Marked on open, so a reload mid-welcome doesn't repeat it.
   markWelcomeSeen();
 
-  const titleId = "welcome-title";
-  const introId = "welcome-intro";
-
-  const title = document.createElement("h2");
-  title.id = titleId;
-  title.className = "app-dialog__title";
-  title.textContent = t("welcome.title");
-
-  const intro = document.createElement("p");
-  intro.id = introId;
-  intro.className = "app-dialog__message";
-  intro.textContent = t("welcome.intro");
+  const titleId = uniqueId("welcome-title");
+  const introId = uniqueId("welcome-intro");
 
   const note = rich("p", t("help.how.note"), "app-dialog__message help-note");
 
-  const actions = document.createElement("div");
-  actions.className = "app-dialog__actions";
   const guideButton = makeButton(t("welcome.guide"), "btn-secondary");
   const startButton = makeButton(t("welcome.start"), "btn-primary");
-  actions.append(guideButton, startButton);
-
-  const card = document.createElement("div");
-  card.className = "app-dialog__card welcome-card";
   const dndLine = rich("p", t("welcome.dnd"), "app-dialog__message help-note");
-  card.append(title, intro, stepList(), dndLine, note, actions);
+  const card = modalCard({
+    title: t("welcome.title"),
+    titleId,
+    className: "welcome-card",
+    content: [modalMessage(t("welcome.intro"), introId), stepList(), dndLine, note],
+    actions: [guideButton, startButton]
+  });
 
   const { close } = openModal({
     card,

@@ -98,7 +98,6 @@ export default {
   "dialog.cancel": "Cancel",
 
   // --- Left rail --------------------------------------------------------
-  "rail.label": "Sections",
   "rail.studio": "Studio",
   "rail.layout": "Custom Layout",
   "rail.elements": "Customize Elements",
@@ -124,7 +123,6 @@ export default {
   // --- Help (rail ? button, or the ? key) --------------------------------
   // A `backticked` part is shown as code (a file or folder name).
   "rail.help": "Help",
-  "help.button": "Help (?)",
   "help.title": "Help",
   "help.how.title": "How it works",
   "help.step1.title": "Pick a template",
@@ -391,6 +389,8 @@ export default {
   // R6-a: the language item switches CS / EN with one click; these name where it goes.
   "topbar.languageToEn": "Switch to English",
   "topbar.languageToCs": "Switch to Czech",
+  // Audit: the language item's name starts with what it shows (CS / EN), as its label does.
+  "topbar.languageName": "Language {code}: {action}",
   "shortcuts.move": "Move the selected element",
   "dnd.deny.noFit": "It doesn't fit here. The page has no room left.",
   "dnd.deny.locked": "“{name}” is locked, so it can't make room.",

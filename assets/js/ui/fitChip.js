@@ -19,4 +19,7 @@ export function updateFitChip() {
   }
   const text = t("stage.fit", { pct: Math.round(state.EFFECTIVE_SCALE * 100) });
   if (chip.textContent !== text) chip.textContent = text;
+  // The name holds the visible text, then what a click does.
+  const label = `${text}: ${t("stage.fitAll")}`;
+  if (chip.getAttribute("aria-label") !== label) chip.setAttribute("aria-label", label);
 }

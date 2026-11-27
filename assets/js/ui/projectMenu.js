@@ -26,6 +26,7 @@ import { downloadJson } from "../theme/themeStore.js";
 import { renderTabBar } from "./tabs.js";
 import { addWarning } from "./warnings.js";
 import { confirmDialog, choiceDialog } from "./dialog.js";
+import { handleMenuKey } from "./menuController.js";
 import { t } from "../i18n/i18n.js";
 
 // Only the file's name is shown back, cut to this length.
@@ -154,28 +155,11 @@ function close(returnFocus = false) {
   if (returnFocus) button.focus();
 }
 
+// Tabbing away closes the menu like a click elsewhere. Done on the key, not
+// focusout: Safari doesn't focus a clicked button, so focusout would hide
+// the menu before the click on an item landed.
 function onMenuKeydown(e) {
-  if (e.key === "Escape") {
-    e.preventDefault();
-    close(true);
-    return;
-  }
-  // Tabbing away closes the menu like a click elsewhere. Done on the key, not
-  // focusout: Safari doesn't focus a clicked button, so focusout would hide
-  // the menu before the click on an item landed.
-  if (e.key === "Tab") {
-    close();
-    return;
-  }
-  if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
-  e.preventDefault();
-  const items = enabledItems();
-  const index = items.indexOf(document.activeElement);
-  let next;
-  if (e.key === "Home") next = 0;
-  else if (e.key === "End") next = items.length - 1;
-  else next = (index + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-  items[next]?.focus();
+  handleMenuKey(e, { items: enabledItems, close });
 }
 
 async function handleFile() {

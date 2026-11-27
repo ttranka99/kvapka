@@ -103,7 +103,7 @@ function onKeydown(e) {
   // physical key (right of P, "ú" there) counts too.
   if ((e.key === "[" || e.code === "BracketLeft") && !typing && !e.shiftKey && canvasShown()) {
     if (active && active.closest?.('[role="tablist"]')) return;
-    if (togglePanel({ focus: false })) e.preventDefault();
+    if (togglePanel()) e.preventDefault();
     return;
   }
 
@@ -159,7 +159,7 @@ function moveByKey(e) {
     if (moved) return;
     const card = cardEl(id);
     if (card) (await import("../dnd/feedback.js")).nudge(card);
-  });
+  }).catch(() => {});   // a failed nudge import must not surface as an unhandled rejection
 }
 
 // Removes the selected element through the handler its × button calls. The

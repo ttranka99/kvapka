@@ -4,6 +4,8 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- A static page with no script: only its own styles, fonts and icons. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'" />
     <title>Zásady ochrany osobních údajů / Privacy policy · kvapka</title>
     <meta name="theme-color" content="#2b3038" />
     <link rel="icon" type="image/svg+xml" href="assets/img/favicon/favicon.svg" />
@@ -59,8 +61,10 @@
                     <tbody>
                         <tr><td><code>kvapka-locale</code></td><td>zvolený jazyk</td><td>zobrazit aplikaci ve vašem jazyce</td></tr>
                         <tr><td><code>kvapka-session-v1</code></td><td>otevřené stránky a jejich rozložení</td><td>obnovit rozpracovaný návrh po obnovení stránky</td></tr>
+                        <tr><td><code>kvapka-session-backup</code></td><td>kopie návrhu, který se nepodařilo obnovit</td><td>nepřijít o práci, když se uložený návrh nedá načíst</td></tr>
                         <tr><td><code>kvapka-themes-v1</code></td><td>vlastní barevné motivy</td><td>zachovat motivy, které jste vytvořili</td></tr>
                         <tr><td><code>kvapka-default-theme-v1</code></td><td>výchozí motiv</td><td>zapamatovat si zvolený výchozí motiv</td></tr>
+                        <tr><td><code>kvapka-ui-v1</code></td><td>jak jste nechali levý panel</td><td>otevřít panel tak, jak jste ho zavřeli</td></tr>
                         <tr><td><code>kvapka-onboarded-v1</code></td><td>příznak, že se zobrazilo uvítání</td><td>zobrazit uvítání jen při první návštěvě</td></tr>
                         <tr><td><code>kvapka-probe</code></td><td>testovací hodnota</td><td>ověřit, že úložiště funguje; hned se maže</td></tr>
                     </tbody>
@@ -110,8 +114,10 @@
                     <tbody>
                         <tr><td><code>kvapka-locale</code></td><td>chosen language</td><td>show the app in your language</td></tr>
                         <tr><td><code>kvapka-session-v1</code></td><td>open pages and their layouts</td><td>restore your work after a reload</td></tr>
+                        <tr><td><code>kvapka-session-backup</code></td><td>a copy of a design that could not be restored</td><td>keep your work when the saved design cannot be loaded</td></tr>
                         <tr><td><code>kvapka-themes-v1</code></td><td>custom colour themes</td><td>keep the themes you created</td></tr>
                         <tr><td><code>kvapka-default-theme-v1</code></td><td>default theme</td><td>remember your chosen default theme</td></tr>
+                        <tr><td><code>kvapka-ui-v1</code></td><td>how you left the left panel</td><td>open the panel the way you closed it</td></tr>
                         <tr><td><code>kvapka-onboarded-v1</code></td><td>flag that the welcome was shown</td><td>show the welcome only on your first visit</td></tr>
                         <tr><td><code>kvapka-probe</code></td><td>test value</td><td>check that storage works; removed immediately</td></tr>
                     </tbody>

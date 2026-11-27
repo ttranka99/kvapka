@@ -261,25 +261,37 @@ export function initSelectionInlineEditing() {
   });
 }
 
+// The inspector's nodes are static markup, so they are kept between calls
+// (setSelected runs on every click and arrow key) and looked up again only if
+// the markup was replaced.
+let inspector = null;
+function inspectorEls() {
+  const byId = id => document.getElementById(id);
+  const first = byId("sel-type");
+  if (inspector && inspector.selTypeEl === first) return inspector;
+  inspector = {
+    selTypeEl: first,
+    selIndexEl: byId("sel-index"),
+    selXEl: byId("sel-x"),
+    selYEl: byId("sel-y"),
+    selWidthEl: byId("sel-width"),
+    selHeightEl: byId("sel-height"),
+    editWidthWrapperEl: byId("edit-width-wrapper"),
+    editHeightWrapperEl: byId("edit-height-wrapper"),
+    editWidthPencilEl: byId("edit-width-pencil"),
+    editHeightPencilEl: byId("edit-height-pencil"),
+    inputWidthEl: byId("input-width"),
+    inputHeightEl: byId("input-height")
+  };
+  return inspector;
+}
+
 // opts.preservePending: refresh the panel's geometry (after a drag tick or an
 // Apply attempt) without resetting `pending`, so a field that failed
 // validation keeps the attempted value. A new selection (the default) resets
 // `pending` to the element's confirmed values.
 export function setSelected(info, opts = {}) {
   const { preservePending = false } = opts;
-
-  const selTypeEl = document.getElementById("sel-type");
-  const selIndexEl = document.getElementById("sel-index");
-  const selXEl = document.getElementById("sel-x");
-  const selYEl = document.getElementById("sel-y");
-  const selWidthEl = document.getElementById("sel-width");
-  const selHeightEl = document.getElementById("sel-height");
-  const editWidthWrapperEl = document.getElementById("edit-width-wrapper");
-  const editHeightWrapperEl = document.getElementById("edit-height-wrapper");
-  const editWidthPencilEl = document.getElementById("edit-width-pencil");
-  const editHeightPencilEl = document.getElementById("edit-height-pencil");
-  const inputWidthEl = document.getElementById("input-width");
-  const inputHeightEl = document.getElementById("input-height");
 
   state.setSelectedElement(info);
 
@@ -291,6 +303,11 @@ export function setSelected(info, opts = {}) {
     return;
   }
 
+  const {
+    selTypeEl, selIndexEl, selXEl, selYEl, selWidthEl, selHeightEl,
+    editWidthWrapperEl, editHeightWrapperEl, editWidthPencilEl, editHeightPencilEl,
+    inputWidthEl, inputHeightEl
+  } = inspectorEls();
   selTypeEl.textContent = info.labelType;
   selIndexEl.textContent = info.labelIndex ?? "-";
   selXEl.textContent = info.x;
