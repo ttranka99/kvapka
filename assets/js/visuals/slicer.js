@@ -3,12 +3,16 @@
 import { t } from "../i18n/i18n.js";
 import { SLICER_TEMPLATE } from "../export/visualTemplates.js";
 import { theme, num, bool, color, font, choice, background, border, shadow, padding, visualHeader } from "./styleFields.js";
-import { el, part, fold, svg, CHEVRON, textVars, colorOf, setText } from "./previewDom.js";
+import { el, part, fold, svg, CHEVRON, ERASER, textVars, colorOf, setText } from "./previewDom.js";
 
 // The slicer's drawing, shared by the Customize Elements mock and the canvas
 // in visual mode (ui/canvasVisual.js): the header, a dropdown and a list.
 function buildSlicerBody(host) {
-  host.appendChild(fold("header", part("div", "el-slicer__header", "header")));
+  // Power BI's header: the field name, and the eraser (clear selections) at the far right.
+  const header = part("div", "el-slicer__header", "header");
+  header.appendChild(el("span", "el-slicer__name"));
+  header.appendChild(svg(ERASER));
+  host.appendChild(fold("header", header));
 
   const items = part("div", "el-slicer__items", "items");
   const dropdown = el("div", "el-dropdown");
@@ -20,12 +24,13 @@ function buildSlicerBody(host) {
 }
 
 // sample: { header, items, selected, dropdown? }. The dropdown shows the
-// selected item unless the sample names its own text (the mock's "All").
+// selected item unless the sample names its own text ("All", as Power BI
+// draws a slicer with nothing selected).
 // ctx.mode (visual mode): the slicer's own kind, "dropdown" or "list"
 // (model/ops.js slicerModeOf). It wins over the style's data.mode, so each
 // card is drawn as what it exports as. The mock passes no ctx.
 function fillSlicer(host, sample, styles, ctx) {
-  setText(host.querySelector(".el-slicer__header"), sample.header);
+  setText(host.querySelector(".el-slicer__name"), sample.header);
   setText(host.querySelector(".el-dropdown__text"), sample.dropdown ?? sample.items[sample.selected] ?? "");
   const list = host.querySelector(".el-list");
   // Rows are built only when the number of items changes.
@@ -40,6 +45,8 @@ function fillSlicer(host, sample, styles, ctx) {
   sample.items.forEach((text, i) => {
     const row = list.children[i];
     row.classList.toggle("is-checked", i === sample.selected);
+    // The fill-in animation staggers the rows by this (visual mode, at most 8).
+    row.style.setProperty("--i", String(Math.min(i, 7)));
     setText(row.lastElementChild, text);
   });
   const frame = host.parentNode;
@@ -105,7 +112,9 @@ export const slicer = {
     defaults: () => ({
       header: t("visual.sample.header"),
       items: t("visual.sample.items").split(","),
-      selected: 0
+      // Nothing selected: the box reads "All" and no row is ticked.
+      selected: -1,
+      dropdown: t("elements.sample.all")
     }),
     build: buildSlicerBody,
     fill: fillSlicer
