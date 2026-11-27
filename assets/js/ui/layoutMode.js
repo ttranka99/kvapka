@@ -1,9 +1,10 @@
 // assets/js/ui/layoutMode.js
 //
 // Which of the two page layouts is on screen. At 900px and narrower the app
-// stacks: a strip across the top, the sheet below, no camera. The query is
-// built once, since a MediaQueryList is a live object and building one per
-// call is wasted work.
+// is compact: the same fixed shell and camera as the desktop, with the strip
+// as a bottom bar and the card as a bottom sheet (R-D28, R-D29). The name
+// "stacked" is historical. The query is built once, since a MediaQueryList is
+// a live object and building one per call is wasted work.
 
 export const STACKED_QUERY = "(max-width: 900px)";
 

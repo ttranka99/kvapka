@@ -1,12 +1,18 @@
 // assets/js/visuals/registry.js
 //
 // The one place that says what a visual type is. Customize Elements (styles,
-// preview, tabs), the Power BI export and the exported z-order all read it, so
-// a new visual type is one new file in this folder plus one line below.
+// preview, tabs), the visual library, the Power BI export and the exported
+// z-order all read it. A new type starts as one new file in this folder plus
+// one line below, but a few places still name types: model/page.js
+// ZONE_RULES, layout/engine/context.js typeMin(), dnd/project.js
+// elementName() (+ its canvas.<type> text) and the click-add handler passed to
+// initPalette() in app.js. The export order needs no edit (solve.js
+// exportKinds()).
 //
-// Import direction: elements/ and export/ may import this registry; it never
-// imports them (descriptors use visuals/styleFields.js, palette.js and
-// previewDom.js instead).
+// Import direction: elements/, export/, ui/ and layout/engine/solve.js (for
+// the export order and z bands) may import this registry; it never imports
+// them (descriptors use visuals/styleFields.js, palette.js and previewDom.js
+// instead).
 //
 // A descriptor:
 //   {

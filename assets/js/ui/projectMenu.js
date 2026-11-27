@@ -1,6 +1,6 @@
 // assets/js/ui/projectMenu.js
 //
-// The "Project" menu in the top bar: start a new project, save all pages as a
+// The "Project" menu in the stage head (the ⋯ menu there on small windows): start a new project, save all pages as a
 // .kvapka.json file, or open one. The file format is in state/projectFile.js;
 // this is only the menu and the file handling.
 //

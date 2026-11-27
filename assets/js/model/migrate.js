@@ -25,20 +25,18 @@
 
 import { computeChartGroups } from "../layout/chartGroups.js";
 import { rewrapBand } from "./reflow.js";
-import { ID_PATTERN, clone, own, freshId, isPos, MAX_PER_ROW } from "./util.js";
+import { ID_PATTERN, clone, own, freshId, isPos, MAX_PER_ROW, clampCount } from "./util.js";
 
 const isStacked = item => Array.isArray(item?.stack) && item.stack.length >= 2;
 
 const isVerticalPlacement = p => p === "vertical-left" || p === "vertical-right";
 
-// A stricter copy of state.js clampComponentsPerRow: parseInt, a non-number
-// becomes the theme's max, then clamp. The page format caps it at 1-MAX_PER_ROW.
+// The shared per-row clamp (model/util.js clampCount) under the theme's
+// bounds, which a v1 snapshot may lack; the page format caps it at 1-MAX_PER_ROW.
 function perRow(value, theme) {
   const min = Number.isFinite(theme.minPerRow) ? theme.minPerRow : 1;
   const max = Number.isFinite(theme.maxPerRow) ? theme.maxPerRow : MAX_PER_ROW;
-  const n = Number.parseInt(value, 10);
-  const v = Number.isNaN(n) ? max : Math.min(max, Math.max(min, n));
-  return Math.min(MAX_PER_ROW, Math.max(1, v));
+  return clampCount(clampCount(value, min, max), 1, MAX_PER_ROW);
 }
 
 // sizeStep.js snapToStep with the theme's step (setStep).

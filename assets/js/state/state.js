@@ -22,7 +22,7 @@ import { t, getLocale } from "../i18n/i18n.js";
 import { solve } from "../layout/engine/solve.js";
 import { reflow as reflowPage } from "../model/reflow.js";
 import { normalize } from "../model/page.js";
-import { own, clone, freshId, DEFAULT_SCALE } from "../model/util.js";
+import { own, clone, freshId, DEFAULT_SCALE, clampCount } from "../model/util.js";
 import { noteLineage, noteAbsorb } from "../ui/motion.js";
 
 export let activeTheme = normalizeTheme(BUILTIN_THEMES[0]);
@@ -33,7 +33,6 @@ export let CANVAS_HEIGHT = activeTheme.canvasHeight;
 export let MARGIN = activeTheme.margin;
 export let TITLE_HEIGHT = activeTheme.titleHeight;
 export let GAP_SMALL = activeTheme.gapSmall;
-let GAP_KPI_TO_CHARTS = activeTheme.gapKpiToCharts;
 export let SLICER_HEIGHT = activeTheme.slicerHeight;
 // Vertical-slicer mode: slicers stack in one column instead of a horizontal
 // band under the title. SLICER_HEIGHT is still the per-slicer *minimum* (and
@@ -41,19 +40,10 @@ export let SLICER_HEIGHT = activeTheme.slicerHeight;
 // (page.settings).
 export let MIN_SLICER_COLUMN_WIDTH = activeTheme.minSlicerColumnWidth;
 export let MAX_SLICER_COLUMN_WIDTH = activeTheme.maxSlicerColumnWidth;
-// Once the minimum-height stack fills this much of the column, unlocked
-// slicers stretch to fill it, since a nearly full column with a ragged empty
-// tail looks like a bug.
-let SLICER_FILL_THRESHOLD = activeTheme.slicerFillThreshold;
 export let KPI_MIN_HEIGHT = activeTheme.kpiMinHeight;
 export let MIN_SLICER_WIDTH = activeTheme.minSlicerWidth;
 export let MIN_CHART_ROW_HEIGHT = activeTheme.minChartRowHeight;
 export let MIN_CHART_WIDTH = activeTheme.minChartWidth;
-// Absolute floor for a chart row or stacked cell when the usual minimums
-// (MIN_CHART_ROW_HEIGHT and stack minimums) don't fit the charts area, e.g.
-// many rows on HD. Rows still render within the canvas, and a warning tells
-// the user they were shrunk below the normal minimum.
-let HARD_MIN_CHART_HEIGHT = activeTheme.hardMinChartHeight;
 export let USABLE_WIDTH = CANVAS_WIDTH - 2 * MARGIN;
 export const SCALE = DEFAULT_SCALE;
 // The scale actually used for rendering: SCALE, shrunk if the viewport is too
@@ -87,11 +77,7 @@ export function setEffectiveScale(v) { EFFECTIVE_SCALE = v; }
 
 export function isVerticalSlicers() { return slicerOrientation === "vertical"; }
 
-function clampComponentsPerRow(v) {
-  const value = Number.parseInt(v, 10);
-  if (Number.isNaN(value)) return MAX_COMPONENTS_PER_ROW;
-  return Math.min(MAX_COMPONENTS_PER_ROW, Math.max(MIN_COMPONENTS_PER_ROW, value));
-}
+const clampComponentsPerRow = v => clampCount(v, MIN_COMPONENTS_PER_ROW, MAX_COMPONENTS_PER_ROW);
 
 /** The page's per-row cap for "slicers" or "kpis", clamped to the theme. */
 export function maxPerRow(kind) {
@@ -123,16 +109,13 @@ export function applyTheme(theme) {
   MARGIN = t.margin;
   TITLE_HEIGHT = t.titleHeight;
   GAP_SMALL = t.gapSmall;
-  GAP_KPI_TO_CHARTS = t.gapKpiToCharts;
   SLICER_HEIGHT = t.slicerHeight;
   MIN_SLICER_WIDTH = t.minSlicerWidth;
   MIN_SLICER_COLUMN_WIDTH = t.minSlicerColumnWidth;
   MAX_SLICER_COLUMN_WIDTH = t.maxSlicerColumnWidth;
-  SLICER_FILL_THRESHOLD = t.slicerFillThreshold;
   KPI_MIN_HEIGHT = t.kpiMinHeight;
   MIN_CHART_ROW_HEIGHT = t.minChartRowHeight;
   MIN_CHART_WIDTH = t.minChartWidth;
-  HARD_MIN_CHART_HEIGHT = t.hardMinChartHeight;
   USABLE_WIDTH = CANVAS_WIDTH - 2 * MARGIN;
 
   MIN_COMPONENTS_PER_ROW = t.minPerRow;

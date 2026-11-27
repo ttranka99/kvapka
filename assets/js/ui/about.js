@@ -1,6 +1,7 @@
 // assets/js/ui/about.js
 //
-// The About modal, opened from the rail's ⓘ button: version, copyright, a
+// The About modal, opened from the strip's ⓘ button (in the bottom bar's ⋯ on
+// small windows): version, copyright, a
 // GitHub panel for bug reports and ideas, and footer-style links (privacy,
 // terms, changelog). It is a modal so the canvas keeps its full height.
 //

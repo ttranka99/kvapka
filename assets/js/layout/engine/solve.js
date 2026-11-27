@@ -12,7 +12,7 @@
 
 import { walkSections } from "../sectionWalker.js";
 import { settleDiagnostics } from "../diagnostics.js";
-import { getVisual } from "../../visuals/registry.js";
+import { getVisual, visualTypes } from "../../visuals/registry.js";
 import { makeContext, normalizedTheme, sizeOf, typeMin } from "./context.js";
 import { isLocked } from "../../model/util.js";
 import { report, MSG, isBlocking, isEngineOnly } from "./diagnostics.js";
@@ -189,10 +189,14 @@ export function solve(page, theme) {
   };
 }
 
-// Export kinds in today's order: charts, slicers, KPIs (phase-D §8). Within
-// a kind, page reading order: zones in theme section order, each zone in its
-// own order. v1 pages keep their order, since their KPIs sit only in bands.
-const KIND_ORDER = ["chart", "slicer", "kpi"];
+// Export kinds in today's order: charts, slicers, KPIs (phase-D §8), then
+// every other registered type in registry order, so a new visual type is
+// exported without an edit here. Within a kind, page reading order: zones in
+// theme section order, each zone in its own order. v1 pages keep their order,
+// since their KPIs sit only in bands. A type the registry doesn't know has no
+// PBIR template and is left out.
+const FIRST_KINDS = ["chart", "slicer", "kpi"];
+export const exportKinds = () => [...FIRST_KINDS, ...visualTypes().filter(k => !FIRST_KINDS.includes(k))];
 
 /**
  * The page's export boxes, as collectPageBoxes() (layout/pageBoxes.js):
@@ -214,7 +218,7 @@ export function pageBoxes(page, theme) {
   // A stable sort keeps each zone's own order.
   const reading = s.order.map((o, i) => ({ ...o, i })).sort((a, b) => rank(a.zone) - rank(b.zone) || a.i - b.i);
   const entries = [];
-  KIND_ORDER.forEach(kind => reading.forEach(({ id }) => {
+  exportKinds().forEach(kind => reading.forEach(({ id }) => {
     if (elements[id] && elements[id].type === kind) entries.push({ kind, box: s.boxes.get(id) });
   }));
   const boxes = entries.map(({ kind, box }, n) => ({

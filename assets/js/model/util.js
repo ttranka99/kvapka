@@ -67,6 +67,15 @@ export function freshId(taken, prefix) {
 // --- page and layout lookups -------------------------------------------
 
 /** Whether `holder` (an element or container) is locked on `axis`, with a size to lock it to. */
+/** A per-row count from any input: parseInt, a non-number becomes `max`,
+ *  then clamped to [min, max]. The one rule behind every per-row cap (the
+ *  engine's context, the sidebar selects in state.js, migration). */
+export function clampCount(value, min, max) {
+  const n = Number.parseInt(value, 10);
+  if (Number.isNaN(n)) return max;
+  return Math.min(max, Math.max(min, n));
+}
+
 export function isLocked(holder, axis) {
   return !!(holder && Array.isArray(holder.lock) && holder.lock.includes(axis) && Number.isFinite(holder.size?.[axis]));
 }

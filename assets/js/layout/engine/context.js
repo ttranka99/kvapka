@@ -6,7 +6,7 @@
 
 import { normalizeTheme, isVerticalPlacement, sideOfPlacement } from "../../theme/themeModel.js";
 import { snapToStepOf, distributeInStepsOf } from "../sizeStep.js";
-import { MIN_KPI_WIDTH } from "../../model/util.js";
+import { MIN_KPI_WIDTH, clampCount } from "../../model/util.js";
 
 // normalizeTheme() is not free and a drag solves every frame with the same
 // theme object, so its result is kept per object. Themes are treated as
@@ -21,12 +21,8 @@ export function normalizedTheme(theme) {
   return normalizeTheme(theme ?? {});
 }
 
-// state.js clampComponentsPerRow.
-function perRow(t, v) {
-  const n = Number.parseInt(v, 10);
-  if (Number.isNaN(n)) return t.maxPerRow;
-  return Math.min(t.maxPerRow, Math.max(t.minPerRow, n));
-}
+// The theme's per-row cap (model/util.js clampCount, as state.js uses it).
+const perRow = (t, v) => clampCount(v, t.minPerRow, t.maxPerRow);
 
 /** The solve context for `page` under `theme`. */
 export function makeContext(page, theme) {

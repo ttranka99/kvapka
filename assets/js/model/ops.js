@@ -106,9 +106,10 @@ function subtreeIds(node, out = []) {
 
 // --- size helpers --------------------------------------------------------
 
-// The lock flag alone, size or not (unlike model/util.js isLocked): ops
+// The lock flag alone, size or not (unlike model/util.js isLocked(), which
+// also wants a size, hence the other name): ops
 // read it while they are still rewriting a holder's size.
-const isLocked = (holder, axis) => !!holder?.lock?.includes(axis);
+const hasLockFlag = (holder, axis) => !!holder?.lock?.includes(axis);
 
 function tidySize(holder) {
   if (holder.size) {
@@ -129,7 +130,7 @@ function dropAxis(holder, axis) {
 
 // The v1 "unlocked ones go back to auto": a locked axis keeps its size.
 function freeAxis(holder, axis) {
-  if (!isLocked(holder, axis)) dropAxis(holder, axis);
+  if (!hasLockFlag(holder, axis)) dropAxis(holder, axis);
 }
 
 function resetChildren(page, parent) {
@@ -161,7 +162,7 @@ function tidy(page, list, parent) {
         const axis = axisIn(parent);
         const el = page.elements[only];
         const size = node.size?.[axis];
-        const locked = isLocked(node, axis);
+        const locked = hasLockFlag(node, axis);
         delete el.size;
         delete el.lock;
         if (size !== undefined) {
@@ -371,7 +372,7 @@ function attachBeside(page, node, id, target, reset) {
   const wrapper = { id: freshId(collectIds(page), "ct_"), dir: parent.dir === "row" ? "col" : "row" };
   if (el.size?.[axis] !== undefined) {
     wrapper.size = { [axis]: el.size[axis] };
-    if (isLocked(el, axis)) wrapper.lock = [axis];
+    if (hasLockFlag(el, axis)) wrapper.lock = [axis];
   }
   delete el.size;
   delete el.lock;
@@ -598,7 +599,7 @@ export function setSize(page, id, axis, value, lock) {
   }
   if (lock === true) {
     if (holder.size?.[axis] === undefined) throw new OpError("lock-needs-size", "A locked axis needs a size");
-    holder.lock = AXES.filter(a => a === axis || isLocked(holder, a));
+    holder.lock = AXES.filter(a => a === axis || hasLockFlag(holder, a));
   } else if (lock === false) {
     holder.lock = (holder.lock || []).filter(a => a !== axis);
   }
@@ -623,6 +624,6 @@ export function axisLocks(page, id, { without = false } = {}) {
   const ids = loc.parent.children
     .map(c => (typeof c === "string" ? c : c.id))
     .filter(x => !(without && x === id));
-  const lockedIds = ids.filter(x => isLocked(holderOf(page, loc.parent.children.find(c => (typeof c === "string" ? c : c.id) === x)), axis));
+  const lockedIds = ids.filter(x => hasLockFlag(holderOf(page, loc.parent.children.find(c => (typeof c === "string" ? c : c.id) === x)), axis));
   return { axis, ids, lockedIds, allLocked: ids.length > 0 && lockedIds.length === ids.length };
 }

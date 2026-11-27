@@ -1,6 +1,7 @@
 // assets/js/ui/help.js
 //
-// Help, opened from the rail's ? button or the ? key: the three steps, how to
+// Help, opened from the strip's ? button (in the bottom bar's ⋯ on small
+// windows) or the ? key: the three steps, how to
 // bring the export into Power BI (where people get stuck) and the keyboard
 // shortcuts. Also the welcome shown once on a first visit (the same steps).
 //
