@@ -14,7 +14,7 @@
 import { getVisual } from "../visuals/registry.js";
 import { fieldsFor, CONTAINER_OBJECTS, sameValue, PAGE_TYPE, PAGE_FIELDS } from "../elements/elementStyleModel.js";
 
-const literal = value => ({ expr: { Literal: { Value: value } } });
+export const literal = value => ({ expr: { Literal: { Value: value } } });
 
 function encodeColor(color) {
   const expr = color.mode === "hex"

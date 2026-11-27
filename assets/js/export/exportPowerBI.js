@@ -18,7 +18,7 @@ import * as state from "../state/state.js";
 import { getTabs, getActiveTabIndex, captureSnapshot } from "../state/tabs.js";
 import { collectPageBoxes } from "../layout/pageBoxes.js";
 import { VISUAL_SCHEMA, PAGE_SCHEMA, PAGES_SCHEMA } from "./visualTemplates.js";
-import { buildVisual, buildPageObjects } from "./styleToPbir.js";
+import { buildVisual, buildPageObjects, literal } from "./styleToPbir.js";
 import { visualTypes } from "../visuals/registry.js";
 import { getElementStyles } from "../elements/elementStyles.js";
 import { createZip } from "./zip.js";
@@ -39,8 +39,6 @@ function genHash() {
 
 // Styling (element styles over the templates) is the same for every page, so
 // it is built once per export.
-// A Power BI literal, as styleToPbir.js writes one.
-const literal = value => ({ expr: { Literal: { Value: value } } });
 
 // The title text goes in as a single-quoted PBIR string, the quote doubled.
 const quoted = s => "'" + s.replace(/'/g, "''") + "'";
