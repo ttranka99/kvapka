@@ -384,6 +384,9 @@ export default {
   "card.close": "Close",
   "card.sub.element": "{w} × {h} px",
   // R5-a: the strip's expand / collapse toggle (labelled in expanded mode, a tooltip in compact).
+  "panel.more": "More",
+  "sheet.expand": "Expand tools",
+  "sheet.collapse": "Shrink tools",
   "strip.expand": "Expand panel",
   "strip.collapse": "Collapse panel",
   // R6-a: the language item switches CS / EN with one click; these name where it goes.

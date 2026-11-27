@@ -1314,6 +1314,14 @@ button:active:not(:disabled),
 
 /* ---- The foot: the bell, the language item, Help, About and the toggle share the strip's hover tint above. */
 
+/* The bottom bar's own pieces (the card's slot, the dots button and popover, the sheet's
+   handle) exist for small windows only; the responsive section below shows them. */
+.lp-bar-only,
+.lp-more,
+.lp-grip {
+  display: none;
+}
+
 /* The language item shows the language the app is in; a click switches to the other. */
 .lp-lang-code {
   font-size: var(--fs-xs);
@@ -1347,7 +1355,8 @@ button:active:not(:disabled),
 
 /* A dot on a section: something there needs attention (Customize Elements:
    unsaved edits). It sits on the icon cell, which stays in view when compact. */
-.rail-btn .lp-ico::after {
+.rail-btn .lp-ico::after,
+.lp-more-btn .lp-ico::after {
   content: "";
   position: absolute;
   top: 6px;
@@ -1363,7 +1372,8 @@ button:active:not(:disabled),
   pointer-events: none;
 }
 
-.rail-btn.has-dot .lp-ico::after {
+.rail-btn.has-dot .lp-ico::after,
+.lp-more-btn.has-dot .lp-ico::after {
   opacity: 1;
   scale: 1;
 }
@@ -3929,7 +3939,10 @@ html.legal-page body {
 }
 
 /* ----------------------------------------------------
-   RESPONSIVE: bottom bar & sheet — every .lp-* and .sidebar rule below 900px.
+   RESPONSIVE: bottom bar & sheet — every .lp-* rule below 900px (R-D29).
+   The strip becomes a bar fixed at the bottom (icons only, 44px buttons) and the
+   card a sheet fixed above it. ui/leftPanel.js moves what doesn't fit into the
+   dots popover and writes --bar-h (the bar's height plus its gutter) for the shell.
 -----------------------------------------------------*/
 @media (width <= 900px) {
   .left-panel,
@@ -3937,84 +3950,243 @@ html.legal-page body {
     display: contents;
   }
 
+  /* ---- The bar. The same surface and shadow as the strip. */
   .lp-strip {
-    position: static;
+    --bar-btn: 44px;
+    --bar-gap: 4px;
+    position: fixed;
+    inset: auto var(--gutter) calc(var(--gutter) + env(safe-area-inset-bottom, 0px));
+    z-index: var(--z-head);
     flex-direction: row;
-    gap: 4px;
-    margin: var(--gutter) var(--gutter) 0;
-    padding: 6px 10px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
+    align-items: center;
+    padding: 6px;
+    overflow: visible;
     border-radius: var(--r-pill);
   }
 
-  .lp-strip-main,
-  .lp-track {
-    display: contents;
-  }
-
-  .lp-strip-foot,
-  .lp-children {
-    flex-direction: row;
-    flex: none;
-    width: auto;
-    padding: 0;
-    gap: 4px;
-  }
-
-  .lp-strip-foot {
-    margin-left: auto;
+  /* While the popover is open (and for its exit) the bar rises over the sheet. */
+  .lp-strip:has(.lp-more.is-open) {
+    z-index: var(--z-head-menu);
   }
 
   .lp-strip-top,
   .lp-children::before,
   .lp-children::after,
-  .lp-indicator,
-  .lp-label,
-  .lp-badge,
-  .lp-kbd,
-  #lp-expand {
-    display: none;
-  }
-
-  .lp-strip-btn {
-    width: 40px;
-    height: 40px;
-    transform-origin: 50% 50%;
-  }
-
-  .lp-strip-btn.is-lit,
-  .lp-strip-btn.is-lit:hover {
-    background: var(--ink);
-  }
-
+  #lp-expand,
   .lp-tip {
     display: none;
   }
 
-  .lp-card {
-    top: auto;
-    left: auto;
+  .lp-strip-main {
+    flex: 1;
     width: auto;
-    max-height: none;
-    margin: var(--gutter) var(--gutter) 0;
+    overflow: visible;
   }
 
+  .lp-track {
+    flex-direction: row;
+    justify-content: space-around;
+    gap: var(--bar-gap);
+    padding: 0;
+  }
+
+  .lp-bar-only {
+    display: flex;
+  }
+
+  .lp-bar-only[hidden] {
+    display: none;
+  }
+
+  .lp-strip-btn {
+    width: var(--bar-btn);
+    height: var(--bar-btn);
+    border-radius: 50%;
+    transform-origin: 50% 50%;
+  }
+
+  .lp-strip-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  /* The bar's icon cell is the whole button; the label is for the popover only. */
+  .lp-strip .lp-track > .lp-strip-btn .lp-ico {
+    width: 100%;
+    height: 100%;
+  }
+
+  .lp-strip .lp-track > .lp-strip-btn .lp-label {
+    display: none;
+  }
+
+  /* The indicator runs along the bar under the lit icon: a circle, transform only. */
+  .lp-indicator {
+    width: var(--bar-btn);
+    height: var(--bar-btn);
+  }
+
+  .lp-more-btn.is-open .lp-ico {
+    background: var(--surface-2);
+  }
+
+  /* ---- The dots popover: it grows from its button (0.95, 200ms, ease-out) and goes
+     back into it in 160ms. Rows stagger in (JS). The real buttons live in it as rows. */
+  .lp-more {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 8px);
+    z-index: var(--z-menu);
+    width: min(280px, calc(100vw - 2 * var(--gutter)));
+    max-height: min(70dvh, calc(100dvh - var(--bar-h, 72px) - var(--head-h, 60px) - 24px));
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-menu);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px) scale(0.95);
+    transform-origin: 100% 100%;
+    pointer-events: none;
+    transition: opacity 160ms var(--ease-fade), transform 160ms var(--ease-in-out), visibility 0s linear 160ms;
+  }
+
+  .lp-more.is-open {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    pointer-events: auto;
+    transition: opacity var(--more-in, 200ms) var(--ease-out), transform var(--more-in, 200ms) var(--ease-out);
+  }
+
+  .lp-more-over,
+  .lp-more .lp-children,
+  .lp-more .lp-strip-foot {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    width: auto;
+    gap: 2px;
+    padding: 0;
+  }
+
+  .lp-more-over:empty,
+  .lp-more .lp-children.is-folded {
+    display: none;
+  }
+
+  /* A hairline between the groups, only when something sits above the foot. */
+  .lp-more:has(> .lp-more-over > *, > .lp-children:not(.is-folded)) .lp-strip-foot {
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+  }
+
+  .lp-more .lp-strip-btn {
+    width: 100%;
+    height: var(--bar-btn);
+    border-radius: var(--r-md);
+  }
+
+  .lp-more .lp-strip-btn .lp-label {
+    display: block;
+    opacity: 1;
+    transform: none;
+  }
+
+  .lp-more .lp-badge {
+    display: inline-block;
+    opacity: 1;
+  }
+
+  .lp-more .lp-kbd {
+    display: none;
+  }
+
+  .lp-more .lp-strip-btn:where(:hover:not(:disabled):not(.is-lit)) {
+    background: var(--surface-2);
+  }
+
+  .lp-more .lp-strip-btn:where(:hover:not(:disabled):not(.is-lit)) .lp-ico {
+    background: none;
+  }
+
+  /* In a row the lit item is ink behind its own icon, as on the bar. */
+  .lp-more .lp-strip-btn.is-lit,
+  .lp-more .lp-strip-btn.is-lit:hover {
+    background: var(--ink);
+  }
+
+  /* ---- The sheet: the card, fixed above the bar. Its height is JS's (half or
+     full, ui/leftPanel.js); the width is the window's less a gutter each side. */
+  .lp-card {
+    position: fixed;
+    top: auto;
+    left: var(--gutter);
+    right: var(--gutter);
+    bottom: calc(var(--bar-h, 72px) + 8px);
+    z-index: var(--z-head);
+    width: auto;
+    max-height: none;
+    border-radius: 20px 20px var(--r-lg) var(--r-lg);
+  }
+
+  /* The grab handle: a 36 x 4 pill, its own button (tap switches half / full). */
+  .lp-grip {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 24px;
+    padding: 0;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .lp-grip::before {
+    content: "";
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+
+  .lp-card-head {
+    padding-top: 0;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .lp-card.is-dragging,
+  .lp-card.is-dragging .lp-grip,
+  .lp-card.is-dragging .lp-card-head {
+    cursor: grabbing;
+    user-select: none;
+  }
+
+  /* Only the full sheet scrolls; the half one shows the top of its card. */
   .lp-card-body {
-    overflow: visible;
+    overflow-y: hidden;
+    overscroll-behavior: contain;
     scrollbar-gutter: auto;
+  }
+
+  .lp-card[data-snap="full"] .lp-card-body {
+    overflow-y: auto;
+  }
+
+  .lp-card.is-morphing .lp-card-body {
+    overflow: hidden;
   }
 
   .lp-card .lp-pane {
     padding-right: 20px;
-  }
-
-  .sidebar {
-    flex: none;
-    /* A change of layout, not a move: the card goes from beside the sheet to above
-       it. Only the reveal fade stays. */
-    transition: opacity var(--base) var(--ease-fade);
   }
 
   .lp-fly {
@@ -4035,6 +4207,14 @@ html.legal-page body {
     max-height: min(420px, 70vh);
     transform: translateY(-4px) scale(var(--motion-scale));
     transform-origin: top;
+  }
+}
+
+@media (width <= 900px) and (prefers-reduced-motion: reduce) {
+  .lp-more,
+  .lp-more.is-open {
+    transform: none;
+    transition: opacity var(--fast) var(--ease-fade);
   }
 }
 
