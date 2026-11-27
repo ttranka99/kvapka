@@ -105,6 +105,17 @@ function indexTarget(layout, zone, index, refId, kind = "gap") {
 
 const zonesOf = (page, theme) => JSON.stringify(reflow(page, theme).page.zones);
 
+// Every candidate is compared with the same page, so its zones are worked out
+// once per (page, theme), not once per trial.
+const baseZones = new WeakMap();
+function zonesOfBase(page, theme) {
+  const hit = baseZones.get(page);
+  if (hit && hit.theme === theme) return hit.zones;
+  const zones = zonesOf(page, theme);
+  baseZones.set(page, { theme, zones });
+  return zones;
+}
+
 // The page after the move, or null if the ops refuse it or it changes nothing.
 function trial(page, theme, id, target) {
   let moved;
@@ -114,7 +125,7 @@ function trial(page, theme, id, target) {
     if (error && error.name === "OpError") return null;
     throw error;
   }
-  return zonesOf(moved, theme) === zonesOf(page, theme) ? null : moved;
+  return zonesOf(moved, theme) === zonesOfBase(page, theme) ? null : moved;
 }
 
 // --- zones in reading order ----------------------------------------------------

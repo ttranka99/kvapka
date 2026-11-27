@@ -215,13 +215,16 @@ export function tryAdd(type, target, zoneKey) {
     return { ok: false, diagnostics: [], error, message: appendRefusal(error) ?? t("dnd.deny.noFit") };
   }
   let grows = false;
+  let next = null;
   if (zoneKey) {
-    const next = reflow(result.page, state.activeTheme).page;
+    next = reflow(result.page, state.activeTheme).page;
     const cap = capProblem(next, state.activeTheme, zoneKey, page);
     if (cap) return { ok: false, diagnostics: [], message: t(cap.key, cap.params) };
     grows = rowsDrawn(next, zoneKey) > rowsDrawn(page, zoneKey);
   }
-  const r = state.tryEdit(() => result);
+  // The page is already reflowed for the cap check; reflow is idempotent, so
+  // tryEdit doesn't run it again.
+  const r = next ? state.tryEdit(() => ({ ...result, page: next }), { reflow: false }) : state.tryEdit(() => result);
   const height = !r.ok && grows && (r.diagnostics || []).some(d => /^content\.(squeezed|tooTall)$/.test(baseCode(d)));
   return { ...r, message: height ? t("dnd.deny.bandRowHeight", { name: bandName(state.activeTheme, zoneKey) }) : null };
 }

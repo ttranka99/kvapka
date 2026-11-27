@@ -118,8 +118,21 @@ export function newId() {
  */
 export function ensureIds() {
   const page = state.getPage();
-  if (!validate(page).ok) state.setPage(normalize(page, state.activeTheme).page);
+  if (checkedPages.has(page)) return;
+  if (validate(page).ok) {
+    checkedPages.add(page);
+    return;
+  }
+  // normalize()'s result always passes validate().
+  const fixed = normalize(page, state.activeTheme).page;
+  checkedPages.add(fixed);
+  state.setPage(fixed);
 }
+
+// Pages are never edited in place (state.js builds a new object per edit), so
+// a page that passed once passes for good: validate() runs once per page,
+// not on every render.
+const checkedPages = new WeakSet();
 
 /**
  * Where `id` sits on `page` (the live page by default), or null:
