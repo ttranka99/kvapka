@@ -851,10 +851,6 @@ body.section-prvky .main {
     outline-color var(--base) var(--ease-fade), letter-spacing var(--slow) var(--ease-fade);
 }
 
-.el-frame.is-tweening .el-guide--content {
-  transition: inset var(--slow) var(--ease-out), opacity var(--base) var(--ease-fade);
-}
-
 /* The outline is always present but transparent, so the change highlight
    and hover link fade in instead of blinking. */
 .el-part {

@@ -91,8 +91,7 @@
   --gutter: 16px;
   /* The stage card's header row (R5-d): the page pills, undo / redo, Project, Export. */
   --stage-head: 56px;
-  /* The left panel (ui/leftPanel.js): expanded and collapsed widths. */
-  --panel: 288px;
+  /* The left panel (ui/leftPanel.js): the collapsed width. */
   --strip: 64px;
   /* The controls column of Custom Layout and Customize Elements. */
   --sidebar: 300px;
@@ -930,11 +929,6 @@ button:active:not(:disabled),
    modes and the strip, which clips, is what widens: the labels are revealed,
    never squeezed. The card is one fixed width; its height is eased by JS.
 -----------------------------------------------------*/
-:root {
-  /* R6-a motion. The indicator's slide: fast start, soft landing, no bounce. */
-  --ease-slide: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
 .left-panel {
   --lp-row-r: var(--r-pill);
   --lp-expanded-w: 220px;
@@ -1717,9 +1711,12 @@ select {
   font-feature-settings: inherit;
 }
 
+.panel-row select {
+  width: 72px;
+}
+
 .panel-row select,
 .el-select {
-  width: 72px;
   height: 32px;
   flex-shrink: 0;
   padding: 0 26px 0 12px;
@@ -1742,12 +1739,14 @@ select {
   box-shadow: inset 0 0 0 1px var(--pink);
 }
 
-.panel-row select:focus-visible {
+.panel-row select:focus-visible,
+.el-select:focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 1px var(--slate), 0 0 0 3px var(--line);
 }
 
-.panel-row select:disabled {
+.panel-row select:disabled,
+.el-select:disabled {
   color: var(--ink-4);
   cursor: not-allowed;
 }
@@ -1988,10 +1987,6 @@ select {
   font-weight: 500;
   letter-spacing: 0.01em;
   color: var(--ink-3);
-}
-
-.sel-value {
-  font-weight: 500;
 }
 
 .copy-btn {
@@ -2268,7 +2263,6 @@ select {
 .canvas-element.chart {
   --glyph: var(--glyph-chart);
   overflow: visible;
-  position: absolute;
 }
 
 .canvas-element.chart::before {
