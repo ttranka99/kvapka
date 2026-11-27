@@ -12,6 +12,7 @@ import { t, onLocaleChange } from "../i18n/i18n.js";
 import { layoutWarningTexts } from "../ui/warnings.js";
 import { getElementStyles, replaceElementStyles } from "../elements/elementStyles.js";
 import { defaultElementStyles, normalizeElementStyles } from "../elements/elementStyleModel.js";
+import { getActivePbiTheme, adoptPbiTheme } from "../theme/pbiThemeStore.js";
 import { validate, normalize, containersOf, cleanTitle, PAGE_FORMAT } from "../model/page.js";
 import { ID_PATTERN, isObj, clone } from "../model/util.js";
 import { migrate } from "../model/migrate.js";
@@ -165,7 +166,10 @@ export function serializeBlankTabs() {
       named: false,
       snapshot: { page: freshPage(theme), theme: clone(theme), warnings: [] }
     }],
-    elementStyles: defaultElementStyles()
+    elementStyles: defaultElementStyles(),
+    // A new project keeps the company theme in use (it is a browser setting
+    // too), so a fresh project never reads as having unsaved work.
+    pbiTheme: getActivePbiTheme()
   };
 }
 
@@ -203,7 +207,8 @@ export function serializeTabs() {
       // name. A saved project holds layout data only.
       snapshot: { ...(i === activeTabIndex ? captureSnapshot() : clone(tab.snapshot)), warnings: [] }
     })),
-    elementStyles: clone(getElementStyles())
+    elementStyles: clone(getElementStyles()),
+    pbiTheme: getActivePbiTheme()
   };
 }
 
@@ -224,7 +229,8 @@ export function sessionJSON() {
         ? { page: state.getPage(), theme: state.activeTheme, warnings: [] }
         : { ...tab.snapshot, warnings: [] }
     })),
-    elementStyles: getElementStyles()
+    elementStyles: getElementStyles(),
+    pbiTheme: getActivePbiTheme()
   });
 }
 
@@ -446,6 +452,10 @@ export function restoreTabs(input) {
     const pageNumber = Number.isInteger(data.nextPageNumber) && data.nextPageNumber <= MAX_PAGE_NUMBER + 1
       ? data.nextPageNumber
       : 0;
+
+    // The company theme first: element-style defaults follow it. A file
+    // without the field (saved before it existed) leaves the active theme alone.
+    if (Object.prototype.hasOwnProperty.call(data, "pbiTheme")) adoptPbiTheme(data.pbiTheme);
 
     // Rebuilt from an allow-list like snapshots; never throws.
     const elementStyles = normalizeElementStyles(data.elementStyles);

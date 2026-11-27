@@ -668,5 +668,27 @@ export default {
   "themeField.defaultSlicersPerRow.hint": "Value the page starts with when using this template. Can be changed anytime in the sidebar.",
   "themeField.defaultKpisPerRow.label": "Default KPIs per Row",
   "themeField.step.label": "Grid Step",
-  "themeField.step.hint": "All computed and manually entered dimensions align to a multiple of this value."
+  "themeField.step.hint": "All computed and manually entered dimensions align to a multiple of this value.",
+
+  // V3 company theme
+  "elements.theme.title": "Company theme",
+  "elements.theme.lead": "Load the Power BI theme file (.json) your company uses. Its colors and fonts show in the previews and on the canvas. It is not written into the export.",
+  "elements.theme.upload": "Upload theme (.json)",
+  "elements.theme.library": "Uploaded themes",
+  "elements.theme.none": "None",
+  "elements.theme.slots": "The ten theme colors in use",
+  "elements.theme.delete": "Delete",
+  "elements.theme.deleteNamed": "Delete theme {name}",
+  "elements.theme.deleteTitle": "Delete this theme?",
+  "elements.theme.deleteText": "“{name}” is removed from this browser. Projects that already use it keep their copy.",
+  "elements.theme.applied": "Company theme “{name}” applied.",
+  "elements.theme.fail": "The theme could not be loaded: {reason}",
+  "elements.theme.err.tooLarge": "the file is too large.",
+  "elements.theme.err.invalidJson": "it is not valid JSON.",
+  "elements.theme.err.notTheme": "it is not a Power BI theme object.",
+  "elements.theme.err.noColors": "it has no usable dataColors.",
+  "elements.theme.err.full": "the library holds 20 themes already; delete one first.",
+  "elements.theme.err.saveFailed": "this browser would not save it.",
+  "elements.theme.err.notFound": "that theme no longer exists.",
+  "elements.theme.err.read": "the file could not be read."
 };

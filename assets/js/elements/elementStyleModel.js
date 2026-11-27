@@ -104,6 +104,52 @@ export function groupsFor(type) {
 
 const clone = v => JSON.parse(JSON.stringify(v));
 
+// --- Company theme defaults ---------------------------------------------
+//
+// An active Power BI theme (theme/pbiThemeStore.js) changes what "default"
+// means for some font fields. The override is written into the field's own
+// `default`, so defaultElementStyles(), the field repair, "reset", the
+// changed check and the export's "is it customised" test all agree. The
+// original defaults are kept to put back.
+const BASE_DEFAULTS = new Map();   // field → its default before any override
+
+/** The overrides a theme's text classes make, keyed "<type>|<field key>". */
+export function themeTextOverrides(text) {
+  const map = {};
+  const put = (types, family, size, style) => {
+    if (!style) return;
+    types.forEach(type => {
+      if (style.fontFace) map[`${type}|${family}`] = style.fontFace;
+      if (style.fontSize) map[`${type}|${size}`] = style.fontSize;
+    });
+  };
+  put(ELEMENT_TYPES, "title.fontFamily", "title.fontSize", text?.title);
+  put(["kpi"], "labels.fontFamily", "labels.fontSize", text?.callout);
+  put(["kpi"], "categoryLabels.fontFamily", "categoryLabels.fontSize", text?.label);
+  put(["slicer"], "items.fontFamily", "items.textSize", text?.label);
+  put(["slicer"], "header.fontFamily", "header.textSize", text?.header);
+  return map;
+}
+
+/**
+ * Sets (or with null/{} clears) the default overrides. A value the field
+ * cannot hold (unknown font, size out of range) is repaired like any other.
+ */
+export function setDefaultOverrides(map) {
+  BASE_DEFAULTS.forEach((base, field) => { field.default = base; });
+  BASE_DEFAULTS.clear();
+  if (!isObject(map)) return;
+  STYLE_TARGETS.forEach(type => {
+    fieldsFor(type).forEach(f => {
+      const key = `${type}|${f.key}`;
+      if (!Object.prototype.hasOwnProperty.call(map, key)) return;
+      const value = normalizeValue(f, map[key]);
+      BASE_DEFAULTS.set(f, f.default);
+      f.default = value;
+    });
+  });
+}
+
 export function defaultElementStyles() {
   const out = {};
   STYLE_TARGETS.forEach(type => {
