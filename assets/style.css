@@ -115,7 +115,7 @@
        --z-panel       the floating left panel and its card
        --z-head-menu   the head while one of its menus is open, so a menu hangs over the card
        --z-tip         the strip's tooltips
-       --z-sticky      the stacked page's pinned head
+       --z-sticky      the compact shell's fixed chrome (the bottom bar)
        --z-drag        the drag layer: over the pinned head, under toasts and menus
        --z-toast       toasts
        --z-menu        menus, popovers and the bell panel */
@@ -150,9 +150,8 @@
    sections scroll inside their own cards, so the root never gets a scrollbar
    and the chrome reaches the window edge. (A root `scrollbar-gutter: stable`
    once kept .main's clientWidth steady for the auto-fit canvas, but it inset
-   every sticky/fixed element by the gutter width.) Below the stacked
-   breakpoint the page does scroll, so the gutter is re-reserved there (see
-   the max-width: 900px block). */
+   every sticky/fixed element by the gutter width.) Compact windows (≤900px)
+   keep the same fixed shell: see RESPONSIVE: shell. */
 html,
 body {
   height: 100%;
@@ -439,7 +438,7 @@ button:active:not(:disabled),
    holds the page pills (left) and undo / redo, Project and the one filled pink
    button, Export (right). It is part of the card, so the zoomed sheet is clipped
    at its bottom edge instead of passing under frosted pills.
-   Stacked (≤900px) ui/tabs.js lifts it to the top of the page: see the stacked block.
+   Compact (≤900px) it stays the card's top row: see RESPONSIVE: shell.
 -----------------------------------------------------*/
 .stage-head {
   position: relative;
@@ -3756,8 +3755,8 @@ html.legal-page body {
 }
 
 /* ----------------------------------------------------
-   RESPONSIVE — the strip becomes a row, panels stack above
-   the canvas, the stage head becomes the page's sticky top row.
+   RESPONSIVE — narrow desktops give the canvas back some chrome;
+   compact windows (≤900px) keep the fixed shell with a bottom bar.
 -----------------------------------------------------*/
 /* Narrow desktops: give the canvas back the chrome it can spare before
    stacking. 72 + 300 of fixed rail + sidebar used to hold down to 900px,
@@ -3783,47 +3782,40 @@ html.legal-page body {
   }
 }
 
-/* Stack. 260px is the sidebar's floor (the three-way placement control needs
-   ~204px of content width), so below 900px columns become rows instead of
-   squeezing further. Everything here is about that, not widths. */
-@media (width <= 900px) {
-  /* The stacked layout is the one place the page itself scrolls, so the root
-     unlocks here and reserves the scrollbar gutter, which computeFitScale()'s
-     stacked branch measures against. */
-  html {
-    scrollbar-gutter: stable;
-    /* Scroll anchoring picks its own anchor, often a panel in the pinned sidebar,
-       which the Šablona fold moves to another grid cell. The browser then scrolls
-       to follow it and jolts the sheet. ui/stackedCover.js keeps the sheet steady
-       itself. */
-    overflow-anchor: none;
-  }
+/* Compact (≤900px, ui/layoutMode.js STACKED_QUERY). 260px is the sidebar's floor
+   (the three-way placement control needs ~204px of content width), so below 900px
+   the panel stops being a column beside the stage. The app stays a fixed shell, as
+   on the desktop: the page never scrolls, the stage head is the top row, the stage
+   fills the height down to the bottom bar, and the camera (ui/camera.js) runs as it
+   does there. Two sections: the shell (here) and the bottom bar & sheet (below). */
 
+/* ----------------------------------------------------
+   RESPONSIVE: shell — html/body/.app/.main/.stage/.stage-head and the canvas wrapper.
+-----------------------------------------------------*/
+@media (width <= 900px) {
+  /* The dynamic viewport, so a phone's collapsing URL bar never hides the bar. */
   html,
   body {
-    height: auto;
+    height: 100dvh;
   }
 
   body {
-    display: block;
-    overflow: visible;
+    overflow: hidden;
   }
 
-  /* The stage head is lifted out of the card to the page's top (ui/tabs.js) and pinned:
-     the logo, the pills (scrolling), Export and a ⋯ that holds undo / redo and Project.
-     The page scrolls under it, so it needs a body. */
+  /* The stage head stays in the card as its top row (ui/tabs.js): the logo, the
+     pills (scrolling), Export and a ⋯ that holds undo / redo and Project. */
   .stage-head {
-    position: sticky;
-    top: 0;
-    z-index: var(--z-sticky);
     min-height: 0;
-    padding: 10px var(--gutter);
+    padding: 8px 10px;
     gap: 8px;
     justify-content: flex-start;
-    background: var(--surface-float);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-    box-shadow: 0 1px 0 var(--line);
+  }
+
+  /* As on the desktop: an open menu hangs over whatever floats over the stage. */
+  .stage-head.more-open,
+  .stage-head:has(.project-menu.open, .tab-menu.open) {
+    z-index: var(--z-head-menu);
   }
 
   .stage-logo {
@@ -3887,10 +3879,59 @@ html.legal-page body {
     flex-direction: column;
   }
 
-  /* The strip is a row across the top, Help and About at its right end, and the
-     card a block under it, pinned under the bar by the cover below. No morph, no
-     hover preview, no camera, no indicator (the lit icon is filled itself), no labels
-     and no expanded mode. */
+  /* The stage card fills the window down to the bottom bar (--bar-h: its height
+     plus its bottom gutter, written by the bar), with a small gap above it. */
+  .main {
+    margin: var(--gutter) var(--gutter) calc(var(--bar-h, 72px) + 8px);
+  }
+
+  /* The camera places the sheet itself, as on the desktop (the R4-b block): a
+     translate from the viewport's corner (camera.js placeCamera), not flex
+     centring, so the viewport clips a zoomed sheet at the head. */
+  .main > .stage-viewport {
+    position: relative;
+    display: block;
+  }
+
+  #canvas-wrapper {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  /* Not the shell, but nobody else's: the selection rows get a little more room,
+     and toasts break out to the bottom edge, the reachable corner on a phone,
+     above the bar. */
+  .sel-row {
+    min-height: 30px;
+  }
+
+  #apply-selection {
+    margin-top: 9px;
+  }
+
+  .toast-container {
+    position: fixed;
+    top: auto !important;   /* ui/warnings.js sets top only for the beside-the-strip stack */
+    bottom: calc(var(--bar-h, 72px) + 8px);
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+    max-width: none;
+  }
+
+  .toast {
+    width: auto;
+    max-width: none;
+  }
+}
+
+/* ----------------------------------------------------
+   RESPONSIVE: bottom bar & sheet — every .lp-* and .sidebar rule below 900px.
+-----------------------------------------------------*/
+@media (width <= 900px) {
   .left-panel,
   .lp-shell {
     display: contents;
@@ -3976,97 +4017,6 @@ html.legal-page body {
     transition: opacity var(--base) var(--ease-fade);
   }
 
-  /* The cover: the panels pin under the top bar and the sheet scrolls up over
-     them at the page's own speed. The browser does the moving, so it is smooth,
-     exactly reversible and unmoved by the page changing height (adding an
-     element). --head-h / --sidebar-h come from ui/stackedCover.js. */
-  .app {
-    position: relative;
-  }
-
-  .sidebar {
-    position: sticky;
-    /* One gutter under the bar (its own padding supplies it). A sidebar taller
-       than the viewport pins by its bottom edge instead, so its last panel stays
-       reachable. */
-    top: min(var(--head-h, 60px), calc(100dvh - var(--sidebar-h, 0px)));
-    z-index: 0;
-  }
-
-  /* The stage loses its card look: the sheet sits straight on the page. */
-  .main {
-    display: block;
-    padding: var(--gutter);
-    margin: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    overflow: visible;
-    scrollbar-gutter: auto;
-    /* Paints over the pinned panels; the top bar (z-index 1000) still
-       covers it. */
-    position: relative;
-    z-index: 1;
-    /* Enough page below the sheet for it to reach the bar even when the sheet is
-       shorter than the viewport. */
-    min-height: calc(100dvh - var(--head-h, 60px));
-    /* That box also lies over the pinned panels, and its empty part mustn't shield
-       them. Only the sheet itself is a target, so whatever peeks out under it
-       stays clickable. */
-    pointer-events: none;
-  }
-
-  .stage-viewport {
-    display: block;
-    padding: 0;
-    overflow: visible;
-  }
-
-  #canvas-wrapper {
-    pointer-events: auto;
-    margin: 0 auto;
-  }
-
-  .fit-chip {
-    display: none;
-  }
-
-  /* The covered panels recede (a fade, nothing that changes their size) over the
-     last stretch of the cover, driven by the sheet's own position: fully in
-     view to its top meeting the bar. Scroll-linked, so it reverses exactly.
-     Only while ui/stackedCover.js says that stretch is long enough to be
-     gradual (a sheet nearly as tall as the scrollport would collapse it into
-     one step). Browsers without scroll-driven animations get the plain cover. */
-  @supports (animation-timeline: view()) {
-    .app {
-      timeline-scope: --sheet;
-    }
-
-    /* The sheet itself is the subject. .main is a viewport-tall box, so its
-       contain range would be empty. */
-    #canvas-wrapper {
-      view-timeline: --sheet block;
-      view-timeline-inset: var(--head-h, 60px) 0;
-    }
-
-    .cover-recede .sidebar {
-      animation: panels-recede linear both;
-      animation-timeline: --sheet;
-      animation-range: contain 0% contain 100%;
-    }
-  }
-
-  .sel-row {
-    min-height: 30px;
-  }
-
-  #apply-selection {
-    margin-top: 9px;
-  }
-
-  /* The flyouts (the bell's panel) drop from under the top row
-     instead of opening beside the strip, and toasts break out to the bottom edge, the
-     reachable corner on a phone. */
   .lp-fly {
     position: fixed;
     top: calc(var(--head-h, 60px) + 8px);
@@ -4085,33 +4035,6 @@ html.legal-page body {
     max-height: min(420px, 70vh);
     transform: translateY(-4px) scale(var(--motion-scale));
     transform-origin: top;
-  }
-
-  .toast-container {
-    position: fixed;
-    top: auto !important;   /* ui/warnings.js sets top only for the beside-the-strip stack */
-    bottom: var(--gutter);
-    left: var(--gutter);
-    right: var(--gutter);
-    width: auto;
-    max-width: none;
-  }
-
-  .toast {
-    width: auto;
-    max-width: none;
-  }
-}
-
-@keyframes panels-recede {
-  to {
-    opacity: 0.55;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sidebar {
-    animation: none;
   }
 }
 
@@ -4378,8 +4301,8 @@ body.is-dnd-dragging .canvas-add-scope {
    (ui/camera.js, ui/cameraMath.js). The stage spans the
    whole width and the left panel floats
    over it; the camera keeps the sheet in the part the
-   panel leaves free. Desktop only: stacked (≤900px) the
-   panel is a row above the sheet and there is no camera.
+   panel leaves free. Compact windows (≤900px) run the
+   same camera: see RESPONSIVE: shell.
 -----------------------------------------------------*/
 :root {
   /* The camera's moves: longer than any UI motion and eased at both ends, so

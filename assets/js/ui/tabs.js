@@ -535,25 +535,19 @@ function openMenu(tabEl, index, viaKeyboard) {
 
 /* The pills live in the stage head, the header row of the stage card (index.html),
    above the sheet and independent of its size, so a page switch doesn't move them.
-   In the stacked layout the sheet scrolls away under the panels, so the whole head is
-   lifted out of the card to be the page's sticky top row (style.css, max-width: 900px);
-   there its ⋯ holds undo / redo and Project. It is one node that is moved, not
-   duplicated, so its listeners and ResizeObserver come along. */
+   It stays there at every size: compact windows (max-width: 900px) are the same fixed
+   shell, the card's head being the top row, and there its ⋯ holds undo / redo and
+   Project. Crossing the breakpoint changes the head's layout, so the ⋯ closes and the
+   strip re-measures. */
 function placeStrip() {
   const head = document.getElementById("stage-head");
-  const main = document.querySelector(".main");
-  const app = document.querySelector(".app");
-
-  const stacked = stackedQuery();
-  const place = () => {
-    if (stacked.matches) document.body.insertBefore(head, app);
-    else main.prepend(head);
+  const relayout = () => {
     setMoreOpen(false);
     updateScrollAffordances();
     scrollActiveIntoView();
   };
-  place();
-  stacked.addEventListener("change", place);
+  relayout();
+  stackedQuery().addEventListener("change", relayout);
   bindMore(head);
 }
 
@@ -586,7 +580,7 @@ function bindMore(head) {
 }
 
 /* Scrolls the minimum distance to reveal the active tab. scrollIntoView()
-   also scrolls every ancestor, which drags the whole page when stacked.
+   also scrolls every ancestor, which would drag the stage or the page along.
 
    Uses rects, not offsetLeft: the tabs' offsetParent is the positioned
    ancestor holding the strip (the stage head), not .tab-bar, so offsetLeft

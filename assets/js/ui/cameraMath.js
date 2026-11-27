@@ -17,6 +17,7 @@ export const TOUCH = 24;            // canvas px: a neighbour this close touches
 export const NEIGHBOUR_COST = 0.85; // a neighbour joins the frame while it keeps this much of the zoom
 export const OCCLUSION_GAP = 16;    // screen px kept clear beside the panel
 export const MIN_FREE = 160;        // a panel never leaves the sheet less room than this
+export const MIN_FREE_H = 160;      // nor a bottom sheet less height than this
 export const HOLD_SCALE = 0.08;     // hysteresis: a zoom change under ~8 % ...
 export const HOLD_PX = 24;          // ... and a pan under this many px don't move the camera
 
@@ -25,15 +26,21 @@ export const height = r => r.bottom - r.top;
 
 /**
  * The part of `box` (the viewport's content box) the panel leaves free.
- * `occlusion` is the area the panel covers, or null. A panel on the left
- * (the usual case) pushes the free left edge past it, one on the right pulls
- * the right edge in; one that doesn't overlap changes nothing. The free rect
- * never shrinks below MIN_FREE wide.
+ * `occlusion` is the area the panel covers, or null. A bottom sheet (compact
+ * windows: wider than half the box, its top below the box's middle) pulls the
+ * free bottom edge up above it and leaves the sides alone. Otherwise a panel on
+ * the left (the usual case) pushes the free left edge past it, one on the right
+ * pulls the right edge in. One that doesn't overlap changes nothing. The free
+ * rect never shrinks below MIN_FREE wide or MIN_FREE_H tall.
  */
 export function freeRect(box, occlusion, gap = OCCLUSION_GAP) {
   const free = { ...box };
   const o = occlusion;
   if (!o || o.right <= box.left || o.left >= box.right || o.bottom <= box.top || o.top >= box.bottom) return free;
+  if (width(o) > width(box) / 2 && o.top > (box.top + box.bottom) / 2) {
+    free.bottom = Math.min(box.bottom, Math.max(box.top + MIN_FREE_H, o.top - gap));
+    return free;
+  }
   const mid = (box.left + box.right) / 2;
   if (o.left <= mid) free.left = Math.max(box.left, Math.min(o.right + gap, box.right - MIN_FREE));
   else free.right = Math.min(box.right, Math.max(o.left - gap, box.left + MIN_FREE));
