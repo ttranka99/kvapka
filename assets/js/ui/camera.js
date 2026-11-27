@@ -152,9 +152,7 @@ function measure() {
     base: M.freeRect(content, strip),
     free: M.freeRect(content, local),
     sheet: { w: state.CANVAS_WIDTH, h: state.CANVAS_HEIGHT },
-    local,
-    // How far what the panel covers reaches into .main (the head's pill inset).
-    reach: Math.max(10, local ? local.right - mainLeft : 0)
+    local
   };
 }
 
@@ -203,7 +201,6 @@ function retarget({ animate = true, hold = true, dur = null } = {}) {
   if (!active) return;
   const g = geometry();
   if (!g) return;
-  syncTabInset(g);
   const shot = targetShot(g);
   if (view && hold && shot.box && M.shouldHold({ current: view, framed, box: shot.box, next: shot.view, free: g.free })) {
     // Kept. A tween still running goes on to the shot that holds it.
@@ -299,7 +296,6 @@ export function cameraScale(fit, { stacked }) {
   // Hidden (another section has the work area): keep what was there.
   if (!g) return drawn != null ? drawn : fit;
   active = true;
-  syncTabInset(g);
   // A push in progress measures the stage where it will end: not a new scene.
   const key = sceneOf(g);
   if (key !== sceneKey) {
@@ -352,21 +348,6 @@ export function placeCamera() {
   if (canvas.style.getPropertyValue("--label-font-size") !== label) canvas.style.setProperty("--label-font-size", label);
   const inv = String(f.k > 0 ? 1 / f.k : 1);
   if (canvas.style.getPropertyValue("--camera-inv") !== inv) canvas.style.setProperty("--camera-inv", inv);
-}
-
-// The stage head's page pills start clear of the panel, wherever it reaches: how far
-// the covered area reaches into .main, as --stage-occluded (style.css).
-function syncTabInset(g) {
-  const main = mainEl();
-  if (!main || !g) return;
-  const v = g.reach + "px";
-  if (main.style.getPropertyValue("--stage-occluded") !== v) main.style.setProperty("--stage-occluded", v);
-}
-
-/** The camera model (zoom and pan on top of the fit), for checks in the console. */
-export function cameraModel() {
-  const g = geometry();
-  return g && view ? M.toModel(view, g.sheet, g.base) : null;
 }
 
 /** Back to the whole sheet, the selection kept (the fit chip and Ctrl+0). */

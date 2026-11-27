@@ -168,8 +168,6 @@ function roleOf(at) {
   return at.zoneKey === slicerZoneKey() ? "slicer" : "kpi";
 }
 
-export { selectElement };
-
 /** Removes element `id` through the handler its × button calls. */
 export function removeElement(id) {
   const at = locate(id);

@@ -97,7 +97,6 @@ export default {
   "dialog.cancel": "Zrušit",
 
   // --- Left rail --------------------------------------------------------
-  "rail.label": "Sekce",
   "rail.studio": "Studio",
   "rail.layout": "Vlastní layout",
   "rail.elements": "Přizpůsobit prvky",
@@ -123,7 +122,6 @@ export default {
   // --- Nápověda (tlačítko ? v liště nebo klávesa ?) ------------------------
   // Část v `obrácených apostrofech` se zobrazí jako kód (název souboru či složky).
   "rail.help": "Nápověda",
-  "help.button": "Nápověda (?)",
   "help.title": "Nápověda",
   "help.how.title": "Jak to funguje",
   "help.step1.title": "Vyberte šablonu",

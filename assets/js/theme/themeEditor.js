@@ -143,11 +143,6 @@ export function openThemeEditor(options) {
   shownFindings = null;
   render();
 
-  // A read-only peek at the draft's section order, for the test harness.
-  // draft is module-private, and the DOM can't tell a raw sections index from
-  // a rendered one.
-  window.__themeDraftSectionsForTest = () => draft.sections.map(s => ({ ...s }));
-
   const nameInput = root.querySelector("#theme-name");
   nameInput.focus();
   nameInput.select();

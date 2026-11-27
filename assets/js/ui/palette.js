@@ -23,10 +23,6 @@ import { t, applyStaticText, onLocaleChange } from "../i18n/i18n.js";
 
 const DRAG_PX = 4;   // screen px of travel that turns a press into a drag
 
-// Ids the pre-palette buttons had, kept for anything that looks them up. Only
-// the library's own rows carry them.
-const LEGACY_ID = { slicer: "add-slicer", kpi: "add-kpi" };
-
 // --- Pure: the search and the view model --------------------------------------
 
 /** Lower case without diacritics (NFD, then the combining marks dropped), for
@@ -119,14 +115,11 @@ export function addVisual(type) {
   emit({ kind: "add", type });
 }
 
-/**
- * A button that adds `visual` on click and drags it onto the canvas.
- * `variant`: "row" (the library) or "tile" (a flyout).
- */
-export function visualButton(visual, variant = "row") {
+/** A button that adds `visual` on click and drags it onto the canvas. */
+function visualButton(visual) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = `lib-item lib-item--${variant}`;
+  button.className = "lib-item lib-item--row";
   button.dataset.type = visual.id;
   button.setAttribute("data-i18n-title", "palette.dragHint");
   button.title = t("palette.dragHint");
@@ -228,9 +221,7 @@ function renderGroups() {
     const list = document.createElement("div");
     list.className = "lib-items";
     group.items.forEach(item => {
-      const row = visualButton(item, "row");
-      if (LEGACY_ID[item.id] && !view.searching) row.id = LEGACY_ID[item.id];
-      list.appendChild(row);
+      list.appendChild(visualButton(item));
     });
     wrap.appendChild(list);
     groupsEl.appendChild(wrap);

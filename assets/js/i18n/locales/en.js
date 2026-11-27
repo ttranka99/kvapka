@@ -98,7 +98,6 @@ export default {
   "dialog.cancel": "Cancel",
 
   // --- Left rail --------------------------------------------------------
-  "rail.label": "Sections",
   "rail.studio": "Studio",
   "rail.layout": "Custom Layout",
   "rail.elements": "Customize Elements",
@@ -124,7 +123,6 @@ export default {
   // --- Help (rail ? button, or the ? key) --------------------------------
   // A `backticked` part is shown as code (a file or folder name).
   "rail.help": "Help",
-  "help.button": "Help (?)",
   "help.title": "Help",
   "help.how.title": "How it works",
   "help.step1.title": "Pick a template",
