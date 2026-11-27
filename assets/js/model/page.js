@@ -100,23 +100,24 @@ export function cleanTitle(value) {
   return value.replace(/[\x00-\x1f\x7f-\x9f]/g, " ").trim().slice(0, MAX_TITLE_LENGTH).trim();
 }
 
-// The dummy data a visual is drawn with in visual mode (props.sample). Text keys
-// hold one string, list keys a comma-separated list typed in the Element card.
+// The dummy data a visual is drawn with in visual mode (props.sample). Only
+// the axis titles (chart), the label (KPI) and the shuffle seed are kept: the
+// categories, values and items are always generated, so they can't break.
 // Nothing here is exported to Power BI.
-export const SAMPLE_TEXT_LIMITS = { series: 40, header: 40, label: 40, value: 16 };
-export const SAMPLE_LIST_KEYS = ["categories", "items"];
-export const MAX_SAMPLE_LIST = 12;
-export const MAX_SAMPLE_ITEM = 40;
-export const SAMPLE_KEYS = [...Object.keys(SAMPLE_TEXT_LIMITS), ...SAMPLE_LIST_KEYS];
+export const SAMPLE_TEXT_LIMITS = { xTitle: 40, yTitle: 40, label: 40 };
+export const MAX_SAMPLE_SEED = 9999;
+export const SAMPLE_KEYS = [...Object.keys(SAMPLE_TEXT_LIMITS), "seed"];
+const validSeed = v => Number.isInteger(v) && v >= 0 && v <= MAX_SAMPLE_SEED;
 
 const cleanText = (value, max) => (typeof value === "string"
   ? value.replace(/[\x00-\x1f\x7f-\x9f]/g, " ").trim().slice(0, max).trim()
   : "");
 
 /**
- * props.sample as stored: only the known keys, strings cleaned and cut, lists
- * of at most 12 items of at most 40 characters, empty values dropped. Not an
- * object gives {}.
+ * props.sample as stored: only the known keys, strings cleaned and cut, the
+ * seed an integer 0..9999 (0 is the default, so it is dropped), empty values
+ * dropped. Old keys (series, categories, items, header, value) are dropped.
+ * Not an object gives {}.
  */
 export function cleanSample(raw) {
   const out = {};
@@ -125,11 +126,7 @@ export function cleanSample(raw) {
     const text = cleanText(raw[key], max);
     if (text) out[key] = text;
   }
-  for (const key of SAMPLE_LIST_KEYS) {
-    if (!Array.isArray(raw[key])) continue;
-    const list = raw[key].map(v => cleanText(v, MAX_SAMPLE_ITEM)).filter(Boolean).slice(0, MAX_SAMPLE_LIST);
-    if (list.length) out[key] = list;
-  }
+  if (validSeed(raw.seed) && raw.seed > 0) out.seed = raw.seed;
   return out;
 }
 
@@ -141,9 +138,8 @@ function sampleProblems(sample) {
   for (const [key, value] of Object.entries(sample)) {
     if (key in SAMPLE_TEXT_LIMITS) {
       if (typeof value !== "string" || value.length > SAMPLE_TEXT_LIMITS[key]) out.push(["/" + key, "props.sample." + key + " must be a string of at most " + SAMPLE_TEXT_LIMITS[key] + " characters."]);
-    } else if (SAMPLE_LIST_KEYS.includes(key)) {
-      const ok = Array.isArray(value) && value.length <= MAX_SAMPLE_LIST && value.every(v => typeof v === "string" && v.length <= MAX_SAMPLE_ITEM);
-      if (!ok) out.push(["/" + key, "props.sample." + key + " must be a list of at most " + MAX_SAMPLE_LIST + " strings of at most " + MAX_SAMPLE_ITEM + " characters."]);
+    } else if (key === "seed") {
+      if (!validSeed(value)) out.push(["/seed", "props.sample.seed must be an integer from 0 to " + MAX_SAMPLE_SEED + "."]);
     } else out.push(["/" + esc(key), 'props.sample has the unknown key "' + key + '".']);
   }
   return out;

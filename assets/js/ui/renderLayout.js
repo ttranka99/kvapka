@@ -21,7 +21,7 @@ import { hasVisualLayer, buildVisualLayer, syncVisualLayer, showVisualLayer, hid
 import { getPrefs, updatePrefs } from "./uiPrefs.js";
 import { renderWarnings, syncLayoutDiagnostics } from "../ui/warnings.js";
 import { isEngineOnly } from "../layout/engine/diagnostics.js";
-import { elementIdsInReadingOrder, cleanTitle, cleanSample, MAX_TITLE_LENGTH, SAMPLE_LIST_KEYS } from "../model/page.js";
+import { elementIdsInReadingOrder, cleanTitle, cleanSample, MAX_TITLE_LENGTH, MAX_SAMPLE_SEED } from "../model/page.js";
 import { setProps } from "../model/ops.js";
 import { isTextField } from "./keys.js";
 import { syncSlicerFill } from "./slicerFill.js";
@@ -465,12 +465,12 @@ function refreshVisuals() {
 onStylesChange(info => { if (info?.saved || info?.replaced) refreshVisuals(); });
 document.addEventListener("kvapka:theme-palette", refreshVisuals);
 
-/** Sets `key` of element `id`'s sample data from the typed text (a list key splits on commas). True if the page changed. */
+/** Sets `key` of element `id`'s sample data from the typed text. True if the page changed. */
 export function commitSample(id, key, raw) {
   const page = state.getPage();
   if (!page.elements[id]) return false;
   const before = cleanSample(page.elements[id].props?.sample);
-  const after = cleanSample({ ...before, [key]: SAMPLE_LIST_KEYS.includes(key) ? String(raw).split(",") : raw });
+  const after = cleanSample({ ...before, [key]: raw });
   if (JSON.stringify(after) === JSON.stringify(before)) return false;
   // Like the title: no layout effect, an empty sample removes the key.
   const r = state.tryEdit(p => setProps(p, id, { sample: Object.keys(after).length ? after : "" }), { reflow: false });
@@ -479,13 +479,29 @@ export function commitSample(id, key, raw) {
   return true;
 }
 
+/** Shuffle data: the next seed, undoable through setProps. True if the page changed. */
+export function shuffleSample(id) {
+  const page = state.getPage();
+  if (!page.elements[id]) return false;
+  const before = cleanSample(page.elements[id].props?.sample);
+  const after = cleanSample({ ...before, seed: ((before.seed || 0) + 1) % (MAX_SAMPLE_SEED + 1) });
+  const r = state.tryEdit(p => setProps(p, id, { sample: Object.keys(after).length ? after : "" }), { reflow: false });
+  if (!r.ok) return false;
+  renderLayout();
+  return true;
+}
+document.getElementById("btn-sample-shuffle")?.addEventListener("click", () => {
+  const id = state.selectedElement?.id;
+  if (id) shuffleSample(id);
+});
+
 // The Element card's sample fields commit at once, like the Title field.
 SAMPLE_FIELDS.forEach(({ id: fieldId, key }) => {
   const field = document.getElementById(fieldId);
   if (!field) return;
   const stored = () => {
     const value = state.getPage().elements[state.selectedElement?.id]?.props?.sample?.[key];
-    return Array.isArray(value) ? value.join(", ") : value || "";
+    return value || "";
   };
   field.addEventListener("change", () => {
     const id = state.selectedElement?.id;

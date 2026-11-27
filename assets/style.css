@@ -4771,9 +4771,31 @@ body.visual-mode .canvas-element.has-visual .canvas-element-label {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: 1fr auto;
+  grid-template-columns: auto auto 1fr;
+  grid-template-rows: 1fr auto auto;
   column-gap: 6px;
+}
+
+.vz-chart__ytitle {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  overflow: hidden;
+  font-size: 8pt;
+  white-space: nowrap;
+}
+
+.vz-chart__xtitle {
+  grid-column: 3;
+  padding-top: 2px;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 8pt;
 }
 
 .vz-chart__y {
@@ -4809,7 +4831,7 @@ body.visual-mode .canvas-element.has-visual .canvas-element-label {
 }
 
 .vz-chart__x {
-  grid-column: 2;
+  grid-column: 3;
   display: flex;
 }
 
@@ -4821,21 +4843,6 @@ body.visual-mode .canvas-element.has-visual .canvas-element-label {
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.vz-chart__legend {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px 0 2px;
-}
-
-.vz-chart__swatch {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--series, #118dff);
 }
 
 /* The Element card's Sample data group (visual mode only). */
@@ -4877,6 +4884,11 @@ body:not(.visual-mode) #sel-sample {
   font-size: var(--fs-sm);
   color: var(--ink-2);
   background: transparent;
+}
+
+.sel-sample-shuffle {
+  align-self: flex-start;
+  margin-top: 4px;
 }
 
 .sel-row-sample .sel-sample-input:focus-visible {

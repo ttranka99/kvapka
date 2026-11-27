@@ -9,18 +9,15 @@ import { seededSample } from "../visuals/sampleData.js";
 import { slicerModeOf } from "../model/ops.js";
 
 // The Element card's "Sample data" fields (visual mode): which sample key each
-// edits, and for which element type. A list field shows its items comma-separated.
+// edits, and for which element type. The Shuffle button shows for every type.
 export const SAMPLE_FIELDS = [
-  { id: "input-sample-series", key: "series", type: "chart" },
-  { id: "input-sample-categories", key: "categories", type: "chart", list: true },
-  { id: "input-sample-value", key: "value", type: "kpi" },
-  { id: "input-sample-label", key: "label", type: "kpi" },
-  { id: "input-sample-header", key: "header", type: "slicer" },
-  { id: "input-sample-items", key: "items", type: "slicer", list: true }
+  { id: "input-sample-xtitle", key: "xTitle", type: "chart" },
+  { id: "input-sample-ytitle", key: "yTitle", type: "chart" },
+  { id: "input-sample-label", key: "label", type: "kpi" }
 ];
 
 // Fills the group for the selected element: what the user typed, and the
-// seeded default as the placeholder. A field being typed in is left alone.
+// default as the placeholder. A field being typed in is left alone.
 function fillSampleFields(info) {
   const group = document.getElementById("sel-sample");
   if (!group) return;
@@ -28,14 +25,13 @@ function fillSampleFields(info) {
   const seeded = info?.id ? seededSample(info.type, info.id, null) : null;
   group.classList.toggle("hidden", !seeded);
   if (!seeded) return;
-  const show = (value, list) => (Array.isArray(value) ? value.join(", ") : value ?? "");
-  SAMPLE_FIELDS.forEach(({ id, key, type, list }) => {
+  SAMPLE_FIELDS.forEach(({ id, key, type }) => {
     const input = document.getElementById(id);
     if (!input) return;
     input.closest(".sel-row")?.classList.toggle("hidden", type !== info.type);
     if (document.activeElement === input) return;
-    input.value = show(user?.[key], list);
-    input.placeholder = show(seeded[key], list);
+    input.value = user?.[key] ?? "";
+    input.placeholder = seeded[key] ?? "";
   });
 }
 

@@ -51,7 +51,7 @@ Elements and containers share one id space. An id matches `^[a-z][a-z0-9_-]{0,39
 - **`lock`** (optional): a list drawn from `["w","h"]`, in that order, no duplicates. A locked axis is fixed, and must have a size on that axis **(validator)**.
 - **`props`** (optional): an object. Unknown keys inside are kept. `props.title` (optional string, up to 120 characters, trimmed, no control characters) is the visual's title: shown on the canvas card and exported as the Power BI visual title. Without it the card shows its automatic name and nothing is exported.
   `props.slicerMode` (optional, slicers only): `"dropdown"` (one row, never spans) or `"list"` (Power BI's Basic list, can span rows; exported with mode `Basic`). Without it a slicer spanning more than one row is a list and any other a dropdown, so older pages need no change. `normalize()` drops any other value.
-  `props.sample` (optional object) is the dummy data the canvas draws the visual with in visual mode, not exported. Only these keys are kept: `series`, `header`, `label` (strings up to 40 characters), `value` (a string up to 16) and `categories`, `items` (lists of up to 12 strings of up to 40 characters). Strings are trimmed and have no control characters; empty values are dropped.
+  `props.sample` (optional object) is the dummy data the canvas draws the visual with in visual mode, not exported. Only these keys are kept: `xTitle`, `yTitle` (chart axis titles) and `label` (KPI), strings up to 40 characters, and `seed` (an integer 0 to 9999 that shuffles the generated numbers). Older keys (`series`, `categories`, `items`, `header`, `value`) are dropped on load. Strings are trimmed and have no control characters; empty values are dropped.
 - **`styleOverrides`** (optional): `{}` only, reserved.
 
 Every element must be placed in exactly one zone, once **(validator)**. A span (below) counts as one placement.
@@ -217,7 +217,7 @@ These come from the theme and the page settings. They are not checked by `valida
 | `meta-repaired` | `meta` was not an object and became `{}`. |
 | `id-replaced` | An invalid or clashing id was replaced with a generated one. |
 | `element-dropped` | An element with no valid type, or with no zone that takes it, was removed. |
-| `element-repaired` | `props` or `styleOverrides` was reset, or `props.title` was dropped (not a string) or cleaned and cut to 120 characters, or `props.sample` was cleaned (unknown keys dropped, values cut to their caps) or dropped. |
+| `element-repaired` | `props` or `styleOverrides` was reset, or `props.title` was dropped (not a string) or cleaned and cut to 120 characters, or `props.sample` was cleaned (unknown or old keys dropped, values cut to their caps) or dropped. |
 | `size-dropped` | An invalid size was removed. |
 | `size-snapped` | A size was rounded to the theme step. |
 | `lock-dropped` | A lock that was invalid or had no size was removed. |
