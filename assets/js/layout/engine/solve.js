@@ -219,7 +219,7 @@ export function pageBoxes(page, theme) {
   const reading = s.order.map((o, i) => ({ ...o, i })).sort((a, b) => rank(a.zone) - rank(b.zone) || a.i - b.i);
   const entries = [];
   exportKinds().forEach(kind => reading.forEach(({ id }) => {
-    if (elements[id] && elements[id].type === kind) entries.push({ kind, box: s.boxes.get(id) });
+    if (elements[id] && elements[id].type === kind) entries.push({ id, kind, box: s.boxes.get(id) });
   }));
   const boxes = entries.map(({ kind, box }, n) => ({
     kind,
@@ -230,7 +230,9 @@ export function pageBoxes(page, theme) {
     z: (getVisual(kind)?.pbir.zBase ?? 0) + n,
     tabOrder: n * 1000
   }));
-  return { boxes, diagnostics, canvas: s.canvas };
+  // `ids` runs parallel to `boxes` (the goldens compare boxes only), so the
+  // export can find each box's element (its title).
+  return { boxes, ids: entries.map(e => e.id), diagnostics, canvas: s.canvas };
 }
 
 /** Whether the page fits: no active blocking diagnostic. */

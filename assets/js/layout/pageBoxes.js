@@ -11,7 +11,7 @@ import { pageBoxes } from "./engine/solve.js";
 // above them (1000+), KPI cards on top (8000+). The engine sets them.
 
 /**
- * Returns { boxes, diagnostics, canvas }:
+ * Returns { boxes, ids, diagnostics, canvas } (ids[i] is the element of boxes[i]):
  *   boxes: [{ kind: "chart"|"slicer"|"kpi", x, y, width, height, z, tabOrder }]
  *     in export order (charts, then slicers, then KPIs), or null when the
  *     page is invalid (a slicer row or KPI band overflows, so the layout

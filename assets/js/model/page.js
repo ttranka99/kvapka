@@ -62,7 +62,7 @@ export const VALIDATION_CODES = codes([
   "bad-format", "bad-version", "bad-theme", "bad-settings", "bad-max-per-row",
   "bad-column-width", "bad-column-fill", "bad-groups", "bad-meta",
   "bad-elements", "bad-id", "duplicate-id", "bad-element", "bad-type", "bad-size", "bad-lock",
-  "lock-without-size", "bad-props", "bad-style-overrides",
+  "lock-without-size", "bad-props", "bad-title", "bad-style-overrides",
   "bad-zones", "bad-zone-key", "bad-zone", "bad-zone-kind", "bad-row-height", "bad-rows", "bad-items",
   "empty-row", "bad-ref", "unknown-element", "duplicate-placement", "unplaced-element",
   "span-gap", "span-cross", "bad-container", "bad-dir", "dir-not-alternating", "bad-children",
@@ -84,6 +84,18 @@ const esc = s => String(s).replace(/~/g, "~0").replace(/\//g, "~1");
 const ptr = (...parts) => parts.map(p => "/" + esc(p)).join("");
 
 const TOP_KEYS = ["format", "version", "theme", "settings", "elements", "zones", "groups", "meta"];
+/** The longest visual title, in characters. */
+export const MAX_TITLE_LENGTH = 120;
+
+/**
+ * A title as stored: control characters out, trimmed, cut to the cap. Returns
+ * "" for nothing (the caller then drops the key). Not a string gives "".
+ */
+export function cleanTitle(value) {
+  if (typeof value !== "string") return "";
+  return value.replace(/[\x00-\x1f\x7f-\x9f]/g, " ").trim().slice(0, MAX_TITLE_LENGTH).trim();
+}
+
 const ELEMENT_KEYS = ["type", "size", "lock", "props", "styleOverrides"];
 const CONTAINER_KEYS = ["id", "dir", "size", "lock", "children"];
 const AXES = ["w", "h"];
@@ -291,6 +303,7 @@ function run(page, err) {
     else if (typeof el.type !== "string" || !el.type) err(p + "/type", "bad-type", "type must be a non-empty string.");
     checkSizeLock(el, p, err);
     if ("props" in el && !isObj(el.props)) err(p + "/props", "bad-props", "props must be an object.");
+    else if (isObj(el.props) && "title" in el.props && typeof el.props.title !== "string") err(p + "/props/title", "bad-title", "props.title must be a string.");
     if ("styleOverrides" in el && !(isObj(el.styleOverrides) && Object.keys(el.styleOverrides).length === 0)) {
       err(p + "/styleOverrides", "bad-style-overrides", "styleOverrides must be {} in version 2.");
     }
@@ -463,8 +476,15 @@ export function normalize(input, theme) {
     for (const k of Object.keys(el)) if (!ELEMENT_KEYS.includes(k)) fix(p + "/" + esc(k), "unknown-key-dropped", 'Dropped the unknown key "' + k + '".');
     Object.assign(out, cleanSizeLock(el, p));
     if ("props" in el) {
-      if (isObj(el.props)) out.props = clone(el.props);
-      else { out.props = {}; fix(p + "/props", "element-repaired", "props must be an object; reset to {}."); }
+      if (isObj(el.props)) {
+        out.props = clone(el.props);
+        if ("title" in el.props) {
+          const title = cleanTitle(el.props.title);
+          if (typeof el.props.title !== "string") fix(p + "/props/title", "element-repaired", "props.title must be a string; dropped.");
+          else if (title !== el.props.title && title) fix(p + "/props/title", "element-repaired", "props.title was cleaned and cut to " + MAX_TITLE_LENGTH + " characters.");
+          if (title) out.props.title = title; else delete out.props.title;
+        }
+      } else { out.props = {}; fix(p + "/props", "element-repaired", "props must be an object; reset to {}."); }
     }
     if ("styleOverrides" in el) {
       out.styleOverrides = {};

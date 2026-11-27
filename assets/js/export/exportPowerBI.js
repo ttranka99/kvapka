@@ -39,8 +39,25 @@ function genHash() {
 
 // Styling (element styles over the templates) is the same for every page, so
 // it is built once per export.
-function buildVisualJson(box, visuals) {
-  return {
+// A Power BI literal, as styleToPbir.js writes one.
+const literal = value => ({ expr: { Literal: { Value: value } } });
+
+// The title text goes in as a single-quoted PBIR string, the quote doubled.
+const quoted = s => "'" + s.replace(/'/g, "''") + "'";
+
+// A chart or KPI shows its title in the container's title object; a slicer in
+// its header (that is where Power BI keeps the slicer's title).
+function applyTitle(visual, kind, title) {
+  const holder = kind === "slicer" ? (visual.objects ??= {}) : (visual.visualContainerObjects ??= {});
+  const key = kind === "slicer" ? "header" : "title";
+  if (!holder[key]?.[0]) holder[key] = [{ properties: {} }];
+  const props = holder[key][0].properties ??= {};
+  props.text = literal(quoted(title));
+  props.show = literal("true");
+}
+
+export function buildVisualJson(box, visuals, title) {
+  const json = {
     $schema: VISUAL_SCHEMA,
     name: genHash(),
     position: {
@@ -53,6 +70,8 @@ function buildVisualJson(box, visuals) {
     },
     visual: structuredClone(visuals[box.kind])
   };
+  if (title) applyTitle(json.visual, box.kind, title);
+  return json;
 }
 
 /** One page.json. `objects` is the same for every page (buildPageObjects). */
@@ -113,7 +132,8 @@ function buildExport(liveSnap) {
   let activePageName = null;
 
   for (let i = 0; i < tabs.length; i++) {
-    const { boxes: visuals, canvas } = collectPageBoxes(i === activeIndex ? liveSnap : tabs[i].snapshot);
+    const snap = i === activeIndex ? liveSnap : tabs[i].snapshot;
+    const { boxes: visuals, ids, canvas } = collectPageBoxes(snap);
 
     if (visuals === null) return { error: t("export.pageInvalid", { page: tabs[i].name }) };
     if (visuals.length === 0) return { error: t("export.pageEmpty", { page: tabs[i].name }) };
@@ -126,9 +146,10 @@ function buildExport(liveSnap) {
 
     files.push({ path: `${PAGES_ROOT}/${pageName}/page.json`, data: JSON.stringify(page, null, 2) });
 
-    visuals.forEach(box => {
+    visuals.forEach((box, n) => {
       if (!styledVisuals[box.kind]) return;     // a type this build has no descriptor for
-      const visualJson = buildVisualJson(box, styledVisuals);
+      const title = snap.page.elements?.[ids[n]]?.props?.title;
+      const visualJson = buildVisualJson(box, styledVisuals, typeof title === "string" ? title : "");
       files.push({
         path: `${PAGES_ROOT}/${pageName}/visuals/${visualJson.name}/visual.json`,
         data: JSON.stringify(visualJson, null, 2)
