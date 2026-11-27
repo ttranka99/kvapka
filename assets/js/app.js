@@ -8,7 +8,7 @@ import { renderLayout } from "./ui/renderLayout.js";
 import { stageMoving } from "./ui/camera.js";
 import { initTabs } from "./state/tabs.js";
 import { restoreSession, initSessionPersistence, storageAvailable, scheduleSave } from "./state/persist.js";
-import { initHistory } from "./state/history.js";
+import { initHistory, isGestureActive } from "./state/history.js";
 import { initTabsUI, renderTabBar } from "./ui/tabs.js";
 import * as state from "./state/state.js";
 import { handleAppendSlicer } from "./events/slicerEvents.js";
@@ -77,10 +77,6 @@ function syncSlicerRowVisibility() {
   slicersPerRowSelect.disabled = vertical;
 }
 
-function syncRowLimitControls() {
-  syncRowLimitOptions();
-}
-
 // A per-row cap re-wraps its bands (reflow). Only those cards' sizes and the
 // chart row heights can be invalidated (the band's height changes the chart
 // region); chart widths are unaffected, so their locks stay.
@@ -102,7 +98,7 @@ function setPerRow(kind, value) {
   });
   state.setWarnings([]);
   setSelected(null);
-  syncRowLimitControls();
+  syncRowLimitOptions();
   renderLayout();
   renderWarnings();
 }
@@ -119,7 +115,7 @@ function refreshUIFromState({ motion = "swap" } = {}) {
   syncTemplateControls();
   syncPlacementControls();
   syncSlicerRowVisibility();
-  syncRowLimitControls();
+  syncRowLimitOptions();
   // Another page or theme is new content, not moved content (see motion.js
   // R3), so it fades in instead of morphing card by card.
   renderLayout({ motion });
@@ -134,7 +130,7 @@ function refreshUIFromState({ motion = "swap" } = {}) {
 function initLocaleSync() {
   onLocaleChange(() => {
     syncTemplateControls();
-    syncRowLimitControls();
+    syncRowLimitOptions();
     renderTabBar();
     // The cards are patched in place, so the selection mark stays, and the
     // selection itself survived (ui/selection.js relabelled it).
@@ -172,7 +168,7 @@ function start() {
   initSlicerFill({ onChange: () => { renderLayout(); refreshSelection(); } });
   syncTemplateControls();
   syncSlicerRowVisibility();
-  syncRowLimitControls();
+  syncRowLimitOptions();
   renderLayout();
   initLeftPanel({ activeSection, onSectionChange, clearSelection: () => setSelected(null) });
   initStackedCover();
@@ -197,12 +193,15 @@ function start() {
 // (ui/camera.js) sees the new size and cuts to its shot, with no tween. The
 // panel floats over the stage, so opening or morphing it doesn't resize
 // anything here: it says what it covers (kvapka:occlusion) and the camera
-// moves the sheet. The debounced resize stays for everything else and as the
-// fallback without ResizeObserver.
+// moves the sheet. Without ResizeObserver a debounced window resize does it,
+// though never under a drag (the drag owns the canvas until it ends).
 function initCanvasRefit() {
-  window.addEventListener("resize", debounce(renderLayout, 150));
   const main = document.querySelector(".stage-viewport");
-  if (!main || typeof ResizeObserver !== "function") return;
+  if (!main || typeof ResizeObserver !== "function") {
+    // A plain call: renderLayout must not read the event as its options.
+    window.addEventListener("resize", debounce(() => { if (!isGestureActive()) renderLayout(); }, 150));
+    return;
+  }
   const app = document.querySelector(".app");
   let lastWidth = main.clientWidth;
   let lastHeight = main.clientHeight;

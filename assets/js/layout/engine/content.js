@@ -22,7 +22,8 @@
 //                        the soft ones bend toward their minimums first.
 export const softPolicy = Object.freeze({ root: "ignore", row: "fixed", col: "proportional" });
 
-import { isLocked, sizeOf, typeMin } from "./context.js";
+import { sizeOf, typeMin } from "./context.js";
+import { isLocked } from "../../model/util.js";
 
 const isContainer = node => node !== null && typeof node === "object";
 const dirOf = node => (node.dir === "col" ? "col" : "row");
@@ -284,7 +285,7 @@ function fitTo(c, heights, idx, target) {
  * down first when short) and the unsized split the rest; each at least its minimum, then
  * squeezed toward the hard floor if the cell is short.
  */
-export function colHeights(c, col, cellHeight) {
+function colHeights(c, col, cellHeight) {
   const kids = kidsOf(col);
   const n = kids.length;
   const available = Math.max(0, cellHeight - (n - 1) * c.gap);

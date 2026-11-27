@@ -1,6 +1,7 @@
 import * as state from "./state.js";
 import { migrate } from "../model/migrate.js";
 import { normalize } from "../model/page.js";
+import { clone, own } from "../model/util.js";
 
 // A fresh page for the active theme, as a v2 page. It is written in today's
 // template shape (the v1 snapshot) and carried over by migrate(), so the
@@ -11,7 +12,42 @@ import { normalize } from "../model/page.js";
 export function initState({ keepKpis = false } = {}) {
     const theme = state.activeTheme;
     const before = keepKpis ? state.getPage() : null;
+    const page = seededPage(theme);
 
+    if (before) {
+        // Swap the fresh KPI zones (and their cards) for the ones on the page.
+        // An id the page places but doesn't define is skipped: normalize()
+        // below drops such a placement anyway.
+        const kpiKeys = theme.sections.filter(s => s.type === "kpi").map(s => s.id);
+        const zoneIds = z => (z?.kind === "band" ? z.rows.flat() : []);
+        kpiKeys.forEach(key => {
+            zoneIds(page.zones[key]).forEach(id => { delete page.elements[id]; });
+            const zone = own(before.zones, key);
+            if (!zone) return;
+            page.zones[key] = clone(zone);
+            zoneIds(zone).forEach(id => {
+                const el = own(before.elements, id);
+                if (el) page.elements[id] = clone(el);
+            });
+        });
+    }
+
+    state.setPage(normalize(page, theme).page);
+    state.setWarnings([]);
+}
+
+/**
+ * A fresh page for `theme` (a normalized theme), as initState() makes it,
+ * without touching live state. The blank-project check (state/tabs.js
+ * serializeBlankTabs) compares against it.
+ */
+export function freshPage(theme) {
+    return normalize(seededPage(theme), theme).page;
+}
+
+// The default page in the v1 snapshot shape, carried over by migrate(). Not
+// normalized yet.
+function seededPage(theme) {
     //
     // Default slicers
     //
@@ -36,33 +72,18 @@ export function initState({ keepKpis = false } = {}) {
     //
     const chartRows = [{ height: null, locked: false, items: [{}, {}] }];
 
-    const { page } = migrate({
+    return migrate({
         slicers,
         kpiBands,
         chartRows,
         warnings: [],
         activeTemplate: theme.id,
-        theme: JSON.parse(JSON.stringify(theme)),
+        theme: clone(theme),
         maxSlicers: theme.defaultSlicersPerRow,
         maxKpis: theme.defaultKpisPerRow,
         slicerColumnWidth: theme.slicerColumnWidth,
         slicerRowHeight: theme.slicerHeight,
         slicerColumnFill: false,
         kpiBandHeights: {}
-    });
-
-    if (before) {
-        // Swap the fresh KPI zones (and their cards) for the ones on the page.
-        const kpiKeys = theme.sections.filter(s => s.type === "kpi").map(s => s.id);
-        const zoneIds = z => (z?.kind === "band" ? z.rows.flat() : []);
-        kpiKeys.forEach(key => {
-            zoneIds(page.zones[key]).forEach(id => { delete page.elements[id]; });
-            if (!before.zones[key]) return;
-            page.zones[key] = JSON.parse(JSON.stringify(before.zones[key]));
-            zoneIds(before.zones[key]).forEach(id => { page.elements[id] = JSON.parse(JSON.stringify(before.elements[id])); });
-        });
-    }
-
-    state.setPage(normalize(page, theme).page);
-    state.setWarnings([]);
+    }).page;
 }

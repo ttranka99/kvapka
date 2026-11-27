@@ -14,16 +14,23 @@
 // Two open copies of the app share one session; the last one to save wins.
 
 import { sessionJSON, restoreTabs } from "./tabs.js";
+import { MAX_FILE_BYTES } from "../model/util.js";
 
 // The key keeps its v1 name so an autosave from an older build is found; the
 // data inside says which version it is (state/tabs.js upgrades a v1 one on
 // read, and the next save writes v2).
 const STORAGE_KEY = "kvapka-session-v1";
+// Where a stored session this build could not read is moved, so a bug in a
+// newer build never deletes the only copy of a design. One slot: the next
+// unreadable session replaces it.
+const BACKUP_KEY = "kvapka-session-backup";
 const PROBE_KEY = "kvapka-probe";
 const SAVE_DELAY_MS = 300;
 // A real session is a few tens of KB. Anything much larger wasn't written by
-// this app, so it isn't parsed.
-const MAX_STORED_LENGTH = 1024 * 1024;
+// this app, so it isn't parsed, and a session past it isn't written either
+// (it would replace a readable copy with one the next visit refuses).
+// In UTF-16 code units, as String.length counts.
+const MAX_STORED_LENGTH = MAX_FILE_BYTES;
 
 let timer = null;
 // What this tab last wrote. Every render asks for a save, most of them after
@@ -35,7 +42,7 @@ function writeSession() {
   timer = null;
   try {
     const json = sessionJSON();
-    if (json === lastWritten) return;
+    if (json === lastWritten || json.length > MAX_STORED_LENGTH) return;
     localStorage.setItem(STORAGE_KEY, json);
     lastWritten = json;
   } catch {
@@ -43,18 +50,23 @@ function writeSession() {
   }
 }
 
-function clearSession() {
+// Moves an unreadable session out of the way: the next save starts clean,
+// but the old text stays under BACKUP_KEY for a later build (or a person) to
+// recover. If the backup can't be written (storage full), the session stays
+// where it is until the next save replaces it.
+function setSessionAside(raw) {
   lastWritten = null;
   try {
+    localStorage.setItem(BACKUP_KEY, raw);
     localStorage.removeItem(STORAGE_KEY);
   } catch {
-    // Nothing to clear if storage can't be reached.
+    // Blocked or full storage: nothing to move.
   }
 }
 
 /**
- * Loads the stored pages into state/tabs.js. Returns false (and discards the
- * stored copy) when there is nothing usable, so the caller starts fresh.
+ * Loads the stored pages into state/tabs.js. Returns false (and sets the
+ * stored copy aside) when there is nothing usable, so the caller starts fresh.
  */
 export function restoreSession() {
   let raw = null;
@@ -73,7 +85,7 @@ export function restoreSession() {
   }
   if (data !== null && restoreTabs(data)) return true;
 
-  clearSession();
+  setSessionAside(raw);
   return false;
 }
 

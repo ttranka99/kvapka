@@ -34,6 +34,10 @@ import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
 import { reflow } from "../model/reflow.js";
 import { zoneAccepts } from "../model/page.js";
+import { project } from "./project.js";
+import * as feedback from "./feedback.js";
+import { cardEl } from "../ui/motion.js";
+import { boxOf, topLevelRows } from "../model/util.js";
 
 const DIRS = {
   left: { axis: "x", sign: -1, side: "left" },
@@ -46,7 +50,6 @@ const nodeId = node => (typeof node === "string" ? node : node.id);
 
 // --- geometry (canvas px, from the solved layout) ---------------------------
 
-const boxOf = (layout, id) => layout?.boxes?.get(id) ?? layout?.containers?.get(id) ?? null;
 const centreX = (layout, id) => {
   const b = boxOf(layout, id);
   return b ? b.x + b.w / 2 : 0;
@@ -102,16 +105,27 @@ function indexTarget(layout, zone, index, refId, kind = "gap") {
 
 const zonesOf = (page, theme) => JSON.stringify(reflow(page, theme).page.zones);
 
+// Every candidate is compared with the same page, so its zones are worked out
+// once per (page, theme), not once per trial.
+const baseZones = new WeakMap();
+function zonesOfBase(page, theme) {
+  const hit = baseZones.get(page);
+  if (hit && hit.theme === theme) return hit.zones;
+  const zones = zonesOf(page, theme);
+  baseZones.set(page, { theme, zones });
+  return zones;
+}
+
 // The page after the move, or null if the ops refuse it or it changes nothing.
 function trial(page, theme, id, target) {
   let moved;
   try {
-    moved = ops.move(page, id, target.op.target, { strictDepth: true, theme }).page;
+    moved = ops.move(page, id, target.op.target, { theme }).page;
   } catch (error) {
     if (error && error.name === "OpError") return null;
     throw error;
   }
-  return zonesOf(moved, theme) === zonesOf(page, theme) ? null : moved;
+  return zonesOf(moved, theme) === zonesOfBase(page, theme) ? null : moved;
 }
 
 // --- zones in reading order ----------------------------------------------------
@@ -242,17 +256,12 @@ function columnCandidates(page, layout, theme, id, at, dir) {
 
 // --- content ----------------------------------------------------------------
 
-// Every top-level row of every content zone, in reading order.
-const allRows = (page, theme) => (theme.sections || [])
-  .map(s => page.zones[s.id])
-  .filter(z => z && z.kind === "content")
-  .flatMap(z => z.rows);
-
 const zoneOfRow = (page, rowId) => ops.locate(page, rowId)?.zoneKey;
 
 function contentCandidates(page, layout, theme, id, dir) {
   const d = DIRS[dir];
-  const rows = allRows(page, theme);
+  // Every top-level row of every content zone, in reading order.
+  const rows = topLevelRows(page, theme);
   let cur = id;
   for (;;) {
     const at = ops.locate(page, cur);
@@ -347,11 +356,9 @@ export async function moveSelectedBy(dir) {
   if (!id || !page.elements[id]) return false;
   const target = adjacentTarget(page, state.getLayout(), state.activeTheme, id, dir);
   if (!target) return false;
-
-  // Loaded here so adjacentTarget works without a DOM, and before C-1 / C-2 land.
-  const [{ project }, feedback, { renderLayout }, { cardEl }] = await Promise.all([
-    import("./project.js"), import("./feedback.js"), import("../ui/renderLayout.js"), import("../ui/motion.js")
-  ]);
+  // renderLayout.js wires the canvas when it loads, so it is loaded on first
+  // use: adjacentTarget (and this module) stay importable without a DOM.
+  const { renderLayout } = await import("../ui/renderLayout.js");
   const verdict = project(page, state.activeTheme, { id }, target, page);
   const card = cardEl(id);
   const box = card?.getBoundingClientRect();
@@ -363,7 +370,7 @@ export async function moveSelectedBy(dir) {
   if (!verdict.ok) return refuse(verdict);
 
   // project() fits the span (writes it into the target's op).
-  const result = state.tryEdit(p => ops.move(p, id, target.op.target, { strictDepth: true, theme: state.activeTheme }));
+  const result = state.tryEdit(p => ops.move(p, id, target.op.target, { theme: state.activeTheme }));
   if (!result.ok) return refuse({ reason: { key: "dnd.deny.noFit", params: {} }, blockers: [] });
   renderLayout();
   return true;

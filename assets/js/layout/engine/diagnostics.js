@@ -43,7 +43,7 @@ export const MSG = {
 };
 
 /**
- * Pushes one checked condition, as layout/diagnostics.js report() does, plus
+ * Pushes one checked condition ({ code, severity, message, active }), plus
  * `params` (sizes, ids) so a drag can explain a denial without re-deriving
  * them. An inactive condition carries its message too: the warning list clears a
  * condition by its message (ui/warnings.js syncLayoutDiagnostics).

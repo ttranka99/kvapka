@@ -14,18 +14,10 @@ import * as ops from "../model/ops.js";
 import { reflow } from "../model/reflow.js";
 import { capProblem } from "../dnd/project.js";
 import { bandName } from "../layout/engine/diagnostics.js";
+import { clone, isLocked, elementsUnder, boxOf, topLevelRows as rowsOf } from "../model/util.js";
 
-/** Whether `holder` (an element or container) is locked on `axis` with a size. */
-export function isLocked(holder, axis) {
-  return !!(holder && Array.isArray(holder.lock) && holder.lock.includes(axis) && Number.isFinite(holder.size?.[axis]));
-}
-
-/** The element ids under a content node (an id or a container). */
-export function elementsUnder(node) {
-  if (typeof node === "string") return [node];
-  if (!node || typeof node !== "object") return [];
-  return (node.children || []).flatMap(elementsUnder);
-}
+// ui/renderLayout.js still reads it here; model/util.js owns it.
+export { isLocked };
 
 const idOf = node => (typeof node === "string" ? node : node.id);
 
@@ -132,7 +124,7 @@ export function firstMessage(result, fallback) {
 
 /** The solved rect of an element or container: { x, y, w, h }, or null. */
 export function rectOf(id, layout = state.getLayout()) {
-  return layout.boxes.get(id) ?? layout.containers.get(id) ?? null;
+  return boxOf(layout, id);
 }
 
 /** The solved size of `id` on `axis`, rounded to whole px as v1 stored it. */
@@ -147,16 +139,14 @@ export function slicerZoneKey() {
   return state.activeTheme.sections.find(s => s.type === "slicers")?.id ?? "slicers";
 }
 
-/** Every top-level content row on the page, in zone order. */
+/** Every top-level content row on the page (the live one by default), in zone order. */
 export function topLevelRows(page = state.getPage()) {
-  return state.activeTheme.sections
-    .filter(s => s.type === "charts")
-    .flatMap(s => (page.zones[s.id]?.kind === "content" ? page.zones[s.id].rows : []));
+  return rowsOf(page, state.activeTheme);
 }
 
 /** A zone's rowHeight set to `h` (null: the theme default). Pure; ops has no zone op. */
 export function withZoneRowHeight(page, zoneKey, h) {
-  const out = JSON.parse(JSON.stringify(page));
+  const out = clone(page);
   if (out.zones[zoneKey]) out.zones[zoneKey].rowHeight = h;
   return { page: out, lineage: {} };
 }
@@ -183,15 +173,15 @@ export function sizeTarget(at, axis) {
 // --- click adds (phase D §4) ---------------------------------------------------
 
 /** The ops options every click add uses: the theme (append needs it) and strict depth. */
-export function addOpts() {
-  return { theme: state.activeTheme, strictDepth: true };
+function addOpts() {
+  return { theme: state.activeTheme };
 }
 
 /**
  * The refusal text for an add's OpError, or null when it isn't a limit:
  *   rowCap   the band's next row takes nothing
  */
-export function appendRefusal(error) {
+function appendRefusal(error) {
   if (!error || error.name !== "OpError") return null;
   if (error.code === "rowCap") return t("dnd.deny.rowCap", { max: error.params?.max ?? 0 });
   return null;
@@ -215,13 +205,16 @@ export function tryAdd(type, target, zoneKey) {
     return { ok: false, diagnostics: [], error, message: appendRefusal(error) ?? t("dnd.deny.noFit") };
   }
   let grows = false;
+  let next = null;
   if (zoneKey) {
-    const next = reflow(result.page, state.activeTheme).page;
+    next = reflow(result.page, state.activeTheme).page;
     const cap = capProblem(next, state.activeTheme, zoneKey, page);
     if (cap) return { ok: false, diagnostics: [], message: t(cap.key, cap.params) };
     grows = rowsDrawn(next, zoneKey) > rowsDrawn(page, zoneKey);
   }
-  const r = state.tryEdit(() => result);
+  // The page is already reflowed for the cap check; reflow is idempotent, so
+  // tryEdit doesn't run it again.
+  const r = next ? state.tryEdit(() => ({ ...result, page: next }), { reflow: false }) : state.tryEdit(() => result);
   const height = !r.ok && grows && (r.diagnostics || []).some(d => /^content\.(squeezed|tooTall)$/.test(baseCode(d)));
   return { ...r, message: height ? t("dnd.deny.bandRowHeight", { name: bandName(state.activeTheme, zoneKey) }) : null };
 }

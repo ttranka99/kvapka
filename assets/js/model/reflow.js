@@ -10,8 +10,7 @@
 // per-row cap select changes.
 
 import { computeChartGroups } from "../layout/chartGroups.js";
-
-export const clone = v => JSON.parse(JSON.stringify(v));
+import { clone, own, MAX_PER_ROW } from "./util.js";
 
 const num = (v, fallback) => (Number.isFinite(v) ? v : fallback);
 
@@ -30,18 +29,6 @@ export function collectIds(page) {
     if (z.kind === "content") (z.rows || []).forEach(visit);
   });
   return ids;
-}
-
-/** A fresh "el_" / "ct_" id (six base36 chars) that is not in `taken`; it is added to it. */
-export function makeId(prefix, taken) {
-  let id;
-  do {
-    let s = "";
-    for (let i = 0; i < 6; i++) s += Math.floor(Math.random() * 36).toString(36);
-    id = prefix + s;
-  } while (taken.has(id));
-  taken.add(id);
-  return id;
 }
 
 // --- band wrap rule ----------------------------------------------------
@@ -63,12 +50,12 @@ export function wrapBand(ids, cap) {
  * clamped to the theme's bounds as the engine reads it), or null if the theme
  * has no such band section. Every row of a band has the same cap (decision F3).
  */
-export function bandCaps(page, theme, zoneKey) {
+function bandCaps(page, theme, zoneKey) {
   const section = (theme.sections || []).find(s => s.id === zoneKey);
   if (!section || (section.type !== "slicers" && section.type !== "kpi")) return null;
   const per = page.settings?.maxPerRow || {};
-  const raw = num(section.type === "slicers" ? per.slicers : per.kpis, num(theme.maxPerRow, 12));
-  const lo = num(theme.minPerRow, 1), hi = num(theme.maxPerRow, 12);
+  const raw = num(section.type === "slicers" ? per.slicers : per.kpis, num(theme.maxPerRow, MAX_PER_ROW));
+  const lo = num(theme.minPerRow, 1), hi = num(theme.maxPerRow, MAX_PER_ROW);
   const cap = Math.max(1, Math.min(hi, Math.max(lo, raw)));
   return { cap };
 }
@@ -104,7 +91,7 @@ export function bandLimits(page, theme, zoneKey) {
  */
 export function rewrapBand(page, theme, zoneKey) {
   const out = clone(page);
-  const zone = out.zones?.[zoneKey];
+  const zone = own(out.zones, zoneKey);
   if (!zone || zone.kind !== "band") return { page: out };
   const caps = bandCaps(out, theme, zoneKey);
   if (!caps) return { page: out };
@@ -129,12 +116,12 @@ export function reflow(page, theme) {
 
   // Content rows, in section order, as one list, then back out by group.
   const chartSections = (theme.sections || []).filter(s => s.type === "charts");
-  const contentKeys = chartSections.map(s => s.id).filter(id => zones[id]?.kind === "content");
+  const contentKeys = chartSections.map(s => s.id).filter(id => own(zones, id)?.kind === "content");
   if (contentKeys.length > 0) {
     const allRows = contentKeys.flatMap(k => zones[k].rows || []);
     // Sections without a zone yet get an empty one, so a group can land there.
     chartSections.forEach(s => {
-      if (!zones[s.id]) zones[s.id] = { kind: "content", rows: [] };
+      if (!own(zones, s.id)) zones[s.id] = { kind: "content", rows: [] };
     });
     const groups = computeChartGroups(theme.sections, allRows.length);
     groups.forEach(g => {

@@ -9,10 +9,11 @@
 // Everything lives in one fixed layer (#dnd-layer) that is laid exactly over
 // #canvas on every call. It is not a child of #canvas because renderLayout()
 // drops every child that isn't a card, and the projection re-renders mid-drag.
-// Canvas px (target.rect, boxes) are scaled by state.EFFECTIVE_SCALE here.
+// Canvas px (target.rect, boxes) are scaled by visualScale() here: the layer
+// is in screen px, so the camera's k counts too.
 
-import * as state from "../state/state.js";
 import { flashAll, durationMs, reducedMotion } from "../ui/motion.js";
+import { visualScale } from "./scale.js";
 import { t } from "../i18n/i18n.js";
 
 const LIFT = 1.03;          // the ghost's scale while carried
@@ -141,7 +142,7 @@ export function endGhost({ to = null, fromPalette = false } = {}) {
   const c = canvasEl();
   if (to && c) {
     const cr = c.getBoundingClientRect();
-    const s = state.EFFECTIVE_SCALE;
+    const s = visualScale();
     box = { x: cr.left + to.x * s, y: cr.top + to.y * s, w: to.w * s, h: to.h * s };
   } else if (!fromPalette && !g.fromPalette && g.source.isConnected) {
     const r = g.source.getBoundingClientRect();
@@ -188,7 +189,7 @@ function dropGhost() {
 // ---- indicators ---------------------------------------------------------
 
 /**
- * The one line (or bar) on a target, from target.rect (canvas px) × EFFECTIVE_SCALE.
+ * The one line (or bar) on a target, from target.rect (canvas px) × visualScale().
  * Classes on #dnd-layer > .dnd-indicator, always .dnd-ind--bar plus
  * .is-vertical | .is-horizontal:
  *   gap         a 4px bar centred in the rect
@@ -208,7 +209,7 @@ export function showIndicator(target, { denied = false } = {}) {
   const L = ensureLayer();
   const fresh = !indicator || !indicator.isConnected;
   if (fresh) indicator = make("dnd-indicator", L);
-  const s = state.EFFECTIVE_SCALE;
+  const s = visualScale();
   const { x, y, w, h } = target.rect;
   let vertical;
   let box;
@@ -278,7 +279,7 @@ export function showPlaceholder(box, label) {
     placeholder = make("dnd-placeholder", L);
     make("dnd-placeholder-label", placeholder);
   }
-  const s = state.EFFECTIVE_SCALE;
+  const s = visualScale();
   place(placeholder, box.x * s, box.y * s, box.w * s, box.h * s);
   const tag = placeholder.firstChild;
   tag.textContent = label ?? "";
@@ -413,7 +414,7 @@ function hideTip() {
 export function dimZones(zones = []) {
   undimZones();
   const L = ensureLayer();
-  const s = state.EFFECTIVE_SCALE;
+  const s = visualScale();
   zones.forEach(z => {
     if (typeof z === "string") {
       const card = document.querySelector(`#canvas > .canvas-element[data-id="${CSS.escape(z)}"]`);

@@ -10,9 +10,10 @@ import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
 import { renderLayout } from "../ui/renderLayout.js";
 import { flash } from "../ui/motion.js";
-import { t, isFrom } from "../i18n/i18n.js";
+import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
-import { isLocked, blockersOf, slicerWidthMessage, refuse, sizeNow, slicerZoneKey, tryAdd, afterInRow, newBandRow } from "./edit.js";
+import { blockersOf, slicerWidthMessage, refuse, sizeNow, slicerZoneKey, tryAdd, afterInRow, newBandRow } from "./edit.js";
+import { isLocked } from "../model/util.js";
 
 /** How many slicers the page has. */
 export function slicerCount(page = state.getPage()) {
@@ -25,7 +26,7 @@ export function slicerCount(page = state.getPage()) {
  * second-row one is for an add in a later row that doesn't fit vertically.
  * (The row cap and a new row's page height are refused before this, by tryAdd.)
  */
-export function slicerLimitMessage(diagnostics = [], laterRow = false) {
+function slicerLimitMessage(diagnostics = [], laterRow = false) {
   if (state.isVerticalSlicers()) return t("warnings.slicer.columnFull");
   return slicerWidthMessage(diagnostics, laterRow) ?? t("warnings.slicer.secondRowNoFit");
 }
@@ -70,10 +71,8 @@ export function handleAppendSlicer() {
 export function handleRemoveSlicer(id) {
   const r = state.tryEdit(p => ops.remove(p, id));
   if (!r.ok) return;
-  // Below the per-row cap, the slicer count warnings no longer apply.
-  if (slicerCount() < state.MAX_SLICERS) {
-    state.setWarnings(state.warnings.filter(w => !isFrom(w, "warnings.slicer.")));
-  }
+  // No warning clear here: the layout conditions follow the page on the next
+  // render (syncLayoutDiagnostics), and one-off refusals stay in the bell.
   renderLayout();
 }
 

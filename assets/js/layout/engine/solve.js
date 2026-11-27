@@ -13,7 +13,8 @@
 import { walkSections } from "../sectionWalker.js";
 import { settleDiagnostics } from "../diagnostics.js";
 import { getVisual } from "../../visuals/registry.js";
-import { makeContext, normalizedTheme, isLocked, sizeOf, typeMin } from "./context.js";
+import { makeContext, normalizedTheme, sizeOf, typeMin } from "./context.js";
+import { isLocked } from "../../model/util.js";
 import { report, MSG, isBlocking, isEngineOnly } from "./diagnostics.js";
 import { solveBand, measureBand, bandRowIds } from "./bands.js";
 import { solveColumn, columnIds } from "./column.js";

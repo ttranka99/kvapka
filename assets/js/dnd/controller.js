@@ -31,16 +31,16 @@ import { project } from "./project.js";
 import * as feedback from "./feedback.js";
 import { renderLayout } from "../ui/renderLayout.js";
 import { setSelected } from "../ui/selection.js";
-import { cameraK } from "../ui/camera.js";
-import { visualScale as visual } from "../ui/cameraMath.js";
+import { visualScale } from "./scale.js";
+import { elementsUnder } from "../model/util.js";
 import { noteLineage, reducedMotion } from "../ui/motion.js";
 import { bandIds } from "../model/reflow.js";
 import { t } from "../i18n/i18n.js";
 
-export const START_PX = 4;        // screen px a card press moves before it is a drag
-export const DWELL_MS = 150;      // hover before the projected reflow
-export const DWELL_SPEED = 1.2;   // px/ms: faster than this, the dwell doesn't start
-export const GRACE_MS = 80;       // before a lost target clears
+const START_PX = 4;        // screen px a card press moves before it is a drag
+const DWELL_MS = 150;      // hover before the projected reflow
+const DWELL_SPEED = 1.2;   // px/ms: faster than this, the dwell doesn't start
+const GRACE_MS = 80;       // before a lost target clears
 const IDLE_MS = 40;               // no move for this long reads as a stop
 
 // A lineage source key for a palette drop: not an element id (ids start with a letter).
@@ -101,7 +101,7 @@ function begin(dragged, sourceEl, event, startPointer, fromPalette) {
 
   drag = {
     dragged, sourceEl, fromPalette, page, layout, theme,
-    targets: buildTargets(page, layout, theme, dragged),
+    targets: buildTargets(page, layout, theme, dragged, { scale: visualScale() }),
     verdicts: new Map(),
     pointerId: event.pointerId,
     start: startPointer,
@@ -137,14 +137,12 @@ function dimList(page, layout, theme, dragged) {
   const out = [];
   rejectedZones(page, theme, dragged).forEach(key => {
     const zone = page.zones[key];
-    const ids = zone.kind === "band" ? bandIds(zone) : zone.kind === "column" ? zone.items : contentIds(zone.rows);
+    const ids = zone.kind === "band" ? bandIds(zone) : zone.kind === "column" ? zone.items : zone.rows.flatMap(elementsUnder);
     if (ids.length) out.push(...ids);
     else if (layout.zones.get(key)) out.push(layout.zones.get(key));
   });
   return out;
 }
-
-const contentIds = nodes => nodes.flatMap(n => (typeof n === "string" ? [n] : contentIds(n.children)));
 
 // A locked element is carried at its real size (decision H4); null otherwise.
 function lockedSize(dragged, layout) {
@@ -169,14 +167,8 @@ function onMove(e) {
   if (drag.raf === null) drag.raf = requestAnimationFrame(frame);
 }
 
-/**
- * Screen px per canvas px as the sheet is on screen now: EFFECTIVE_SCALE
- * times the camera's FLIP scale k (ui/camera.js), which is 1 at rest and
- * eases to 1 during a camera move. A drag that starts mid-move maps right.
- */
-export function visualScale() {
-  return visual(state.EFFECTIVE_SCALE, cameraK());
-}
+// dnd/scale.js owns it; kept on the controller's API as before.
+export { visualScale };
 
 // Screen px -> canvas px.
 function toCanvas(p) {
@@ -399,7 +391,7 @@ function ghostBox(d, p) {
 function commit(d, target, v, e) {
   const op = target.op;
   // Strict depth, as project() judged it: a 4th level is refused, not redirected.
-  const opts = { strictDepth: true, theme: state.activeTheme };
+  const opts = { theme: state.activeTheme };
   const result = state.tryEdit(page => (op.fn === "insert"
     ? ops.insert(page, { type: d.dragged.type }, op.target, opts)
     : ops.move(page, d.dragged.id, op.target, opts)));

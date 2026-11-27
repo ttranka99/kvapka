@@ -22,6 +22,8 @@ import { buildVisual, buildPageObjects } from "./styleToPbir.js";
 import { visualTypes } from "../visuals/registry.js";
 import { getElementStyles } from "../elements/elementStyles.js";
 import { createZip } from "./zip.js";
+import { downloadBlob } from "./download.js";
+import { fileTimestamp } from "../model/util.js";
 import { addWarning, renderWarnings } from "../ui/warnings.js";
 import { t, isFrom } from "../i18n/i18n.js";
 
@@ -64,17 +66,6 @@ export function buildPageJson({ name, displayName, canvas, objects }) {
     width: canvas.width,
     objects: structuredClone(objects)
   };
-}
-
-function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
 }
 
 // A refused or failed export shows an error toast, never alert(), which a
@@ -155,8 +146,7 @@ function buildExport(liveSnap) {
 
   files.unshift({ path: `${PAGES_ROOT}/pages.json`, data: JSON.stringify(pages, null, 2) });
 
-  const timestamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
-  return { zip: createZip(files), filename: `kvapka-layout-${timestamp}.zip` };
+  return { zip: createZip(files), filename: `kvapka-layout-${fileTimestamp()}.zip` };
 }
 
 export function initExportEvents() {
