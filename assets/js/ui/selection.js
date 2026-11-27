@@ -5,6 +5,38 @@ import { t, onLocaleChange } from "../i18n/i18n.js";
 import { locate, readingNumbers } from "../state/ids.js";
 import { cardEl } from "./motion.js";
 import { sizeTarget } from "../events/edit.js";
+import { seededSample } from "../visuals/sampleData.js";
+
+// The Element card's "Sample data" fields (visual mode): which sample key each
+// edits, and for which element type. A list field shows its items comma-separated.
+export const SAMPLE_FIELDS = [
+  { id: "input-sample-series", key: "series", type: "chart" },
+  { id: "input-sample-categories", key: "categories", type: "chart", list: true },
+  { id: "input-sample-value", key: "value", type: "kpi" },
+  { id: "input-sample-label", key: "label", type: "kpi" },
+  { id: "input-sample-header", key: "header", type: "slicer" },
+  { id: "input-sample-items", key: "items", type: "slicer", list: true }
+];
+
+// Fills the group for the selected element: what the user typed, and the
+// seeded default as the placeholder. A field being typed in is left alone.
+function fillSampleFields(info) {
+  const group = document.getElementById("sel-sample");
+  if (!group) return;
+  const user = info?.id ? state.getPage().elements[info.id]?.props?.sample : null;
+  const seeded = info?.id ? seededSample(info.type, info.id, null) : null;
+  group.classList.toggle("hidden", !seeded);
+  if (!seeded) return;
+  const show = (value, list) => (Array.isArray(value) ? value.join(", ") : value ?? "");
+  SAMPLE_FIELDS.forEach(({ id, key, type, list }) => {
+    const input = document.getElementById(id);
+    if (!input) return;
+    input.closest(".sel-row")?.classList.toggle("hidden", type !== info.type);
+    if (document.activeElement === input) return;
+    input.value = show(user?.[key], list);
+    input.placeholder = show(seeded[key], list);
+  });
+}
 
 // Unsaved width/height edits typed into the panel, not yet applied to app
 // state. Seeded from the selected element's values on each fresh selection
@@ -317,6 +349,7 @@ export function setSelected(info, opts = {}) {
     inputTitleEl.value = state.getPage().elements[info.id]?.props?.title || "";
     inputTitleEl.placeholder = selectedCard(info)?._parts?.auto || t("selection.titlePlaceholder");
   }
+  fillSampleFields(info);
   selTypeEl.textContent = info.labelType;
   selIndexEl.textContent = info.labelIndex ?? "-";
   selXEl.textContent = info.x;
@@ -369,6 +402,7 @@ onLocaleChange(convert => {
   if (!info) return;
   info.labelType = convert(info.labelType);
   document.getElementById("sel-type").textContent = info.labelType;
+  fillSampleFields(info);
 });
 
 /* Marks the inspector's width/height rows with the selected card's lock. The

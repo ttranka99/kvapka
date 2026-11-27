@@ -12,7 +12,7 @@ import { t, onLocaleChange } from "../i18n/i18n.js";
 import { layoutWarningTexts } from "../ui/warnings.js";
 import { getElementStyles, replaceElementStyles } from "../elements/elementStyles.js";
 import { defaultElementStyles, normalizeElementStyles } from "../elements/elementStyleModel.js";
-import { validate, normalize, containersOf, cleanTitle, PAGE_FORMAT } from "../model/page.js";
+import { validate, normalize, containersOf, cleanTitle, cleanSample, PAGE_FORMAT } from "../model/page.js";
 import { ID_PATTERN, isObj, clone } from "../model/util.js";
 import { migrate } from "../model/migrate.js";
 
@@ -365,6 +365,11 @@ function sanitizePage(raw, theme) {
     if (isObj(el) && isObj(el.props) && typeof el.props.title === "string") {
       const title = cleanTitle(el.props.title);
       if (title) el.props.title = title; else delete el.props.title;
+    }
+    // The sample data is untrusted text as well: same caps (model/page.js cleanSample).
+    if (isObj(el) && isObj(el.props) && "sample" in el.props) {
+      const sample = cleanSample(el.props.sample);
+      if (Object.keys(sample).length) el.props.sample = sample; else delete el.props.sample;
     }
   });
   containersOf(page).forEach(({ node }) => capAxes(node));

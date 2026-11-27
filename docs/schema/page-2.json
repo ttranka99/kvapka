@@ -163,7 +163,19 @@
         "props": {
           "type": "object",
           "properties": {
-            "title": { "type": "string" }
+            "title": { "type": "string" },
+            "sample": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "series": { "type": "string", "maxLength": 40 },
+                "header": { "type": "string", "maxLength": 40 },
+                "label": { "type": "string", "maxLength": 40 },
+                "value": { "type": "string", "maxLength": 16 },
+                "categories": { "type": "array", "maxItems": 12, "items": { "type": "string", "maxLength": 40 } },
+                "items": { "type": "array", "maxItems": 12, "items": { "type": "string", "maxLength": 40 } }
+              }
+            }
           }
         },
         "styleOverrides": {

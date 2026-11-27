@@ -1,0 +1,105 @@
+// assets/js/ui/canvasVisual.js
+//
+// Visual mode's layer on a canvas card: the visual drawn with dummy data, the
+// way Power BI would draw it. One layer per card, built once (the descriptor's
+// sample.build), refilled only when what it shows changed (sample.fill), and
+// never hit-testable: the card underneath keeps every click and drag.
+//
+// DOM, per layer:
+//
+//   .canvas-visual                 fades in and out; pointer-events none
+//     .el-frame                    Power BI px, scaled to the card by --vscale
+//       .el-mock                   the same mock Customize Elements draws
+//         .el-fold[title]          the card's title, inside the visual
+//         …the type's parts        (visuals/<type>.js sample.build)
+//
+// The frame is as big as the card's solved box in Power BI px and is scaled
+// by the canvas scale, so a 13pt title is 13pt at any zoom. The project's
+// element styles reach it through the same applyStyles() the mock uses.
+
+import { getVisual } from "../visuals/registry.js";
+import { seededSample } from "../visuals/sampleData.js";
+import { el, part, fold, setText } from "../visuals/previewDom.js";
+import { applyStyles } from "../elements/elementPreview.js";
+
+/** True for a type that has a sample hook, so it can have a layer. */
+export const hasVisualLayer = type => !!getVisual(type)?.sample;
+
+/** A new, hidden layer for `type` (null for a type without a sample hook). */
+export function buildVisualLayer(type) {
+  const visual = getVisual(type);
+  if (!visual?.sample) return null;
+  const root = el("div", "canvas-visual");
+  root.setAttribute("aria-hidden", "true");
+  const frame = el("div", `el-frame el-frame--${type}`);
+  frame.dataset.type = type;
+  const mock = el("div", "el-mock");
+  mock.dataset.part = "container";
+  mock.appendChild(fold("title", part("div", "el-title", "title")));
+  visual.sample.build(mock);
+  frame.appendChild(mock);
+  root.appendChild(frame);
+  root._vz = { type, frame, mock, key: null, scale: null, leaving: false };
+  return root;
+}
+
+/** The node that holds the card's title inside the layer (the inline editor goes here). */
+export const visualTitleNode = layer => layer?._vz?.mock.querySelector(".el-title") || null;
+
+/**
+ * Draws `layer` for one card. spec: { id, userSample, title, placeholder,
+ * styles, w, h, scale, minHeight, epoch, locale }.
+ *   w, h        the solved box in Power BI px
+ *   scale       the canvas scale (drawn px per Power BI px)
+ *   title       the text shown as the visual's title; placeholder: it is the auto name
+ *   styles      the type's element styles (Customize Elements), or null
+ *   minHeight   the type's minimum height: a card twice that tall counts as tall
+ *   epoch       bumped when styles or theme colors change, so the layer redraws
+ * Does nothing if nothing it shows changed, except the scale, which is one
+ * variable. Returns true if it redrew.
+ */
+export function syncVisualLayer(layer, spec) {
+  const vz = layer._vz;
+  const visual = vz && getVisual(vz.type);
+  if (!visual) return false;
+  if (vz.scale !== spec.scale) {
+    vz.scale = spec.scale;
+    vz.frame.style.setProperty("--vscale", String(spec.scale));
+  }
+  const sample = seededSample(vz.type, spec.id, spec.userSample);
+  const w = Math.round(spec.w);
+  const h = Math.round(spec.h);
+  const tall = spec.minHeight > 0 && h >= 2 * spec.minHeight;
+  const key = [spec.epoch, spec.locale, w, h, tall, spec.title, spec.placeholder, JSON.stringify(sample)].join("\x01");
+  if (vz.key === key) return false;
+  vz.key = key;
+
+  const styles = spec.styles || {};
+  applyStyles(vz.frame, vz.type, styles);
+  // applyStyles sizes the frame as the mock; the canvas wants the solved box.
+  vz.frame.style.setProperty("--w", `${w}px`);
+  vz.frame.style.setProperty("--h", `${h}px`);
+
+  // The title is the visual's own: on when it was typed, or when the style shows one.
+  const titleOn = !spec.placeholder || styles["title.show"] === true;
+  vz.frame.dataset.title = titleOn ? "on" : "off";
+  const title = visualTitleNode(layer);
+  setText(title, spec.title);
+  title.classList.toggle("is-placeholder", !!spec.placeholder);
+
+  visual.sample.fill(vz.mock, sample, styles, { w, h, tall });
+  return true;
+}
+
+/** Fades the layer in (after one reflow, so the start state lands first). */
+export function showVisualLayer(layer) {
+  layer._vz.leaving = false;
+  void layer.offsetWidth;
+  layer.classList.add("is-shown");
+}
+
+/** Starts the fade out; the caller removes the layer once it has run. */
+export function hideVisualLayer(layer) {
+  layer._vz.leaving = true;
+  layer.classList.remove("is-shown");
+}

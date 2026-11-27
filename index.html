@@ -113,6 +113,7 @@
             <symbol id="i-minus" viewBox="0 0 24 24"><g fill="none"><path d="M6 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g></symbol>
             <symbol id="i-zoom-in" viewBox="0 0 24 24"><g fill="none"><path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g></symbol>
             <symbol id="i-fit" viewBox="0 0 24 24"><g fill="none"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-sample" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7 15l3.2-4 3 2.6L17 8.5"/></g></symbol>
             <symbol id="i-link" viewBox="0 0 24 24"><g fill="none"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g></symbol>
         </defs>
     </svg>
@@ -288,6 +289,37 @@
                                 <button class="icon-swap copy-btn push-right" type="button" data-copy-target="sel-y" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyY"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
                             </div>
 
+                            <!-- Visual mode only (V2): the dummy data this visual is drawn with.
+                                 Wired in ui/renderLayout.js, filled in ui/selection.js. -->
+                            <div class="sel-group" id="sel-sample" role="group" aria-labelledby="sel-sample-title">
+                                <strong class="sel-group-title" id="sel-sample-title" data-i18n="selection.sample.title"></strong>
+                                <div class="sel-row sel-row-sample" data-type="chart">
+                                    <label for="input-sample-series"><strong data-i18n="selection.sample.series"></strong></label>
+                                    <input id="input-sample-series" type="text" class="sel-sample-input" autocomplete="off" maxlength="40" />
+                                </div>
+                                <div class="sel-row sel-row-sample" data-type="chart">
+                                    <label for="input-sample-categories"><strong data-i18n="selection.sample.categories"></strong></label>
+                                    <input id="input-sample-categories" type="text" class="sel-sample-input" autocomplete="off" maxlength="480" />
+                                </div>
+                                <div class="sel-row sel-row-sample" data-type="kpi">
+                                    <label for="input-sample-value"><strong data-i18n="selection.sample.value"></strong></label>
+                                    <input id="input-sample-value" type="text" class="sel-sample-input" autocomplete="off" maxlength="16" />
+                                </div>
+                                <div class="sel-row sel-row-sample" data-type="kpi">
+                                    <label for="input-sample-label"><strong data-i18n="selection.sample.label"></strong></label>
+                                    <input id="input-sample-label" type="text" class="sel-sample-input" autocomplete="off" maxlength="40" />
+                                </div>
+                                <div class="sel-row sel-row-sample" data-type="slicer">
+                                    <label for="input-sample-header"><strong data-i18n="selection.sample.header"></strong></label>
+                                    <input id="input-sample-header" type="text" class="sel-sample-input" autocomplete="off" maxlength="40" />
+                                </div>
+                                <div class="sel-row sel-row-sample" data-type="slicer">
+                                    <label for="input-sample-items"><strong data-i18n="selection.sample.items"></strong></label>
+                                    <input id="input-sample-items" type="text" class="sel-sample-input" autocomplete="off" maxlength="480" />
+                                </div>
+                                <p class="field-note" data-i18n="selection.sample.hint"></p>
+                            </div>
+
                             <button id="apply-selection" class="btn btn-primary full-btn m-reveal hidden" disabled data-i18n="selection.apply"></button>
                     </section>
 
@@ -347,6 +379,10 @@
                     <div class="stage-more-group" id="stage-more-group">
                         <!-- Undo / redo for the current page (also Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z).
                              Enabled by state/history.js. -->
+                        <!-- Visual mode (V2): draw each visual with dummy data (key V). Wired in ui/renderLayout.js. -->
+                        <button type="button" id="visual-mode-btn" class="btn btn-ghost history-btn visual-mode-btn" aria-pressed="false" data-i18n-aria-label="stage.visualMode" data-i18n-title="stage.visualMode">
+                            <svg aria-hidden="true"><use href="#i-sample"/></svg>
+                        </button>
                         <div class="history-buttons" role="group" data-i18n-aria-label="history.group">
                             <button type="button" id="undo-btn" class="btn btn-ghost history-btn" data-i18n-aria-label="history.undo" data-i18n-title="history.undo" disabled>
                                 <svg aria-hidden="true"><use href="#i-undo"/></svg>

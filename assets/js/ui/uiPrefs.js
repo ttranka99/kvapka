@@ -7,7 +7,8 @@
 //
 //   { lastCard: "template" | <categoryId> | null,   // the card open when last left; null = closed
 //     groupsOpen: { <categoryId>: bool },           // a group not listed is open
-//     panelMode: "compact" | "expanded" }           // the strip: icons only, or labelled and docked
+//     panelMode: "compact" | "expanded",            // the strip: icons only, or labelled and docked
+//     visualMode: bool }                            // visual mode: the visuals drawn with sample data
 //
 // The Element card is never stored: it only exists while something is
 // selected. An old blob is repaired to this shape: the dropped fields (the
@@ -24,7 +25,7 @@ const MAX_STORED_LENGTH = 16 * 1024;
 
 export const PANEL_MODES = ["compact", "expanded"];
 
-export const defaultPrefs = () => ({ lastCard: "template", groupsOpen: {}, panelMode: "compact" });
+export const defaultPrefs = () => ({ lastCard: "template", groupsOpen: {}, panelMode: "compact", visualMode: false });
 
 const isId = v => typeof v === "string" && v.length > 0 && v.length <= 64;
 
@@ -43,6 +44,7 @@ export function repairPrefs(raw) {
     }
   }
   if (PANEL_MODES.includes(raw.panelMode)) out.panelMode = raw.panelMode;
+  if (typeof raw.visualMode === "boolean") out.visualMode = raw.visualMode;
   return out;
 }
 
