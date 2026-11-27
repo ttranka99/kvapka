@@ -421,15 +421,40 @@ const withOpts = o => ({ resetSiblings: true, theme: null, ...(o || {}) });
  */
 export function insert(page, element, target, opts) {
   const { resetSiblings, theme } = withOpts(opts);
-  const out = clone(page);
+  let out = clone(page);
   const taken = collectIds(out);
   const { id: wanted, ...rest } = element || {};
   const id = typeof wanted === "string" && ID_PATTERN.test(wanted) && !taken.has(wanted) ? wanted : freshId(taken, "el_");
   out.elements[id] = clone(rest);
   const from = attach(out, id, target, { reset: resetSiblings, theme });
+  if (target.span === undefined && rest.type === "slicer" && rest.props?.slicerMode === "list") out = spanNewList(out, id, theme);
   if (resetSiblings) resetReceivers(out, id, null);
   tidyAll(out);
   return { page: out, lineage: from ? { [id]: from } : {}, created: id };
+}
+
+// A new list slicer starts two rows tall (V-D8), in the same edit as the add.
+// It covers the row it landed in and the one below; the last row has none, so
+// then it takes the row above when that has room, else the band grows a row.
+// A span that would cross another one is skipped: the list stays one row.
+function spanNewList(page, id, theme) {
+  const loc = locate(page, id);
+  if (!loc || loc.kind !== "band") return page;
+  const rows = loc.zone.rows;
+  const r = loc.row;
+  const lim = theme ? bandLimits(page, theme, loc.zoneKey) : null;
+  const room = k => !lim || rows[k].length < lim.capOf(k);
+  const below = r + 1 < rows.length ? (room(r + 1) ? [[r, r + 1]] : []) : [[r, r + 1]];
+  const above = r > 0 && room(r - 1) ? [[r - 1, r]] : [];
+  const spans = r + 1 < rows.length ? [...below, ...above] : [...above, ...below];
+  for (const range of spans) {
+    try {
+      return setSpan(page, id, range).page;
+    } catch (error) {
+      if (!error || error.name !== "OpError") throw error;
+    }
+  }
+  return page;
 }
 
 // An addition to a band row or a column resets the receiving siblings' soft

@@ -6,7 +6,6 @@ import { locate, readingNumbers } from "../state/ids.js";
 import { cardEl } from "./motion.js";
 import { sizeTarget } from "../events/edit.js";
 import { seededSample } from "../visuals/sampleData.js";
-import { slicerModeOf } from "../model/ops.js";
 
 // The Element card's "Sample data" fields (visual mode): which sample key each
 // edits, and for which element type. The Shuffle button shows for every type.
@@ -347,7 +346,6 @@ export function setSelected(info, opts = {}) {
     inputTitleEl.placeholder = selectedCard(info)?._parts?.auto || t("selection.titlePlaceholder");
   }
   fillSampleFields(info);
-  fillSlicerMode(info);
   selTypeEl.textContent = info.labelType;
   selIndexEl.textContent = info.labelIndex ?? "-";
   selXEl.textContent = info.x;
@@ -384,35 +382,6 @@ export function setSelected(info, opts = {}) {
   announceSelection(info);
   updateApplyButtonState();
   syncSelectionLockState();
-}
-
-// The Element card's Dropdown / List switch (decision V-D7), shown for a
-// slicer only. A pick goes to events/slicerEvents.js handleSetSlicerMode(),
-// loaded on first use: it renders the canvas, which imports this module.
-let slicerModeWired = false;
-function fillSlicerMode(info) {
-  const row = document.getElementById("sel-row-slicer-mode");
-  if (!row) return;
-  const mode = info?.id ? slicerModeOf(state.getPage(), info.id) : null;
-  row.classList.toggle("hidden", !mode);
-  row.querySelectorAll("button[data-slicer-mode]").forEach(b => {
-    const on = b.dataset.slicerMode === mode;
-    b.classList.toggle("active", on);
-    b.setAttribute("aria-pressed", String(on));
-  });
-  if (slicerModeWired) return;
-  slicerModeWired = true;
-  row.addEventListener("click", e => {
-    const pick = e.target.closest("button[data-slicer-mode]");
-    const id = state.selectedElement?.id;
-    if (!pick || !id) return;
-    import("../events/slicerEvents.js").then(m => {
-      m.handleSetSlicerMode(id, pick.dataset.slicerMode);
-      // Refused or not, the switch shows what the page holds.
-      fillSlicerMode(state.selectedElement);
-      refreshSelection();
-    });
-  });
 }
 
 // The canvas node of a selection: the element's card, or the title bar
