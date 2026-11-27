@@ -173,6 +173,15 @@ svg {
   }
 }
 
+/* The reduced-motion pair: a surface only fades, nothing travels or grows. */
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+
 @keyframes m-out {
   to {
     opacity: 0;
@@ -864,7 +873,8 @@ button:active:not(:disabled),
     background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
 }
 
-.tab-menu-item svg {
+.tab-menu-item svg,
+.project-menu-item svg {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
@@ -872,14 +882,18 @@ button:active:not(:disabled),
 }
 
 .tab-menu-item:hover:not(:disabled),
-.tab-menu-item:focus-visible {
+.tab-menu-item:focus-visible,
+.project-menu-item:hover:not(:disabled),
+.project-menu-item:focus-visible {
   color: var(--pink);
   background: var(--pink-soft);
   outline: none;
 }
 
 .tab-menu-item:hover:not(:disabled) svg,
-.tab-menu-item:focus-visible svg {
+.tab-menu-item:focus-visible svg,
+.project-menu-item:hover:not(:disabled) svg,
+.project-menu-item:focus-visible svg {
   color: currentColor;
 }
 
@@ -889,11 +903,10 @@ button:active:not(:disabled),
   background: #fde9ee;
 }
 
-.tab-menu-item:disabled {
-  color: var(--ink-4);
-}
-
-.tab-menu-item:disabled svg {
+.tab-menu-item:disabled,
+.project-menu-item:disabled,
+.tab-menu-item:disabled svg,
+.project-menu-item:disabled svg {
   color: var(--ink-4);
 }
 
@@ -1522,7 +1535,8 @@ body .lp-card.is-folding {
   padding-top: 2px;
 }
 
-.panel h2 {
+.panel h2,
+.theme-group__title {
   margin: 0 0 12px;
   font-size: var(--fs-lg);
   font-weight: 600;
@@ -1549,7 +1563,9 @@ body .lp-card.is-folding {
   margin-top: 12px;
 }
 
-.field-note {
+/* One helper-note spec for the sidebar and the editors' fields. */
+.field-note,
+.theme-field__hint {
   margin: 8px 0 0;
   font-size: var(--fs-xs);
   letter-spacing: 0.01em;
@@ -1593,7 +1609,9 @@ body .lp-card.is-folding {
   color: var(--ink-4);
 }
 
-.template-option.active {
+.template-option.active,
+.theme-toggle__option.is-active,
+.theme-toggle__option.is-active:hover {
   color: #fff;
   font-weight: 600;
   background: var(--slate);
@@ -2888,33 +2906,6 @@ body.is-resizing-chart .element-controls {
   white-space: nowrap;
 }
 
-.project-menu-item svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  color: var(--ink-3);
-}
-
-.project-menu-item:hover:not(:disabled),
-.project-menu-item:focus-visible {
-  color: var(--pink);
-  background: var(--pink-soft);
-  outline: none;
-}
-
-.project-menu-item:hover:not(:disabled) svg,
-.project-menu-item:focus-visible svg {
-  color: currentColor;
-}
-
-.project-menu-item:disabled {
-  color: var(--ink-4);
-}
-
-.project-menu-item:disabled svg {
-  color: var(--ink-4);
-}
-
 .notification-panel-header h3 {
   font-size: var(--fs-md);
   font-weight: 600;
@@ -3039,14 +3030,6 @@ body.is-resizing-chart .element-controls {
     opacity: 0;
     transform: translateX(-8px) scale(0.95);
   }
-}
-
-@keyframes toast-fade-in {
-  from { opacity: 0; }
-}
-
-@keyframes toast-fade-out {
-  to { opacity: 0; }
 }
 
 @keyframes toast-out {
@@ -3365,7 +3348,8 @@ body.is-resizing-chart .element-controls {
   padding-left: 18px;
 }
 
-.legal-doc code {
+.legal-doc code,
+.help-steps code {
   padding: 1px 5px;
   border-radius: var(--r-sm);
   background: var(--surface-2);
@@ -3438,14 +3422,6 @@ body.is-resizing-chart .element-controls {
 .help-steps strong {
   color: var(--ink);
   font-weight: 600;
-}
-
-.help-steps code {
-  padding: 1px 5px;
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
 }
 
 .help-note {
@@ -3603,11 +3579,11 @@ html.legal-page body {
 
   /* A toast only fades; the bell's swing is pure movement. */
   .toast {
-    animation-name: toast-fade-in;
+    animation-name: fade-in;
   }
 
   .toast.m-leave {
-    animation-name: toast-fade-out;
+    animation-name: fade-out;
   }
 
   .notification-bell.ringing svg {

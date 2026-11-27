@@ -26,19 +26,7 @@ body.section-prvky .main {
   display: none;
 }
 
-.elements__card {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--r-panel);
-  background: var(--surface-float);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
-}
-
+/* .elements__card shares .theme-editor__dialog's rule in theme-editor.css. */
 /* --- Head ------------------------------------------------------------ */
 .elements__head {
   display: flex;
@@ -86,7 +74,8 @@ body.section-prvky .main {
 }
 
 /* A customized type says so on its tab. */
-.elements__type-dot {
+.elements__type-dot,
+.el-group__dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -96,7 +85,8 @@ body.section-prvky .main {
   transition: opacity var(--base) var(--ease-fade), transform var(--base) var(--ease-out);
 }
 
-.elements__type.has-changes .elements__type-dot {
+.elements__type.has-changes .elements__type-dot,
+.el-group.has-changes .el-group__dot {
   opacity: 1;
   transform: none;
 }
@@ -134,13 +124,7 @@ body.section-prvky .main {
 }
 
 /* --- Body: controls | stage ------------------------------------------- */
-.elements__body {
-  flex: 1;
-  display: grid;
-  grid-template-columns: calc(var(--sidebar) - var(--gutter)) minmax(0, 1fr);
-  min-height: 0;
-}
-
+/* .elements__body shares .theme-editor__body's rule in theme-editor.css. */
 .elements__controls {
   overflow-y: auto;
   scrollbar-width: thin;
@@ -193,21 +177,6 @@ body.section-prvky .main {
 
 .el-group__toggle:hover .el-group__title {
   color: var(--pink);
-}
-
-.el-group__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--pink);
-  opacity: 0;
-  transform: scale(0.4);
-  transition: opacity var(--base) var(--ease-fade), transform var(--base) var(--ease-out);
-}
-
-.el-group.has-changes .el-group__dot {
-  opacity: 1;
-  transform: none;
 }
 
 /* Widen the fold by the rows' -10px bleed (.theme-field), so their rounded
@@ -483,7 +452,8 @@ body.section-prvky .main {
   box-shadow: 0 0 0 1px var(--line), var(--shadow-card);
 }
 
-.el-color-panel__label {
+.el-color-panel__label,
+.elements__strip-label {
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--ink-3);
@@ -765,12 +735,6 @@ body.section-prvky .main {
 
 .elements__strip {
   padding: 12px 20px 16px;
-}
-
-.elements__strip-label {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--ink-3);
 }
 
 .elements__strip-row {
@@ -1526,11 +1490,11 @@ body.section-prvky .main {
 
   /* Fades stay; nothing travels or grows. */
   .el-frame.m-enter {
-    animation-name: el-fade-in;
+    animation-name: fade-in;
   }
 
   .el-frame.m-leave {
-    animation-name: el-fade-out;
+    animation-name: fade-out;
   }
 
   .el-dropdown,
@@ -1543,12 +1507,4 @@ body.section-prvky .main {
   .el-grip.is-active {
     scale: 1;
   }
-}
-
-@keyframes el-fade-in {
-  from { opacity: 0; }
-}
-
-@keyframes el-fade-out {
-  to { opacity: 0; }
 }

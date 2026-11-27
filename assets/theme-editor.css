@@ -118,7 +118,8 @@ body.theme-editor-open .main {
   display: none;
 }
 
-.theme-editor__dialog {
+.theme-editor__dialog,
+.elements__card {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -216,7 +217,8 @@ body.theme-editor-open .main {
   display: none;
 }
 
-.theme-editor__body {
+.theme-editor__body,
+.elements__body {
   flex: 1;
   display: grid;
   /* The controls column is as wide as the sidebar card (sidebar minus its left
@@ -241,14 +243,7 @@ body.theme-editor-open .main {
   margin-top: 28px;
 }
 
-/* The same role as .panel h2 in the sidebar. */
-.theme-group__title {
-  margin: 0 0 12px;
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
+/* .theme-group__title shares .panel h2's rule in style.css. */
 .theme-group__note {
   margin: -4px 0 12px;
   font-size: var(--fs-xs);
@@ -390,15 +385,6 @@ body.theme-editor-open .main {
   color: var(--ink-3);
 }
 
-/* One helper-note spec with .field-note in the sidebar. */
-.theme-field__hint {
-  margin: 8px 0 0;
-  font-size: var(--fs-xs);
-  letter-spacing: 0.01em;
-  line-height: 1.5;
-  color: var(--ink-3);
-}
-
 .theme-toggle {
   display: inline-flex;
   gap: 2px;
@@ -419,13 +405,6 @@ body.theme-editor-open .main {
 
 .theme-toggle__option:hover {
   color: var(--pink);
-}
-
-.theme-toggle__option.is-active,
-.theme-toggle__option.is-active:hover {
-  color: #fff;
-  font-weight: 600;
-  background: var(--slate);
 }
 
 /* A thumbed toggle (ui/thumb.js): the sliding pill is the background. */
