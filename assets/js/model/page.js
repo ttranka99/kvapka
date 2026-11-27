@@ -63,7 +63,7 @@ export const VALIDATION_CODES = codes([
   "bad-column-width", "bad-column-fill", "bad-groups", "bad-meta",
   "bad-elements", "bad-id", "duplicate-id", "bad-element", "bad-type", "bad-size", "bad-lock",
   "lock-without-size", "bad-props", "bad-title", "bad-sample", "bad-slicer-mode", "bad-style-overrides",
-  "bad-zones", "bad-zone-key", "bad-zone", "bad-zone-kind", "bad-row-height", "bad-rows", "bad-items",
+  "bad-zones", "bad-zone-key", "bad-zone", "bad-zone-kind", "bad-row-height", "bad-row-shares", "bad-rows", "bad-items",
   "empty-row", "bad-ref", "unknown-element", "duplicate-placement", "unplaced-element",
   "span-gap", "span-cross", "bad-container", "bad-dir", "dir-not-alternating", "bad-children",
   "small-container", "type-not-allowed"
@@ -388,7 +388,7 @@ function run(page, err) {
     if ((kind === "column" && !isSlicers) || (kind === "content" && isSlicers)) {
       err(zp + "/kind", "bad-zone-kind", 'A "' + kind + '" zone cannot have the key "' + key + '".');
     }
-    const allowed = kind === "column" ? ["kind", "rowHeight", "items"] : kind === "band" ? ["kind", "rowHeight", "rows"] : ["kind", "rows"];
+    const allowed = kind === "column" ? ["kind", "rowHeight", "items"] : kind === "band" ? ["kind", "rowHeight", "rowShares", "rows"] : ["kind", "rows"];
     for (const k of Object.keys(zone)) if (!allowed.includes(k)) err(zp + "/" + esc(k), "unknown-key", 'Unknown key "' + k + '".');
     if (kind !== "content" && "rowHeight" in zone && zone.rowHeight !== null && !(isNum(zone.rowHeight) && zone.rowHeight > 0)) {
       err(zp + "/rowHeight", "bad-row-height", "rowHeight must be a number greater than 0, or null.");
@@ -400,6 +400,9 @@ function run(page, err) {
     } else if (kind === "band") {
       if (!Array.isArray(zone.rows)) { err(zp + "/rows", "bad-rows", "rows must be a list of rows."); continue; }
       validateBand(zone.rows, zp, key, err, placeOnce);
+      if (zone.rowShares !== undefined && zone.rowShares !== null && !sharesFit(zone.rowShares, zone.rows.length)) {
+        err(zp + "/rowShares", "bad-row-shares", "rowShares must hold one number above 0 per row, adding up to the row count.");
+      }
     } else {
       if (!Array.isArray(zone.rows)) { err(zp + "/rows", "bad-rows", "rows must be a list of rows."); continue; }
       zone.rows.forEach((node, i) => validateNode(node, zp + "/rows/" + i, key, null, ids, err, placeOnce));
@@ -409,6 +412,27 @@ function run(page, err) {
   for (const id of Object.keys(elements)) {
     if (!placed.has(id)) err(ptr("elements", id), "unplaced-element", 'Element "' + id + '" is not placed in any zone.');
   }
+}
+
+const SHARES_EPS = 0.001;
+
+/** Is `shares` one number above 0 per row, adding up to the row count (±0.001)? */
+export function sharesFit(shares, rowCount) {
+  return Array.isArray(shares) && shares.length === rowCount
+    && shares.every(v => isNum(v) && v > 0)
+    && Math.abs(shares.reduce((s, v) => s + v, 0) - rowCount) <= SHARES_EPS;
+}
+
+/**
+ * A band's rowShares made valid for `rowCount` rows: { value, rescaled }, or
+ * null when there is nothing to keep (absent, not a list, wrong length, a
+ * value not above 0). A wrong sum is rescaled to the row count.
+ */
+export function cleanShares(shares, rowCount) {
+  if (!Array.isArray(shares) || shares.length !== rowCount || !shares.every(v => isNum(v) && v > 0)) return null;
+  const sum = shares.reduce((s, v) => s + v, 0);
+  if (Math.abs(sum - rowCount) <= SHARES_EPS) return { value: shares.slice(), rescaled: false };
+  return { value: shares.map(v => (v * rowCount) / sum), rescaled: true };
 }
 
 function validateBand(rows, zp, key, err, placeOnce) {
@@ -685,6 +709,11 @@ export function normalize(input, theme) {
       const rows = srcKind === "band" && Array.isArray(z.rows) ? z.rows.map(r => (Array.isArray(r) ? r : []))
         : chunk(zoneIds({ ...z, kind: srcKind }), capFor(key));
       zone.rows = cleanBand(rows, key, zp);
+      const shares = cleanShares(z.rowShares, zone.rows.length);
+      if (shares) {
+        zone.rowShares = shares.value;
+        if (shares.rescaled) fix(zp + "/rowShares", "zone-repaired", "rowShares did not add up to the row count; rescaled.");
+      } else if (Array.isArray(z.rowShares)) fix(zp + "/rowShares", "zone-repaired", "rowShares did not fit the rows; dropped (all rows equal).");
     } else if (kind === "column") {
       const list = [];
       zoneIds({ ...z, kind: srcKind }).forEach((raw, i) => {

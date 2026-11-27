@@ -30,6 +30,8 @@ const contentRows = zone => (zone && Array.isArray(zone.rows) ? zone.rows : []);
  *   boxes:       Map<elementId, { x, y, w, h }> (unrounded canvas px);
  *   containers:  Map<containerId, rect>;
  *   zones:       Map<zoneKey, rect> for the zones that take space;
+ *   bandRows:    Map<bandKey, { tops, heights }> each drawn band row's top y and
+ *                height (rows can differ in height, V-D8);
  *   diagnostics: every checked condition, settled (the last report per code),
  *                as { code, severity, message, active, blocking, params? };
  *   order:       [{ id, zone }] in reading order per zone kind: content,
@@ -95,6 +97,7 @@ export function solve(page, theme) {
   const boxes = new Map();
   const containers = new Map();
   const zoneRects = new Map();
+  const bandRows = new Map();
   const order = [];
   let invalid = false;
   const add = (list, zone) => list.forEach(b => {
@@ -125,6 +128,7 @@ export function solve(page, theme) {
         left: c.margin, available: c.usableWidth, top: v.slicersTop
       }, diag);
       slicerOrder.push(...r.boxes);
+      bandRows.set(slicerKey, { tops: r.rowTops, heights: r.rowHeights });
       if (r.invalid) invalid = true;
       if (placed) zoneRects.set(slicerKey, { x: c.margin, y: placed.top, w: c.usableWidth, h: placed.height });
     }
@@ -138,6 +142,7 @@ export function solve(page, theme) {
       left: v.contentLeft, available: v.contentWidth, top: placed ? placed.top : 0
     }, diag);
     r.boxes.forEach(b => kpiOrder.push({ ...b, zone: s.id }));
+    bandRows.set(s.id, { tops: r.rowTops, heights: r.rowHeights });
     if (r.invalid) invalid = true;
     if (placed) zoneRects.set(s.id, { x: v.contentLeft, y: placed.top, w: v.contentWidth, h: placed.height });
   });
@@ -181,6 +186,7 @@ export function solve(page, theme) {
     boxes,
     containers,
     zones: zoneRects,
+    bandRows,
     diagnostics,
     order,
     invalid,
@@ -291,19 +297,20 @@ export function minSize(page, theme, nodeId, axis) {
     if (at.isZone) return items.length ? items.reduce((s, id) => s + one(id), 0) + (items.length - 1) * c.gap : 0;
     return one(node);
   }
-  const { rows, rowHeight } = measureBand(c, section, zone);
+  const { rows, rowHeight, rowHeights, height } = measureBand(c, section, zone);
   const kind = section.type === "slicers" ? "slicers" : "band";
   const one = id => {
     const el = c.elements[id] || {};
     return isLocked(el, "w") ? sizeOf(el, "w") : typeMin(c, el.type, kind, "w");
   };
   if (at.isZone) {
-    if (axis === "h") return rows.length ? rows.length * rowHeight + (rows.length - 1) * c.gap : 0;
+    if (axis === "h") return height;
     return Math.max(0, ...rows.map(r => r.reduce((s, id) => s + one(id), 0) + (r.length - 1) * c.gap));
   }
   if (axis === "w") return one(node);
-  const spanned = rows.filter(r => r.includes(node)).length || 1;
-  return spanned * rowHeight + (spanned - 1) * c.gap;
+  const own = rows.map((r, i) => (r.includes(node) ? i : -1)).filter(i => i >= 0);
+  if (!own.length) return rowHeight;
+  return own.reduce((s, i) => s + rowHeights[i], 0) + (own.length - 1) * c.gap;
 }
 
 /**

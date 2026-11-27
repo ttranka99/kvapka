@@ -96,6 +96,7 @@ export function rewrapBand(page, theme, zoneKey) {
   const caps = bandCaps(out, theme, zoneKey);
   if (!caps) return { page: out };
   zone.rows = wrapBand(bandIds(zone), caps.cap);
+  delete zone.rowShares;   // the rows are new (V-D8)
   return { page: out };
 }
 
@@ -111,7 +112,10 @@ export function reflow(page, theme) {
   const zones = out.zones || {};
 
   Object.values(zones).forEach(zone => {
-    if (zone.kind === "band" && Array.isArray(zone.rows)) zone.rows = zone.rows.filter(row => row.length > 0);
+    if (zone.kind === "band" && Array.isArray(zone.rows)) {
+      zone.rows = zone.rows.filter(row => row.length > 0);
+      if (Array.isArray(zone.rowShares) && zone.rowShares.length !== zone.rows.length) delete zone.rowShares;   // a row went (V-D8)
+    }
   });
 
   // Content rows, in section order, as one list, then back out by group.

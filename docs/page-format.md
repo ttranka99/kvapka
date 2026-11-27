@@ -68,7 +68,9 @@ The slicer band (horizontal placement) and every KPI section.
 { "kind": "band", "rowHeight": 80, "rows": [["region", "date"], ["region", "product"]] }
 ```
 
-`rows` is a list of rows, each a list of ids, left to right. A row is never empty (an empty zone is `"rows": []`). `rowHeight` is a number above 0 or `null` for the theme default; every row shares it.
+`rows` is a list of rows, each a list of ids, left to right. A row is never empty (an empty zone is `"rows": []`). `rowHeight` is a number above 0 or `null` for the theme default; every row shares it unless `rowShares` says otherwise.
+
+`rowShares` (optional, bands only) is a list of numbers, one per row, each above 0 and adding up to the number of rows (±0.001); missing or `null` means every row has share 1. It splits the band's fixed total (rows × `rowHeight` plus gaps) unevenly: row *i* is `rowHeight` × its share tall (on the 5 px step, never under the band's minimum height) and the last row takes what is left, so the band keeps its height. An edit that adds or removes a row drops it.
 
 **Rows are explicit.** The rows are the ones the page says: kvapka never moves a card to another row on its own. A new row is made by dropping a card below the band's last row, and a click add goes to the last row while it has room, else into a new row. The only thing that rebuilds a band's rows from reading order is changing a per-row setting (`settings.maxPerRow`), which re-wraps that band. A band has as many rows as the page has height for; how many cards each row takes is a layout rule (see [Layout rules](#layout-rules)), not a format rule: a page with more is still valid.
 
@@ -132,7 +134,7 @@ These come from the theme and the page settings. They are not checked by `valida
 - Neighbours in a row are exactly one template gap apart. A row has a hole only before a spanning card (when its own cards left of the span end sooner than another row's) or at its right end: when the row is compact, when none of its cards after its last span (all of them, without a span) is unlocked, or when it ends in a span that another row holds back.
 - Cards that can't fit at their minimum width make the page not fit (row 1 included). Locked widths that overflow a row are reported; a later row that doesn't fit, or a KPI band's first row that doesn't, makes the band draw nothing, and the export refuses the page. Nothing is drawn outside the band and cards never overlap.
 
-**Band heights.** Every row of a band is `rowHeight` tall, with the theme's small gap between rows. A card spanning rows *r* to *k* is (k − r + 1) × rowHeight + (k − r) × gap tall. It has one width in all of them: its locked width, else its soft width (which doesn't bend), else the compact width. It stretches only when a row it covers fills but has no unlocked card of its own; then it takes that row's leftover, never so much that its other rows' unlocked cards drop below the compact width. Its x is the furthest right its left neighbours end in any of its rows, plus a gap. In a filling row that has an unlocked card right of the span, the extra width goes right of the span: its cards left of the span count at their compact or locked widths, so they don't push the span into its other rows. Cards left of a span widen past compact only while every row the span covers still gives its own unlocked cards the compact width; when no x keeps all of them at compact, the span sits where the narrowest of them is as wide as it can be (on the 5 px step). Cards right of it start a gap after it. When its rows can't fit their cards at those widths, the cards shrink as in a filling row, down to their minimums, and the span moves left only as far as those rows need.
+**Band heights.** Every row of a band is `rowHeight` tall (or `rowHeight` × its `rowShares` entry), with the theme's small gap between rows. A card spanning rows *r* to *k* is as tall as those rows plus the gaps between them: (k − r + 1) × rowHeight + (k − r) × gap without shares. It has one width in all of them: its locked width, else its soft width (which doesn't bend), else the compact width. It stretches only when a row it covers fills but has no unlocked card of its own; then it takes that row's leftover, never so much that its other rows' unlocked cards drop below the compact width. Its x is the furthest right its left neighbours end in any of its rows, plus a gap. In a filling row that has an unlocked card right of the span, the extra width goes right of the span: its cards left of the span count at their compact or locked widths, so they don't push the span into its other rows. Cards left of a span widen past compact only while every row the span covers still gives its own unlocked cards the compact width; when no x keeps all of them at compact, the span sits where the narrowest of them is as wide as it can be (on the 5 px step). Cards right of it start a gap after it. When its rows can't fit their cards at those widths, the cards shrink as in a filling row, down to their minimums, and the span moves left only as far as those rows need.
 
 **KPIs take the rules of their zone.**
 
@@ -191,6 +193,7 @@ These come from the theme and the page settings. They are not checked by `valida
 | `bad-zone` | A zone is not an object. |
 | `bad-zone-kind` | Unknown `kind`, or a kind that does not fit the key (`column` and `content` cannot use the other's key). |
 | `bad-row-height` | `rowHeight` is not a number above 0 or `null`. |
+| `bad-row-shares` | `rowShares` is not one number above 0 per row adding up to the row count. |
 | `bad-rows` | `rows` (or a band row) is not a list. |
 | `bad-items` | A column's `items` is not a list. |
 | `empty-row` | A band row or top-level content row has no members. |
@@ -223,7 +226,7 @@ These come from the theme and the page settings. They are not checked by `valida
 | `lock-dropped` | A lock that was invalid or had no size was removed. |
 | `lock-axis-changed` | The lock of a slicer, or of a KPI in the slicer zone, moved to the axis the placement uses (`w` in a band, `h` in a column). |
 | `zone-added` | A zone the theme has was missing and was added empty. |
-| `zone-repaired` | A zone's `kind` was guessed or its `rowHeight` reset. |
+| `zone-repaired` | A zone's `kind` was guessed, its `rowHeight` reset, or its `rowShares` dropped (wrong length or a value not above 0) or rescaled (wrong sum). |
 | `zone-kind-changed` | A zone changed kind to match the theme (band ↔ column, content). |
 | `zone-removed` | A zone the theme no longer has was removed; its elements were moved. |
 | `element-moved` | An element in the wrong zone, or in a removed zone, moved to the first default zone for its type. |

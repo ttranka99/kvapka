@@ -221,6 +221,13 @@
         "rowHeight": {
           "$ref": "#/$defs/rowHeight"
         },
+        "rowShares": {
+          "description": "One share per row, each above 0, adding up to the row count (validator); missing or null = all 1.",
+          "oneOf": [
+            { "type": "null" },
+            { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 } }
+          ]
+        },
         "rows": {
           "type": "array",
           "items": {

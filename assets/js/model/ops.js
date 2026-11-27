@@ -39,8 +39,8 @@
 //     (column), as soft sizes hold only until the next addition (decision H2).
 
 import { collectIds, bandLimits } from "./reflow.js";
-import { cleanTitle } from "./page.js";
-import { ID_PATTERN, clone, freshId, isPos } from "./util.js";
+import { cleanTitle, cleanShares } from "./page.js";
+import { ID_PATTERN, clone, freshId, isPos, own } from "./util.js";
 
 export class OpError extends Error {
   constructor(code, message, params) {
@@ -430,6 +430,7 @@ export function insert(page, element, target, opts) {
   if (target.span === undefined && rest.type === "slicer" && rest.props?.slicerMode === "list") out = spanNewList(out, id, theme);
   if (resetSiblings) resetReceivers(out, id, null);
   tidyAll(out);
+  settleShares(page, out);
   return { page: out, lineage: from ? { [id]: from } : {}, created: id };
 }
 
@@ -481,6 +482,19 @@ function matesOf(page, id) {
   return lists.map(l => l.filter(x => x !== id));
 }
 
+// Row shares (V-D8) belong to rows, not cards: an op that adds or removes a
+// band row, or empties a row and fills another, takes them back to uniform.
+// A card moving between rows that both stay keeps them.
+function settleShares(from, out) {
+  Object.entries(out.zones).forEach(([key, zone]) => {
+    if (zone.kind !== "band" || zone.rowShares === undefined) return;
+    const before = from.zones[key]?.rows;
+    const same = Array.isArray(before) && before.length === zone.rows.length
+      && zone.rows.every((row, i) => row.length > 0 && before[i].some(id => row.includes(id)));
+    if (!same) delete zone.rowShares;
+  });
+}
+
 function tidyAll(page) {
   Object.values(page.zones).forEach(z => tidyZone(page, z));
 }
@@ -498,6 +512,7 @@ export function remove(page, id, opts) {
   const out = clone(page);
   const { absorb } = detach(out, id, { reset: resetSiblings, drop: true });
   tidyAll(out);
+  settleShares(page, out);
   return { page: out, lineage: {}, absorb };
 }
 
@@ -525,6 +540,7 @@ export function move(page, id, target, opts) {
   attach(out, node, target, { reset: resetSiblings, theme });
   if (resetSiblings && typeof node === "string") resetReceivers(out, id, mates);
   tidyAll(out);
+  settleShares(page, out);
   return { page: out, lineage: {} };
 }
 
@@ -596,6 +612,7 @@ export function setSpan(page, id, rows) {
   }
   zone.rows = zone.rows.filter(r => r.length > 0);
   if (!spansConsistent(zone.rows)) throw new OpError("span-crossing", "The span would cross another one");
+  settleShares(page, out);
   return { page: out, lineage: {} };
 }
 
@@ -651,6 +668,26 @@ export function setSize(page, id, axis, value, lock) {
     holder.lock = (holder.lock || []).filter(a => a !== axis);
   }
   tidySize(holder);
+  return { page: out, lineage: {} };
+}
+
+/**
+ * Sets how a band's rows share its height (V-D8): `shares` has one number
+ * above 0 per row. It is rescaled to add up to the row count; all equal (or
+ * null) clears it back to uniform. Returns { page, lineage: {} }.
+ */
+export function setRowShares(page, zoneKey, shares) {
+  const out = clone(page);
+  const zone = own(out.zones, zoneKey);
+  if (!zone || zone.kind !== "band") throw new OpError("bad-target", "No such band: " + zoneKey);
+  if (shares === null || shares === undefined) {
+    delete zone.rowShares;
+    return { page: out, lineage: {} };
+  }
+  const clean = cleanShares(shares, zone.rows.length);
+  if (!clean) throw new OpError("bad-size", "rowShares needs one number above 0 per row");
+  if (clean.value.every(v => Math.abs(v - 1) < 1e-9)) delete zone.rowShares;
+  else zone.rowShares = clean.value;
   return { page: out, lineage: {} };
 }
 

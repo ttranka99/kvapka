@@ -351,8 +351,48 @@ export function bandRowHeight(c, section, zone) {
  * out over them; any other card is one row. Not snapped: the caller does.
  */
 export function rowHeightOfCard(zone, id, h, gap) {
-  const n = Math.max(1, (zone?.rows || []).filter(r => r.includes(id)).length);
-  return (h - (n - 1) * gap) / n;
+  const rows = zone?.rows || [];
+  const own = rows.map((r, i) => (r.includes(id) ? i : -1)).filter(i => i >= 0);
+  const n = Math.max(1, own.length);
+  // Rows carry shares of the base height (V-D8): a card over rows worth 1.2
+  // and 0.8 is 2 base rows tall, so divide by the shares, not the row count.
+  const shares = sharesOf(zone, rows.length);
+  const worth = shares ? own.reduce((s, i) => s + shares[i], 0) : n;
+  return (h - (n - 1) * gap) / (worth || n);
+}
+
+/**
+ * A band's row shares (zone.rowShares, V-D8): one number per row, summing to
+ * the row count, so the band's total stays rows × rowHeight. null when the
+ * zone has none or they don't fit its rows (then every row is 1).
+ */
+function sharesOf(zone, rowCount) {
+  const s = zone?.rowShares;
+  if (!Array.isArray(s) || s.length !== rowCount || rowCount < 2) return null;
+  return s.every(v => Number.isFinite(v) && v > 0) ? s : null;
+}
+
+/**
+ * The height of each drawn row. With R = bandRowHeight() and no shares it is
+ * R for every row. With shares, row i is R × share (snapped, never under the
+ * band's minimum) and the last row takes what is left, so the band's total
+ * is always rows × R exactly.
+ */
+export function rowHeightsOf(c, section, zone) {
+  const R = bandRowHeight(c, section, zone);
+  const n = bandRowIds(zone).length;
+  const shares = zone && Array.isArray(zone.rows) && n === zone.rows.length ? sharesOf(zone, n) : null;
+  if (!shares) return Array.from({ length: n }, () => R);
+  const min = section && section.type === "kpi" ? c.theme.kpiMinHeight : c.theme.slicerHeight;
+  const h = shares.slice(0, n - 1).map(v => Math.max(min, c.snap(R * v)));
+  h.push(n * R - h.reduce((s, v) => s + v, 0));
+  return h;
+}
+
+/** Top y of each row of heights `h` from `top`, `gap` apart. */
+export function rowTopsOf(h, top, gap) {
+  let y = top;
+  return h.map(v => { const at = y; y += v + gap; return at; });
 }
 
 /**
@@ -362,7 +402,9 @@ export function rowHeightOfCard(zone, id, h, gap) {
 export function measureBand(c, section, zone) {
   const rows = bandRowIds(zone);
   const h = bandRowHeight(c, section, zone);
-  return { rows, rowHeight: h, height: rows.length ? rows.length * h + (rows.length - 1) * c.gap : 0 };
+  const rowHeights = rowHeightsOf(c, section, zone);
+  const height = rows.length ? rowHeights.reduce((s, v) => s + v, 0) + (rows.length - 1) * c.gap : 0;
+  return { rows, rowHeight: h, rowHeights, height };
 }
 
 /** Every row's cap: the per-row setting of the band's kind (decision F3). */
@@ -407,12 +449,13 @@ function reportRowOverflow(diag, zoneKey, r, name) {
  * rule (layoutRows); they differ in the compact width and the diagnostics.
  *
  * Returns { boxes: [{ id, x, y, w, h }] in reading order (a span at its first
- * row), invalid } where `invalid` is today's "render nothing" (the export
+ * row), rowTops, rowHeights (per drawn row, V-D8), invalid } where `invalid` is today's "render nothing" (the export
  * refuses the page).
  */
 export function solveBand(c, { zoneKey, zone, rule, left, available, top }, diag) {
   const section = { type: rule === "slicers" ? "slicers" : "kpi" };
-  const { rows: idRows, rowHeight } = measureBand(c, section, zone);
+  const { rows: idRows, rowHeights } = measureBand(c, section, zone);
+  const rowTops = rowTopsOf(rowHeights, top, c.gap);
   const rows = idRows.map(r => r.map(id => itemOf(c, id)));
   // The slicer band makes every card slicer-like, a KPI too (decision 2).
   const zoneKind = rule === "slicers" ? "slicers" : "band";
@@ -478,11 +521,11 @@ export function solveBand(c, { zoneKey, zone, rule, left, available, top }, diag
   const seen = new Map();
   laid.rows.forEach((row, i) => row.forEach(p => {
     const prev = seen.get(p.id);
-    if (prev) { prev.h = (i - prev.row + 1) * rowHeight + (i - prev.row) * c.gap; return; }
-    const box = { id: p.id, x: p.x, y: top + i * (rowHeight + c.gap), w: p.w, h: rowHeight, row: i };
+    if (prev) { prev.h = rowTops[i] + rowHeights[i] - prev.y; return; }
+    const box = { id: p.id, x: p.x, y: rowTops[i], w: p.w, h: rowHeights[i], row: i };
     seen.set(p.id, box);
     boxes.push(box);
   }));
   boxes.forEach(b => { delete b.row; });
-  return { boxes, invalid };
+  return { boxes, invalid, rowTops, rowHeights };
 }
