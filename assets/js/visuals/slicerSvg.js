@@ -19,7 +19,7 @@ import { svgEl } from "./previewDom.js";
 const PX = 4 / 3;                // pt -> px
 const MAX_ROWS = 12;
 const MUTED = 0.6;               // "All" and the chevron: the item colour, softened
-const LINE = "#c8c6c4";          // the box / checkbox outline when the style draws no border
+const LINE = "#c8c6c4";          // the dropdown box outline, as Power BI draws it
 const px = n => Math.round(n * 100) / 100;
 
 const set = (node, attrs) => {
@@ -95,7 +95,9 @@ export function drawSlicerSvg(svg, opts) {
   const hColor = resolveColor(st["header.fontColor"]);
   const iColor = resolveColor(st["items.fontColor"]);
   const iBg = st["items.background"] ? resolveColor(st["items.background"]) : "none";
-  const line = st["border.show"] && st["border.color"] ? resolveColor(st["border.color"]) : LINE;
+  // The box keeps its own outline: the card's border colour defaults to the
+  // background (white), which would hide the box against the card.
+  const line = LINE;
   const radius = Math.max(0, Number(st["border.radius"]) || 0);
   const showHeader = s.headerShow !== false;
   const sig = [hFont, hs, iFont, is].join("|");
