@@ -22,7 +22,7 @@ import { getPrefs, updatePrefs } from "./uiPrefs.js";
 import { renderWarnings, syncLayoutDiagnostics } from "../ui/warnings.js";
 import { isEngineOnly } from "../layout/engine/diagnostics.js";
 import { elementIdsInReadingOrder, cleanTitle, cleanSample, MAX_TITLE_LENGTH, MAX_SAMPLE_SEED } from "../model/page.js";
-import { setProps } from "../model/ops.js";
+import { setProps, slicerModeOf } from "../model/ops.js";
 import { isTextField } from "./keys.js";
 import { syncSlicerFill } from "./slicerFill.js";
 import { icon } from "../ui/icon.js";
@@ -971,6 +971,8 @@ export function renderLayout(opts) {
       ids.forEach(id => {
         const b = layout.boxes.get(id);
         if (!b) return;
+        // A dropdown slicer is one row (V-D7): it gets no grip to span with.
+        if (page.elements[id]?.type === "slicer" && slicerModeOf(page, id) === "dropdown") return;
         chrome.push(() => {
           const grip = document.createElement("div");
           grip.className = "span-handle";

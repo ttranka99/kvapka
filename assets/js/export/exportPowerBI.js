@@ -55,13 +55,18 @@ function applyTitle(visual, kind, title) {
   props.show = literal("true");
 }
 
-// A list slicer (decision V-D7) is Power BI's Basic list. A dropdown keeps
-// the template's own mode, so its visual.json is what it always was.
+// Each slicer's own mode (decision V-D7) wins over the Customize Elements
+// style's data.mode: a list is Power BI's Basic list, a dropdown a Dropdown.
+// Only a mode that differs from the styled visual is written, so a dropdown
+// under the default style stays byte-identical.
 function applySlicerMode(visual, mode) {
-  if (mode !== "list") return;
+  if (mode !== "list" && mode !== "dropdown") return;
+  const want = mode === "list" ? "'Basic'" : "'Dropdown'";
+  const have = visual.objects?.data?.[0]?.properties?.mode?.expr?.Literal?.Value ?? "'Dropdown'";
+  if (have === want) return;
   const data = (visual.objects ??= {}).data ??= [{ properties: {} }];
   if (!data[0]) data[0] = { properties: {} };
-  (data[0].properties ??= {}).mode = literal("'Basic'");
+  (data[0].properties ??= {}).mode = literal(want);
 }
 
 /** One visual.json. `mode`: a slicer's "dropdown" | "list" (slicerModeOf), else null. */
