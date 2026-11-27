@@ -13,7 +13,6 @@ import { attachDrag, attachSpanDrag, pairDrag, bandDrag, columnDrag, itemDrag, b
 import { bandLimits } from "../model/reflow.js";
 import { slicerZoneKey, rectOf } from "../events/edit.js";
 import { isLocked } from "../model/util.js";
-import { isStacked } from "./layoutMode.js";
 import { snapshotCanvas, playCanvas } from "./motion.js";
 import { setSelected, syncSelectionLockState, selectElement, selectionFor } from "../ui/selection.js";
 import { renderWarnings, syncLayoutDiagnostics } from "../ui/warnings.js";
@@ -309,40 +308,17 @@ function inspectorFieldOpen() {
   });
 }
 
-// The plain fit, before the camera (ui/camera.js) zooms on top of it. On the
-// desktop it fits the sheet into the content box of .stage-viewport less the
-// strip that floats over its left edge (camera.js baseFit), so a closed card
-// leaves the sheet as large as it can be. Stacked, it fits the width and the
-// page scrolls. Floors at 0.12 so tiny windows still render something usable.
+// The plain fit, before the camera (ui/camera.js) zooms on top of it: the
+// sheet in the content box of .stage-viewport less the strip that floats over
+// its left edge on the desktop (camera.js baseFit), so a closed card leaves the
+// sheet as large as it can be. Compact windows fit the same way (the stage
+// ends above the bottom bar). Floors at 0.12 so tiny windows still render
+// something usable.
 
 function computeEffectiveScale() {
-  if (!isStacked()) {
-    const fit = baseFit();
-    // Nothing to measure (another section has the work area): keep the last scale.
-    return fit == null ? state.EFFECTIVE_SCALE || state.SCALE : Math.max(0.12, fit);
-  }
-  return computeStackedScale();
-}
-
-// Stacked (below the .app breakpoint in style.css) the panels sit above the
-// sheet. The viewport's width is unreliable there: its parent's width can be
-// driven by its content, which is the canvas we are about to size, so a stale
-// wide canvas would keep measuring a stale wide width. The document root's
-// clientWidth is the true viewport (minus scrollbar), less the stage's own
-// gutters. Fitting by height would shrink the sheet to almost nothing (the
-// panels push it far down the page), so it fits the width and the page
-// scrolls.
-function computeStackedScale() {
-  const viewport = document.querySelector(".stage-viewport");
-  if (!viewport) return state.SCALE;
-  const styles = getComputedStyle(viewport);
-  const mainStyles = getComputedStyle(viewport.parentElement);
-  const width = document.documentElement.clientWidth - parseFloat(mainStyles.paddingLeft || 0) - parseFloat(mainStyles.paddingRight || 0) -
-    parseFloat(styles.paddingLeft || 0) - parseFloat(styles.paddingRight || 0);
-  // Nothing to measure (.main is display:none while another section is up):
-  // keep the last fitted scale, don't snap to the base one.
-  if (width <= 0) return state.EFFECTIVE_SCALE || state.SCALE;
-  return Math.max(0.12, width / state.CANVAS_WIDTH);
+  const fit = baseFit();
+  // Nothing to measure (another section has the work area): keep the last scale.
+  return fit == null ? state.EFFECTIVE_SCALE || state.SCALE : Math.max(0.12, fit);
 }
 
 // Appends a hover-activated "+" control at an element edge or gap. Three
@@ -424,7 +400,7 @@ export function renderLayout(opts) {
   // A drag's projection is remembered, so a camera frame mid-drag redraws it
   // instead of the live page.
   if (!opts || !opts.camera) lastPreview = preview;
-  state.setEffectiveScale(cameraScale(computeEffectiveScale(), { stacked: isStacked() }));
+  state.setEffectiveScale(cameraScale(computeEffectiveScale()));
   updateFitChip();
 
   const page = preview ? preview.page : state.getPage();
