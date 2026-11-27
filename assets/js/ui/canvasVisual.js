@@ -8,14 +8,17 @@
 // DOM, per layer:
 //
 //   .canvas-visual                 fades in and out; pointer-events none
-//     .el-frame                    Power BI px, scaled to the card by --vscale
+//     .el-frame                    Power BI px, enlarged to the card by CSS zoom: --vscale
 //       .el-mock                   the same mock Customize Elements draws
-//         .el-fold[title]          the card's title, inside the visual
+//         .el-fold[title]          the card's title, inside the visual (not a slicer:
+//                                  its title is its header, .sv-title over the svg header)
 //         …the type's parts        (visuals/<type>.js sample.build)
 //
-// The frame is as big as the card's solved box in Power BI px and is scaled
-// by the canvas scale, so a 13pt title is 13pt at any zoom. The project's
-// element styles reach it through the same applyStyles() the mock uses.
+// The frame is as big as the card's solved box in Power BI px and is zoomed
+// by the canvas scale (CSS zoom lays out at the real size, so text and lines
+// are redrawn, never a stretched bitmap). A slicer's svg is given its real
+// size, w * scale, with the viewBox in Power BI px. The project's element
+// styles reach it through the same applyStyles() the mock uses.
 
 import { getVisual } from "../visuals/registry.js";
 import { getPage } from "../state/state.js";
@@ -37,7 +40,8 @@ export function buildVisualLayer(type) {
   frame.dataset.type = type;
   const mock = el("div", "el-mock");
   mock.dataset.part = "container";
-  mock.appendChild(fold("title", part("div", "el-title", "title")));
+  // A slicer's title is its header (the svg's), so it has no title of its own.
+  if (type !== "slicer") mock.appendChild(fold("title", part("div", "el-title", "title")));
   visual.sample.build(mock);
   frame.appendChild(mock);
   root.appendChild(frame);
@@ -50,7 +54,7 @@ export function buildVisualLayer(type) {
 }
 
 /** The node that holds the card's title inside the layer (the inline editor goes here). */
-export const visualTitleNode = layer => layer?._vz?.mock.querySelector(".el-title") || null;
+export const visualTitleNode = layer => layer?._vz?.mock.querySelector(layer._vz.type === "slicer" ? ".sv-title" : ".el-title") || null;
 
 /**
  * Draws `layer` for one card. spec: { id, userSample, title, placeholder,
@@ -70,8 +74,11 @@ export function syncVisualLayer(layer, spec) {
   const visual = vz && getVisual(vz.type);
   if (!visual) return false;
   if (vz.scale !== spec.scale) {
+    const first = vz.scale === null;
     vz.scale = spec.scale;
     vz.frame.style.setProperty("--vscale", String(spec.scale));
+    // Only the size: no refill.
+    if (!first) visual.sample.rescale?.(vz.mock, spec.scale);
   }
   const sample = seededSample(vz.type, spec.id, spec.userSample);
   const w = Math.round(spec.w);
@@ -89,13 +96,18 @@ export function syncVisualLayer(layer, spec) {
   vz.frame.style.setProperty("--h", `${h}px`);
 
   // The title is the visual's own: on when it was typed, or when the style shows one.
+  // A slicer's title is its header: the typed title, else the seeded field name.
   const titleOn = !spec.placeholder || styles["title.show"] === true;
-  vz.frame.dataset.title = titleOn ? "on" : "off";
   const title = visualTitleNode(layer);
-  setText(title, spec.title);
-  title.classList.toggle("is-placeholder", !!spec.placeholder);
+  if (vz.type !== "slicer") {
+    vz.frame.dataset.title = titleOn ? "on" : "off";
+    setText(title, spec.title);
+    title.classList.toggle("is-placeholder", !!spec.placeholder);
+  }
 
-  visual.sample.fill(vz.mock, sample, styles, { w, h, mode });
+  visual.sample.fill(vz.mock, sample, styles, {
+    w, h, mode, scale: spec.scale, title: vz.type === "slicer" && !spec.placeholder ? spec.title : ""
+  });
 
   // Shuffle data changed this card's seed: its data fills in again. The first
   // sync only records the seed (the layer's show animates itself).
