@@ -2,7 +2,8 @@
 //
 // Draws the live page: one card per element, placed from the engine's solved
 // layout (state.getLayout()), and the chrome between the cards (resize
-// handles and hover "+" controls), placed from the same solved rects.
+// handles and the "+" controls of the selected element), placed from the same
+// solved rects.
 
 import * as state from "../state/state.js";
 import { handleAddSlicer, handleAddSlicerRow, handleRemoveSlicer, handleToggleSlicerLock } from "../events/slicerEvents.js";
@@ -13,7 +14,8 @@ import { attachDrag, attachSpanDrag, pairDrag, bandDrag, columnDrag, itemDrag, b
 import { bandLimits } from "../model/reflow.js";
 import { slicerZoneKey, rectOf } from "../events/edit.js";
 import { isLocked } from "../model/util.js";
-import { snapshotCanvas, playCanvas } from "./motion.js";
+import { snapshotCanvas, playCanvas, cardEl } from "./motion.js";
+import { initActionBar, syncActionBar } from "./actionBar.js";
 import { setSelected, syncSelectionLockState, selectElement, selectionFor } from "../ui/selection.js";
 import { renderWarnings, syncLayoutDiagnostics } from "../ui/warnings.js";
 import { isEngineOnly } from "../layout/engine/diagnostics.js";
@@ -98,7 +100,8 @@ function scale(v) {
 //   .is-locked + data-lock="width" | "height" | "both"  — for CSS/inspector
 //   .width-locked / .height-locked                      — the dashed outline
 // The always-on mark is the card's lock button (.icon-btn.is-on), which the
-// CSS keeps visible on a locked card and slides aside on hover.
+// CSS keeps visible on a locked card (clickable once it is selected) and slides
+// aside when the card is selected.
 function markLocked(el, width, height) {
   el.classList.toggle("is-locked", !!(width || height));
   el.classList.toggle("width-locked", !!width);
@@ -252,7 +255,10 @@ function makeSelectable(node, select) {
 }
 
 // A new card for element `id`: the label, then the top-right cluster with
-// only lock and remove (adding uses the hover "+" on the relevant edge).
+// only lock and remove (adding uses the "+" on the relevant edge). The cluster
+// shows on the selected card only, and a hidden button takes no clicks, so a
+// first tap or click on a card only selects it (R-D30). On a coarse pointer
+// or in compact mode the bar in ui/actionBar.js takes lock and × over.
 // renderLayout patches everything that can change; this builds the parts
 // that can't.
 function buildCard(id, type) {
@@ -321,57 +327,72 @@ function computeEffectiveScale() {
   return fit == null ? state.EFFECTIVE_SCALE || state.SCALE : Math.max(0.12, fit);
 }
 
-// Appends a hover-activated "+" control at an element edge or gap. Three
-// pieces, always in this order so the CSS adjacent-sibling selectors
-// (canvas-add-zone:hover + canvas-add-btn, canvas-add-btn:hover +
-// canvas-add-scope) can reveal the button on hovering its trigger and the
-// scope preview on hovering the button:
-//   1. `zone` (optional): an invisible hover-trigger strip. Omitted when a
-//      resize handle already occupies that spot (it is in the DOM right
-//      before this call and acts as the trigger).
-//   2. the circular "+" button.
-//   3. the scope preview: an invisible rect matching the element the new one
+// The "+" controls shown for the selected element (R-D30: select first, then
+// act). Every call site hands in the ids it belongs to (`owners`: the element
+// whose edge it sits on, or the two either side of a gap), and the control
+// exists only while one of them is selected: with nothing selected the canvas
+// has no "+" at all, and a hidden one could never take a stray click.
+//
+// The call sites only record a control here; placeAddControls() puts the ones
+// the selection owns on the canvas. That runs at the end of every render and
+// again on a selection change, which needs no render of its own (a selection
+// moves nothing).
+//
+// Two pieces, always in this order so the CSS adjacent-sibling selector
+// (canvas-add-btn:hover + canvas-add-scope) can show the preview on hovering
+// the button:
+//   1. the circular "+" button.
+//   2. the scope preview: an invisible rect matching the element the new one
 //      goes next to, drawn only as a solid bar along `scope.edge` (the side
 //      it will appear on).
 //
-// The zone/button (input layer) and the scope preview (visual layer) are
-// independent. A caller may nudge its hover zone off a boundary to avoid
-// another control's zone while the preview still draws on the real insertion
-// edge. So never fold positional nudges into `scope`.
+// The button (input layer) and the scope preview (visual layer) are
+// independent. A caller may nudge its button off a boundary to avoid another
+// control while the preview still draws on the real insertion edge. So never
+// fold positional nudges into `scope`.
 //
 // Coordinates are final canvas-relative px (already scaled by the caller),
-// like every other #canvas child. The trio holds no state, so it is rebuilt
+// like every other #canvas child. The pair holds no state, so it is rebuilt
 // on every render.
-function appendEdgeAddControl({ zone, btnPos, scope, onClick, title }) {
-  if (zone) {
-    const zoneEl = document.createElement("div");
-    zoneEl.className = "canvas-add-zone";
-    zoneEl.style.left = zone.left + "px";
-    zoneEl.style.top = zone.top + "px";
-    zoneEl.style.width = zone.width + "px";
-    zoneEl.style.height = zone.height + "px";
-    canvas.appendChild(zoneEl);
-  }
+let addControls = [];
 
-  const btn = iconButton({ icon: "plus", label: title, className: "icon-circle canvas-add-btn" });
-  btn.style.left = btnPos.x + "px";
-  btn.style.top = btnPos.y + "px";
-  // A "+" click must not start a drag on the resize strip beneath it.
-  btn.addEventListener("pointerdown", (e) => e.stopPropagation());
-  btn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    onClick();
-  });
-  canvas.appendChild(btn);
-
-  const preview = document.createElement("div");
-  preview.className = `canvas-add-scope canvas-add-scope--${scope.edge}`;
-  preview.style.left = scope.left + "px";
-  preview.style.top = scope.top + "px";
-  preview.style.width = scope.width + "px";
-  preview.style.height = scope.height + "px";
-  canvas.appendChild(preview);
+function appendEdgeAddControl(control) {
+  addControls.push(control);
 }
+
+// The ids of the elements under `node` (a row or col of the layout tree, or a
+// leaf id): what a "+" on a container's edge belongs to.
+const leafIds = node => (typeof node === "string" ? [node] : node.children.flatMap(leafIds));
+
+function placeAddControls() {
+  canvas.querySelectorAll(".canvas-add-btn, .canvas-add-scope").forEach(n => n.remove());
+  const selected = state.selectedElement?.id;
+  if (!selected) return;
+  addControls.forEach(({ owners, btnPos, scope, onClick, title }) => {
+    if (!owners.includes(selected)) return;
+    const btn = iconButton({ icon: "plus", label: title, className: "icon-circle canvas-add-btn" });
+    btn.style.left = btnPos.x + "px";
+    btn.style.top = btnPos.y + "px";
+    // A "+" click must not start a drag on the resize strip beneath it.
+    btn.addEventListener("pointerdown", (e) => e.stopPropagation());
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      onClick();
+    });
+    canvas.appendChild(btn);
+
+    const preview = document.createElement("div");
+    preview.className = `canvas-add-scope canvas-add-scope--${scope.edge}`;
+    preview.style.left = scope.left + "px";
+    preview.style.top = scope.top + "px";
+    preview.style.width = scope.width + "px";
+    preview.style.height = scope.height + "px";
+    canvas.appendChild(preview);
+  });
+}
+
+// A selection changed: the "+" controls follow it without a render.
+document.addEventListener("kvapka:selection", placeAddControls);
 
 // `opts.preview`: { page, layout, hideId } draws a candidate page (a drag's
 // projection) instead of the live one: the same keyed patch and motion, but
@@ -536,9 +557,9 @@ export function renderLayout(opts) {
 
   // --- chrome ------------------------------------------------------------------
   // In the order it is appended after the cards. Each entry is a function, so
-  // it runs once every card is in place; a handle comes right before the "+"
-  // it triggers (see appendEdgeAddControl).
+  // it runs once every card is in place.
   const chrome = [];
+  addControls = [];
   const render = () => renderLayout();
 
   function handle(className, rect, describe) {
@@ -563,15 +584,15 @@ export function renderLayout(opts) {
 
     if (zone.kind === "column") {
       const ids = zone.items;
-      ids.forEach(id => {
+      ids.forEach((id, i) => {
         const b = layout.boxes.get(id);
         if (!b) return;
-        // Each item's bottom edge drags its own height, and triggers the "+"
-        // below it.
+        // Each item's bottom edge drags its own height. Its "+" below shows
+        // with the item or the one under it (the gap between them).
         chrome.push(() => {
           handle("row-resize-handle", { left: scale(b.x), width: scale(b.w), top: scale(b.y + b.h) }, () => itemDrag(id));
           appendEdgeAddControl({
-            zone: null,
+            owners: [id, ids[i + 1]],
             btnPos: { x: scale(b.x + b.w / 2), y: scale(b.y + b.h) },
             scope: { left: scale(b.x), top: scale(b.y), width: scale(b.w), height: scale(b.h), edge: "bottom" },
             onClick: () => handleAddSlicer(id),
@@ -593,7 +614,7 @@ export function renderLayout(opts) {
 
     const ids = [...new Set(zone.rows.flat())];
     const isSlicers = section.id === slicerKey;
-    // Each card's right edge: a width handle (G3) with the "+" it triggers.
+    // Each card's right edge: a width handle (G3) with the "+" beside it.
     // A seam between two neighbours is one handle trading their widths; the
     // last card of a row has its own, up to the band's edge. A span's handle
     // runs the height of the rows it covers. Kept 8 px short of the bottom so
@@ -612,7 +633,7 @@ export function renderLayout(opts) {
         handle("chart-resize-handle band-seam-handle", { left: x, top, height },
           () => (s.kind === "seam" ? bandSeamDrag(s.a, s.b) : bandEdgeDrag(s.id)));
         appendEdgeAddControl({
-          zone: null,
+          owners: s.kind === "seam" ? [s.a, s.b] : [s.id],
           btnPos: { x, y: top + height / 2 },
           scope: { left: scale(b.x), top: scale(b.y), width: scale(b.w), height: scale(b.h), edge: "right" },
           onClick: () => (isSlicers ? handleAddSlicer(own) : handleAddKpi(own)),
@@ -634,7 +655,7 @@ export function renderLayout(opts) {
         // at the band's left end, clear of the span grips centred on the cards.
         if (canGrow) {
           appendEdgeAddControl({
-            zone: null,
+            owners: zone.rows.filter(row => row.length).at(-1),
             btnPos: { x: scale(rect.x) + 16, y: bottom },
             scope: { left: scale(rect.x), top: scale(rect.y), width: scale(rect.w), height: bottom - scale(rect.y), edge: "bottom" },
             onClick: () => (isSlicers ? handleAddSlicerRow() : handleAddKpiRow(section.id)),
@@ -680,11 +701,10 @@ export function renderLayout(opts) {
       const r = rectOf(cid, layout);
       if (!r) return;
       const left = scale(r.x), top = scale(r.y), width = scale(r.w), height = scale(r.h);
-      // The outer edges of a top-level row: nothing to drag against, so
-      // each "+" gets its own hover zone.
+      // The outer edges of a top-level row: a "+" on each.
       if (topLevel && i === 0) {
         chrome.push(() => appendEdgeAddControl({
-          zone: { left: left - 8, top, width: 16, height },
+          owners: leafIds(child),
           btnPos: { x: left, y: top + height / 2 },
           scope: { left, top, width, height, edge: "left" },
           onClick: () => handleAddChartBeside(cid, "left"),
@@ -694,7 +714,7 @@ export function renderLayout(opts) {
       if (topLevel && i === kids.length - 1) {
         const right = scale(r.x + r.w);
         chrome.push(() => appendEdgeAddControl({
-          zone: { left: right - 8, top, width: 16, height },
+          owners: leafIds(child),
           btnPos: { x: right, y: top + height / 2 },
           scope: { left, top, width, height, edge: "right" },
           onClick: () => handleAddChartBeside(cid, "right"),
@@ -710,11 +730,11 @@ export function renderLayout(opts) {
       const mid = (scale(r.x + r.w) + scale(n.x)) / 2;
       chrome.push(() => {
         handle("chart-resize-handle", { left: mid, top, height }, () => pairDrag(cid, nextId));
-        // One shared "+" for the gap, the handle above as its hover trigger.
-        // Scoped to the child left of the gap: the new chart lands to its
-        // right and pushes the rest of the row along.
+        // One shared "+" for the gap, for either child beside it. Scoped to
+        // the child left of the gap: the new chart lands to its right and
+        // pushes the rest of the row along.
         appendEdgeAddControl({
-          zone: null,
+          owners: [...leafIds(child), ...leafIds(kids[i + 1])],
           btnPos: { x: mid, y: top + height / 2 },
           scope: { left, top, width, height, edge: "right" },
           onClick: () => handleAddChartBeside(cid, "right"),
@@ -751,9 +771,9 @@ export function renderLayout(opts) {
       const holder = id => page.elements[id] ?? locate(id, page)?.ref;
       const draggable = !isLocked(holder(cid), "h") && !isLocked(holder(nextId), "h");
       chrome.push(() => {
-        const h = draggable ? handle("stack-resize-handle", { left, width, top }, () => pairDrag(cid, nextId)) : null;
+        if (draggable) handle("stack-resize-handle", { left, width, top }, () => pairDrag(cid, nextId));
         appendEdgeAddControl({
-          zone: h ? null : { left, top: top - 7, width, height: 14 },
+          owners: [...leafIds(child), ...leafIds(kids[s + 1])],
           btnPos: { x: left + width / 2, y: top },
           // Scoped to the chart above the gap: the new one lands below it.
           scope: { left, top: scale(cur.y), width, height: scale(cur.h), edge: "bottom" },
@@ -773,7 +793,7 @@ export function renderLayout(opts) {
     if (!cr || !last) return;
     const btnY = Math.max(scale(cr.y) + 10, scale(cr.y + cr.h) - 10 - EDGE_ADD_STEP * colsBelow(col));
     chrome.push(() => appendEdgeAddControl({
-      zone: { left: scale(cr.x), top: btnY - 7, width: scale(cr.w), height: 14 },
+      owners: leafIds(kids[kids.length - 1]),
       btnPos: { x: scale(cr.x + cr.w / 2), y: btnY },
       scope: { left: scale(last.x), top: scale(last.y), width: scale(last.w), height: scale(last.h), edge: "bottom" },
       onClick: () => handleAddStackChart(lastId),
@@ -793,10 +813,9 @@ export function renderLayout(opts) {
       const next = rows[i + 1] ? rectOf(rows[i + 1].id, layout) : null;
       if (!next) {
         // The zone's last row: a "+" on its bottom edge adds a row after it.
-        // Nothing below to drag against, so it gets its own hover zone.
         const top = scale(a.y + a.h);
         chrome.push(() => appendEdgeAddControl({
-          zone: { left: scale(v.contentLeft), top: top - 7, width: scale(v.contentWidth), height: 14 },
+          owners: leafIds(row),
           btnPos: { x: scale(v.contentLeft + v.contentWidth / 2), y: top },
           scope: fullRow,
           onClick: () => handleAddChartRow(row.id),
@@ -819,7 +838,7 @@ export function renderLayout(opts) {
         // stops beside the slicer column.
         handle("row-resize-handle", { left: scale(v.contentLeft), width: scale(v.contentWidth), top: midY }, () => pairDrag(row.id, rows[i + 1].id));
         appendEdgeAddControl({
-          zone: null,
+          owners: [...leafIds(row), ...leafIds(rows[i + 1])],
           btnPos: { x: btnX, y: midY },
           // The whole row above: unlike a col's bottom "+" (one column wide).
           scope: fullRow,
@@ -845,6 +864,7 @@ export function renderLayout(opts) {
   });
 
   chrome.forEach(add => add());
+  placeAddControls();
 
   // A lock button that is new or just flipped may be under the cursor that
   // clicked it. Without this its icon would flip to the opposite state at
@@ -862,6 +882,9 @@ export function renderLayout(opts) {
     else if (JSON.stringify(now.editable) !== JSON.stringify(selected.editable) || now.zoneKey !== selected.zoneKey) selectElement(selected.id);
     else if (!inspectorFieldOpen()) setSelected(now, { preservePending: true });
   }
+
+  // The action bar follows the selected card (compact mode, coarse pointer).
+  syncActionBar();
 
   // A camera frame changed only the scale: the page, its warnings, the
   // session and the undo history are as they were.
@@ -883,3 +906,18 @@ export function renderLayout(opts) {
   scheduleSave();
   noteChange();
 }
+
+// The action bar (ui/actionBar.js) acts through the same handlers as the card's
+// own buttons, and reads their labels from the same place.
+initActionBar({
+  selectedId: () => state.selectedElement?.id ?? null,
+  card: id => cardEl(id),
+  describe: id => {
+    const at = locate(id);
+    if (!at || at.kind !== "element") return null;
+    const lock = lockState(state.getPage(), at);
+    return { locked: lock.button, lockLabel: lock.title, removeLabel: removeTitle(at.type) };
+  },
+  lock: toggleElementLock,
+  remove: removeElement
+});

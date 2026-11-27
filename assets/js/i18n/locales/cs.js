@@ -424,6 +424,7 @@ export default {
   "canvas.removeKpi": "Odebrat KPI",
   "canvas.removeChart": "Odebrat graf",
   "canvas.removeUnknown": "Odebrat vizuál",
+  "canvas.actionBar": "Akce prvku",
   // Add (+) buttons.
   "canvas.addSlicer": "Přidat slicer",
   "canvas.addKpi": "Přidat KPI",
