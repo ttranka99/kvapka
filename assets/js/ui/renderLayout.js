@@ -447,7 +447,7 @@ export function setVisualMode(on) {
 if (getPrefs().visualMode) document.body.classList.add("visual-mode");
 {
   const button = document.getElementById("visual-mode-btn");
-  button?.setAttribute("aria-pressed", String(isVisualMode()));
+  if (isVisualMode()) button?.setAttribute("aria-pressed", "true");
   button?.addEventListener("click", () => setVisualMode(!isVisualMode()));
 }
 
