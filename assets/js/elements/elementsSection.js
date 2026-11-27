@@ -56,6 +56,17 @@ import {
 } from "./elementStyles.js";
 import { buildFrame, applyStyles, frameSize, showGuide, hideGuides, pulse } from "./elementPreview.js";
 import { initPageStyle, pageBackgroundCss } from "./pageStyle.js";
+import {
+  getPbiThemes,
+  getActivePbiTheme,
+  setActivePbiTheme,
+  addPbiTheme,
+  deletePbiTheme,
+  findPbiTheme,
+  parsePbiTheme,
+  initPbiTheme
+} from "../theme/pbiThemeStore.js";
+import { MAX_FILE_BYTES } from "../model/util.js";
 import { setHistoryDelegate, syncHistoryButtons } from "../state/history.js";
 import { icon } from "../ui/icon.js";
 import { iconButton } from "../ui/iconButton.js";
@@ -64,7 +75,7 @@ import { createSwitch } from "../ui/switch.js";
 import { initThumb, syncThumb } from "../ui/thumb.js";
 import { bindRoving, syncRoving } from "../ui/roving.js";
 import { durationMs, leave } from "../ui/motion.js";
-import { choiceDialog } from "../ui/dialog.js";
+import { choiceDialog, confirmDialog } from "../ui/dialog.js";
 import { setRailDot } from "../ui/rail.js";
 import { addWarning } from "../ui/warnings.js";
 import { t, onLocaleChange } from "../i18n/i18n.js";
@@ -94,9 +105,17 @@ export function initElementsSection() {
   // The canvas paints the saved page background whether or not this
   // section is ever opened.
   initPageStyle();
+  // The company theme in use last time, applied before anything is drawn.
+  initPbiTheme();
 
   root = document.getElementById("section-prvky");
   if (!root) return;
+
+  // A company theme was applied, from here or from a project: the swatches,
+  // font lists and every mock are rebuilt from the new palette.
+  document.addEventListener("kvapka:theme-palette", () => {
+    if (root.firstChild) build();
+  });
 
   onStylesChange(info => {
     if (!root.firstChild) return;
@@ -535,6 +554,7 @@ function buildControls({ animate = false } = {}) {
   const pane = root.querySelector(".elements__controls");
   pane.innerHTML = "";
   rows = new Map();
+  pane.appendChild(buildThemeBlock());
 
   groupsFor(activeType).forEach((group, index) => {
     const section = el("section", "el-group");
@@ -582,6 +602,131 @@ function buildControls({ animate = false } = {}) {
     section.appendChild(groupFold);
     pane.appendChild(section);
   });
+}
+
+// --- Company theme ------------------------------------------------------------
+//
+// A Power BI theme file (the company's colors and fonts). It is project state,
+// not part of the draft: choosing one applies at once, and Save & Apply is not
+// needed (theme/pbiThemeStore.js).
+
+function buildThemeBlock() {
+  const block = el("section", "el-theme");
+  block.setAttribute("aria-label", t("elements.theme.title"));
+  block.appendChild(el("h3", "el-theme__title", t("elements.theme.title")));
+  block.appendChild(el("p", "el-theme__lead", t("elements.theme.lead")));
+
+  const upload = el("button", "btn btn-secondary el-theme__upload");
+  upload.type = "button";
+  upload.appendChild(el("span", null, t("elements.theme.upload")));
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".json,application/json";
+  input.className = "el-theme__file";
+  input.hidden = true;
+  input.addEventListener("change", () => readThemeFile(input));
+  upload.addEventListener("click", () => input.click());
+  block.appendChild(upload);
+  block.appendChild(input);
+
+  const active = getActivePbiTheme();
+  const chips = el("div", "el-theme__chips");
+  chips.setAttribute("role", "group");
+  chips.setAttribute("aria-label", t("elements.theme.library"));
+
+  const none = el("button", "el-theme__chip el-theme__chip--none");
+  none.type = "button";
+  none.setAttribute("aria-pressed", String(active === null));
+  none.appendChild(el("span", "el-theme__chip-name", t("elements.theme.none")));
+  none.addEventListener("click", () => setActivePbiTheme(null));
+  chips.appendChild(el("div", "el-theme__item")).appendChild(none);
+
+  getPbiThemes().forEach(theme => {
+    const item = el("div", "el-theme__item");
+    const chip = el("button", "el-theme__chip");
+    chip.type = "button";
+    chip.setAttribute("aria-pressed", String(active !== null && active.id === theme.id));
+    chip.appendChild(el("span", "el-theme__chip-name", theme.name));
+    const dots = el("span", "el-theme__dots");
+    theme.dataColors.slice(0, 5).forEach(hexValue => {
+      const dot = el("span", "el-theme__dot");
+      dot.style.background = hexValue;
+      dots.appendChild(dot);
+    });
+    chip.appendChild(dots);
+    chip.addEventListener("click", () => setActivePbiTheme(theme.id));
+    item.appendChild(chip);
+
+    const remove = el("button", "el-theme__remove");
+    remove.type = "button";
+    remove.innerHTML = icon("close");
+    remove.title = t("elements.theme.delete");
+    remove.setAttribute("aria-label", t("elements.theme.deleteNamed", { name: theme.name }));
+    remove.addEventListener("click", () => removeTheme(theme));
+    item.appendChild(remove);
+    chips.appendChild(item);
+  });
+  block.appendChild(chips);
+
+  const slots = el("div", "el-theme__slots");
+  slots.setAttribute("role", "img");
+  slots.setAttribute("aria-label", t("elements.theme.slots"));
+  THEME_COLORS.forEach((hexValue, id) => {
+    const slot = el("span", "el-theme__slot");
+    slot.style.background = hexValue;
+    slot.title = `${id}: ${hexValue}`;
+    slots.appendChild(slot);
+  });
+  block.appendChild(slots);
+  return block;
+}
+
+// Rebuilds the block in place (the library changed, not the palette).
+function refreshThemeBlock() {
+  const old = root.querySelector(".el-theme");
+  if (old) old.replaceWith(buildThemeBlock());
+}
+
+async function removeTheme(theme) {
+  const ok = await confirmDialog({
+    title: t("elements.theme.deleteTitle"),
+    message: t("elements.theme.deleteText", { name: theme.name }),
+    confirmLabel: t("elements.theme.delete"),
+    danger: true
+  });
+  if (!ok) return;
+  const result = deletePbiTheme(theme.id);
+  if (!result.ok) addWarning(t(result.error), "error");
+  refreshThemeBlock();
+}
+
+function readThemeFile(input) {
+  const file = input.files && input.files[0];
+  input.value = "";              // so re-picking the same file still fires
+  if (!file) return;
+  // Checked before reading, so an oversized file is never loaded.
+  if (file.size > MAX_FILE_BYTES) {
+    addWarning(t("elements.theme.fail", { reason: t("elements.theme.err.tooLarge") }), "error");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const parsed = parsePbiTheme(String(reader.result), file.name);
+    if (!parsed.ok) {
+      addWarning(t("elements.theme.fail", { reason: t(parsed.error) }), "error");
+      return;
+    }
+    const known = findPbiTheme(parsed.theme) || (() => {
+      const added = addPbiTheme(parsed.theme);
+      if (!added.ok) addWarning(t("elements.theme.fail", { reason: t(added.error) }), "error");
+      return added.theme;
+    })();
+    if (!known) return;
+    setActivePbiTheme(known.id);
+    addWarning(t("elements.theme.applied", { name: known.name }), "info");
+  };
+  reader.onerror = () => addWarning(t("elements.theme.fail", { reason: t("elements.theme.err.read") }), "error");
+  reader.readAsText(file);
 }
 
 function fieldRow(field, labelText, inputId = `el-input-${field.key}`) {
