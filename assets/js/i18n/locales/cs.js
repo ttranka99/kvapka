@@ -461,7 +461,6 @@ export default {
   "warnings.chart.tooSmall": "Nelze přidat další graf, ostatní grafy by byly příliš malé.",
   "warnings.chart.adjustRowHeights": "Nelze přidat další graf, nejprve upravte výšky řad grafů.",
   "warnings.chart.removeUnlockRow": "Nelze odebrat graf, nejprve odemkněte alespoň jeden graf v řadě.",
-  "warnings.chart.splitTooLow": "Nelze rozdělit graf, řada je příliš nízká (min. {min}px).",
   "warnings.chart.stackAllLocked": "Nelze přidat další graf, všechny grafy ve sloupci jsou uzamčené. Nejprve odemkněte alespoň jeden graf.",
   "warnings.chart.stackTooSmall": "Nelze přidat další graf, grafy ve sloupci by byly příliš malé.",
   "warnings.chart.removeLocked": "Nelze odebrat zamčený graf, nejprve jej odemkněte.",
@@ -618,6 +617,8 @@ export default {
   "themeStore.changeFailed": "Změnu se nepodařilo uložit.",
   "themeStore.invalidJson": "Soubor není platným JSON.",
   "themeStore.noThemes": "Soubor neobsahuje žádnou šablonu.",
+  "themeStore.tooLarge": "Soubor je příliš velký na šablonu kvapka.",
+  "themeStore.tooMany": "Soubor obsahuje víc než {max} šablon.",
 
   // --- Template editor: setting groups ----------------------------------
   "themeGroup.canvas": "Plátno",

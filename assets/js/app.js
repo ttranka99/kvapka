@@ -34,13 +34,13 @@ import { initHelp, openHelp, maybeShowWelcome } from "./ui/help.js";
 import { rewrapBand } from "./model/reflow.js";
 import { initShortcuts } from "./ui/shortcuts.js";
 import { initStackedCover } from "./ui/stackedCover.js";
+import { isStacked } from "./ui/layoutMode.js";
 import { t, applyStaticText, onLocaleChange } from "./i18n/i18n.js";
 
 // The static text in index.html, filled before anything reads or measures it.
 applyStaticText();
 
-// The visual library comes first: its rows carry the legacy #add-kpi /
-// #add-slicer ids.
+// The visual library comes first (its rows are the kpi and slicer palette).
 initPalette(document.getElementById("visual-library"), {
   slicer: () => handleAppendSlicer(),
   kpi: () => handleAppendKpi(state.kpiBandIds()[0]),
@@ -202,7 +202,6 @@ function initCanvasRefit() {
     window.addEventListener("resize", debounce(() => { if (!isGestureActive()) renderLayout(); }, 150));
     return;
   }
-  const app = document.querySelector(".app");
   let lastWidth = main.clientWidth;
   let lastHeight = main.clientHeight;
   let queued = false;
@@ -213,7 +212,7 @@ function initCanvasRefit() {
     // Zero means hidden behind another rail section; rail.js refits on return.
     const width = main.clientWidth;
     const height = main.clientHeight;
-    const stacked = getComputedStyle(app).flexDirection === "column";
+    const stacked = isStacked();
     const changed = width !== lastWidth || (!stacked && height !== lastHeight);
     if (width === 0 || !changed || queued) return;
     lastWidth = width;

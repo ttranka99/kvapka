@@ -11,7 +11,9 @@ import { handleAddChartBeside, handleAddChartRow, handleRemoveChart, handleToggl
 import { handleAddStackChart, handleRemoveStackChart, handleToggleStackLock } from "../events/stackEvents.js";
 import { attachDrag, attachSpanDrag, pairDrag, bandDrag, columnDrag, itemDrag, bandSeams, bandRowRect, bandSeamDrag, bandEdgeDrag } from "../events/dragResize.js";
 import { bandLimits } from "../model/reflow.js";
-import { isLocked, slicerZoneKey, rectOf } from "../events/edit.js";
+import { slicerZoneKey, rectOf } from "../events/edit.js";
+import { isLocked } from "../model/util.js";
+import { isStacked } from "./layoutMode.js";
 import { snapshotCanvas, playCanvas } from "./motion.js";
 import { setSelected, syncSelectionLockState, selectElement, selectionFor } from "../ui/selection.js";
 import { renderWarnings, syncLayoutDiagnostics } from "../ui/warnings.js";
@@ -312,7 +314,6 @@ function inspectorFieldOpen() {
 // strip that floats over its left edge (camera.js baseFit), so a closed card
 // leaves the sheet as large as it can be. Stacked, it fits the width and the
 // page scrolls. Floors at 0.12 so tiny windows still render something usable.
-const isStacked = () => getComputedStyle(document.querySelector(".app")).flexDirection === "column";
 
 function computeEffectiveScale() {
   if (!isStacked()) {

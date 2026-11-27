@@ -462,7 +462,6 @@ export default {
   "warnings.chart.tooSmall": "Cannot add another chart; other charts would become too small.",
   "warnings.chart.adjustRowHeights": "Cannot add another chart; adjust chart row heights first.",
   "warnings.chart.removeUnlockRow": "Cannot remove the chart; unlock at least one chart in the row first.",
-  "warnings.chart.splitTooLow": "Cannot split the chart; the row is too low (min. {min}px).",
   "warnings.chart.stackAllLocked": "Cannot add another chart; all charts in the column are locked. Unlock at least one chart first.",
   "warnings.chart.stackTooSmall": "Cannot add another chart; charts in the column would become too small.",
   "warnings.chart.removeLocked": "Cannot remove a locked chart; unlock it first.",
@@ -611,6 +610,8 @@ export default {
   "themeStore.changeFailed": "Failed to save the change.",
   "themeStore.invalidJson": "File is not valid JSON.",
   "themeStore.noThemes": "File contains no templates.",
+  "themeStore.tooLarge": "This file is too large to be a kvapka template.",
+  "themeStore.tooMany": "The file holds more than {max} templates.",
 
   // --- Template editor: setting groups ----------------------------------
   "themeGroup.canvas": "Canvas",

@@ -22,12 +22,13 @@
 // scrollport that range collapses and the fade would jump in one step, so it
 // is switched off.
 
+import { isStacked } from "./layoutMode.js";
+
 // The fade always spans at least this much scroll, or it doesn't run.
 const MIN_RECEDE_RUN = 160;
 
 let head;
 let wrapper;
-let app;
 let sidebarHeight = null;
 
 export function initStackedCover() {
@@ -43,7 +44,6 @@ export function initStackedCover() {
       syncRecede();
     }).observe(el);
   };
-  app = document.querySelector(".app");
   watch(head, "--head-h");
   const sidebar = document.querySelector(".sidebar");
   watch(sidebar, "--sidebar-h");
@@ -61,7 +61,7 @@ function holdSheet(height) {
   const previous = sidebarHeight;
   sidebarHeight = height;
   if (previous === null || window.scrollY <= 0) return;
-  if (getComputedStyle(app).flexDirection !== "column") return;
+  if (!isStacked()) return;
   const delta = height - previous;
   if (delta) window.scrollBy(0, delta);
 }
