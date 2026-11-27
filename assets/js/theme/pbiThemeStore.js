@@ -32,6 +32,17 @@ const ID_PATTERN = /^[a-z0-9-]{1,40}$/;
 const HEX_PATTERN = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const TEXT_CLASSES = ["callout", "title", "header", "label"];
 
+/** The kvapka default theme: what "no company theme" (null) draws. Never stored. */
+export const KVAPKA_ID = "kvapka";
+export const KVAPKA_THEME = Object.freeze({
+  id: KVAPKA_ID,
+  name: "kvapka",
+  dataColors: Object.freeze(["#FB49A3", "#B9A7FF", "#7FD8CB", "#FFC98B", "#8EC5FF", "#F7A1C4", "#A3A7C2", "#FFE58F"]),
+  background: "#FFFFFF",
+  foreground: "#252423",
+  text: Object.freeze({})
+});
+
 const own = (o, k) => o !== null && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, k);
 
 // --- Normalising ---------------------------------------------------------
@@ -75,7 +86,8 @@ export function normalizePbiRecord(raw, fallbackName = "Theme") {
   if (!colors.length) return null;
   const nameRaw = own(raw, "name") && typeof raw.name === "string" ? raw.name.trim() : "";
   const name = (nameRaw || String(fallbackName).trim() || "Theme").slice(0, MAX_NAME);
-  const id = own(raw, "id") && typeof raw.id === "string" && ID_PATTERN.test(raw.id) ? raw.id : "pbi-" + slug(name);
+  let id = own(raw, "id") && typeof raw.id === "string" && ID_PATTERN.test(raw.id) ? raw.id : "pbi-" + slug(name);
+  if (id === KVAPKA_ID) id = "pbi-kvapka"; // the id belongs to the built-in default
   const rec = {
     id,
     name,
@@ -179,6 +191,7 @@ export function addPbiTheme(raw) {
 /** Removes a theme; deleting the active one switches to none. */
 export function deletePbiTheme(id) {
   const list = themes();
+  if (id === KVAPKA_ID) return { ok: true }; // the default is not in the library
   const i = list.findIndex(t => t.id === id);
   if (i < 0) return { ok: false, error: "elements.theme.err.notFound" };
   const wasActive = current !== null && current.id === id;

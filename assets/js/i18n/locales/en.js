@@ -692,7 +692,7 @@ export default {
   "elements.theme.lead": "Load the Power BI theme file (.json) your company uses. Its colors and fonts show in the previews and on the canvas. It is not written into the export.",
   "elements.theme.upload": "Upload theme (.json)",
   "elements.theme.library": "Uploaded themes",
-  "elements.theme.none": "None",
+  "elements.theme.kvapkaDefault": "kvapka (default)",
   "elements.theme.slots": "The ten theme colors in use",
   "elements.theme.delete": "Delete",
   "elements.theme.deleteNamed": "Delete theme {name}",

@@ -24,15 +24,15 @@ export const FONTS = {
   "Verdana": "Verdana, sans-serif"
 };
 
-// The theme color slots as the preview draws them (Power BI's default theme).
-// ColorId 0 is the background, 1 the foreground, 2+ the data colors. In
-// Power BI they follow the report's own theme.
+// The theme color slots as the preview draws them (the kvapka default theme:
+// signature pink and a pastel set). ColorId 0 is the background, 1 the
+// foreground, 2+ the data colors. In Power BI they follow the report's own theme.
 export const THEME_COLORS = [
-  "#FFFFFF", "#252423", "#118DFF", "#12239E", "#E66C37",
-  "#6B007B", "#E044A7", "#744EC2", "#D9B300", "#D64550"
+  "#FFFFFF", "#252423", "#FB49A3", "#B9A7FF", "#7FD8CB",
+  "#FFC98B", "#8EC5FF", "#F7A1C4", "#A3A7C2", "#FFE58F"
 ];
 
-// The built-in slots, kept apart so "no company theme" can restore them.
+// The kvapka default slots, kept apart so "no company theme" can restore them.
 const DEFAULT_COLORS = Object.freeze([...THEME_COLORS]);
 const BUILTIN_FONTS = new Set(Object.keys(FONTS));
 
@@ -81,7 +81,7 @@ function mix(hexValue, target, amount) {
   return "#" + [16, 8, 0].map(s => channel(s).toString(16).padStart(2, "0")).join("").toUpperCase();
 }
 
-/** A color value as the hex the preview draws (the default Power BI theme). */
+/** A color value as the hex the preview draws (the active theme). */
 export function resolveColor(value) {
   if (!value) return "#000000";
   if (value.mode === "hex") return value.hex;
