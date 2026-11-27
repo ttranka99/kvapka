@@ -186,17 +186,18 @@ function appendRefusal(error) {
 
 /**
  * A click add of a 'type' element at ops 'target' (an append, a slot in a
- * band row, a new band row) in zone 'zoneKey'. The band's row cap is checked
+ * band row, a new band row) in zone 'zoneKey', with 'props' if given (a
+ * slicer's slicerMode, so the add stays one undo step). The band's row cap is checked
  * before the engine: a row past it is refused with that reason. Returns tryEdit's result plus 'message' (the
  * refusal text when the limits refused it, or when a new band row leaves the
  * charts no height, as a drop says it; else null: an engine refusal is left
  * to the caller, which knows today's messages).
  */
-export function tryAdd(type, target, zoneKey) {
+export function tryAdd(type, target, zoneKey, props = null) {
   const page = state.getPage();
   let result;
   try {
-    result = ops.insert(page, { type }, target, addOpts());
+    result = ops.insert(page, props ? { type, props } : { type }, target, addOpts());
   } catch (error) {
     if (!error || error.name !== "OpError") throw error;
     return { ok: false, diagnostics: [], error, message: appendRefusal(error) ?? t("dnd.deny.noFit") };

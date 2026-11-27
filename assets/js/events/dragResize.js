@@ -36,9 +36,10 @@ import { addWarning } from "../ui/warnings.js";
 import { refreshSelection } from "../ui/selection.js";
 import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
-import { rectOf, withZoneRowHeight } from "./edit.js";
+import { rectOf, withZoneRowHeight, refuse } from "./edit.js";
 import { clone, isLocked, elementsUnder, MIN_KPI_WIDTH } from "../model/util.js";
 import { bandLimits } from "../model/reflow.js";
+import { slicerModeOf } from "../model/ops.js";
 import { projectSpan } from "../dnd/project.js";
 import * as feedback from "../dnd/feedback.js";
 import { visualScale } from "../dnd/scale.js";
@@ -700,6 +701,13 @@ function spanTick() {
   const y = (p.y - r.top - canvas.clientTop) / visualScale();
   const k = spanRowAt(d, y);
   if (k === d.last || k === d.deniedAt) return;
+  // A dropdown slicer is one row (decision V-D7): growing it is refused with
+  // the reason, once per row tried; shrinking an old span back is fine.
+  if (k > d.first && slicerModeOf(d.page, d.id) === "dropdown") {
+    d.deniedAt = k;
+    refuse(t("library.slicer.noSpan"), [d.id]);
+    return;
+  }
   const v = projectSpan(d.page, d.theme, d.id, d.first, k, d.page);
   if (!v.ok) {
     d.deniedAt = k;

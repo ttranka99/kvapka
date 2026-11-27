@@ -24,6 +24,7 @@ import { getElementStyles } from "../elements/elementStyles.js";
 import { createZip } from "./zip.js";
 import { downloadBlob } from "./download.js";
 import { fileTimestamp } from "../model/util.js";
+import { slicerModeOf } from "../model/ops.js";
 import { addWarning, renderWarnings } from "../ui/warnings.js";
 import { t, isFrom } from "../i18n/i18n.js";
 
@@ -54,7 +55,17 @@ function applyTitle(visual, kind, title) {
   props.show = literal("true");
 }
 
-export function buildVisualJson(box, visuals, title) {
+// A list slicer (decision V-D7) is Power BI's Basic list. A dropdown keeps
+// the template's own mode, so its visual.json is what it always was.
+function applySlicerMode(visual, mode) {
+  if (mode !== "list") return;
+  const data = (visual.objects ??= {}).data ??= [{ properties: {} }];
+  if (!data[0]) data[0] = { properties: {} };
+  (data[0].properties ??= {}).mode = literal("'Basic'");
+}
+
+/** One visual.json. `mode`: a slicer's "dropdown" | "list" (slicerModeOf), else null. */
+export function buildVisualJson(box, visuals, title, mode = null) {
   const json = {
     $schema: VISUAL_SCHEMA,
     name: genHash(),
@@ -69,6 +80,7 @@ export function buildVisualJson(box, visuals, title) {
     visual: structuredClone(visuals[box.kind])
   };
   if (title) applyTitle(json.visual, box.kind, title);
+  if (box.kind === "slicer") applySlicerMode(json.visual, mode);
   return json;
 }
 
@@ -147,7 +159,8 @@ function buildExport(liveSnap) {
     visuals.forEach((box, n) => {
       if (!styledVisuals[box.kind]) return;     // a type this build has no descriptor for
       const title = snap.page.elements?.[ids[n]]?.props?.title;
-      const visualJson = buildVisualJson(box, styledVisuals, typeof title === "string" ? title : "");
+      const mode = box.kind === "slicer" ? slicerModeOf(snap.page, ids[n]) : null;
+      const visualJson = buildVisualJson(box, styledVisuals, typeof title === "string" ? title : "", mode);
       files.push({
         path: `${PAGES_ROOT}/${pageName}/visuals/${visualJson.name}/visual.json`,
         data: JSON.stringify(visualJson, null, 2)

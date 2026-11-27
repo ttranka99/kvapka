@@ -62,7 +62,7 @@ export const VALIDATION_CODES = codes([
   "bad-format", "bad-version", "bad-theme", "bad-settings", "bad-max-per-row",
   "bad-column-width", "bad-column-fill", "bad-groups", "bad-meta",
   "bad-elements", "bad-id", "duplicate-id", "bad-element", "bad-type", "bad-size", "bad-lock",
-  "lock-without-size", "bad-props", "bad-title", "bad-sample", "bad-style-overrides",
+  "lock-without-size", "bad-props", "bad-title", "bad-sample", "bad-slicer-mode", "bad-style-overrides",
   "bad-zones", "bad-zone-key", "bad-zone", "bad-zone-kind", "bad-row-height", "bad-rows", "bad-items",
   "empty-row", "bad-ref", "unknown-element", "duplicate-placement", "unplaced-element",
   "span-gap", "span-cross", "bad-container", "bad-dir", "dir-not-alternating", "bad-children",
@@ -84,6 +84,10 @@ const esc = s => String(s).replace(/~/g, "~0").replace(/\//g, "~1");
 const ptr = (...parts) => parts.map(p => "/" + esc(p)).join("");
 
 const TOP_KEYS = ["format", "version", "theme", "settings", "elements", "zones", "groups", "meta"];
+// A slicer's kind (props.slicerMode, decision V-D7). Missing means "from its
+// rows" (model/ops.js slicerModeOf), so it is optional.
+const SLICER_MODE_VALUES = ["dropdown", "list"];
+
 /** The longest visual title, in characters. */
 export const MAX_TITLE_LENGTH = 120;
 
@@ -356,6 +360,9 @@ function run(page, err) {
     if (isObj(el.props) && "sample" in el.props) {
       for (const [suffix, message] of sampleProblems(el.props.sample)) err(p + "/props/sample" + suffix, "bad-sample", message);
     }
+    if (isObj(el.props) && "slicerMode" in el.props && !SLICER_MODE_VALUES.includes(el.props.slicerMode)) {
+      err(p + "/props/slicerMode", "bad-slicer-mode", 'props.slicerMode must be "dropdown" or "list".');
+    }
     if ("styleOverrides" in el && !(isObj(el.styleOverrides) && Object.keys(el.styleOverrides).length === 0)) {
       err(p + "/styleOverrides", "bad-style-overrides", "styleOverrides must be {} in version 2.");
     }
@@ -540,6 +547,10 @@ export function normalize(input, theme) {
           const sample = cleanSample(el.props.sample);
           if (sampleProblems(el.props.sample).length) fix(p + "/props/sample", "element-repaired", isObj(el.props.sample) ? "props.sample was cleaned: unknown keys dropped, text and lists cut to their caps." : "props.sample must be an object; dropped.");
           if (Object.keys(sample).length) out.props.sample = sample; else delete out.props.sample;
+        }
+        if ("slicerMode" in el.props && !SLICER_MODE_VALUES.includes(el.props.slicerMode)) {
+          delete out.props.slicerMode;
+          fix(p + "/props/slicerMode", "element-repaired", 'props.slicerMode must be "dropdown" or "list"; dropped (the slicer\'s rows decide).');
         }
       } else { out.props = {}; fix(p + "/props", "element-repaired", "props must be an object; reset to {}."); }
     }

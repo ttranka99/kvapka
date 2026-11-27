@@ -27,7 +27,7 @@
 import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
 import { buildTargets, hitTest, rejectedZones, outsideCanvas, HOLD_PAD } from "./targets.js";
-import { project } from "./project.js";
+import { project, newElement } from "./project.js";
 import * as feedback from "./feedback.js";
 import { renderLayout } from "../ui/renderLayout.js";
 import { setSelected } from "../ui/selection.js";
@@ -85,10 +85,14 @@ export function armCardDrag(event, id, el) {
   window.addEventListener("pointercancel", off);
 }
 
-/** A palette tile dragged past its threshold (ui/palette.js): a create drag. */
-export function beginPaletteDrag(type, pointerEvent, tileEl) {
+/**
+ * A palette tile dragged past its threshold (ui/palette.js): a create drag.
+ * `variant` (a slicer's "dropdown" | "list") goes in as the new element's props.
+ */
+export function beginPaletteDrag(type, pointerEvent, tileEl, variant) {
   if (drag) return;
-  begin({ type }, tileEl, pointerEvent, { x: pointerEvent.clientX, y: pointerEvent.clientY }, true);
+  const props = ops.variantProps(type, variant);
+  begin(props ? { type, props } : { type }, tileEl, pointerEvent, { x: pointerEvent.clientX, y: pointerEvent.clientY }, true);
 }
 
 // --- the drag --------------------------------------------------------------------
@@ -393,7 +397,7 @@ function commit(d, target, v, e) {
   // Strict depth, as project() judged it: a 4th level is refused, not redirected.
   const opts = { theme: state.activeTheme };
   const result = state.tryEdit(page => (op.fn === "insert"
-    ? ops.insert(page, { type: d.dragged.type }, op.target, opts)
+    ? ops.insert(page, newElement(d.dragged), op.target, opts)
     : ops.move(page, d.dragged.id, op.target, opts)));
   if (!result.ok) {
     // The live page is the drag-start page, so this shouldn't happen.

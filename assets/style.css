@@ -4756,15 +4756,6 @@ body.visual-mode .canvas-element.has-visual .canvas-element-label {
   opacity: 1;
 }
 
-/* A slicer card twice its minimum height shows the list under the dropdown. */
-.canvas-visual .el-frame[data-mode="dropdown"] .el-mock.is-tall .el-list {
-  grid-area: 2 / 1;
-  position: static;
-  margin-top: 4px;
-  opacity: 1;
-  translate: none;
-}
-
 /* The line chart: stretched grid, area and line; texts are HTML. */
 .vz-chart {
   flex: 1;

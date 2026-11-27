@@ -527,6 +527,27 @@ export function spanOf(page, id) {
   return loc.zone.rows.filter(r => r.includes(id)).length || 1;
 }
 
+/** The two slicer kinds (decision V-D7): one type, a mode in props.slicerMode. */
+export const SLICER_MODES = ["dropdown", "list"];
+
+/**
+ * A slicer's mode: props.slicerMode when it holds one, else from its shape,
+ * so old projects need no migration: a slicer spanning rows is a list, any
+ * other a dropdown. null for an element that isn't a slicer.
+ */
+export function slicerModeOf(page, id) {
+  const el = page?.elements?.[id];
+  if (!el || el.type !== "slicer") return null;
+  const mode = el.props?.slicerMode;
+  if (SLICER_MODES.includes(mode)) return mode;
+  return spanOf(page, id) > 1 ? "list" : "dropdown";
+}
+
+/** The props a library variant stores on a new element ({ slicerMode } for a slicer), or null. */
+export function variantProps(type, variant) {
+  return type === "slicer" && SLICER_MODES.includes(variant) ? { slicerMode: variant } : null;
+}
+
 /**
  * Makes a slicer or KPI span a run of consecutive rows of its band.
  * `rows` is a count (from its first row down) or [first, last] inclusive;
