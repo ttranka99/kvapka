@@ -74,6 +74,8 @@ import * as state from "../state/state.js";
 import { getPrefs, updatePrefs, PANEL_MODES } from "./uiPrefs.js";
 import { onLibraryEvent, focusLibrarySearch, setLibraryGroup } from "./palette.js";
 import { reducedMotion } from "./motion.js";
+import { stackedQuery, isStacked } from "./layoutMode.js";
+import { isTextField } from "./keys.js";
 import { t, applyStaticText, onLocaleChange, getLocale, setLocale } from "../i18n/i18n.js";
 import { icon } from "./icon.js";
 
@@ -199,9 +201,8 @@ let lastGroup = null;       // what / opens
 let hasSelection = false;
 let mode = "compact";       // the chosen strip mode; stacked windows are compact whatever it says
 
-const stackedQuery = () => window.matchMedia("(max-width: 900px)");
-const narrowQuery = () => window.matchMedia(`(max-width: ${NARROW_PX - 0.02}px)`);
-const isStacked = () => stackedQuery().matches;
+let narrowMql = null;
+const narrowQuery = () => (narrowMql ??= window.matchMedia(`(max-width: ${NARROW_PX - 0.02}px)`));
 const inStudio = () => activeSection() === "studio";
 const effectiveMode = () => (isStacked() ? "compact" : mode);
 const isExpanded = () => effectiveMode() === "expanded";
@@ -875,7 +876,10 @@ function bindLang() {
     const now = getLocale();
     code.textContent = now.toUpperCase();
     code.lang = now;
-    button.setAttribute("aria-label", t(otherLocale(now) === "en" ? "topbar.languageToEn" : "topbar.languageToCs"));
+    // The name holds the visible text (the code, and "Language" in the expanded strip).
+    const action = t(otherLocale(now) === "en" ? "topbar.languageToEn" : "topbar.languageToCs");
+    button.setAttribute("aria-label", t("topbar.languageName", { code: now.toUpperCase(), action }));
+    button.dataset.tip = action;   // the tooltip says only where a click goes
   };
   button.addEventListener("click", () => setLocale(otherLocale(getLocale())));
   sync();
@@ -948,7 +952,7 @@ function bindStrip() {
     if (e.key !== "Escape" || e.defaultPrevented || !shown || !inStudio()) return;
     if (state.selectedElement) return;
     if (document.querySelector("dialog[open]")) return;
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || "")) return;
+    if (isTextField(e.target)) return;
     e.preventDefault();
     const id = shown;
     commit(null);
@@ -965,7 +969,7 @@ let tipTimer = 0;
 function showTip(button) {
   // Expanded, the labels are on screen.
   if (!tip || isExpanded()) return;
-  const text = button.getAttribute("aria-label") || "";
+  const text = button.dataset.tip || button.getAttribute("aria-label") || "";
   if (!text) return;
   tip.querySelector(".lp-tip-text").textContent = text;
   const kbd = tip.querySelector("kbd");

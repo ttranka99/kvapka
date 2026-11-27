@@ -33,14 +33,22 @@ function rememberType(msg, type) {
   if (lastType.size > LAST_TYPE_CAP) lastType.delete(lastType.keys().next().value);
 }
 
-// A DOM-safe id derived from the warning text, so a toast can be matched on
-// re-render without separate id tracking.
-function toastId(msg) {
-  let hash = 0;
-  for (let i = 0; i < msg.length; i++) {
-    hash = (hash * 31 + msg.charCodeAt(i)) | 0;
-  }
-  return `toast-${Math.abs(hash)}`;
+// The toast on screen for each message. A Map, not an id derived from the text:
+// two texts can hash alike, and a toast still fading out must not be found as
+// the one for the same text coming back.
+const toastEls = new Map();
+
+// The message a toast element stands for, or undefined.
+function msgOf(toast) {
+  for (const [msg, el] of toastEls) if (el === toast) return msg;
+  return undefined;
+}
+
+// Sends the message behind a toast to the panel, as its timeout would.
+function sendToPanel(msg) {
+  const m = meta.get(msg);
+  if (m) clearTimeout(m.timerId);
+  moveToPanel(msg);
 }
 
 // Moves a message into the panel, where it stays until its caller clears it
@@ -128,9 +136,10 @@ function renameWarning(from, to) {
   if (m) {
     meta.delete(from);
     meta.set(to, m);
-    const toast = document.getElementById(toastId(from));
+    const toast = toastEls.get(from);
     if (toast) {
-      toast.id = toastId(to);
+      toastEls.delete(from);
+      toastEls.set(to, toast);
       toast.querySelector(".toast-message").textContent = to;
     }
     if (lastType.has(from)) rememberType(to, lastType.get(from));
@@ -195,6 +204,7 @@ function ringBell() {
 onLocaleChange(rawConvert => {
   const now = Date.now();
   const next = new Map();
+  const movedToasts = new Map();
   // Layout conditions keep their old text until the next render re-keys them
   // by code (syncLayoutDiagnostics). Everything else converts.
   const layout = layoutWarningTexts();
@@ -202,9 +212,10 @@ onLocaleChange(rawConvert => {
   meta.forEach((m, msg) => {
     const text = convert(msg);
     clearTimeout(m.timerId);
-    const toast = document.getElementById(toastId(msg));
+    const toast = toastEls.get(msg);
     if (toast) {
-      toast.id = toastId(text);
+      toastEls.delete(msg);
+      movedToasts.set(text, toast);
       toast.querySelector(".toast-message").textContent = text;
       toast.querySelector(".toast-label").textContent = t(`notifications.type.${m.type}`);
     }
@@ -216,6 +227,7 @@ onLocaleChange(rawConvert => {
   });
   meta.clear();
   next.forEach((m, text) => meta.set(text, m));
+  movedToasts.forEach((toast, text) => toastEls.set(text, toast));
   state.setWarnings(state.warnings.map(convert));
   renderWarnings();
 });
@@ -250,7 +262,6 @@ function syncMeta() {
 // their turn.
 function buildToast(msg, type, addedAt) {
   const toast = document.createElement("div");
-  toast.id = toastId(msg);
   toast.className = `toast toast-${type}`;
   toast.setAttribute("role", type === "error" ? "alert" : "status");
   toast.style.setProperty("--toast-life", `${TIMEOUT_MS}ms`);
@@ -272,11 +283,8 @@ function buildToast(msg, type, addedAt) {
   close.setAttribute("aria-label", t("notifications.dismiss"));
   // Closing a toast sends it to the bell's panel, as its timeout would.
   close.addEventListener("click", () => {
-    for (const [msgKey, m] of meta) {
-      if (toastId(msgKey) !== toast.id) continue;
-      clearTimeout(m.timerId);
-      moveToPanel(msgKey);
-    }
+    const key = msgOf(toast);
+    if (key !== undefined) sendToPanel(key);
     renderWarnings();
   });
 
@@ -333,14 +341,14 @@ function renderToasts() {
   if (!container) return;
 
   const activeMsgs = state.warnings.filter(msg => !meta.get(msg)?.movedToPanel);
-  const activeIds = new Set(activeMsgs.map(toastId));
+  const activeSet = new Set(activeMsgs);
   const fixed = getComputedStyle(container).position === "fixed";   // stacked layout: pinned to the bottom
 
   // READ: the stack as it is.
   const box = container.getBoundingClientRect();
   const toasts = Array.from(container.children).filter(el => !el.classList.contains("m-leave"));
   const before = new Map(toasts.map(el => [el, box.top + el.offsetTop]));
-  const leaving = toasts.filter(el => !activeIds.has(el.id));
+  const leaving = toasts.filter(el => !activeSet.has(msgOf(el)));
   const leavingAt = new Map(leaving.map(el => [el, el.offsetTop]));
 
   // WRITE: leaving toasts keep their place but leave the flow; new ones go on top.
@@ -348,14 +356,15 @@ function renderToasts() {
     el.style.position = "absolute";
     el.style.top = leavingAt.get(el) + "px";
     el.style.left = "0";
+    toastEls.delete(msgOf(el));
     leave(el, () => el.remove());
   });
-  const have = new Set(toasts.filter(el => activeIds.has(el.id)).map(el => el.id));
   activeMsgs.forEach(msg => {
-    const id = toastId(msg);
-    if (have.has(id)) return;
+    if (toastEls.has(msg)) return;
     const m = meta.get(msg);
-    container.prepend(buildToast(msg, m?.type || "warning", m?.addedAt ?? Date.now()));
+    const toast = buildToast(msg, m?.type || "warning", m?.addedAt ?? Date.now());
+    toastEls.set(msg, toast);
+    container.prepend(toast);
   });
   container.style.top = fixed ? "" : "0px";
 
@@ -372,18 +381,17 @@ function renderToasts() {
     const n = fit.count;
     shift = fit.shift;
     // Past the room there is, the oldest go to the panel, where they stay until resolved.
+    let sent = false;
     for (let k = live.length - 1; k >= n; k--) {
       const el = live[k];
-      for (const [msgKey, m] of meta) {
-        if (toastId(msgKey) !== el.id) continue;
-        clearTimeout(m.timerId);
-        moveToPanel(msgKey);
-      }
+      const key = msgOf(el);
+      if (key !== undefined) { sendToPanel(key); toastEls.delete(key); sent = true; }
       el.remove();
     }
     live.length = n;
     container.style.top = shift + "px";
-    if (n < heights.length) queueMicrotask(renderWarnings);
+    // Only a message that moved changes what the panel and bell show.
+    if (sent) queueMicrotask(renderWarnings);
   }
 
   // The FLIP: each toast that stays starts where it was and glides home.
@@ -510,14 +518,29 @@ function initBell() {
 
   bell.addEventListener("animationend", () => bell.classList.remove("ringing"));
 
+  const setOpen = (open) => {
+    if (open) fitPanel(panel);
+    panel.classList.toggle("open", open);
+    bell.classList.toggle("menu-open", open);
+    bell.setAttribute("aria-expanded", String(open));
+  };
+
   bell.addEventListener("click", (e) => {
     e.stopPropagation();
     const isOpen = !panel.classList.contains("open");
-    if (isOpen) fitPanel(panel);
-    panel.classList.toggle("open", isOpen);
-    bell.classList.toggle("menu-open", isOpen);
+    setOpen(isOpen);
     if (isOpen) collapseActiveToastsToPanel();
   });
+
+  // Esc closes the panel and hands focus back to the bell. Capture phase, so
+  // it goes before the editor's and the shortcuts' Esc, which then stand down.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented || !panel.classList.contains("open")) return;
+    if (document.querySelector("dialog[open]")) return;
+    e.preventDefault();
+    setOpen(false);
+    bell.focus({ preventScroll: true });
+  }, true);
 
   window.addEventListener("resize", () => {
     if (panel.classList.contains("open")) fitPanel(panel);
@@ -527,8 +550,7 @@ function initBell() {
   document.addEventListener("click", (e) => {
     if (!panel.classList.contains("open")) return;
     if (panel.contains(e.target) || bell.contains(e.target)) return;
-    panel.classList.remove("open");
-    bell.classList.remove("menu-open");
+    setOpen(false);
   });
 }
 

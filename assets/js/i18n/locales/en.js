@@ -98,7 +98,6 @@ export default {
   "dialog.cancel": "Cancel",
 
   // --- Left rail --------------------------------------------------------
-  "rail.label": "Sections",
   "rail.studio": "Studio",
   "rail.layout": "Custom Layout",
   "rail.elements": "Customize Elements",
@@ -124,7 +123,6 @@ export default {
   // --- Help (rail ? button, or the ? key) --------------------------------
   // A `backticked` part is shown as code (a file or folder name).
   "rail.help": "Help",
-  "help.button": "Help (?)",
   "help.title": "Help",
   "help.how.title": "How it works",
   "help.step1.title": "Pick a template",
@@ -391,6 +389,8 @@ export default {
   // R6-a: the language item switches CS / EN with one click; these name where it goes.
   "topbar.languageToEn": "Switch to English",
   "topbar.languageToCs": "Switch to Czech",
+  // Audit: the language item's name starts with what it shows (CS / EN), as its label does.
+  "topbar.languageName": "Language {code}: {action}",
   "shortcuts.move": "Move the selected element",
   "dnd.deny.noFit": "It doesn't fit here. The page has no room left.",
   "dnd.deny.locked": "“{name}” is locked, so it can't make room.",
@@ -462,7 +462,6 @@ export default {
   "warnings.chart.tooSmall": "Cannot add another chart; other charts would become too small.",
   "warnings.chart.adjustRowHeights": "Cannot add another chart; adjust chart row heights first.",
   "warnings.chart.removeUnlockRow": "Cannot remove the chart; unlock at least one chart in the row first.",
-  "warnings.chart.splitTooLow": "Cannot split the chart; the row is too low (min. {min}px).",
   "warnings.chart.stackAllLocked": "Cannot add another chart; all charts in the column are locked. Unlock at least one chart first.",
   "warnings.chart.stackTooSmall": "Cannot add another chart; charts in the column would become too small.",
   "warnings.chart.removeLocked": "Cannot remove a locked chart; unlock it first.",
@@ -611,6 +610,8 @@ export default {
   "themeStore.changeFailed": "Failed to save the change.",
   "themeStore.invalidJson": "File is not valid JSON.",
   "themeStore.noThemes": "File contains no templates.",
+  "themeStore.tooLarge": "This file is too large to be a kvapka template.",
+  "themeStore.tooMany": "The file holds more than {max} templates.",
 
   // --- Template editor: setting groups ----------------------------------
   "themeGroup.canvas": "Canvas",

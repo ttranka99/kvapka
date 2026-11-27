@@ -12,8 +12,8 @@ import { flash } from "../ui/motion.js";
 import { renderWarnings } from "../ui/warnings.js";
 import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
-import { selectElement } from "../ui/selection.js";
-import { isLocked, blockersOf, refuse, firstMessage, sizeNow } from "./edit.js";
+import { blockersOf, refuse, firstMessage, sizeNow } from "./edit.js";
+import { isLocked } from "../model/util.js";
 
 const idOf = node => (typeof node === "string" ? node : node.id);
 
@@ -25,32 +25,6 @@ function done() {
 
 // The charts directly in a col.
 const colCharts = col => col.children.filter(c => typeof c === "string");
-
-/**
- * Whether the sidebar split button is offered: a chart in a row whose width
- * isn't locked, since a split is a structural change that should start from
- * a flexible cell.
- */
-export function canSplitChart(id) {
-  const at = locate(id);
-  return !!at && at.kind === "element" && at.zoneKind === "content" && at.parentDir === "row" && !isLocked(at.ref, "w");
-}
-
-/**
- * Splits a chart into a col of two. The chart keeps its id and becomes the
- * top half; the new bottom half glides out of its old box (ops lineage).
- */
-export function handleSplitChart(id) {
-  if (!canSplitChart(id)) return;
-  const r = state.tryEdit(p => ops.wrap(p, id, "col"));
-  if (!r.ok) {
-    refuse(t("warnings.chart.splitTooLow", { min: 2 * state.MIN_CHART_ROW_HEIGHT + state.GAP_SMALL }), blockersOf(r.diagnostics));
-    renderWarnings();
-    return;
-  }
-  done();
-  selectElement(id);
-}
 
 /** Adds a chart below `id`, a chart in a col. Unlocked charts in it go back to auto height. */
 export function handleAddStackChart(id) {

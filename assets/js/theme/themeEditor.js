@@ -51,11 +51,14 @@ import {
 import { walkSections } from "../layout/sectionWalker.js";
 import { computeChartGroups } from "../layout/chartGroups.js";
 import { icon } from "../ui/icon.js";
+import { iconButton } from "../ui/iconButton.js";
+import { el } from "../visuals/previewDom.js";
 import { initThumb, syncThumb } from "../ui/thumb.js";
 import { leave, durationMs, flashEl, snapshotBoxes, playBoxes, settleBoxes } from "../ui/motion.js";
 import { confirmDialog } from "../ui/dialog.js";
 import { themeIdsInUse } from "../state/tabs.js";
 import { t, onLocaleChange } from "../i18n/i18n.js";
+import { MAX_FILE_BYTES } from "../model/util.js";
 
 // renderPreview() and renderReadout() call the draft theme `t`, so they use
 // this second name for the translator.
@@ -69,6 +72,8 @@ let baseTheme = null;         // what it was derived from, for reset
 let editingExistingId = null; // non-null when editing a saved custom theme
 let onApply = null;           // callback handed in by the opener
 let onClose = null;           // fired on every exit path (see closeThemeEditor)
+let opener = null;            // what had focus when the editor opened; gets it back on close
+let flashTimer = null;        // fade-out timer of the notice on screen
 // Preview-only knobs. Orientation is not one: a layout has exactly one shape,
 // and a toggle would show the other placement next to controls that can't
 // affect it.
@@ -87,12 +92,6 @@ let shownFindings = null;
 // charts fit in a row (that follows from minChartWidth at layout time).
 const PREVIEW_CHART_COLS = 2;
 
-const el = (tag, className, text) => {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text != null) node.textContent = text;
-  return node;
-};
 
 // --- Public API --------------------------------------------------------
 
@@ -138,16 +137,12 @@ export function openThemeEditor(options) {
   controlsPlacement = null;
   placementIsEditable = null;
 
+  opener = document.activeElement;
   if (!root) root = buildDialog();
   root.hidden = false;
   document.body.classList.add("theme-editor-open");
   shownFindings = null;
   render();
-
-  // A read-only peek at the draft's section order, for the test harness.
-  // draft is module-private, and the DOM can't tell a raw sections index from
-  // a rendered one.
-  window.__themeDraftSectionsForTest = () => draft.sections.map(s => ({ ...s }));
 
   const nameInput = root.querySelector("#theme-name");
   nameInput.focus();
@@ -158,16 +153,33 @@ export function closeThemeEditor() {
   if (!root || root.hidden) return;
   root.hidden = true;
   document.body.classList.remove("theme-editor-open");
+  clearTimeout(flashTimer);
+  root.querySelector(".theme-stage__notice")?.replaceChildren();
+  // Back to the control that opened it, unless that control is gone.
+  if (opener && opener.isConnected && typeof opener.focus === "function") {
+    opener.focus({ preventScroll: true });
+  }
+  opener = null;
   if (onClose) onClose();
 }
 
+// One Escape handler for the page's whole life, not one per built dialog (a
+// language switch rebuilds the dialog). It stands down when something else
+// already took the key (a confirm dialog, a menu, a drag).
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  if (!root || root.hidden) return;
+  e.preventDefault();
+  requestClose();
+});
+
 // A language switch rebuilds the dialog, since nearly all its text is set once
 // at build time. An open editor comes straight back around the same draft, so
-// nothing typed is lost. The old overlay is hidden first, which also retires
-// its document-level Escape handler (it returns early on a hidden overlay).
+// nothing typed is lost.
 onLocaleChange(() => {
   if (!root) return;
   const wasOpen = !root.hidden;
+  clearTimeout(flashTimer);
   root.hidden = true;
   root.remove();
   root = null;
@@ -201,11 +213,6 @@ function buildDialog() {
 
   overlay.appendChild(dialog);
   document.querySelector(".app").appendChild(overlay);
-
-  document.addEventListener("keydown", e => {
-    if (overlay.hidden) return;
-    if (e.key === "Escape") { e.preventDefault(); requestClose(); }
-  });
 
   // The preview is scaled to its frame, so redraw whenever the frame resizes
   // (window resize, or the controls pane's scrollbar appearing).
@@ -560,7 +567,9 @@ function toggle(className, options, onPick) {
 
 function setToggleValue(group, value) {
   group.querySelectorAll(".theme-toggle__option").forEach(b => {
-    b.classList.toggle("is-active", b.dataset.value === String(value));
+    const on = b.dataset.value === String(value);
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-pressed", String(on));
   });
   syncThumb(group);
 }
@@ -614,12 +623,7 @@ function renderKpiBandsList(g, motion) {
     const head = el("div", "theme-kpi-band__head");
     head.appendChild(el("span", "theme-kpi-band__title", bandTitle(section, i, g)));
 
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "icon-circle theme-kpi-band__remove";
-    removeBtn.title = t("editor.band.remove");
-    removeBtn.setAttribute("aria-label", t("editor.band.remove"));
-    removeBtn.innerHTML = icon("close");
+    const removeBtn = iconButton({ icon: "close", label: t("editor.band.remove"), className: "icon-circle theme-kpi-band__remove" });
     // The card fades out before the list is rebuilt without it (R2).
     removeBtn.addEventListener("click", () => leave(row, () => removeSection(bandId)));
     head.appendChild(removeBtn);
@@ -852,7 +856,9 @@ function renderControls(g, motion) {
   });
 
   root.querySelectorAll("[data-placement]").forEach(b => {
-    b.classList.toggle("active", b.dataset.placement === draft.placement);
+    const on = b.dataset.placement === draft.placement;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", String(on));
   });
   const placementGroup = root.querySelector(".theme-editor__placement .segmented");
   if (placementGroup) syncThumb(placementGroup);
@@ -1768,6 +1774,12 @@ function handleImportFile(event) {
   event.target.value = "";           // so re-picking the same file still fires
   if (!file) return;
 
+  // Checked before reading, so an oversized file is never loaded.
+  if (file.size > MAX_FILE_BYTES) {
+    flash(t("themeStore.tooLarge"), "error");
+    return;
+  }
+
   const reader = new FileReader();
   reader.onload = () => {
     const parsed = parseThemeFile(String(reader.result));
@@ -1805,7 +1817,8 @@ function flash(text, severity) {
   node.appendChild(el("span", null, text));
   // One notice at a time; a newer one replaces the old.
   root.querySelector(".theme-stage__notice").replaceChildren(node);
-  setTimeout(() => leave(node, () => node.remove()), 4000);
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => leave(node, () => node.remove()), 4000);
 }
 
 function markNameInvalid(invalid) {

@@ -11,7 +11,9 @@ import { handleAddChartBeside, handleAddChartRow, handleRemoveChart, handleToggl
 import { handleAddStackChart, handleRemoveStackChart, handleToggleStackLock } from "../events/stackEvents.js";
 import { attachDrag, attachSpanDrag, pairDrag, bandDrag, columnDrag, itemDrag, bandSeams, bandRowRect, bandSeamDrag, bandEdgeDrag } from "../events/dragResize.js";
 import { bandLimits } from "../model/reflow.js";
-import { isLocked, slicerZoneKey, rectOf } from "../events/edit.js";
+import { slicerZoneKey, rectOf } from "../events/edit.js";
+import { isLocked } from "../model/util.js";
+import { isStacked } from "./layoutMode.js";
 import { snapshotCanvas, playCanvas } from "./motion.js";
 import { setSelected, syncSelectionLockState, selectElement, selectionFor } from "../ui/selection.js";
 import { renderWarnings, syncLayoutDiagnostics } from "../ui/warnings.js";
@@ -19,6 +21,7 @@ import { isEngineOnly } from "../layout/engine/diagnostics.js";
 import { elementIdsInReadingOrder } from "../model/page.js";
 import { syncSlicerFill } from "./slicerFill.js";
 import { icon } from "../ui/icon.js";
+import { iconButton, setLabel } from "./iconButton.js";
 import { updateFitChip } from "./fitChip.js";
 import { cameraScale, placeCamera, baseFit, setCameraRenderer } from "./camera.js";
 import { labelSize } from "./cameraMath.js";
@@ -139,7 +142,8 @@ function suppressHoverIfCursorOver(btn) {
 // Returns whether the state flipped, which is when the cursor, still on the
 // button after the click, needs suppressHoverIfCursorOver.
 function syncLockButton(btn, locked, title) {
-  btn.title = title;
+  setLabel(btn, title);
+  btn.setAttribute("aria-pressed", String(locked));
   if (btn._locked === locked) return false;
   btn._locked = locked;
   btn.classList.toggle("is-on", locked);
@@ -165,8 +169,6 @@ function roleOf(at) {
   if (at.zoneKind === "content") return at.parentDir === "col" ? "col" : "row";
   return at.zoneKey === slicerZoneKey() ? "slicer" : "kpi";
 }
-
-export { selectElement };
 
 /** Removes element `id` through the handler its × button calls. */
 export function removeElement(id) {
@@ -237,6 +239,19 @@ const removeTitle = type => ({
   chart: t("canvas.removeChart")
 })[type] ?? t("canvas.removeUnknown");
 
+// Makes a canvas box reachable by keyboard: it takes Tab focus and Enter or
+// Space selects it, as a click does. Only when the key lands on the box itself,
+// so the lock and × buttons keep their own Enter and Space.
+function makeSelectable(node, select) {
+  node.tabIndex = 0;
+  node.setAttribute("role", "group");
+  node.addEventListener("keydown", (e) => {
+    if (e.target !== node || (e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault();
+    select();
+  });
+}
+
 // A new card for element `id`: the label, then the top-right cluster with
 // only lock and remove (adding uses the hover "+" on the relevant edge).
 // renderLayout patches everything that can change; this builds the parts
@@ -276,6 +291,7 @@ function buildCard(id, type) {
     e.stopPropagation();
     selectElement(id);
   });
+  makeSelectable(el, () => selectElement(id));
   // A press on the body arms a move (dnd/controller.js); under 4 px it stays
   // the click above. The lock and × buttons never arm one.
   el.addEventListener("pointerdown", (e) => armCardDrag(e, id, el));
@@ -298,7 +314,6 @@ function inspectorFieldOpen() {
 // strip that floats over its left edge (camera.js baseFit), so a closed card
 // leaves the sheet as large as it can be. Stacked, it fits the width and the
 // page scrolls. Floors at 0.12 so tiny windows still render something usable.
-const isStacked = () => getComputedStyle(document.querySelector(".app")).flexDirection === "column";
 
 function computeEffectiveScale() {
   if (!isStacked()) {
@@ -362,11 +377,7 @@ function appendEdgeAddControl({ zone, btnPos, scope, onClick, title }) {
     canvas.appendChild(zoneEl);
   }
 
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "icon-circle canvas-add-btn";
-  btn.innerHTML = icon("plus");
-  btn.title = title;
+  const btn = iconButton({ icon: "plus", label: title, className: "icon-circle canvas-add-btn" });
   btn.style.left = btnPos.x + "px";
   btn.style.top = btnPos.y + "px";
   // A "+" click must not start a drag on the resize strip beneath it.
@@ -461,7 +472,8 @@ export function renderLayout(opts) {
     markLocked(el, lock.width, lock.height);
     const parts = el._parts;
     parts.label.textContent = labelText;
-    parts.removeBtn.title = removeTitle;
+    el.setAttribute("aria-label", labelText);
+    setLabel(parts.removeBtn, removeTitle);
     const flipped = syncLockButton(parts.lockBtn, lock.button, lock.title);
     if (flipped || parts.fresh) lockButtons.push(parts.lockBtn);
     parts.fresh = false;
@@ -489,19 +501,21 @@ export function renderLayout(opts) {
     const titleLabel = document.createElement("div");
     titleLabel.className = "canvas-element-label";
     title.appendChild(titleLabel);
+    const selectTitle = () => setSelected({
+      kind: "title",
+      labelType: t("selection.kind.header"),
+      x: state.MARGIN,
+      y: state.getLayout().layout.TITLE_Y,
+      width: state.USABLE_WIDTH,
+      height: state.TITLE_HEIGHT,
+      id: null,
+      editable: { w: false, h: false }
+    });
     title.addEventListener("click", (e) => {
       e.stopPropagation();
-      setSelected({
-        kind: "title",
-        labelType: t("selection.kind.header"),
-        x: state.MARGIN,
-        y: state.getLayout().layout.TITLE_Y,
-        width: state.USABLE_WIDTH,
-        height: state.TITLE_HEIGHT,
-        id: null,
-        editable: { w: false, h: false }
-      });
+      selectTitle();
     });
+    makeSelectable(title, selectTitle);
     canvas.prepend(title);
   }
   title.style.left = scale(state.MARGIN) + "px";
@@ -510,6 +524,7 @@ export function renderLayout(opts) {
   title.style.height = scale(state.TITLE_HEIGHT) + "px";
   const titleLabel = title.firstChild;
   titleLabel.textContent = t("canvas.header", { width: state.USABLE_WIDTH, height: state.TITLE_HEIGHT });
+  title.setAttribute("aria-label", titleLabel.textContent);
   // Scales like other labels, but is also capped by the title box's height
   // (which shrinks with the template, e.g. HD), so at extreme zoom-out the
   // text can't outgrow the box. The cap is in drawn px, like the box, and

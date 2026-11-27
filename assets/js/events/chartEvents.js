@@ -13,7 +13,8 @@ import { flash } from "../ui/motion.js";
 import { renderWarnings } from "../ui/warnings.js";
 import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
-import { isLocked, lockedCards, blockersOf, refuse, firstMessage, sizeNow, topLevelRows } from "./edit.js";
+import { lockedCards, blockersOf, refuse, firstMessage, sizeNow, topLevelRows } from "./edit.js";
+import { isLocked } from "../model/util.js";
 
 const idOf = node => (typeof node === "string" ? node : node.id);
 

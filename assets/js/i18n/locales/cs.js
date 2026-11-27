@@ -97,7 +97,6 @@ export default {
   "dialog.cancel": "Zrušit",
 
   // --- Left rail --------------------------------------------------------
-  "rail.label": "Sekce",
   "rail.studio": "Studio",
   "rail.layout": "Vlastní layout",
   "rail.elements": "Přizpůsobit prvky",
@@ -123,7 +122,6 @@ export default {
   // --- Nápověda (tlačítko ? v liště nebo klávesa ?) ------------------------
   // Část v `obrácených apostrofech` se zobrazí jako kód (název souboru či složky).
   "rail.help": "Nápověda",
-  "help.button": "Nápověda (?)",
   "help.title": "Nápověda",
   "help.how.title": "Jak to funguje",
   "help.step1.title": "Vyberte šablonu",
@@ -390,6 +388,8 @@ export default {
   // R6-a: položka jazyka přepíná CS / EN jedním kliknutím; názvy říkají, kam přepne.
   "topbar.languageToEn": "Přepnout na angličtinu",
   "topbar.languageToCs": "Přepnout na češtinu",
+  // Audit: název položky jazyka začíná tím, co ukazuje (CS / EN), stejně jako její popisek.
+  "topbar.languageName": "Jazyk {code}: {action}",
   "shortcuts.move": "Přesunout vybraný prvek",
   "dnd.deny.noFit": "Sem se to nevejde, na stránce už není místo.",
   "dnd.deny.locked": "„{name}“ je zamčený, takže neuvolní místo.",
@@ -461,7 +461,6 @@ export default {
   "warnings.chart.tooSmall": "Nelze přidat další graf, ostatní grafy by byly příliš malé.",
   "warnings.chart.adjustRowHeights": "Nelze přidat další graf, nejprve upravte výšky řad grafů.",
   "warnings.chart.removeUnlockRow": "Nelze odebrat graf, nejprve odemkněte alespoň jeden graf v řadě.",
-  "warnings.chart.splitTooLow": "Nelze rozdělit graf, řada je příliš nízká (min. {min}px).",
   "warnings.chart.stackAllLocked": "Nelze přidat další graf, všechny grafy ve sloupci jsou uzamčené. Nejprve odemkněte alespoň jeden graf.",
   "warnings.chart.stackTooSmall": "Nelze přidat další graf, grafy ve sloupci by byly příliš malé.",
   "warnings.chart.removeLocked": "Nelze odebrat zamčený graf, nejprve jej odemkněte.",
@@ -618,6 +617,8 @@ export default {
   "themeStore.changeFailed": "Změnu se nepodařilo uložit.",
   "themeStore.invalidJson": "Soubor není platným JSON.",
   "themeStore.noThemes": "Soubor neobsahuje žádnou šablonu.",
+  "themeStore.tooLarge": "Soubor je příliš velký na šablonu kvapka.",
+  "themeStore.tooMany": "Soubor obsahuje víc než {max} šablon.",
 
   // --- Template editor: setting groups ----------------------------------
   "themeGroup.canvas": "Plátno",

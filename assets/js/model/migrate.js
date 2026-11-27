@@ -24,22 +24,21 @@
 //     as free), so it is dropped.
 
 import { computeChartGroups } from "../layout/chartGroups.js";
-import { clone, makeId, rewrapBand } from "./reflow.js";
+import { rewrapBand } from "./reflow.js";
+import { ID_PATTERN, clone, own, freshId, isPos, MAX_PER_ROW } from "./util.js";
 
-const ID_PATTERN = /^[a-z][a-z0-9_-]{0,39}$/;
 const isStacked = item => Array.isArray(item?.stack) && item.stack.length >= 2;
-const isNum = v => Number.isFinite(v) && v > 0;
 
 const isVerticalPlacement = p => p === "vertical-left" || p === "vertical-right";
 
 // A stricter copy of state.js clampComponentsPerRow: parseInt, a non-number
-// becomes the theme's max, then clamp. The page format caps it at 1-12.
+// becomes the theme's max, then clamp. The page format caps it at 1-MAX_PER_ROW.
 function perRow(value, theme) {
   const min = Number.isFinite(theme.minPerRow) ? theme.minPerRow : 1;
-  const max = Number.isFinite(theme.maxPerRow) ? theme.maxPerRow : 12;
+  const max = Number.isFinite(theme.maxPerRow) ? theme.maxPerRow : MAX_PER_ROW;
   const n = Number.parseInt(value, 10);
   const v = Number.isNaN(n) ? max : Math.min(max, Math.max(min, n));
-  return Math.min(12, Math.max(1, v));
+  return Math.min(MAX_PER_ROW, Math.max(1, v));
 }
 
 // sizeStep.js snapToStep with the theme's step (setStep).
@@ -76,7 +75,7 @@ function repairIds(snap, bandOrder) {
   const seen = new Set();
   refs.forEach(r => {
     if (valid(r.id) && !seen.has(r.id)) { seen.add(r.id); return; }
-    r.id = makeId("el_", taken);
+    r.id = freshId(taken, "el_");
     seen.add(r.id);
   });
 }
@@ -84,8 +83,8 @@ function repairIds(snap, bandOrder) {
 function sized(size, lockAxes) {
   const out = {};
   const s = {};
-  if (isNum(size.w)) s.w = size.w;
-  if (isNum(size.h)) s.h = size.h;
+  if (isPos(size.w)) s.w = size.w;
+  if (isPos(size.h)) s.h = size.h;
   if (s.w !== undefined || s.h !== undefined) out.size = s;
   const lock = ["w", "h"].filter(a => lockAxes.includes(a) && s[a] !== undefined);
   if (lock.length) out.lock = lock;
@@ -109,7 +108,7 @@ export function migrate(v1snapshot) {
   // is lost (sanitizeSnapshot already drops such bands).
   const listed = new Set(kpiSections.map(s => s.id));
   Object.keys(snap.kpiBands).filter(id => !listed.has(id)).forEach(id => {
-    if (kpiSections[0]) snap.kpiBands[kpiSections[0].id] = [...(snap.kpiBands[kpiSections[0].id] || []), ...snap.kpiBands[id]];
+    if (kpiSections[0]) snap.kpiBands[kpiSections[0].id] = [...(own(snap.kpiBands, kpiSections[0].id) || []), ...snap.kpiBands[id]];
     delete snap.kpiBands[id];
   });
   repairIds(snap, kpiSections.map(s => s.id));
@@ -134,7 +133,7 @@ export function migrate(v1snapshot) {
   // width there as a custom one (v1's KPI solver, isCustomWidth rule). So that
   // card keeps it as a soft size.
   kpiSections.forEach(sec => {
-    (snap.kpiBands[sec.id] || []).forEach((k, i) => {
+    (own(snap.kpiBands, sec.id) || []).forEach((k, i) => {
       const props = k.locked === true ? sized({ w: k.width }, ["w"]) : i === 0 ? sized({ w: k.width }, []) : {};
       place(k.id, "kpi", props);
     });
@@ -145,10 +144,10 @@ export function migrate(v1snapshot) {
   const rows = snap.chartRows.map(row => {
     const children = [];
     (row.items || []).forEach(item => {
-      const wLocked = item.locked === true && isNum(item.width);
+      const wLocked = item.locked === true && isPos(item.width);
       if (isStacked(item)) {
         item.stack.forEach(e => {
-          const h = e.locked === true && !isNum(e.height) && minChartRow > 0 ? minChartRow : e.height;
+          const h = e.locked === true && !isPos(e.height) && minChartRow > 0 ? minChartRow : e.height;
           place(e.id, "chart", sized({ h }, e.locked === true ? ["h"] : []));
         });
         children.push({
@@ -165,14 +164,14 @@ export function migrate(v1snapshot) {
     return {
       id: null,
       dir: "row",
-      ...sized({ h: row.height }, row.locked === true && isNum(row.height) ? ["h"] : []),
+      ...sized({ h: row.height }, row.locked === true && isPos(row.height) ? ["h"] : []),
       children
     };
   });
   // Containers get their ids after every element has one, so none collide.
   rows.forEach(r => {
-    r.id = makeId("ct_", taken);
-    r.children.forEach(c => { if (typeof c === "object") c.id = makeId("ct_", taken); });
+    r.id = freshId(taken, "ct_");
+    r.children.forEach(c => { if (typeof c === "object") c.id = freshId(taken, "ct_"); });
   });
   // Key order: id first, as the format shows it.
   const ordered = c => ({ id: c.id, dir: c.dir, ...(c.size ? { size: c.size } : {}), ...(c.lock ? { lock: c.lock } : {}),
@@ -216,8 +215,8 @@ export function migrate(v1snapshot) {
         ? { kind: "column", rowHeight: slicerRowHeight, items: ids }
         : { kind: "band", rowHeight: slicerRowHeight, rows: oneRow(ids) };
     } else if (sec.type === "kpi") {
-      const ids = (snap.kpiBands[sec.id] || []).map(k => k.id);
-      const h = Object.prototype.hasOwnProperty.call(bandHeights, sec.id) && Number.isFinite(bandHeights[sec.id])
+      const ids = (own(snap.kpiBands, sec.id) || []).map(k => k.id);
+      const h = Number.isFinite(own(bandHeights, sec.id))
         ? Math.max(kpiMin, snap1(bandHeights[sec.id]))
         : null;
       zones[sec.id] = { kind: "band", rowHeight: h, rows: oneRow(ids) };
@@ -227,7 +226,7 @@ export function migrate(v1snapshot) {
     }
   });
   // A theme always has a slicers section (normalizeTheme), but be safe.
-  if (!zones[slicersKey] && !slicersSection) {
+  if (!own(zones, slicersKey) && !slicersSection) {
     zones[slicersKey] = { kind: vertical ? "column" : "band", rowHeight: slicerRowHeight, ...(vertical ? { items: [] } : { rows: [] }) };
   }
 

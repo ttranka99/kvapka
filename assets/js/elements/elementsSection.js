@@ -58,8 +58,11 @@ import { buildFrame, applyStyles, frameSize, showGuide, hideGuides, pulse } from
 import { initPageStyle, pageBackgroundCss } from "./pageStyle.js";
 import { setHistoryDelegate, syncHistoryButtons } from "../state/history.js";
 import { icon } from "../ui/icon.js";
+import { iconButton } from "../ui/iconButton.js";
+import { el } from "../visuals/previewDom.js";
 import { createSwitch } from "../ui/switch.js";
 import { initThumb, syncThumb } from "../ui/thumb.js";
+import { bindRoving, syncRoving } from "../ui/roving.js";
 import { durationMs, leave } from "../ui/motion.js";
 import { choiceDialog } from "../ui/dialog.js";
 import { setRailDot } from "../ui/rail.js";
@@ -81,13 +84,6 @@ let stageFrame = null;
 let stripFrames = {};
 
 const PADDING_SIDES = ["top", "right", "bottom", "left"];
-
-const el = (tag, className, text) => {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text != null) node.textContent = text;
-  return node;
-};
 
 const values = () => getDraftStyles()[activeType];
 const isOpen = () => document.body.classList.contains("section-prvky");
@@ -214,6 +210,7 @@ function buildHead() {
     button.addEventListener("click", () => selectType(type));
     types.appendChild(button);
   });
+  bindRoving(types, ".elements__type");
   head.appendChild(types);
   // One slate pill slides to the chosen type (ui/thumb.js).
   initThumb(types);
@@ -238,24 +235,17 @@ function buildHead() {
   return head;
 }
 
-const RESET_ICON = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
 const TOOL_ICONS = {
-  highlight: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4L12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
-  compare: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M12 6v12" stroke="currentColor" stroke-width="1.7"/><path d="M6.5 6H12v12H6.5A2.5 2.5 0 0 1 4 15.5v-7A2.5 2.5 0 0 1 6.5 6Z" fill="currentColor" opacity="0.3"/></svg>',
-  minus: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
-  plus: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
-  fit: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  highlight: icon("highlight"),
+  compare: icon("compare"),
+  minus: icon("minus"),
+  plus: icon("zoom-in"),
+  fit: icon("fit")
 };
 
 // An icon-only button in the voice of the top bar's undo / redo.
-function toolButton(iconSvg, label, className) {
-  const b = el("button", `btn btn-ghost elements__tool ${className}`);
-  b.type = "button";
-  b.innerHTML = iconSvg;
-  b.title = label;
-  b.setAttribute("aria-label", label);
-  return b;
+function toolButton(iconHtml, label, className) {
+  return iconButton({ html: iconHtml, label, className: `btn btn-ghost elements__tool ${className}` });
 }
 
 // The zoom levels − and + step through. "Fit" fills the viewport.
@@ -287,7 +277,7 @@ function buildStage() {
   compare.addEventListener("keyup", e => { if (e.key === " " || e.key === "Enter") endCompare(); });
   tools.appendChild(compare);
 
-  const reset = toolButton(RESET_ICON, t("elements.resetType"), "elements__reset");
+  const reset = toolButton(icon("reset"), t("elements.resetType"), "elements__reset");
   reset.addEventListener("click", () => resetStyles(activeType));
   tools.appendChild(reset);
 
@@ -312,7 +302,7 @@ function buildStage() {
     button.dataset.type = type;
     button.title = typeLabel(type);
     button.setAttribute("aria-label", typeLabel(type));
-    const frame = buildFrame(type);
+    const frame = buildFrame(type, { inline: true });   // a button holds spans, not divs
     frame.setAttribute("aria-hidden", "true");
     button.appendChild(frame);
     button.addEventListener("click", () => selectType(type));
@@ -375,6 +365,7 @@ function selectType(type, { force = false } = {}) {
     button.classList.toggle("active", active);
     button.setAttribute("aria-selected", String(active));
   });
+  syncRoving(root.querySelector(".elements__types"), ".elements__type");
   syncThumb(root.querySelector(".elements__types"));
   root.querySelectorAll(".elements__strip-item").forEach(button => {
     button.classList.toggle("is-active", button.dataset.type === type);
@@ -593,19 +584,19 @@ function buildControls({ animate = false } = {}) {
   });
 }
 
-function fieldRow(field, labelText) {
+function fieldRow(field, labelText, inputId = `el-input-${field.key}`) {
   const row = el("div", "theme-field el-field");
   row.dataset.field = field.key;
   row.dataset.part = field.part;
 
   const top = el("div", "el-field__top");
   const label = el("label", "theme-field__label el-field__label", labelText ?? fieldLabel(field.key));
-  label.htmlFor = `el-input-${field.key}`;
+  label.htmlFor = inputId;
   top.appendChild(label);
 
   const reset = el("button", "el-field__reset");
   reset.type = "button";
-  reset.innerHTML = RESET_ICON;
+  reset.innerHTML = icon("reset");
   reset.title = t("elements.resetField");
   reset.setAttribute("aria-label", t("elements.resetFieldNamed", { name: labelText ?? fieldLabel(field.key) }));
   reset.addEventListener("click", () => {
@@ -645,7 +636,10 @@ function edit(field, value, transient = false) {
 }
 
 function numberField(field, { labelText, onValue } = {}) {
-  const row = fieldRow(field, labelText);
+  // The "All" row of the padding group shows the top field a second time, so
+  // its input needs an id of its own.
+  const inputId = labelText === undefined ? `el-input-${field.key}` : `el-input-${field.key}-all`;
+  const row = fieldRow(field, labelText, inputId);
   const controls = el("div", "theme-field__controls");
 
   const range = document.createElement("input");
@@ -660,7 +654,7 @@ function numberField(field, { labelText, onValue } = {}) {
 
   const number = document.createElement("input");
   number.type = "number";
-  number.id = `el-input-${field.key}`;
+  number.id = inputId;
   number.className = "theme-field__number";
   number.min = String(field.min);
   number.max = String(field.max);
@@ -737,14 +731,18 @@ function enumField(field) {
     });
     group.appendChild(button);
   });
+  bindRoving(group, "[data-value]");
   row.appendChild(group);
   rows.set(field.key, {
     row, field,
-    update: value => group.querySelectorAll("[data-value]").forEach(b => {
-      const on = b.dataset.value === value;
-      b.classList.toggle("is-active", on);
-      b.setAttribute("aria-checked", String(on));
-    })
+    update: value => {
+      group.querySelectorAll("[data-value]").forEach(b => {
+        const on = b.dataset.value === value;
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-checked", String(on));
+      });
+      syncRoving(group, "[data-value]");
+    }
   });
   return row;
 }
@@ -767,14 +765,18 @@ function presetField(field) {
     button.addEventListener("click", () => edit(field, preset));
     pad.appendChild(button);
   });
+  bindRoving(pad, "[data-value]", { columns: 3 });
   row.appendChild(pad);
   rows.set(field.key, {
     row, field,
-    update: value => pad.querySelectorAll("[data-value]").forEach(b => {
-      const on = b.dataset.value === value;
-      b.classList.toggle("is-active", on);
-      b.setAttribute("aria-checked", String(on));
-    })
+    update: value => {
+      pad.querySelectorAll("[data-value]").forEach(b => {
+        const on = b.dataset.value === value;
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-checked", String(on));
+      });
+      syncRoving(pad, "[data-value]");
+    }
   });
   return row;
 }
@@ -950,7 +952,7 @@ function buildPadding(fields) {
 
   const link = el("button", "el-link");
   link.type = "button";
-  link.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  link.innerHTML = icon("link");
   link.appendChild(el("span", null, t("elements.paddingLinked")));
   wrap.appendChild(link);
 

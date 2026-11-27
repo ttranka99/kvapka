@@ -9,10 +9,11 @@ import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
 import { renderLayout } from "../ui/renderLayout.js";
 import { flash } from "../ui/motion.js";
-import { t, isFrom } from "../i18n/i18n.js";
+import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
 import { bandIds } from "../model/reflow.js";
-import { isLocked, blockersOf, kpiWidthMessage, refuse, kpiNoFitText, sizeNow, tryAdd, afterInRow, newBandRow } from "./edit.js";
+import { blockersOf, kpiWidthMessage, refuse, kpiNoFitText, sizeNow, tryAdd, afterInRow, newBandRow } from "./edit.js";
+import { isLocked } from "../model/util.js";
 
 function sectionFor(bandId) {
   return state.activeTheme.sections.find(s => s.type === "kpi" && s.id === bandId);
@@ -28,7 +29,7 @@ export function kpiCards(bandId, page = state.getPage()) {
  * Today's message for a KPI add the engine refused (row caps and the row
  * limit are refused before it, by edit.js tryAdd).
  */
-export function kpiLimitMessage(bandId, diagnostics = []) {
+function kpiLimitMessage(diagnostics = []) {
   // Locked widths that leave no room say so (the engine's own message).
   // A band that can't hold the card reports it as band.tooNarrow instead.
   const width = kpiWidthMessage(diagnostics)
@@ -42,7 +43,7 @@ function add(bandId, target) {
   if (!sectionFor(bandId)) return false;
   const r = tryAdd("kpi", target, bandId);
   if (!r.ok) {
-    refuse(r.message ?? kpiLimitMessage(bandId, r.diagnostics), blockersOf(r.diagnostics));
+    refuse(r.message ?? kpiLimitMessage(r.diagnostics), blockersOf(r.diagnostics));
     return false;
   }
   renderLayout();
@@ -81,9 +82,8 @@ export function handleRemoveKpi(id) {
   if (!at) return;
   const r = state.tryEdit(p => ops.remove(p, id));
   if (!r.ok) return;
-  if (kpiCards(at.zoneKey).length < state.MAX_KPIS) {
-    state.setWarnings(state.warnings.filter(w => !isFrom(w, "warnings.kpi.")));
-  }
+  // No warning clear here: the layout conditions follow the page on the next
+  // render (syncLayoutDiagnostics), and one-off refusals stay in the bell.
   renderLayout();
 }
 

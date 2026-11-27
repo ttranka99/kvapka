@@ -236,13 +236,6 @@ function stopGlide(el) {
   }
 }
 
-/* Strips every in-flight card animation so a measurement taken right after
-   sees settled geometry. */
-export function settleCanvas(canvas) {
-  canvas.querySelectorAll(".canvas-element.is-ghost").forEach(el => el.remove());
-  canvas.querySelectorAll(CARD).forEach(stopGlide);
-}
-
 /* A snapshot of absolutely placed boxes inside `container`, keyed by
    `keyOf` (the Custom Layout preview uses data-key). The canvas has its own
    id-keyed snapshotCanvas above. */

@@ -18,6 +18,7 @@
 // needs one entry there and nothing else.
 
 import { t } from "../i18n/i18n.js";
+import { ID_PATTERN, MAX_PER_ROW } from "../model/util.js";
 
 export const THEME_SCHEMA = "kvapka-theme@3";
 
@@ -113,14 +114,14 @@ export const FIELDS = [
   //
   // In a vertical layout slicers stand in one column, so these bound KPI cards
   // alone. The vertical wording drops the slicer half of the label.
-  { key: "minPerRow", group: "limits", get label() { return t("themeField.minPerRow.label"); }, min: 1, max: 12, step: 1, region: null,
+  { key: "minPerRow", group: "limits", get label() { return t("themeField.minPerRow.label"); }, min: 1, max: MAX_PER_ROW, step: 1, region: null,
     get verticalLabel() { return t("themeField.minPerRow.verticalLabel"); } },
-  { key: "maxPerRow", group: "limits", get label() { return t("themeField.maxPerRow.label"); }, min: 1, max: 12, step: 1, region: null,
+  { key: "maxPerRow", group: "limits", get label() { return t("themeField.maxPerRow.label"); }, min: 1, max: MAX_PER_ROW, step: 1, region: null,
     get verticalLabel() { return t("themeField.maxPerRow.verticalLabel"); } },
-  { key: "defaultSlicersPerRow", group: "limits", get label() { return t("themeField.defaultSlicersPerRow.label"); }, min: 1, max: 12, step: 1, region: "slicer",
+  { key: "defaultSlicersPerRow", group: "limits", get label() { return t("themeField.defaultSlicersPerRow.label"); }, min: 1, max: MAX_PER_ROW, step: 1, region: "slicer",
     scope: "horizontal",
     get hint() { return t("themeField.defaultSlicersPerRow.hint"); } },
-  { key: "defaultKpisPerRow", group: "limits", get label() { return t("themeField.defaultKpisPerRow.label"); }, min: 1, max: 12, step: 1, region: "kpi" },
+  { key: "defaultKpisPerRow", group: "limits", get label() { return t("themeField.defaultKpisPerRow.label"); }, min: 1, max: MAX_PER_ROW, step: 1, region: "kpi" },
 
   // --- Mřížka ---
   { key: "step", group: "grid", get label() { return t("themeField.step.label"); }, unit: "px", min: 1, max: 50, step: 1, region: null,
@@ -277,7 +278,7 @@ export function getBuiltinTheme(id) {
  * right-side built-in ships, so without this a right-side layout would fall
  * back to a horizontal one.
  */
-export function baselineIdFor(placement, preferredId) {
+function baselineIdFor(placement, preferredId) {
   const named = getBuiltinTheme(preferredId);
   if (named && isVerticalPlacement(named.placement) === isVerticalPlacement(placement)) {
     return named.id;
@@ -357,14 +358,18 @@ function normalizeSections(rawSections) {
   });
   list = merged;
 
-  // 6. Ids unique and present (title carries none).
+  // 6. Ids unique, present and shaped like page ids (title carries none).
+  // A section id becomes a zone key, so one like "__proto__" never gets
+  // through. "slicers" is the slicer zone's key (model/page.js), so only the
+  // slicers section may hold it.
   const seen = new Set();
   list.forEach(s => {
     if (s.type === "title") {
       delete s.id;
       return;
     }
-    if (typeof s.id !== "string" || !s.id.trim() || seen.has(s.id)) {
+    const reserved = s.type !== "slicers" && s.id === "slicers";
+    if (typeof s.id !== "string" || !ID_PATTERN.test(s.id) || reserved || seen.has(s.id)) {
       if (s.type === "slicers") {
         s.id = "slicers";
       } else {

@@ -1,6 +1,9 @@
 import { getTabs, getActiveTabIndex, switchTab, addTab, removeTab, renameTab, moveTab, duplicateTab, tabElementCount, MAX_TABS, MAX_NAME_LENGTH } from "../state/tabs.js";
 import { icon } from "./icon.js";
+import { iconButton } from "./iconButton.js";
+import { handleMenuKey } from "./menuController.js";
 import { reducedMotion } from "./motion.js";
+import { stackedQuery } from "./layoutMode.js";
 import { confirmDialog } from "./dialog.js";
 import { t } from "../i18n/i18n.js";
 import { scheduleSave } from "../state/persist.js";
@@ -128,22 +131,21 @@ function placeIndicator(instant, m = measureActive()) {
 const rectsById = () => new Map(pillEls().map(el => [el.dataset.id, el.getBoundingClientRect()]));
 
 function buildPill() {
+  // The pill is the visual wrapper; the label inside it is the tab itself
+  // (role, selection, focus). That keeps the ⋯ button, which a tab's
+  // presentational subtree would hide, out of the tab.
   const tabEl = document.createElement("div");
   tabEl.className = "tab";
-  tabEl.setAttribute("role", "tab");
+  tabEl.setAttribute("role", "presentation");
 
   const label = document.createElement("span");
   label.className = "tab-label";
+  label.setAttribute("role", "tab");
   tabEl.appendChild(label);
 
   // The ⋯ lies over the pill's right padding (every pill reserves it), so
   // showing it on hover never changes the pill's width.
-  const moreBtn = document.createElement("button");
-  moreBtn.type = "button";
-  moreBtn.className = "icon-circle tab-more";
-  moreBtn.innerHTML = icon("more");
-  moreBtn.title = t("tabs.more");
-  moreBtn.setAttribute("aria-label", t("tabs.more"));
+  const moreBtn = iconButton({ icon: "more", label: t("tabs.more"), className: "icon-circle tab-more" });
   moreBtn.setAttribute("aria-haspopup", "menu");
   moreBtn.setAttribute("aria-expanded", "false");
   moreBtn.tabIndex = -1;
@@ -173,11 +175,11 @@ function patchPill(tabEl, tab, index, isActive) {
   tabEl.dataset.index = String(index);
   tabEl.classList.toggle("tab--active", isActive);
   tabEl.classList.toggle("tab--untitled", !tab.named);
-  tabEl.setAttribute("aria-selected", String(isActive));
-  // Roving tabindex: one stop for the whole tablist, arrows move within it.
-  tabEl.tabIndex = isActive ? 0 : -1;
-  // A rename in progress owns the label (its input lives inside it).
   const label = tabEl.firstChild;
+  label.setAttribute("aria-selected", String(isActive));
+  // Roving tabindex: one stop for the whole tablist, arrows move within it.
+  label.tabIndex = isActive ? 0 : -1;
+  // A rename in progress owns the label (its input lives inside it).
   if (!tabEl.classList.contains("tab--editing") && label.textContent !== tab.name) label.textContent = tab.name;
 }
 
@@ -224,7 +226,7 @@ export function renderTabBar(animate) {
     // pill is swept away over its old place.
     el.classList.add("tab--leaving");
     el.setAttribute("aria-hidden", "true");
-    el.tabIndex = -1;
+    el.firstChild.tabIndex = -1;
     Object.assign(el.style, {
       position: "absolute",
       left: box.left - barBox.left + "px",
@@ -506,17 +508,7 @@ function openMenu(tabEl, index, viaKeyboard) {
   tabEl.querySelector(".tab-more").setAttribute("aria-expanded", "true");
 
   const onDown = e => { if (!el.contains(e.target) && !e.target.closest(".tab-more")) closeMenu(false); };
-  const onKey = e => {
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenu(true); return; }
-    if (e.key === "Tab") { closeMenu(false); return; }
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    e.preventDefault();
-    const enabled = buttons.filter(b => !b.disabled);
-    if (!enabled.length) return;
-    const at = enabled.indexOf(document.activeElement);
-    const next = e.key === "ArrowDown" ? (at + 1) % enabled.length : (at - 1 + enabled.length) % enabled.length;
-    enabled[at < 0 && e.key === "ArrowUp" ? enabled.length - 1 : next].focus();
-  };
+  const onKey = e => { handleMenuKey(e, { items: () => buttons, close: closeMenu, stop: true }); };
   const onAway = () => closeMenu(false);
   document.addEventListener("pointerdown", onDown, true);
   document.addEventListener("keydown", onKey, true);
@@ -551,7 +543,7 @@ function placeStrip() {
   const main = document.querySelector(".main");
   const app = document.querySelector(".app");
 
-  const stacked = window.matchMedia("(max-width: 900px)");
+  const stacked = stackedQuery();
   const place = () => {
     if (stacked.matches) document.body.insertBefore(head, app);
     else main.prepend(head);
@@ -652,9 +644,15 @@ function updateScrollAffordances() {
   });
 }
 
+// Focus lives on the label inside the pill (see buildPill).
+function focusTab(tabEl) {
+  tabEl?.firstChild.focus();
+}
+
 function onTabKeydown(e) {
   const tabEl = e.target.closest(".tab");
-  if (!tabEl) return;
+  // The ⋯ keeps its own Enter and Space.
+  if (!tabEl || e.target.closest(".tab-more")) return;
 
   const count = getTabs().length;
   const index = Number(tabEl.dataset.index);
@@ -668,7 +666,7 @@ function onTabKeydown(e) {
     const prev = rectsById();
     if (!moveTab(index, to)) return;
     renderTabBar({ type: "move", prev });
-    tabBarEl.querySelector(".tab--active")?.focus();
+    focusTab(tabBarEl.querySelector(".tab--active"));
     return;
   }
   if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
@@ -691,8 +689,7 @@ function onTabKeydown(e) {
   if (!switchTab(next)) return;
   renderTabBar();
   refreshUI();
-  const focused = tabBarEl.querySelector(".tab--active");
-  if (focused) focused.focus();
+  focusTab(tabBarEl.querySelector(".tab--active"));
   scrollActiveIntoView(scrollBehavior());
 }
 
@@ -707,6 +704,7 @@ function startRename(tabEl, label, index) {
   input.className = "tab-rename-input";
   input.value = getTabs()[index].name;
   input.maxLength = MAX_NAME_LENGTH;
+  input.setAttribute("aria-label", t("tabs.menu.rename"));
   tabEl.classList.add("tab--editing");
   label.appendChild(input);
   input.focus();
@@ -742,12 +740,12 @@ function startRename(tabEl, label, index) {
     placeIndicator(true);
   };
   const commit = () => finish(renameTab(index, input.value));
-  const cancel = () => { finish(false); tabEl.focus(); };
+  const cancel = () => { finish(false); focusTab(tabEl); };
 
   input.addEventListener("blur", commit);
   input.addEventListener("keydown", e => {
     e.stopPropagation();          // the tablist's arrow keys are not for typing
-    if (e.key === "Enter") { e.preventDefault(); commit(); tabEl.focus(); }
+    if (e.key === "Enter") { e.preventDefault(); commit(); focusTab(tabEl); }
     else if (e.key === "Escape") { e.preventDefault(); cancel(); }
   });
   input.addEventListener("click", e => e.stopPropagation());

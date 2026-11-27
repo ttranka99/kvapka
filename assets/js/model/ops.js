@@ -38,7 +38,8 @@
 //     another row) resets its new mates' unlocked widths (band) or heights
 //     (column), as soft sizes hold only until the next addition (decision H2).
 
-import { clone, collectIds, makeId, bandLimits } from "./reflow.js";
+import { collectIds, bandLimits } from "./reflow.js";
+import { ID_PATTERN, clone, freshId, isPos } from "./util.js";
 
 export class OpError extends Error {
   constructor(code, message, params) {
@@ -50,8 +51,6 @@ export class OpError extends Error {
 }
 
 const AXES = ["w", "h"];
-const isNum = v => typeof v === "number" && Number.isFinite(v) && v > 0;
-const isElementId = (v) => typeof v === "string";
 
 // --- locating ------------------------------------------------------------
 
@@ -107,11 +106,13 @@ function subtreeIds(node, out = []) {
 
 // --- size helpers --------------------------------------------------------
 
+// The lock flag alone, size or not (unlike model/util.js isLocked): ops
+// read it while they are still rewriting a holder's size.
 const isLocked = (holder, axis) => !!holder?.lock?.includes(axis);
 
 function tidySize(holder) {
   if (holder.size) {
-    AXES.forEach(a => { if (!isNum(holder.size[a])) delete holder.size[a]; });
+    AXES.forEach(a => { if (!isPos(holder.size[a])) delete holder.size[a]; });
     if (Object.keys(holder.size).length === 0) delete holder.size;
   }
   if (holder.lock) {
@@ -274,7 +275,7 @@ function attach(page, node, target, { reset, theme }) {
   if (target.newRowAt === undefined) throw new OpError("bad-target", "A content zone needs { zone, newRowAt } or { beside, side }");
   const at = Math.max(0, Math.min(target.newRowAt, zone.rows.length));
   if (typeof node === "string") {
-    zone.rows.splice(at, 0, { id: makeId("ct_", collectIds(page)), dir: "row", children: [id] });
+    zone.rows.splice(at, 0, { id: freshId(collectIds(page), "ct_"), dir: "row", children: [id] });
   } else {
     if (node.dir !== "row") throw new OpError("bad-target", "Only a row can start a new row");
     zone.rows.splice(at, 0, node);
@@ -294,7 +295,7 @@ function attachAppend(page, node, id, zoneKey, zone, theme) {
   if (typeof node !== "string") throw new OpError("bad-target", "Only an element can be appended");
   if (zone.kind === "column") { zone.items.push(id); return null; }
   if (zone.kind === "content") {
-    zone.rows.push({ id: makeId("ct_", collectIds(page)), dir: "row", children: [id] });
+    zone.rows.push({ id: freshId(collectIds(page), "ct_"), dir: "row", children: [id] });
     return null;
   }
   if (!theme) throw new OpError("bad-target", "An append to a band needs opts.theme");
@@ -340,7 +341,7 @@ function attachBeside(page, node, id, target, reset) {
   // Beside a top-level row: only above or below, as a row of its own.
   if (parent === null) {
     if (sideAxis(side) === "h" || typeof node !== "string" && node.dir !== "row") throw new OpError("bad-target", "A top-level row has rows above and below only");
-    const row = typeof node === "string" ? { id: makeId("ct_", collectIds(page)), dir: "row", children: [id] } : node;
+    const row = typeof node === "string" ? { id: freshId(collectIds(page), "ct_"), dir: "row", children: [id] } : node;
     list.splice(index + (after ? 1 : 0), 0, row);
     if (reset) freeAllRowHeights(page);
     return null;
@@ -367,7 +368,7 @@ function attachBeside(page, node, id, target, reset) {
   // parent's axis; the target starts clean inside it.
   const axis = axisIn(parent);
   const el = page.elements[bNode];
-  const wrapper = { id: makeId("ct_", collectIds(page)), dir: parent.dir === "row" ? "col" : "row" };
+  const wrapper = { id: freshId(collectIds(page), "ct_"), dir: parent.dir === "row" ? "col" : "row" };
   if (el.size?.[axis] !== undefined) {
     wrapper.size = { [axis]: el.size[axis] };
     if (isLocked(el, axis)) wrapper.lock = [axis];
@@ -421,7 +422,7 @@ export function insert(page, element, target, opts) {
   const out = clone(page);
   const taken = collectIds(out);
   const { id: wanted, ...rest } = element || {};
-  const id = typeof wanted === "string" && /^[a-z][a-z0-9_-]{0,39}$/.test(wanted) && !taken.has(wanted) ? wanted : makeId("el_", taken);
+  const id = typeof wanted === "string" && ID_PATTERN.test(wanted) && !taken.has(wanted) ? wanted : freshId(taken, "el_");
   out.elements[id] = clone(rest);
   const from = attach(out, id, target, { reset: resetSiblings, theme });
   if (resetSiblings) resetReceivers(out, id, null);
@@ -560,7 +561,7 @@ function spansConsistent(rows) {
   for (const spots of where.values()) {
     for (let k = 1; k < spots.length; k++) if (spots[k][0] !== spots[k - 1][0] + 1) return false;
   }
-  const ids = [...where.keys()].filter(id => where.get(id).length > 1 || true);
+  const ids = [...where.keys()];
   for (let a = 0; a < ids.length; a++) {
     for (let b = a + 1; b < ids.length; b++) {
       const A = new Map(where.get(ids[a]));
@@ -592,7 +593,7 @@ export function setSize(page, id, axis, value, lock) {
   if (value === null) {
     dropAxis(holder, axis);
   } else if (value !== undefined) {
-    if (!isNum(value)) throw new OpError("bad-size", "A size is a number above 0");
+    if (!isPos(value)) throw new OpError("bad-size", "A size is a number above 0");
     holder.size = { ...(holder.size || {}), [axis]: value };
   }
   if (lock === true) {

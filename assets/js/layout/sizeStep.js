@@ -55,7 +55,7 @@ function evenlySpacedIndices(n, k) {
 // With `symmetric`, the extra STEP chunks are mirrored across the row.
 // Otherwise they go left to right (used when part of the row is locked). The
 // last element takes the leftover px that don't divide by STEP.
-export function distributeInSteps(total, count, symmetric = true) {
+function distributeInSteps(total, count, symmetric = true) {
   return distributeInStepsOf(STEP, total, count, symmetric);
 }
 

@@ -36,13 +36,15 @@ import { addWarning } from "../ui/warnings.js";
 import { refreshSelection } from "../ui/selection.js";
 import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
-import { isLocked, elementsUnder, rectOf, withZoneRowHeight } from "./edit.js";
+import { rectOf, withZoneRowHeight } from "./edit.js";
+import { clone, isLocked, elementsUnder, MIN_KPI_WIDTH } from "../model/util.js";
 import { bandLimits } from "../model/reflow.js";
 import { projectSpan } from "../dnd/project.js";
 import * as feedback from "../dnd/feedback.js";
+import { visualScale } from "../dnd/scale.js";
 import { cardEl } from "../ui/motion.js";
 
-// The strong-snap catch radius, in screen px: divided by EFFECTIVE_SCALE at
+// The strong-snap catch radius, in screen px: divided by visualScale() at
 // drag time so it feels the same at any preview scale.
 const STRONG_SNAP_SCREEN_PX = 8;
 
@@ -80,14 +82,16 @@ function nearest(edge, targets, tolerance) {
 // left (axis "x", a vertical line) or top (axis "y", a horizontal one).
 // Snapped to whole device pixels and at least one device pixel thick, so it
 // can't vanish under browser zoom below 100 %.
-function updateSnapGuide(pos, axis = "x") {
+// `rect`: the canvas's client rect, read by the caller before it wrote
+// anything, so placing the guide never forces a layout.
+function updateSnapGuide(pos, axis = "x", rect = null) {
   const canvas = document.getElementById("canvas");
   if (!canvas) return;
   canvas.querySelector(".chart-snap-guide")?.remove();
   if (pos == null) return;
 
   const dpr = window.devicePixelRatio || 1;
-  const rect = canvas.getBoundingClientRect();
+  rect = rect || canvas.getBoundingClientRect();
   const origin = axis === "x" ? rect.left : rect.top;
   const thick = Math.max(1, Math.round(dpr)) / dpr;
   const device = Math.round((origin + pos - thick / 2) * dpr);
@@ -106,8 +110,14 @@ function updateSnapGuide(pos, axis = "x") {
 
 // --- the drag loop ------------------------------------------------------------
 
-function finish() {
-  if (!active) return;
+function finish(event) {
+  const d = active;
+  if (!d) return;
+  // Catch up with a move the last frame didn't see.
+  if (event?.type === "pointerup") d.latest = d.axis === "x" ? event.clientX : event.clientY;
+  if (d.raf !== null) cancelAnimationFrame(d.raf);
+  d.raf = null;
+  if (d.latest !== d.seen) tick();
   window.removeEventListener("pointermove", onMove);
   window.removeEventListener("pointerup", finish);
   window.removeEventListener("pointercancel", finish);
@@ -140,7 +150,7 @@ export function dragValue(d, delta) {
   let value = snapToStep(raw);
   let snapped = false;
   if (d.targets?.length) {
-    const hit = nearest(d.edgeOf(raw), d.targets, STRONG_SNAP_SCREEN_PX / state.EFFECTIVE_SCALE);
+    const hit = nearest(d.edgeOf(raw), d.targets, STRONG_SNAP_SCREEN_PX / visualScale());
     if (hit !== null) {
       // Rounded so a fractional solved edge can't end up in the page.
       value = Math.round(d.valueAt(hit));
@@ -152,14 +162,28 @@ export function dragValue(d, delta) {
   return { value, snapped };
 }
 
+// Pointer moves are coalesced to one tick per frame, as in dnd/controller.js:
+// the move keeps the latest pointer, the frame works from it.
 function onMove(event) {
   const d = active;
   if (!d) return;
-  const pointer = d.axis === "x" ? event.clientX : event.clientY;
-  const delta = Math.round((pointer - d.startPointer) / state.EFFECTIVE_SCALE);
+  d.latest = d.axis === "x" ? event.clientX : event.clientY;
+  if (d.raf === null) d.raf = requestAnimationFrame(tick);
+}
+
+function tick() {
+  const d = active;
+  if (!d) return;
+  d.raf = null;
+  const pointer = d.latest;
+  d.seen = pointer;
+  // Read before anything below writes to the DOM.
+  const rect = document.getElementById("canvas")?.getBoundingClientRect() ?? null;
+  const delta = Math.round((pointer - d.startPointer) / visualScale());
   let { value, snapped } = dragValue(d, delta);
 
-  const guide = () => updateSnapGuide(snapped ? d.guideAt(value) * state.EFFECTIVE_SCALE : null, d.axis);
+  // The guide sits inside #canvas, under the camera's transform: drawn px.
+  const guide = () => updateSnapGuide(snapped ? d.guideAt(value) * state.EFFECTIVE_SCALE : null, d.axis, rect);
   if (value === d.value) { guide(); return; }
 
   // Toward the pointer until something fits; the value it had is the floor.
@@ -197,8 +221,12 @@ function start(event, drag, render) {
     ...drag,
     value: drag.startValue,
     startPointer: drag.axis === "x" ? event.clientX : event.clientY,
-    render
+    render,
+    raf: null,
+    latest: null,   // the newest pointer coordinate on the drag axis
+    seen: null      // the one the last tick worked from
   };
+  active.latest = active.seen = active.startPointer;
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", finish);
   window.addEventListener("pointercancel", finish);
@@ -426,7 +454,7 @@ export function bandRowRect(zone, layout, id, r, gap = state.GAP_SMALL) {
 // The width a band card may not go below: the engine's own minimum by zone.
 function bandMinWidth(page, theme, id) {
   return Math.max(typeMinWidth(page, theme, id)
-    ?? (page.elements[id]?.type === "kpi" ? state.MIN_KPI_WIDTH : state.MIN_SLICER_WIDTH), 1);
+    ?? (page.elements[id]?.type === "kpi" ? MIN_KPI_WIDTH : state.MIN_SLICER_WIDTH), 1);
 }
 
 // Ids in any row `ids` cover: they move with the drag, so they're not snap
@@ -568,7 +596,7 @@ export function columnDrag() {
     guideAt: w => (right ? outer - w : outer + w),
     blockedMessage: "warnings.slicer.columnWidthMax",
     project: w => {
-      const out = JSON.parse(JSON.stringify(page));
+      const out = clone(page);
       out.settings.slicerColumnWidth = w;
       return out;
     }
@@ -648,18 +676,29 @@ export function spanRowAt(d, y, last = d.last) {
   return k;
 }
 
+// Coalesced to one tick per frame, like the resize drags.
 function onSpanMove(event) {
   const d = spanActive;
   if (!d) return;
+  d.latest = { x: event.clientX, y: event.clientY };
+  if (d.raf === null) d.raf = requestAnimationFrame(spanTick);
+}
+
+function spanTick() {
+  const d = spanActive;
+  if (!d) return;
+  d.raf = null;
+  const p = d.latest;
+  d.seen = p;
   const canvas = document.getElementById("canvas");
   const r = canvas.getBoundingClientRect();
-  const y = (event.clientY - r.top - canvas.clientTop) / state.EFFECTIVE_SCALE;
+  const y = (p.y - r.top - canvas.clientTop) / visualScale();
   const k = spanRowAt(d, y);
   if (k === d.last || k === d.deniedAt) return;
   const v = projectSpan(d.page, d.theme, d.id, d.first, k, d.page);
   if (!v.ok) {
     d.deniedAt = k;
-    feedback.deny(null, { reason: v.reason, blockers: v.blockers || [], pointer: { x: event.clientX, y: event.clientY }, el: cardEl(d.id) });
+    feedback.deny(null, { reason: v.reason, blockers: v.blockers || [], pointer: p, el: cardEl(d.id) });
     return;
   }
   d.deniedAt = null;
@@ -669,8 +708,14 @@ function onSpanMove(event) {
   refreshSelection();
 }
 
-function endSpan() {
-  if (!spanActive) return;
+function endSpan(event) {
+  const d = spanActive;
+  if (!d) return;
+  // Catch up with a move the last frame didn't see.
+  if (event?.type === "pointerup" && d.latest) d.latest = { x: event.clientX, y: event.clientY };
+  if (d.raf !== null) cancelAnimationFrame(d.raf);
+  d.raf = null;
+  if (d.latest && (d.latest.x !== d.seen?.x || d.latest.y !== d.seen?.y)) spanTick();
   window.removeEventListener("pointermove", onSpanMove);
   window.removeEventListener("pointerup", endSpan);
   window.removeEventListener("pointercancel", endSpan);
@@ -689,7 +734,7 @@ export function attachSpanDrag(handle, id, render) {
     // Never a card move, never a click on the card under it.
     event.preventDefault();
     event.stopPropagation();
-    spanActive = { ...d, render };
+    spanActive = { ...d, render, raf: null, latest: null, seen: null };
     window.addEventListener("pointermove", onSpanMove);
     window.addEventListener("pointerup", endSpan);
     window.addEventListener("pointercancel", endSpan);

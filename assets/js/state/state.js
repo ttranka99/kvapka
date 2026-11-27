@@ -16,13 +16,13 @@ import {
   isVerticalPlacement,
   sideOfPlacement
 } from "../theme/themeModel.js";
-import { getTheme } from "../theme/themeStore.js";
 import { setStep } from "../layout/sizeStep.js";
 import { addWarning } from "../ui/warnings.js";
 import { t, getLocale } from "../i18n/i18n.js";
 import { solve } from "../layout/engine/solve.js";
 import { reflow as reflowPage } from "../model/reflow.js";
 import { normalize } from "../model/page.js";
+import { own, clone, freshId, DEFAULT_SCALE } from "../model/util.js";
 import { noteLineage, noteAbsorb } from "../ui/motion.js";
 
 export let activeTheme = normalizeTheme(BUILTIN_THEMES[0]);
@@ -33,7 +33,7 @@ export let CANVAS_HEIGHT = activeTheme.canvasHeight;
 export let MARGIN = activeTheme.margin;
 export let TITLE_HEIGHT = activeTheme.titleHeight;
 export let GAP_SMALL = activeTheme.gapSmall;
-export let GAP_KPI_TO_CHARTS = activeTheme.gapKpiToCharts;
+let GAP_KPI_TO_CHARTS = activeTheme.gapKpiToCharts;
 export let SLICER_HEIGHT = activeTheme.slicerHeight;
 // Vertical-slicer mode: slicers stack in one column instead of a horizontal
 // band under the title. SLICER_HEIGHT is still the per-slicer *minimum* (and
@@ -44,20 +44,18 @@ export let MAX_SLICER_COLUMN_WIDTH = activeTheme.maxSlicerColumnWidth;
 // Once the minimum-height stack fills this much of the column, unlocked
 // slicers stretch to fill it, since a nearly full column with a ragged empty
 // tail looks like a bug.
-export let SLICER_FILL_THRESHOLD = activeTheme.slicerFillThreshold;
+let SLICER_FILL_THRESHOLD = activeTheme.slicerFillThreshold;
 export let KPI_MIN_HEIGHT = activeTheme.kpiMinHeight;
 export let MIN_SLICER_WIDTH = activeTheme.minSlicerWidth;
-// KPIs have no theme minimum, so a fixed floor.
-export const MIN_KPI_WIDTH = 50;
 export let MIN_CHART_ROW_HEIGHT = activeTheme.minChartRowHeight;
 export let MIN_CHART_WIDTH = activeTheme.minChartWidth;
 // Absolute floor for a chart row or stacked cell when the usual minimums
 // (MIN_CHART_ROW_HEIGHT and stack minimums) don't fit the charts area, e.g.
 // many rows on HD. Rows still render within the canvas, and a warning tells
 // the user they were shrunk below the normal minimum.
-export let HARD_MIN_CHART_HEIGHT = activeTheme.hardMinChartHeight;
+let HARD_MIN_CHART_HEIGHT = activeTheme.hardMinChartHeight;
 export let USABLE_WIDTH = CANVAS_WIDTH - 2 * MARGIN;
-export const SCALE = 0.4;
+export const SCALE = DEFAULT_SCALE;
 // The scale actually used for rendering: SCALE, shrunk if the viewport is too
 // narrow for the canvas. Read by renderLayout.js (drawing) and
 // events/dragResize.js (converting drag deltas back to px).
@@ -151,17 +149,6 @@ export function applyTheme(theme) {
   return activeTheme;
 }
 
-/**
- * Applies a theme by id (built-in or saved custom). Unknown ids are ignored,
- * so a page whose custom theme was deleted keeps what it renders now instead
- * of falling back to a default.
- */
-export function setLayoutTemplate(templateKey) {
-  const theme = getTheme(templateKey);
-  if (!theme) return null;
-  return applyTheme(theme);
-}
-
 export function getActiveTheme() { return cloneTheme(activeTheme); }
 
 // --- The live v2 page (.specs/page-format-v2.md) ---------------------------
@@ -172,8 +159,6 @@ export function getActiveTheme() { return cloneTheme(activeTheme); }
 
 let livePage = null;
 let layoutMemo = [];   // [{ page, theme, locale, layout }], see layoutOf()
-
-const clonePage = v => JSON.parse(JSON.stringify(v));
 
 /** The live v2 page. Treat it as immutable. */
 export function getPage() {
@@ -246,7 +231,7 @@ export function checkFit(candidate, baseline = getLayout()) {
  * returns the new page, which is reflowed and stored as is.
  */
 export function editPage(fn) {
-  setPage(reflowPage(fn(clonePage(getPage())), activeTheme).page);
+  setPage(reflowPage(fn(clone(getPage())), activeTheme).page);
   return livePage;
 }
 
@@ -292,7 +277,7 @@ export function tryEdit(fn, { reflow = true } = {}) {
  */
 export function adoptTheme(theme) {
   const oldSections = activeTheme.sections;
-  const page = clonePage(getPage());
+  const page = clone(getPage());
   applyTheme(theme);
   const t = activeTheme;
 
@@ -332,17 +317,18 @@ function reconcileKpiZones(page, oldSections, newSections) {
   const newKpi = newSections.filter(s => s.type === "kpi");
   const zones = page.zones || {};
   const cardsOf = id => {
-    const z = zones[id];
+    const z = own(zones, id);
     if (!z || z.kind !== "band") return undefined;
     const seen = new Set();
     const out = [];
     z.rows.forEach(row => row.forEach(x => { if (!seen.has(x)) { seen.add(x); out.push(x); } }));
     return out;
   };
-  const oldCards = {};
+  // Keyed by section id, so no prototype under them.
+  const oldCards = Object.create(null);
   oldKpi.forEach(s => { oldCards[s.id] = cardsOf(s.id); });
 
-  const next = {};
+  const next = Object.create(null);
   const claimed = new Set();
   newKpi.forEach(s => {
     if (oldKpi.some(o => o.id === s.id) && oldCards[s.id] !== undefined) {
@@ -360,13 +346,7 @@ function reconcileKpiZones(page, oldSections, newSections) {
   });
   const taken = new Set([...Object.keys(page.elements)]);
   const freshKpi = () => {
-    let id;
-    do {
-      let s = "";
-      for (let i = 0; i < 6; i++) s += Math.floor(Math.random() * 36).toString(36);
-      id = "el_" + s;
-    } while (taken.has(id));
-    taken.add(id);
+    const id = freshId(taken, "el_");
     page.elements[id] = { type: "kpi" };
     return id;
   };

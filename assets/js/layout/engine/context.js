@@ -6,9 +6,7 @@
 
 import { normalizeTheme, isVerticalPlacement, sideOfPlacement } from "../../theme/themeModel.js";
 import { snapToStepOf, distributeInStepsOf } from "../sizeStep.js";
-
-// KPIs have no theme minimum width (state.MIN_KPI_WIDTH).
-export const MIN_KPI_WIDTH = 50;
+import { MIN_KPI_WIDTH } from "../../model/util.js";
 
 // normalizeTheme() is not free and a drag solves every frame with the same
 // theme object, so its result is kept per object. Themes are treated as
@@ -64,11 +62,6 @@ export function makeContext(page, theme) {
 export function sizeOf(node, axis) {
   const v = node && node.size ? node.size[axis] : undefined;
   return Number.isFinite(v) ? v : null;
-}
-
-/** Whether `axis` is locked with a size to lock it to. */
-export function isLocked(node, axis) {
-  return !!(node && Array.isArray(node.lock) && node.lock.includes(axis) && sizeOf(node, axis) !== null);
 }
 
 /**

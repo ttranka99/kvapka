@@ -22,7 +22,7 @@ import { shadowCss, shadowDirection, PAGE_TYPE } from "./elementStyleModel.js";
 import { pageBackgroundCss } from "./pageStyle.js";
 import { CANVAS_WIDTH, CANVAS_HEIGHT } from "../state/state.js";
 import { getVisual } from "../visuals/registry.js";
-import { el, chrome, colorOf, fill, textVars } from "../visuals/previewDom.js";
+import { el, chrome, colorOf, fill, textVars, inSpans } from "../visuals/previewDom.js";
 import { t } from "../i18n/i18n.js";
 
 /** The mock's frame size in Power BI px; null for an unknown type. */
@@ -32,8 +32,13 @@ export function frameSize(type, values) {
   return visual ? visual.preview.size(values) : null;
 }
 
-/** A fresh mock frame for `type`. Style it with applyStyles(). */
-export function buildFrame(type) {
+/** A fresh mock frame for `type`. Style it with applyStyles().
+ *  inline: built from spans, for a mock that sits inside a <button>. */
+export function buildFrame(type, { inline = false } = {}) {
+  return inline ? inSpans(() => buildFrameNow(type)) : buildFrameNow(type);
+}
+
+function buildFrameNow(type) {
   if (type === PAGE_TYPE) return buildPageFrame();
   const visual = getVisual(type);
   if (!visual) return el("div", "el-frame");
