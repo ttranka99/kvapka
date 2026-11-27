@@ -1,6 +1,7 @@
 import { getTabs, getActiveTabIndex, switchTab, addTab, removeTab, renameTab, moveTab, duplicateTab, tabElementCount, MAX_TABS, MAX_NAME_LENGTH } from "../state/tabs.js";
 import { icon } from "./icon.js";
 import { reducedMotion } from "./motion.js";
+import { stackedQuery } from "./layoutMode.js";
 import { confirmDialog } from "./dialog.js";
 import { t } from "../i18n/i18n.js";
 import { scheduleSave } from "../state/persist.js";
@@ -551,7 +552,7 @@ function placeStrip() {
   const main = document.querySelector(".main");
   const app = document.querySelector(".app");
 
-  const stacked = window.matchMedia("(max-width: 900px)");
+  const stacked = stackedQuery();
   const place = () => {
     if (stacked.matches) document.body.insertBefore(head, app);
     else main.prepend(head);

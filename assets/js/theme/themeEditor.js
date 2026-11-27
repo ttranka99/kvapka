@@ -69,6 +69,8 @@ let baseTheme = null;         // what it was derived from, for reset
 let editingExistingId = null; // non-null when editing a saved custom theme
 let onApply = null;           // callback handed in by the opener
 let onClose = null;           // fired on every exit path (see closeThemeEditor)
+let opener = null;            // what had focus when the editor opened; gets it back on close
+let flashTimer = null;        // fade-out timer of the notice on screen
 // Preview-only knobs. Orientation is not one: a layout has exactly one shape,
 // and a toggle would show the other placement next to controls that can't
 // affect it.
@@ -138,6 +140,7 @@ export function openThemeEditor(options) {
   controlsPlacement = null;
   placementIsEditable = null;
 
+  opener = document.activeElement;
   if (!root) root = buildDialog();
   root.hidden = false;
   document.body.classList.add("theme-editor-open");
@@ -158,16 +161,33 @@ export function closeThemeEditor() {
   if (!root || root.hidden) return;
   root.hidden = true;
   document.body.classList.remove("theme-editor-open");
+  clearTimeout(flashTimer);
+  root.querySelector(".theme-stage__notice")?.replaceChildren();
+  // Back to the control that opened it, unless that control is gone.
+  if (opener && opener.isConnected && typeof opener.focus === "function") {
+    opener.focus({ preventScroll: true });
+  }
+  opener = null;
   if (onClose) onClose();
 }
 
+// One Escape handler for the page's whole life, not one per built dialog (a
+// language switch rebuilds the dialog). It stands down when something else
+// already took the key (a confirm dialog, a menu, a drag).
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  if (!root || root.hidden) return;
+  e.preventDefault();
+  requestClose();
+});
+
 // A language switch rebuilds the dialog, since nearly all its text is set once
 // at build time. An open editor comes straight back around the same draft, so
-// nothing typed is lost. The old overlay is hidden first, which also retires
-// its document-level Escape handler (it returns early on a hidden overlay).
+// nothing typed is lost.
 onLocaleChange(() => {
   if (!root) return;
   const wasOpen = !root.hidden;
+  clearTimeout(flashTimer);
   root.hidden = true;
   root.remove();
   root = null;
@@ -201,11 +221,6 @@ function buildDialog() {
 
   overlay.appendChild(dialog);
   document.querySelector(".app").appendChild(overlay);
-
-  document.addEventListener("keydown", e => {
-    if (overlay.hidden) return;
-    if (e.key === "Escape") { e.preventDefault(); requestClose(); }
-  });
 
   // The preview is scaled to its frame, so redraw whenever the frame resizes
   // (window resize, or the controls pane's scrollbar appearing).
@@ -1805,7 +1820,8 @@ function flash(text, severity) {
   node.appendChild(el("span", null, text));
   // One notice at a time; a newer one replaces the old.
   root.querySelector(".theme-stage__notice").replaceChildren(node);
-  setTimeout(() => leave(node, () => node.remove()), 4000);
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => leave(node, () => node.remove()), 4000);
 }
 
 function markNameInvalid(invalid) {

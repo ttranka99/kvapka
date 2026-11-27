@@ -13,6 +13,11 @@ import { t } from "../i18n/i18n.js";
 
 let current = null;
 
+// A fresh id for each dialog built. A closing dialog stays in the DOM while it
+// fades out, so a fixed title id would exist twice for a moment.
+let idSeq = 0;
+export const uniqueId = prefix => `${prefix}-${++idSeq}`;
+
 /**
  * Shows `card` in a modal. Escape, a backdrop click, another modal opening
  * or the returned close() all close it. Every way out calls onClose(value)
@@ -116,8 +121,8 @@ export async function confirmDialog({ title, message, confirmLabel, cancelLabel 
  */
 export function choiceDialog({ title, message, choices, cancelLabel = t("dialog.cancel") }) {
   return new Promise(resolve => {
-    const titleId = "app-dialog-title";
-    const messageId = "app-dialog-message";
+    const titleId = uniqueId("app-dialog-title");
+    const messageId = uniqueId("app-dialog-message");
 
     const heading = document.createElement("h2");
     heading.id = titleId;

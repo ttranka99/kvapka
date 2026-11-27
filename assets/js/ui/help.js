@@ -7,7 +7,7 @@
 // Both are built on every open, so they are always in the current language.
 // Text comes from the locale files; a `backticked` part is shown as code.
 
-import { openModal, makeButton } from "./dialog.js";
+import { openModal, makeButton, uniqueId } from "./dialog.js";
 import { SHORTCUTS } from "./shortcuts.js";
 import { storageAvailable } from "../state/persist.js";
 import { t } from "../i18n/i18n.js";
@@ -117,7 +117,7 @@ function heading(key) {
  * returnFocus: where focus goes on close (the focused element otherwise).
  */
 export function openHelp({ section, returnFocus } = {}) {
-  const titleId = "help-title";
+  const titleId = uniqueId("help-title");
 
   const title = document.createElement("h2");
   title.id = titleId;
@@ -196,8 +196,8 @@ export function maybeShowWelcome({ restored }) {
   // Marked on open, so a reload mid-welcome doesn't repeat it.
   markWelcomeSeen();
 
-  const titleId = "welcome-title";
-  const introId = "welcome-intro";
+  const titleId = uniqueId("welcome-title");
+  const introId = uniqueId("welcome-intro");
 
   const title = document.createElement("h2");
   title.id = titleId;

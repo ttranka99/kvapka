@@ -74,6 +74,7 @@ import * as state from "../state/state.js";
 import { getPrefs, updatePrefs, PANEL_MODES } from "./uiPrefs.js";
 import { onLibraryEvent, focusLibrarySearch, setLibraryGroup } from "./palette.js";
 import { reducedMotion } from "./motion.js";
+import { stackedQuery, isStacked } from "./layoutMode.js";
 import { t, applyStaticText, onLocaleChange, getLocale, setLocale } from "../i18n/i18n.js";
 import { icon } from "./icon.js";
 
@@ -199,9 +200,8 @@ let lastGroup = null;       // what / opens
 let hasSelection = false;
 let mode = "compact";       // the chosen strip mode; stacked windows are compact whatever it says
 
-const stackedQuery = () => window.matchMedia("(max-width: 900px)");
-const narrowQuery = () => window.matchMedia(`(max-width: ${NARROW_PX - 0.02}px)`);
-const isStacked = () => stackedQuery().matches;
+let narrowMql = null;
+const narrowQuery = () => (narrowMql ??= window.matchMedia(`(max-width: ${NARROW_PX - 0.02}px)`));
 const inStudio = () => activeSection() === "studio";
 const effectiveMode = () => (isStacked() ? "compact" : mode);
 const isExpanded = () => effectiveMode() === "expanded";

@@ -8,7 +8,7 @@
 // If the fetch fails (file://, offline) the tab navigates there instead,
 // never a new window.
 
-import { openModal, makeButton } from "./dialog.js";
+import { openModal, makeButton, uniqueId } from "./dialog.js";
 import { t, getLocale } from "../i18n/i18n.js";
 
 let loading = false;
@@ -44,7 +44,7 @@ export async function openLegal(page, { onBack, trigger } = {}) {
     }
   }
 
-  const titleId = "legal-title";
+  const titleId = uniqueId("legal-title");
 
   const heading = document.createElement("h2");
   heading.id = titleId;

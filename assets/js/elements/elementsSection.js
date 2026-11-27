@@ -593,14 +593,14 @@ function buildControls({ animate = false } = {}) {
   });
 }
 
-function fieldRow(field, labelText) {
+function fieldRow(field, labelText, inputId = `el-input-${field.key}`) {
   const row = el("div", "theme-field el-field");
   row.dataset.field = field.key;
   row.dataset.part = field.part;
 
   const top = el("div", "el-field__top");
   const label = el("label", "theme-field__label el-field__label", labelText ?? fieldLabel(field.key));
-  label.htmlFor = `el-input-${field.key}`;
+  label.htmlFor = inputId;
   top.appendChild(label);
 
   const reset = el("button", "el-field__reset");
@@ -645,7 +645,10 @@ function edit(field, value, transient = false) {
 }
 
 function numberField(field, { labelText, onValue } = {}) {
-  const row = fieldRow(field, labelText);
+  // The "All" row of the padding group shows the top field a second time, so
+  // its input needs an id of its own.
+  const inputId = labelText === undefined ? `el-input-${field.key}` : `el-input-${field.key}-all`;
+  const row = fieldRow(field, labelText, inputId);
   const controls = el("div", "theme-field__controls");
 
   const range = document.createElement("input");
@@ -660,7 +663,7 @@ function numberField(field, { labelText, onValue } = {}) {
 
   const number = document.createElement("input");
   number.type = "number";
-  number.id = `el-input-${field.key}`;
+  number.id = inputId;
   number.className = "theme-field__number";
   number.min = String(field.min);
   number.max = String(field.max);

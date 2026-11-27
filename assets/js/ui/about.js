@@ -6,7 +6,7 @@
 //
 // Built on every open, so it is always in the current language.
 
-import { openModal, makeButton } from "./dialog.js";
+import { openModal, makeButton, uniqueId } from "./dialog.js";
 import { openLegal } from "./legalDialog.js";
 import { icon } from "./icon.js";
 import { t, getLocale } from "../i18n/i18n.js";
@@ -86,7 +86,7 @@ export function initAbout() {
 }
 
 export function openAbout() {
-  const titleId = "about-title";
+  const titleId = uniqueId("about-title");
 
   const heading = document.createElement("h2");
   heading.id = titleId;
