@@ -32,6 +32,46 @@ export const THEME_COLORS = [
   "#6B007B", "#E044A7", "#744EC2", "#D9B300", "#D64550"
 ];
 
+// The built-in slots, kept apart so "no company theme" can restore them.
+const DEFAULT_COLORS = Object.freeze([...THEME_COLORS]);
+const BUILTIN_FONTS = new Set(Object.keys(FONTS));
+
+/**
+ * Points the theme slots at a company Power BI theme (theme/pbiThemeStore.js),
+ * or back at the defaults with null. THEME_COLORS stays the same array of the
+ * same length: stored color ids are capped by it (normalizeColor).
+ * Slot 0 is the background, 1 the foreground, 2-9 the first 8 data colors.
+ */
+export function setThemePalette(rec) {
+  const next = DEFAULT_COLORS.map((fallback, i) => {
+    if (!rec) return fallback;
+    if (i === 0) return rec.background || fallback;
+    if (i === 1) return rec.foreground || fallback;
+    return rec.dataColors?.[i - 2] || fallback;
+  });
+  next.forEach((c, i) => { THEME_COLORS[i] = c; });
+}
+
+/**
+ * Adds the fonts a company theme names as extra FONTS entries (the preview
+ * falls back to Segoe UI where the machine lacks them) and removes the ones
+ * the last theme added. Returns the font names now added.
+ */
+export function setThemeFonts(rec) {
+  Object.keys(FONTS).forEach(name => { if (!BUILTIN_FONTS.has(name)) delete FONTS[name]; });
+  const added = [];
+  Object.values(rec?.text || {}).forEach(style => {
+    const name = style?.fontFace;
+    if (typeof name !== "string" || !FONT_NAME.test(name) || Object.prototype.hasOwnProperty.call(FONTS, name)) return;
+    FONTS[name] = `'${name}', 'Segoe UI', sans-serif`;
+    added.push(name);
+  });
+  return added;
+}
+
+// The same rule parsePbiTheme applies, so a stored name is always safe in CSS.
+export const FONT_NAME = /^[\p{L}\p{N} -]{1,60}$/u;
+
 function mix(hexValue, target, amount) {
   const n = parseInt(hexValue.slice(1), 16);
   const channel = shift => {

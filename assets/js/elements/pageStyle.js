@@ -44,4 +44,6 @@ export function initPageStyle() {
   onStylesChange(info => {
     if (info.saved || info.replaced) applyPageStyle(getElementStyles());
   });
+  // A company theme changes what a theme-colored background resolves to.
+  document.addEventListener("kvapka:theme-palette", () => applyPageStyle(getElementStyles()));
 }

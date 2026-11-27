@@ -692,5 +692,27 @@ export default {
   "themeField.defaultSlicersPerRow.hint": "Hodnota, na které stránka s touto šablonou začíná. V postranním panelu ji lze kdykoliv změnit.",
   "themeField.defaultKpisPerRow.label": "Výchozí KPI na řádek",
   "themeField.step.label": "Krok mřížky",
-  "themeField.step.hint": "Všechny dopočítané i ručně zadané rozměry přiléhají na násobek této hodnoty."
+  "themeField.step.hint": "Všechny dopočítané i ručně zadané rozměry přiléhají na násobek této hodnoty.",
+
+  // V3 company theme
+  "elements.theme.title": "Firemní motiv",
+  "elements.theme.lead": "Nahrajte soubor motivu Power BI (.json), který používá vaše firma. Jeho barvy a písma se ukážou v náhledech i na plátně. Do exportu se nezapisuje.",
+  "elements.theme.upload": "Nahrát motiv (.json)",
+  "elements.theme.library": "Nahrané motivy",
+  "elements.theme.none": "Žádný",
+  "elements.theme.slots": "Deset právě používaných barev motivu",
+  "elements.theme.delete": "Smazat",
+  "elements.theme.deleteNamed": "Smazat motiv {name}",
+  "elements.theme.deleteTitle": "Smazat tento motiv?",
+  "elements.theme.deleteText": "Motiv „{name}“ se odstraní z tohoto prohlížeče. Projekty, které ho už používají, si ponechají vlastní kopii.",
+  "elements.theme.applied": "Firemní motiv „{name}“ je použit.",
+  "elements.theme.fail": "Motiv se nepodařilo načíst: {reason}",
+  "elements.theme.err.tooLarge": "soubor je příliš velký.",
+  "elements.theme.err.invalidJson": "není to platný JSON.",
+  "elements.theme.err.notTheme": "není to objekt motivu Power BI.",
+  "elements.theme.err.noColors": "neobsahuje použitelné dataColors.",
+  "elements.theme.err.full": "knihovna už má 20 motivů, nejdřív některý smažte.",
+  "elements.theme.err.saveFailed": "prohlížeč ho nechce uložit.",
+  "elements.theme.err.notFound": "tento motiv už neexistuje.",
+  "elements.theme.err.read": "soubor se nepodařilo přečíst."
 };

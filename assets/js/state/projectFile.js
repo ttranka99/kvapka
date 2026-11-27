@@ -68,7 +68,8 @@ function canonicalSnapshot(snap) {
 function signature(session) {
   return JSON.stringify(session.tabs.map(tab => ({ ...tab, name: tab.named ? tab.name : null, snapshot: canonicalSnapshot(tab.snapshot) })))
     + session.activeTabIndex
-    + JSON.stringify(session.elementStyles);
+    + JSON.stringify(session.elementStyles)
+    + JSON.stringify(session.pbiTheme ?? null);
 }
 
 /** Records the pages as they are now as saved (after a save or an open). */
