@@ -1174,17 +1174,17 @@ button:active:not(:disabled),
 
 /* Hover is a faint static tint, no ghost: the icon cell compact, the whole row
    expanded. The lit item has the indicator; the logo has its own pink. */
-.lp-strip-btn:hover:not(:disabled):not(.is-lit):not(.lp-logo) .lp-ico,
+.lp-strip-btn:where(:hover:not(:disabled):not(.is-lit):not(.lp-logo)) .lp-ico,
 .lp-strip-btn.menu-open .lp-ico {
   background: var(--surface-2);
 }
 
-.left-panel[data-mode="expanded"] .lp-strip-btn:hover:not(:disabled):not(.is-lit):not(.lp-logo),
+.left-panel[data-mode="expanded"] .lp-strip-btn:where(:hover:not(:disabled):not(.is-lit):not(.lp-logo)),
 .left-panel[data-mode="expanded"] .lp-strip-btn.menu-open {
   background: var(--surface-2);
 }
 
-.left-panel[data-mode="expanded"] .lp-strip-btn:hover:not(:disabled):not(.is-lit):not(.lp-logo) .lp-ico,
+.left-panel[data-mode="expanded"] .lp-strip-btn:where(:hover:not(:disabled):not(.is-lit):not(.lp-logo)) .lp-ico,
 .left-panel[data-mode="expanded"] .lp-strip-btn.menu-open .lp-ico {
   background: none;
 }
@@ -1349,13 +1349,13 @@ button:active:not(:disabled),
 
 /* No canvas to act on. While the card folds away with the section change it
    stays drawn until its exit ends (ui/leftPanel.js). */
-body.theme-editor-open .lp-card,
-body.section-prvky .lp-card {
-  display: none !important;
+body.theme-editor-open .lp-card:not(.is-folding),
+body.section-prvky .lp-card:not(.is-folding) {
+  display: none;
 }
 
 body .lp-card.is-folding {
-  display: flex !important;
+  display: flex;
   pointer-events: none;
 }
 
