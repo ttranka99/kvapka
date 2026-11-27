@@ -4,6 +4,14 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Everything the app loads is its own: scripts, styles, fonts and images come from
+         this origin (the icons in the CSS are data: SVG). It needs no inline script or
+         style (JS sets styles through the CSSOM, which a CSP allows), no connections
+         beyond reading privacy.html / terms.html, and no plugins. Downloads (the
+         export, project and theme files) are links to blob: URLs, which a CSP does
+         not restrict. frame-ancestors can't be set from a meta tag; set it as a
+         header where the app is served. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
     <!-- Czech text for crawlers and link previews, which don't run JS.
          i18n.js swaps it for the active language. -->
     <title data-i18n="app.title">kvapka · návrhář rozložení Power BI reportů</title>
@@ -47,7 +55,7 @@
     <!-- Icon sprite. Glyphs used more than once, and all glyphs built in JS, are
          <use href="#i-..."> of these, so no JS file carries SVG and stroke weight
          can't drift. Icons used once (export arrow, reset button) stay inline. -->
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <svg class="icon-sprite" width="0" height="0" aria-hidden="true">
         <defs>
             <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></g></symbol>
             <!-- The drop mark (assets/img/logo.svg): the strip's logo and the stacked top row's. -->
