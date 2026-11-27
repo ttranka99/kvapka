@@ -2572,15 +2572,13 @@ body.is-dnd-dragging .span-handle {
 }
 
 /* ----------------------------------------------------
-   HOVER "+" ADD CONTROLS — zone + button + scope trio,
-   appended to #canvas in that DOM order so the sibling
-   selectors below can reveal them in two stages.
+   "+" ADD CONTROLS — a button and a scope preview, in this
+   DOM order so the sibling selector below can show the
+   preview on hovering the button. They exist only for the
+   selected element (renderLayout's placeAddControls), so
+   a "+" you can see is one you can use, and a hidden one
+   is never in the DOM to take a stray click (R-D30).
 -----------------------------------------------------*/
-.canvas-add-zone {
-  position: absolute;
-  z-index: 39;
-}
-
 .canvas-add-btn {
   --icon-size: 22px;
   --icon-glyph: 12px;
@@ -2590,21 +2588,6 @@ body.is-dnd-dragging .span-handle {
   background: var(--pink);
   box-shadow: 0 0 0 2px var(--surface), 0 4px 10px -2px color-mix(in srgb, var(--pink) 50%, transparent);
   transform: translate(-50%, -50%);
-  opacity: 0;
-  pointer-events: none;
-  /* Un-revealing is instant so the "×" cluster can take over the same pixels.
-     Only the reveal below fades. */
-  transition: none;
-}
-
-.canvas-add-zone:hover + .canvas-add-btn,
-.chart-resize-handle:hover + .canvas-add-btn,
-.row-resize-handle:hover + .canvas-add-btn,
-.stack-resize-handle:hover + .canvas-add-btn,
-.canvas-add-btn:hover {
-  opacity: 1;
-  pointer-events: auto;
-  transition: opacity var(--fast) var(--ease-out);
 }
 
 .canvas-add-btn:hover {
@@ -2615,6 +2598,13 @@ body.is-dnd-dragging .span-handle {
    centring translate and shift the button out from under the pointer. */
 .canvas-add-btn:active:not(:disabled) {
   transform: translate(-50%, -50%) scale(0.92);
+}
+
+/* A finger needs more: 32px on a coarse pointer and in compact mode
+   (ui/actionBar.js sets .has-action-bar on the root for both). */
+.has-action-bar .canvas-add-btn {
+  --icon-size: 32px;
+  --icon-glyph: 16px;
 }
 
 /* Insertion scope preview: a solid bar along the edge the new element will
@@ -2644,7 +2634,6 @@ body.is-dnd-dragging .span-handle {
   box-shadow: inset 3px 0 0 var(--pink);
 }
 
-body.is-resizing-chart .canvas-add-zone,
 body.is-resizing-chart .canvas-add-btn,
 body.is-resizing-chart .canvas-add-scope,
 body.is-resizing-chart .element-controls {
@@ -2675,8 +2664,10 @@ body.is-resizing-chart .element-controls {
 }
 
 /* ----------------------------------------------------
-   ELEMENT CONTROLS — hover cluster (lock / remove):
-   slate at rest, pink under the pointer.
+   ELEMENT CONTROLS — lock / remove cluster, on the selected
+   card only: select first, then act (R-D30). A button that
+   isn't shown takes no clicks, so a tap on a card's corner
+   only selects it. Slate at rest, pink under the pointer.
 -----------------------------------------------------*/
 .element-controls {
   position: absolute;
@@ -2689,6 +2680,9 @@ body.is-resizing-chart .element-controls {
      with the sheet and then snap back at the end. */
   scale: var(--camera-inv, 1);
   transform-origin: top right;
+  /* Only a shown button takes a click; the strip between and round them
+     never does. */
+  pointer-events: none;
 }
 
 /* A card too short for a corner (renderLayout's placeControls) centres the
@@ -2698,13 +2692,12 @@ body.is-resizing-chart .element-controls {
   transform: translateY(-50%);
 }
 
-/* Mutual exclusion with the "+" controls, which overlap this cluster. */
-#canvas:has(.canvas-add-zone:hover) .element-controls,
-#canvas:has(.chart-resize-handle:hover) .element-controls,
-#canvas:has(.row-resize-handle:hover) .element-controls,
-#canvas:has(.stack-resize-handle:hover) .element-controls,
+/* Mutual exclusion with the "+" controls, which can overlap this cluster. */
 #canvas:has(.canvas-add-btn:hover) .element-controls {
   opacity: 0;
+}
+
+#canvas:has(.canvas-add-btn:hover) .element-controls button {
   pointer-events: none;
 }
 
@@ -2723,6 +2716,7 @@ body.is-resizing-chart .element-controls {
   background: var(--slate);
   box-shadow: 0 2px 6px -1px rgba(28, 33, 40, 0.35);
   opacity: 0;
+  pointer-events: none;
   /* Spacing is a margin, not the cluster's gap, so it can fold with the ×. */
   transition: background var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out),
     opacity var(--fast) var(--ease-fade), width var(--base) var(--ease-out), margin-left var(--base) var(--ease-out);
@@ -2732,20 +2726,28 @@ body.is-resizing-chart .element-controls {
   margin-left: 3px;
 }
 
-.canvas-element:hover .element-controls button {
+/* Shown, and live, on the selected card only. */
+.canvas-element.selected .element-controls button {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* A keyboard user tabbing onto a hidden button sees it. */
+.element-controls button:focus-visible {
   opacity: 1;
 }
 
 /* An engaged lock is the card's lock mark, so it never hides. Slate, not pink:
-   pink means "you can act here", and this is a state. Hovering goes pink like
-   any button and previews the unlock. */
+   pink means "you can act here", and this is a state. It takes no click until
+   the card is selected (the rule above); hovering it then goes pink like any
+   button and previews the unlock. */
 .element-controls .icon-btn.is-on {
   opacity: 1;
 }
 
-/* At rest the × folds away so the lock sits alone in the corner. Hovering the
-   card unfolds it, sliding the lock aside. */
-.canvas-element.is-locked:not(:hover) .element-controls .is-on ~ button {
+/* Unselected, the × folds away so the lock sits alone in the corner. Selecting
+   the card unfolds it, sliding the lock aside. */
+.canvas-element.is-locked:not(.selected) .element-controls .is-on ~ button {
   width: 0;
   margin-left: 0;
   overflow: hidden;
@@ -2759,6 +2761,102 @@ body.is-resizing-chart .element-controls {
 .element-controls button svg {
   width: var(--icon-glyph);
   height: var(--icon-glyph);
+}
+
+/* On a coarse pointer and in compact mode lock and × live in the action bar
+   below, so the card keeps only the engaged lock as a mark, never clickable. */
+.has-action-bar .element-controls button:not(.is-on) {
+  display: none;
+}
+
+.has-action-bar .element-controls .icon-btn.is-on {
+  pointer-events: none;
+}
+
+/* ----------------------------------------------------
+   ACTION BAR — lock and × for the selected element, as
+   one pill outside it (ui/actionBar.js places it in screen
+   px, so zoom never scales it): 36px targets with an 8px
+   gap. It enters from its anchor side, quicker out than in.
+-----------------------------------------------------*/
+.action-bar {
+  position: absolute;
+  z-index: var(--z-panel);
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  border-radius: var(--r-pill);
+  background: var(--slate);
+  box-shadow: 0 6px 16px -4px rgba(28, 33, 40, 0.4);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(0.95);
+  transform-origin: 50% 0;
+  /* The exit: --fast, then out of the tab order. */
+  transition: opacity var(--fast) var(--ease-out), transform var(--fast) var(--ease-out), visibility 0s linear var(--fast);
+}
+
+.action-bar[data-side="above"],
+.action-bar[data-side="inside"] {
+  transform-origin: 50% 100%;
+}
+
+.action-bar.is-shown {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), visibility 0s;
+}
+
+.action-bar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  color: var(--on-accent);
+  background: transparent;
+  transition: background var(--fast) var(--ease-fade);
+}
+
+.action-bar-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* An engaged lock: a state, so a lighter slate, not pink. */
+.action-bar-btn.is-on {
+  background: color-mix(in srgb, var(--on-accent) 20%, transparent);
+}
+
+.action-bar-btn:active {
+  background: var(--pink);
+}
+
+@media (hover: hover) {
+  .action-bar-btn:hover {
+    background: var(--pink);
+  }
+}
+
+/* A card carried or resized: the bar is noise, and its anchor is moving. */
+body.is-dnd-dragging .action-bar,
+body.is-resizing-chart .action-bar {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-bar,
+  .action-bar.is-shown {
+    transform: none;
+  }
 }
 
 .icon-btn .icon-default,
@@ -4107,7 +4205,6 @@ body.is-dnd-dragging .element-controls,
 body.is-dnd-dragging .chart-resize-handle,
 body.is-dnd-dragging .row-resize-handle,
 body.is-dnd-dragging .stack-resize-handle,
-body.is-dnd-dragging .canvas-add-zone,
 body.is-dnd-dragging .canvas-add-btn,
 body.is-dnd-dragging .canvas-add-scope {
   visibility: hidden;

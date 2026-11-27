@@ -425,6 +425,7 @@ export default {
   "canvas.removeKpi": "Remove KPI",
   "canvas.removeChart": "Remove Chart",
   "canvas.removeUnknown": "Remove Visual",
+  "canvas.actionBar": "Element actions",
   // Add (+) buttons.
   "canvas.addSlicer": "Add Slicer",
   "canvas.addKpi": "Add KPI",
