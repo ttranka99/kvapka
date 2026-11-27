@@ -25,6 +25,7 @@
 
 import { computeChartGroups } from "../layout/chartGroups.js";
 import { clone, makeId, rewrapBand } from "./reflow.js";
+import { own } from "./util.js";
 
 const ID_PATTERN = /^[a-z][a-z0-9_-]{0,39}$/;
 const isStacked = item => Array.isArray(item?.stack) && item.stack.length >= 2;
@@ -109,7 +110,7 @@ export function migrate(v1snapshot) {
   // is lost (sanitizeSnapshot already drops such bands).
   const listed = new Set(kpiSections.map(s => s.id));
   Object.keys(snap.kpiBands).filter(id => !listed.has(id)).forEach(id => {
-    if (kpiSections[0]) snap.kpiBands[kpiSections[0].id] = [...(snap.kpiBands[kpiSections[0].id] || []), ...snap.kpiBands[id]];
+    if (kpiSections[0]) snap.kpiBands[kpiSections[0].id] = [...(own(snap.kpiBands, kpiSections[0].id) || []), ...snap.kpiBands[id]];
     delete snap.kpiBands[id];
   });
   repairIds(snap, kpiSections.map(s => s.id));
@@ -134,7 +135,7 @@ export function migrate(v1snapshot) {
   // width there as a custom one (v1's KPI solver, isCustomWidth rule). So that
   // card keeps it as a soft size.
   kpiSections.forEach(sec => {
-    (snap.kpiBands[sec.id] || []).forEach((k, i) => {
+    (own(snap.kpiBands, sec.id) || []).forEach((k, i) => {
       const props = k.locked === true ? sized({ w: k.width }, ["w"]) : i === 0 ? sized({ w: k.width }, []) : {};
       place(k.id, "kpi", props);
     });
@@ -216,8 +217,8 @@ export function migrate(v1snapshot) {
         ? { kind: "column", rowHeight: slicerRowHeight, items: ids }
         : { kind: "band", rowHeight: slicerRowHeight, rows: oneRow(ids) };
     } else if (sec.type === "kpi") {
-      const ids = (snap.kpiBands[sec.id] || []).map(k => k.id);
-      const h = Object.prototype.hasOwnProperty.call(bandHeights, sec.id) && Number.isFinite(bandHeights[sec.id])
+      const ids = (own(snap.kpiBands, sec.id) || []).map(k => k.id);
+      const h = Number.isFinite(own(bandHeights, sec.id))
         ? Math.max(kpiMin, snap1(bandHeights[sec.id]))
         : null;
       zones[sec.id] = { kind: "band", rowHeight: h, rows: oneRow(ids) };
@@ -227,7 +228,7 @@ export function migrate(v1snapshot) {
     }
   });
   // A theme always has a slicers section (normalizeTheme), but be safe.
-  if (!zones[slicersKey] && !slicersSection) {
+  if (!own(zones, slicersKey) && !slicersSection) {
     zones[slicersKey] = { kind: vertical ? "column" : "band", rowHeight: slicerRowHeight, ...(vertical ? { items: [] } : { rows: [] }) };
   }
 

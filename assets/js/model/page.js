@@ -10,6 +10,7 @@
 //                           and its result always passes validate()
 
 import { isVerticalPlacement } from "../theme/themeModel.js";
+import { own } from "./util.js";
 
 export const PAGE_FORMAT = "kvapka/page";
 export const PAGE_VERSION = 2;
@@ -42,7 +43,7 @@ export const ZONE_RULES = Object.freeze({
 
 /** May an element of this type sit in the zone with this key and kind? */
 export function zoneAccepts(type, zoneKey, kind) {
-  const rules = ZONE_RULES[type];
+  const rules = own(ZONE_RULES, type);
   if (!rules) return true;
   const isSlicers = zoneKey === "slicers";
   return rules.some(r => r.kind === kind && r.slicers === isSlicers);
@@ -50,7 +51,7 @@ export function zoneAccepts(type, zoneKey, kind) {
 
 /** Is this zone one an element of this type is sent to when it has no place (ZONE_RULES home)? */
 export function zoneIsHome(type, zoneKey, kind) {
-  const rules = ZONE_RULES[type];
+  const rules = own(ZONE_RULES, type);
   if (!rules) return true;
   const isSlicers = zoneKey === "slicers";
   return rules.some(r => r.home && r.kind === kind && r.slicers === isSlicers);
@@ -169,7 +170,7 @@ function zoneIds(zone) {
 
 function zoneOrder(page, theme) {
   const zones = isObj(page?.zones) ? page.zones : {};
-  const fromTheme = (theme?.sections || []).map(s => s?.id).filter(id => typeof id === "string" && id in zones);
+  const fromTheme = (theme?.sections || []).map(s => s?.id).filter(id => typeof id === "string" && Object.hasOwn(zones, id));
   const rest = Object.keys(zones).filter(k => !fromTheme.includes(k));
   return [...new Set([...fromTheme, ...rest])];
 }
@@ -500,7 +501,7 @@ export function normalize(input, theme) {
 
   // the zone set follows the theme
   const sections = (Array.isArray(theme?.sections) ? theme.sections : [])
-    .filter(s => isObj(s) && typeof s.id === "string" && s.id && ["slicers", "kpi", "charts"].includes(s.type));
+    .filter(s => isObj(s) && typeof s.id === "string" && ID_PATTERN.test(s.id) && ["slicers", "kpi", "charts"].includes(s.type));
   const wanted = [];
   const seenKeys = new Set();
   for (const s of sections) {
@@ -516,7 +517,7 @@ export function normalize(input, theme) {
 
   const tryPlace = (rawId, zoneKey, kind, path) => {
     const id = idMap.has(rawId) ? idMap.get(rawId) : rawId;
-    if (typeof rawId !== "string" || !(id in elements)) {
+    if (typeof rawId !== "string" || !Object.hasOwn(elements, id)) {
       fix(path, "placement-dropped", "Dropped a placement that points at no element.");
       return null;
     }
@@ -607,7 +608,7 @@ export function normalize(input, theme) {
 
   for (const { key, kind } of wanted) {
     const zp = ptr("zones", key);
-    const z = srcZones[key];
+    const z = own(srcZones, key);
     if (!isObj(z)) {
       fix(zp, "zone-added", 'Added the empty zone "' + key + '".');
       zones[key] = emptyZone(kind);
@@ -656,7 +657,7 @@ export function normalize(input, theme) {
     fix(zp, "zone-removed", 'The theme has no section "' + key + '"; its elements are moved.');
     for (const raw of zoneIds(isObj(z) ? z : {})) {
       const id = idMap.has(raw) ? idMap.get(raw) : raw;
-      if (id in elements && !placed.has(id) && !displaced.some(d => d.id === id)) displaced.push({ id, path: zp });
+      if (Object.hasOwn(elements, id) && !placed.has(id) && !displaced.some(d => d.id === id)) displaced.push({ id, path: zp });
     }
   }
 
@@ -669,7 +670,7 @@ export function normalize(input, theme) {
     if (placed.has(o.id)) continue;
     const type = elements[o.id].type;
     let target = wanted.find(z => zoneIsHome(type, z.key, z.kind));
-    if (!ZONE_RULES[type]) target = [...wanted].reverse().find(z => z.kind === "content") || wanted[0];
+    if (!own(ZONE_RULES, type)) target = [...wanted].reverse().find(z => z.kind === "content") || wanted[0];
     if (!target) {
       fix(o.path, "element-dropped", 'Dropped "' + o.id + '": the theme has no zone for it.');
       delete elements[o.id];

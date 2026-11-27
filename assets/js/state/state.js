@@ -23,6 +23,7 @@ import { t, getLocale } from "../i18n/i18n.js";
 import { solve } from "../layout/engine/solve.js";
 import { reflow as reflowPage } from "../model/reflow.js";
 import { normalize } from "../model/page.js";
+import { own } from "../model/util.js";
 import { noteLineage, noteAbsorb } from "../ui/motion.js";
 
 export let activeTheme = normalizeTheme(BUILTIN_THEMES[0]);
@@ -332,17 +333,18 @@ function reconcileKpiZones(page, oldSections, newSections) {
   const newKpi = newSections.filter(s => s.type === "kpi");
   const zones = page.zones || {};
   const cardsOf = id => {
-    const z = zones[id];
+    const z = own(zones, id);
     if (!z || z.kind !== "band") return undefined;
     const seen = new Set();
     const out = [];
     z.rows.forEach(row => row.forEach(x => { if (!seen.has(x)) { seen.add(x); out.push(x); } }));
     return out;
   };
-  const oldCards = {};
+  // Keyed by section id, so no prototype under them.
+  const oldCards = Object.create(null);
   oldKpi.forEach(s => { oldCards[s.id] = cardsOf(s.id); });
 
-  const next = {};
+  const next = Object.create(null);
   const claimed = new Set();
   newKpi.forEach(s => {
     if (oldKpi.some(o => o.id === s.id) && oldCards[s.id] !== undefined) {

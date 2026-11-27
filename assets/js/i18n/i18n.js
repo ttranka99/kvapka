@@ -31,13 +31,13 @@ function storedLocale() {
 function urlLocale() {
   try {
     const code = new URLSearchParams(location.search).get("lang");
-    return LOCALES[code] ? code : null;
+    return Object.hasOwn(LOCALES, code) ? code : null;
   } catch {
     return null;
   }
 }
 
-let locale = urlLocale() ?? (LOCALES[storedLocale()] ? storedLocale() : FALLBACK);
+let locale = urlLocale() ?? (Object.hasOwn(LOCALES, storedLocale() ?? "") ? storedLocale() : FALLBACK);
 let dict = LOCALES[locale];
 let plural = new Intl.PluralRules(locale);
 
@@ -51,8 +51,10 @@ export function onLocaleChange(fn) {
   listeners.push(fn);
 }
 
+// Own keys only, so t("constructor") is a missing key, not a function.
 function lookup(key, from = dict) {
-  return from[key] ?? LOCALES[FALLBACK][key];
+  return (Object.hasOwn(from, key) ? from[key] : undefined)
+    ?? (Object.hasOwn(LOCALES[FALLBACK], key) ? LOCALES[FALLBACK][key] : undefined);
 }
 
 export const has = key => lookup(key) !== undefined;
@@ -220,7 +222,7 @@ export function applyStaticText(root = document) {
 // --- Switching -------------------------------------------------------------
 
 export function setLocale(code) {
-  if (!LOCALES[code] || code === locale) return;
+  if (!Object.hasOwn(LOCALES, code) || code === locale) return;
 
   const from = dict;
   // Text no key produced (a typed page name, a theme label) comes back

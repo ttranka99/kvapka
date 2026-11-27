@@ -10,6 +10,7 @@
 // per-row cap select changes.
 
 import { computeChartGroups } from "../layout/chartGroups.js";
+import { own } from "./util.js";
 
 export const clone = v => JSON.parse(JSON.stringify(v));
 
@@ -104,7 +105,7 @@ export function bandLimits(page, theme, zoneKey) {
  */
 export function rewrapBand(page, theme, zoneKey) {
   const out = clone(page);
-  const zone = out.zones?.[zoneKey];
+  const zone = own(out.zones, zoneKey);
   if (!zone || zone.kind !== "band") return { page: out };
   const caps = bandCaps(out, theme, zoneKey);
   if (!caps) return { page: out };
@@ -129,12 +130,12 @@ export function reflow(page, theme) {
 
   // Content rows, in section order, as one list, then back out by group.
   const chartSections = (theme.sections || []).filter(s => s.type === "charts");
-  const contentKeys = chartSections.map(s => s.id).filter(id => zones[id]?.kind === "content");
+  const contentKeys = chartSections.map(s => s.id).filter(id => own(zones, id)?.kind === "content");
   if (contentKeys.length > 0) {
     const allRows = contentKeys.flatMap(k => zones[k].rows || []);
     // Sections without a zone yet get an empty one, so a group can land there.
     chartSections.forEach(s => {
-      if (!zones[s.id]) zones[s.id] = { kind: "content", rows: [] };
+      if (!own(zones, s.id)) zones[s.id] = { kind: "content", rows: [] };
     });
     const groups = computeChartGroups(theme.sections, allRows.length);
     groups.forEach(g => {

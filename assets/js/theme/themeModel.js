@@ -18,6 +18,7 @@
 // needs one entry there and nothing else.
 
 import { t } from "../i18n/i18n.js";
+import { ID_PATTERN } from "../model/util.js";
 
 export const THEME_SCHEMA = "kvapka-theme@3";
 
@@ -357,14 +358,18 @@ function normalizeSections(rawSections) {
   });
   list = merged;
 
-  // 6. Ids unique and present (title carries none).
+  // 6. Ids unique, present and shaped like page ids (title carries none).
+  // A section id becomes a zone key, so one like "__proto__" never gets
+  // through. "slicers" is the slicer zone's key (model/page.js), so only the
+  // slicers section may hold it.
   const seen = new Set();
   list.forEach(s => {
     if (s.type === "title") {
       delete s.id;
       return;
     }
-    if (typeof s.id !== "string" || !s.id.trim() || seen.has(s.id)) {
+    const reserved = s.type !== "slicers" && s.id === "slicers";
+    if (typeof s.id !== "string" || !ID_PATTERN.test(s.id) || reserved || seen.has(s.id)) {
       if (s.type === "slicers") {
         s.id = "slicers";
       } else {
