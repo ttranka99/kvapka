@@ -151,7 +151,7 @@ function measure() {
   const mainLeft = mainRect.left + shift - r.left;
   const strip = docked ? null : { left: mainLeft, top: -Infinity, right: mainLeft + px(getComputedStyle(root).getPropertyValue("--strip")), bottom: Infinity };
   const local = occlusion
-    ? { left: occlusion.left - r.left, top: occlusion.top - r.top, right: occlusion.right - r.left, bottom: occlusion.bottom - r.top }
+    ? { left: occlusion.left - r.left, top: occlusion.top - r.top, right: occlusion.right - r.left, bottom: occlusion.bottom - r.top, edge: occlusion.edge }
     : strip;
   return {
     rect: r,

@@ -544,7 +544,11 @@ function occlusionNow() {
   if (!strip || !inStudio() || !card.classList.contains("is-open")) return null;
   const r = card.getBoundingClientRect();
   if (!(r.width > 0 && r.height > 0)) return null;
-  return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) };
+  const rect = { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) };
+  // In compact mode the card is the bottom sheet: say so, since at full height its
+  // shape alone looks like a wide side panel to the camera (cameraMath freeRect).
+  if (isStacked()) rect.edge = "bottom";
+  return rect;
 }
 
 function publishOcclusion() {

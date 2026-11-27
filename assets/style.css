@@ -3803,6 +3803,11 @@ html.legal-page body {
    RESPONSIVE: shell — html/body/.app/.main/.stage/.stage-head and the canvas wrapper.
 -----------------------------------------------------*/
 @media (width <= 900px) {
+  /* A phone can't spare the desktop's 32px frame around the sheet. */
+  :root {
+    --stage-pad: 12px;
+  }
+
   /* The dynamic viewport, so a phone's collapsing URL bar never hides the bar. */
   html,
   body {

@@ -27,8 +27,9 @@ export const height = r => r.bottom - r.top;
 /**
  * The part of `box` (the viewport's content box) the panel leaves free.
  * `occlusion` is the area the panel covers, or null. A bottom sheet (compact
- * windows: wider than half the box, its top below the box's middle) pulls the
- * free bottom edge up above it and leaves the sides alone. Otherwise a panel on
+ * windows: `edge: "bottom"`, or without an edge, wider than half the box with
+ * its top at or below the middle) pulls the free bottom edge up above it and
+ * leaves the sides alone. Otherwise a panel on
  * the left (the usual case) pushes the free left edge past it, one on the right
  * pulls the right edge in. One that doesn't overlap changes nothing. The free
  * rect never shrinks below MIN_FREE wide or MIN_FREE_H tall.
@@ -37,7 +38,11 @@ export function freeRect(box, occlusion, gap = OCCLUSION_GAP) {
   const free = { ...box };
   const o = occlusion;
   if (!o || o.right <= box.left || o.left >= box.right || o.bottom <= box.top || o.top >= box.bottom) return free;
-  if (width(o) > width(box) / 2 && o.top > (box.top + box.bottom) / 2) {
+  // The panel says when it is the bottom sheet (ui/leftPanel.js): at full
+  // height its top is near the box's, so no shape test can tell it from a
+  // wide side panel. At half height its top sits exactly on the middle, hence >=.
+  const bottomSheet = o.edge ? o.edge === "bottom" : width(o) > width(box) / 2 && o.top >= (box.top + box.bottom) / 2;
+  if (bottomSheet) {
     free.bottom = Math.min(box.bottom, Math.max(box.top + MIN_FREE_H, o.top - gap));
     return free;
   }
