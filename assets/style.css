@@ -14,6 +14,10 @@
   --pink-ring: rgba(251, 73, 163, 0.25);
 
   --slate: #2b3038;
+  /* Text on a pink or slate fill. */
+  --on-accent: #fff;
+  /* A page with no colour set yet: the fallback of --page-bg (pageStyle.js writes it). */
+  --page-bg-default: #f8f8f8;
 
   --ink: #1c2128;
   --ink-2: #5c6470;
@@ -33,6 +37,7 @@
   --error-bg: #fdeaec;
   --success-bg: #e6f5ee;
 
+  --r-xs: 6px;
   --r-sm: 8px;
   --r-md: 12px;
   --r-lg: 16px;
@@ -41,10 +46,14 @@
   --shadow-card: 0 1px 2px rgba(28, 33, 40, 0.04), 0 8px 24px -12px rgba(28, 33, 40, 0.12);
   --shadow-sheet: 0 1px 2px rgba(28, 33, 40, 0.05), 0 24px 48px -24px rgba(28, 33, 40, 0.2);
   --shadow-pop: 0 4px 8px -4px rgba(28, 33, 40, 0.1), 0 20px 48px -16px rgba(28, 33, 40, 0.3);
+  /* A menu or popover card: a hairline, then the pop shadow. */
+  --shadow-menu: 0 0 0 1px var(--line), var(--shadow-pop);
+  /* The faint drop under a floating control on the stage (chips, the language pill). */
+  --stage-edge: 0 1px 2px rgba(28, 33, 40, 0.06);
 
   /* The floating look: a faintly pink-tinted wash behind soft rounded cards.
      --ink-3 stays the muted secondary text. */
-  --app-bg: radial-gradient(1100px 640px at 88% -12%, rgba(251, 73, 163, 0.09), transparent 62%),
+  --app-bg: radial-gradient(1100px 640px at 88% -12%, color-mix(in srgb, var(--pink) 9%, transparent), transparent 62%),
     radial-gradient(900px 560px at -6% 108%, rgba(130, 120, 210, 0.07), transparent 62%), #f3f4f8;
   --stage-bg: #e9eaf1;
   --surface-float: rgba(255, 255, 255, 0.88);
@@ -248,7 +257,7 @@ button.m-reveal {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: rgba(251, 73, 163, 0.05);
+  background: color-mix(in srgb, var(--pink) 5%, transparent);
   box-shadow: 0 0 0 5px var(--pink-ring);
   pointer-events: none;
   animation: m-flash calc(var(--slower) * 4);
@@ -313,10 +322,10 @@ button:active:not(:disabled),
 }
 
 .btn-primary {
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
   background: var(--pink);
-  box-shadow: 0 6px 16px -8px rgba(251, 73, 163, 0.7);
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--pink) 70%, transparent);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -488,7 +497,7 @@ button:active:not(:disabled),
 .lang-switch {
   flex-shrink: 0;
   background: var(--surface-float);
-  box-shadow: 0 1px 2px rgba(28, 33, 40, 0.06);
+  box-shadow: var(--stage-edge);
 }
 
 .lang-switch .template-option {
@@ -673,7 +682,7 @@ button:active:not(:disabled),
 /* The slate is the sliding highlight behind the pill, not the pill's own. */
 .tab--active,
 .tab--active:hover {
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
   background: transparent;
   box-shadow: none;
@@ -715,7 +724,7 @@ button:active:not(:disabled),
 
 .tab--active .tab-more:hover,
 .tab--active.tab--menu-open .tab-more {
-  color: #fff;
+  color: var(--on-accent);
   background: rgba(255, 255, 255, 0.18);
 }
 
@@ -768,7 +777,7 @@ button:active:not(:disabled),
 }
 
 .tab-rename-input::selection {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--pink);
 }
 
@@ -835,7 +844,7 @@ button:active:not(:disabled),
   padding: 6px;
   border-radius: var(--r-md);
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
+  box-shadow: var(--shadow-menu);
   opacity: 0;
   transform: scale(0.95);
   pointer-events: none;
@@ -862,14 +871,14 @@ button:active:not(:disabled),
   white-space: nowrap;
   opacity: 0;
   transform: translateY(4px);
-  transition: opacity 120ms var(--ease-fade), transform 120ms var(--ease-out), background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
+  transition: opacity var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out), background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
 }
 
 /* Rows rise in, 30ms apart. */
 .tab-menu.open .tab-menu-item {
   opacity: 1;
   transform: none;
-  transition: opacity 180ms var(--ease-out) calc(var(--i) * 30ms + 40ms), transform 180ms var(--ease-out) calc(var(--i) * 30ms + 40ms),
+  transition: opacity var(--base) var(--ease-out) calc(var(--i, 0) * 30ms + 40ms), transform var(--base) var(--ease-out) calc(var(--i, 0) * 30ms + 40ms),
     background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
 }
 
@@ -899,8 +908,8 @@ button:active:not(:disabled),
 
 .tab-menu-item--danger:hover:not(:disabled),
 .tab-menu-item--danger:focus-visible {
-  color: #c4254f;
-  background: #fde9ee;
+  color: var(--error);
+  background: var(--error-bg);
 }
 
 .tab-menu-item:disabled,
@@ -1032,9 +1041,9 @@ button:active:not(:disabled),
 }
 
 .lp-logo .lp-ico {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--pink);
-  box-shadow: 0 6px 14px -8px rgba(251, 73, 163, 0.8);
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--pink) 80%, transparent);
 }
 
 .lp-logo:hover .lp-ico {
@@ -1105,8 +1114,8 @@ button:active:not(:disabled),
   white-space: nowrap;
   /* The press scale pivots on the icon, not the (clipped) row's middle. */
   transform-origin: 20px 50%;
-  /* The icon colours of the old and new item crossfade over 120ms. */
-  transition: color 120ms var(--ease-fade), background var(--fast) var(--ease-fade), border-radius var(--lp-mode-dur) var(--ease-panel), transform var(--fast) var(--ease-out);
+  /* The icon colours of the old and new item crossfade over var(--fast). */
+  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), border-radius var(--lp-mode-dur) var(--ease-panel), transform var(--fast) var(--ease-out);
 }
 
 .lp-ico {
@@ -1159,7 +1168,7 @@ button:active:not(:disabled),
 .left-panel[data-mode="expanded"] .lp-label {
   opacity: 1;
   transform: none;
-  transition: opacity 160ms var(--ease-fade) 120ms, transform 200ms var(--ease-out) 120ms;
+  transition: opacity 160ms var(--ease-fade) var(--fast), transform 200ms var(--ease-out) var(--fast);
 }
 
 .left-panel[data-mode="expanded"] .lp-badge,
@@ -1193,17 +1202,17 @@ button:active:not(:disabled),
    takes it a beat later, so the two cross over while the indicator is between them. */
 .lp-strip-btn.is-lit,
 .lp-strip-btn.is-lit:hover {
-  color: #fff;
-  transition: color 120ms var(--ease-fade) 60ms, background var(--fast) var(--ease-fade), border-radius var(--lp-mode-dur) var(--ease-panel), transform var(--fast) var(--ease-out);
+  color: var(--on-accent);
+  transition: color var(--fast) var(--ease-fade) 60ms, background var(--fast) var(--ease-fade), border-radius var(--lp-mode-dur) var(--ease-panel), transform var(--fast) var(--ease-out);
 }
 
 .lp-strip-btn.is-lit .lp-badge {
-  color: #fff;
+  color: var(--on-accent);
   background: rgba(255, 255, 255, 0.18);
 }
 
 .lp-strip-btn.is-lit .lp-kbd {
-  color: #fff;
+  color: var(--on-accent);
   background: rgba(255, 255, 255, 0.18);
 }
 
@@ -1234,7 +1243,7 @@ button:active:not(:disabled),
   height: 40px;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 120ms var(--ease-fade), width var(--lp-mode-dur) var(--ease-panel);
+  transition: opacity var(--fast) var(--ease-fade), width var(--lp-mode-dur) var(--ease-panel);
   will-change: transform;
 }
 
@@ -1495,7 +1504,7 @@ body .lp-card.is-folding {
   gap: 8px;
   padding: 6px 10px;
   border-radius: var(--r-sm);
-  color: #fff;
+  color: var(--on-accent);
   font-size: var(--fs-sm);
   font-weight: 500;
   white-space: nowrap;
@@ -1612,7 +1621,7 @@ body .lp-card.is-folding {
 .template-option.active,
 .theme-toggle__option.is-active,
 .theme-toggle__option.is-active:hover {
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
   background: var(--slate);
 }
@@ -1852,7 +1861,7 @@ select {
   min-width: 20px;
   height: 20px;
   padding: 0 5px;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   font: inherit;
   font-size: var(--fs-xs);
   font-weight: 600;
@@ -2158,7 +2167,7 @@ select {
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
   background: var(--surface-float);
-  box-shadow: 0 1px 2px rgba(28, 33, 40, 0.06);
+  box-shadow: var(--stage-edge);
   cursor: pointer;
   user-select: none;
   transition: color var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade);
@@ -2166,7 +2175,7 @@ select {
 
 .fit-chip:hover {
   color: var(--ink);
-  box-shadow: 0 0 0 1px var(--line-strong), 0 1px 2px rgba(28, 33, 40, 0.06);
+  box-shadow: 0 0 0 1px var(--line-strong), var(--stage-edge);
 }
 
 .fit-chip:focus-visible {
@@ -2180,7 +2189,7 @@ select {
   /* The page's real colour (a later setting writes --page-bg), lifted off the
      stage by a soft shadow and a hairline ring. Cards keep a solid surface
      over it. */
-  background: var(--page-bg, #f8f8f8);
+  background: var(--page-bg, var(--page-bg-default));
   box-shadow: inset 0 0 0 1px var(--line), 0 0 0 1px rgba(28, 33, 40, 0.06), 0 2px 6px rgba(28, 33, 40, 0.06),
     0 24px 48px -24px rgba(28, 33, 40, 0.28);
   overflow: visible;
@@ -2202,7 +2211,7 @@ select {
 
 .canvas-element {
   position: absolute;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   color: var(--ink-2);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line-strong);
@@ -2316,7 +2325,7 @@ select {
   align-items: center;
   padding-left: calc(var(--label-font-size, 10px) * 0.8);
   overflow: hidden;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--slate);
   box-shadow: none;
 }
@@ -2467,7 +2476,7 @@ select {
   width: 28px;
   height: 12px;
   transform: translate(-50%, -50%);
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   cursor: row-resize;
   transition: background var(--fast) var(--ease-fade);
 }
@@ -2521,9 +2530,9 @@ body.is-dnd-dragging .span-handle {
   --icon-glyph: 12px;
   position: absolute;
   z-index: 45;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--pink);
-  box-shadow: 0 0 0 2px var(--surface), 0 4px 10px -2px rgba(251, 73, 163, 0.5);
+  box-shadow: 0 0 0 2px var(--surface), 0 4px 10px -2px color-mix(in srgb, var(--pink) 50%, transparent);
   transform: translate(-50%, -50%);
   opacity: 0;
   pointer-events: none;
@@ -2557,7 +2566,7 @@ body.is-dnd-dragging .span-handle {
 .canvas-add-scope {
   position: absolute;
   z-index: 38;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--fast) var(--ease-fade);
@@ -2653,8 +2662,8 @@ body.is-resizing-chart .element-controls {
   justify-content: center;
   width: var(--icon-size);
   height: var(--icon-size);
-  border-radius: 6px;
-  color: #fff;
+  border-radius: var(--r-xs);
+  color: var(--on-accent);
   background: var(--slate);
   box-shadow: 0 2px 6px -1px rgba(28, 33, 40, 0.35);
   opacity: 0;
@@ -2728,7 +2737,7 @@ body.is-resizing-chart .element-controls {
    (renderBell() in warnings.js sets data-severity). The icon cell takes the
    colour: the row is wider than the strip when compact. */
 .notification-bell.pulse-active {
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .notification-bell.pulse-active .lp-ico,
@@ -2770,7 +2779,7 @@ body.is-resizing-chart .element-controls {
   border-radius: var(--r-pill);
   background: var(--slate);
   box-shadow: 0 0 0 2px var(--surface);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 10px;
   font-weight: 700;
   line-height: 18px;
@@ -2808,7 +2817,7 @@ body.is-resizing-chart .element-controls {
   overflow-y: auto;
   border-radius: var(--r-md);
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
+  box-shadow: var(--shadow-menu);
   --motion-shift: -6px;   /* hangs from the bell, so it arrives from the strip's side */
   opacity: 0;
   transform: translateX(var(--motion-shift)) scale(var(--motion-scale));
@@ -2872,7 +2881,7 @@ body.is-resizing-chart .element-controls {
   padding: 6px;
   border-radius: var(--r-md);
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
+  box-shadow: var(--shadow-menu);
   --motion-shift: -4px;
   opacity: 0;
   /* Hidden, not just transparent, so a closed menu's items leave the tab order.
@@ -3078,7 +3087,7 @@ body.is-resizing-chart .element-controls {
 
 .toast-message {
   margin-top: 2px;
-  font-size: 13px;
+  font-size: var(--fs-md);
   font-weight: 400;
   line-height: 1.45;
   color: var(--ink-3);
@@ -3151,7 +3160,7 @@ body.is-resizing-chart .element-controls {
   border-radius: var(--r-lg);
   color: var(--ink);
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
+  box-shadow: var(--shadow-menu);
 }
 
 .app-dialog::backdrop {
@@ -3218,7 +3227,7 @@ body.is-resizing-chart .element-controls {
   width: 40px;
   height: 40px;
   border-radius: var(--r-sm);
-  color: #fff;
+  color: var(--on-accent);
   background: var(--ink);
 }
 
@@ -3529,7 +3538,7 @@ html.legal-page body {
 
 .legal-page:not(:has(#en:target)) .lang-switch a[href="#cs"],
 .legal-page:has(#en:target) .lang-switch a[href="#en"] {
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -3669,7 +3678,7 @@ html.legal-page body {
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    color: #fff;
+    color: var(--on-accent);
     background: var(--pink);
   }
 
@@ -3702,7 +3711,7 @@ html.legal-page body {
     padding: 6px;
     border-radius: var(--r-md);
     background: var(--surface);
-    box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
+    box-shadow: var(--shadow-menu);
     opacity: 0;
     visibility: hidden;
     transform: translateY(-4px) scale(0.95);
@@ -3960,7 +3969,7 @@ html.legal-page body {
 -----------------------------------------------------*/
 :root {
   --dnd-accent: var(--pink);
-  --dnd-accent-soft: rgba(251, 73, 163, 0.14);
+  --dnd-accent-soft: color-mix(in srgb, var(--pink) 14%, transparent);
   --dnd-denied: var(--error);
   --dnd-denied-soft: rgba(209, 56, 74, 0.14);
 }
@@ -3990,7 +3999,7 @@ body.is-dnd-dragging * {
 .dnd-ghost-inner {
   width: 100%;
   height: 100%;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   box-shadow: var(--shadow-pop);
   transform-origin: center;
   transition: transform var(--fast) var(--ease-out), opacity var(--base) var(--ease-fade);
@@ -4087,7 +4096,7 @@ body.is-dnd-dragging .canvas-add-scope {
 
 .dnd-veil {
   position: absolute;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   background: rgba(244, 245, 247, 0.6);
 }
 
@@ -4125,7 +4134,7 @@ body.is-dnd-dragging .canvas-add-scope {
   align-items: center;
   justify-content: center;
   border: 2px dashed var(--dnd-accent);
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   background: var(--dnd-accent-soft);
   /* Enters with a fade in step with the neighbours' glide (--base). While it
      stays up, a new target moves and resizes it the way the cards glide. */
