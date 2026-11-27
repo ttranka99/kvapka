@@ -383,6 +383,9 @@ export default {
   "card.close": "Zavřít",
   "card.sub.element": "{w} × {h} px",
   // R5-a: the strip's expand / collapse toggle (labelled in expanded mode, a tooltip in compact).
+  "panel.more": "Více",
+  "sheet.expand": "Zvětšit nástroje",
+  "sheet.collapse": "Zmenšit nástroje",
   "strip.expand": "Rozbalit panel",
   "strip.collapse": "Sbalit panel",
   // R6-a: položka jazyka přepíná CS / EN jedním kliknutím; názvy říkají, kam přepne.

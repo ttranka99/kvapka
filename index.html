@@ -143,6 +143,10 @@
                         <div class="lp-children" id="lp-children"></div>
                         <button type="button" class="rail-btn lp-strip-btn" data-section="layout" data-i18n-aria-label="rail.layout"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-sec-layout"/></svg></span><span class="lp-label" data-i18n="rail.layout"></span></button>
                         <button type="button" class="rail-btn lp-strip-btn" data-section="prvky" data-i18n-aria-label="rail.elements"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-sec-elements"/></svg></span><span class="lp-label" data-i18n="rail.elements"></span></button>
+                        <!-- Small windows (ui/leftPanel.js): the strip is a bottom bar. This slot shows the card's own
+                             icon (Template when none has been open) and the dots button holds whatever doesn't fit. -->
+                        <button type="button" id="lp-bar-card" class="lp-strip-btn lp-bar-only" data-card="template" aria-expanded="false" aria-controls="lp-card" data-i18n-aria-label="template.title" hidden><span class="lp-ico"></span><span class="lp-label"></span></button>
+                        <button type="button" id="lp-more-btn" class="lp-strip-btn lp-more-btn lp-bar-only" aria-haspopup="true" aria-expanded="false" aria-controls="lp-more" data-i18n-aria-label="panel.more"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-more"/></svg></span><span class="lp-label" data-i18n="panel.more"></span></button>
                     </div>
                 </div>
                 <div class="lp-strip-foot">
@@ -155,12 +159,18 @@
                     <!-- Compact <-> expanded (ui/leftPanel.js); [ does the same. -->
                     <button type="button" id="lp-expand" class="lp-strip-btn" aria-expanded="false" aria-controls="left-panel" data-i18n-aria-label="strip.expand" data-kbd="["><span class="lp-ico"><svg aria-hidden="true"><use href="#i-sidebar"/></svg></span><span class="lp-label" data-i18n="strip.expand"></span><kbd class="lp-kbd" aria-hidden="true">[</kbd></button>
                 </div>
+                <!-- The ⋯ popover of the bottom bar: what doesn't fit moves in here (ui/leftPanel.js). -->
+                <div class="lp-more" id="lp-more" role="group" data-i18n-aria-label="panel.more" inert>
+                    <div class="lp-more-over" id="lp-more-over"></div>
+                </div>
             </div>
 
             <!-- The card. .sidebar keeps the stacked layout's pinning and the other
                  sections' hide rules working. Its head follows the active card: a
                  large title, a muted subtitle and a round close button. -->
             <section class="lp-card sidebar" id="lp-card" data-kind="template" aria-labelledby="lp-title">
+                <!-- Small windows: the sheet's grab handle (drag, or tap to switch half / full). -->
+                <button type="button" class="lp-grip" id="lp-grip" data-i18n-aria-label="sheet.expand"></button>
                 <header class="lp-card-head">
                     <div class="lp-card-titles">
                         <h2 class="lp-card-title" id="lp-title"><span id="lp-title-static"></span><span id="lp-title-element" hidden><span id="sel-type"></span> <span id="sel-index"></span></span></h2>

@@ -30,7 +30,7 @@
 //           height; the old content fades out with a little blur while the new
 //           rows fade and rise, staggered. Opening scales it up from 0.95 at
 //           the strip icon; closing goes back to it, 20% quicker. Reduced
-//           motion, the stacked layout and the other sections jump instead.
+//           motion and the other sections jump instead.
 //   modes   compact (64px, icons only) and expanded (220px, labels and count
 //           badges beside the icons). In both the stage sits right of the strip:
 //           --lp-dock-w on <html> is the strip's footprint (gutter + strip + gap,
@@ -65,9 +65,22 @@
 // mode. Under NARROW_PX the card starts closed and the strip compact whatever
 // was saved.
 //
-// Stacked (900px): the strip is a row across the top and the card a block
-// under it (CSS); nothing animates and there is no expanded mode. Custom
-// Layout and Customize Elements fold the children away.
+// Small windows (900px and narrower, "compact", R-D29): the strip is a bottom
+// bar and the card a bottom sheet over the canvas. There is no expanded mode
+// and no hover preview (no hover on touch); everything else animates as on
+// the desktop.
+//   bar     Studio, Layout, Elements, the card's own icon (Template when none
+//           has been open) and a dots button. Priority+: fitBar() says how many
+//           of the four fit; the rest, the other Studio children, the bell,
+//           CS / EN, Help and About live in the dots popover (the real
+//           buttons are moved in and back, so every handler keeps working).
+//           --bar-h on <html> is the bar's height plus its gutter, for the
+//           stage (ui/camera.js and the shell CSS).
+//   sheet   the card, fixed above the bar, half or full height. The handle
+//           and the head drag it with no tween; past full it rubber-bands, and
+//           on release sheetSnap() picks half, full or closed. Only the full
+//           sheet scrolls its body. It publishes its rect as the occlusion
+//           while it is open, so the camera frames what is above it.
 
 import { categories } from "../visuals/registry.js";
 import * as state from "../state/state.js";
@@ -75,6 +88,7 @@ import { getPrefs, updatePrefs, PANEL_MODES } from "./uiPrefs.js";
 import { onLibraryEvent, focusLibrarySearch, setLibraryGroup } from "./palette.js";
 import { reducedMotion } from "./motion.js";
 import { stackedQuery, isStacked } from "./layoutMode.js";
+import { handleMenuKey } from "./menuController.js";
 import { isTextField } from "./keys.js";
 import { t, applyStaticText, onLocaleChange, getLocale, setLocale } from "../i18n/i18n.js";
 import { icon } from "./icon.js";
@@ -91,6 +105,15 @@ const ENTER_SCALE = 0.95;   // a card opens from this, and closes back to it
 const SLIDE_MS = 240;       // the indicator's slide to another item
 const SLIDE_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";   // out-quint-ish: fast start, soft landing, no bounce
 const STRETCH = 1.12;       // the indicator stretches this much along its axis at mid-travel
+const SHEET_RISE = 24;      // px a sheet travels from the bar as it opens, and back as it closes
+const SHEET_IN_MS = 240;    // a sheet opening (ease-out)
+const SHEET_OUT_MS = 190;   // a sheet closing, toward the bar (20% quicker)
+const SHEET_GAP = 8;        // px between the sheet's bottom and the bar
+const SHEET_FLICK = 0.5;    // px/ms: a release faster than this decides the direction
+const SHEET_RUBBER = 0.35;  // past full, the sheet follows the finger by this fraction (rule 19)
+const SHEET_CLOSE = 0.3;    // let go below half minus this share of half and the sheet closes
+const DRAG_SLOP = 4;        // px of finger travel before a press on the handle is a drag
+const MORE_IN_MS = 200;     // the dots popover growing from its button
 
 // --- Pure rules (the tests call these) -----------------------------------------
 
@@ -164,13 +187,73 @@ export const otherLocale = locale => (locale === "cs" ? "en" : "cs");
  * 1). `from` and `to` are { x, y } in track px. The stretch is empty when the
  * indicator doesn't move.
  */
-export function slideFrames(from, to, stretch = STRETCH) {
+export function slideFrames(from, to, stretch = STRETCH, axis = "y") {
   const at = p => `translate(${p.x}px, ${p.y}px)`;
+  const scale = axis === "x" ? "scaleX" : "scaleY";   // the bar's indicator travels along x
   const moved = Math.abs(to.x - from.x) + Math.abs(to.y - from.y) >= 1;
   return {
     move: [{ transform: at(from) }, { transform: at(to) }],
-    stretch: moved ? [{ transform: "scaleY(1)" }, { offset: 0.5, transform: `scaleY(${stretch})` }, { transform: "scaleY(1)" }] : [],
+    stretch: moved ? [{ transform: `${scale}(1)` }, { offset: 0.5, transform: `${scale}(${stretch})` }, { transform: `${scale}(1)` }] : [],
   };
+}
+
+/**
+ * Priority+ for the bottom bar: how many of its items (first = most important)
+ * fit beside the dots button, which is always kept. `widths` are the items'
+ * widths with their gaps, `available` the room, `moreWidth` the dots button's
+ * width with its gap. The count is a prefix: what doesn't fit moves into the
+ * popover, last item first.
+ */
+export function fitBar(widths, available, moreWidth) {
+  let used = Math.max(moreWidth, 0);
+  let count = 0;
+  for (const width of widths) {
+    if (used + width > available) break;
+    used += width;
+    count++;
+  }
+  return count;
+}
+
+/** The sheet's two heights for `viewport` px between the stage head's bottom and
+ *  the sheet's bottom edge: half of it, and full (its top a gutter under the head). */
+export function sheetHeights(viewport, gutter = 16) {
+  const half = Math.max(viewport, 0) / 2;
+  return { half, full: Math.max(viewport - gutter, half) };
+}
+
+/** The height the sheet is drawn at while the finger holds it at `visible` px: past
+ *  full only a fraction of the pull shows (rubber band, rule 19). */
+export function sheetFollow(visible, full) {
+  return visible > full ? full + (visible - full) * SHEET_RUBBER : Math.max(visible, 0);
+}
+
+/**
+ * Where a released sheet goes: "half" | "full" | "closed". `height` is the
+ * sheet's height when the press began, `dy` the finger's travel since (down is
+ * positive), `velocity` its speed at release in px/ms (down is positive) and
+ * `viewport` the room between the stage head's bottom and the sheet's bottom.
+ * Faster than SHEET_FLICK decides the direction (one snap that way); otherwise
+ * the nearest snap wins, and below half minus 30% of half it closes.
+ */
+export function sheetSnap({ dy, velocity, height, viewport, gutter = 16 }) {
+  const { half, full } = sheetHeights(viewport, gutter);
+  const visible = height - dy;
+  if (Math.abs(velocity) > SHEET_FLICK) {
+    if (velocity > 0) return visible > half ? "half" : "closed";
+    return visible < half ? "half" : "full";
+  }
+  if (visible < half - SHEET_CLOSE * half) return "closed";
+  return visible - half < full - visible ? "half" : "full";
+}
+
+/** The finger's speed in px/ms (down is positive) from its last samples [{ t, y }],
+ *  looking back at most 100ms. 0 with fewer than two samples or no time between them. */
+export function dragVelocity(samples) {
+  const last = samples[samples.length - 1];
+  const first = samples.find(s => last && s.t >= last.t - 100);
+  if (!last || !first || last.t <= first.t) return 0;
+  return (last.y - first.y) / (last.t - first.t);
 }
 
 /** The delay of row `index` in a staggered entrance (rows past the cap enter together). */
@@ -199,7 +282,21 @@ let back = null;            // the card Element returns to on deselect
 let lastOpen = "template";  // what the Esc / card toggles reopen
 let lastGroup = null;       // what / opens
 let hasSelection = false;
-let mode = "compact";       // the chosen strip mode; stacked windows are compact whatever it says
+let mode = "compact";       // the chosen strip mode; small windows are compact whatever it says
+
+// The bottom bar's pieces (small windows). Null when the markup lacks them.
+let more = null;            // #lp-more: the dots popover
+let moreBtn = null;         // the dots button, last on the bar
+let moreOver = null;        // the popover's first group: bar items that didn't fit
+let slot = null;            // the bar's card icon
+let grip = null;            // the sheet's handle
+let foot = null;            // the strip's foot: the bell, CS / EN, Help, About
+let barItems = [];          // Studio, Layout, Elements, the slot: bar order, most important first
+let inBar = false;          // the strip is laid out as the bottom bar
+let moreOpen = false;
+let slotId = null;          // the card the slot shows
+let snapName = "half";      // the sheet's rest height: "half" | "full"
+const cardMeta = new Map(); // card id -> its treeChildren() entry (icon, label key)
 
 let narrowMql = null;
 const narrowQuery = () => (narrowMql ??= window.matchMedia(`(max-width: ${NARROW_PX - 0.02}px)`));
@@ -307,7 +404,7 @@ function drawnAt(el) {
  */
 function placeIndicator(btn, animate) {
   if (!indicator) return;
-  const to = isStacked() ? null : indicatorTarget(btn);
+  const to = indicatorTarget(btn);
   if (!to) {
     indicator.classList.remove("is-on");
     indicatorAt = null;
@@ -324,7 +421,7 @@ function placeIndicator(btn, animate) {
   indicator.classList.add("is-on");
   if (!go) return;
 
-  const frames = slideFrames(from, to);
+  const frames = slideFrames(from, to, STRETCH, isStacked() ? "x" : "y");
   indicatorAnims.push(indicator.animate(frames.move, { duration: SLIDE_MS, easing: SLIDE_EASE }));
   if (frames.stretch.length) indicatorAnims.push(indicatorInner.animate(frames.stretch, { duration: SLIDE_MS, easing: "ease-in-out" }));
 }
@@ -338,6 +435,7 @@ function litTarget() {
 }
 
 function syncStrip(animate = true) {
+  syncSlot();
   strip.querySelectorAll("[data-card]").forEach(button => {
     const on = inStudio() && !!shown && button.dataset.card === shown;
     button.classList.toggle("is-active", on);
@@ -441,15 +539,17 @@ let tracking = false;
 let trackRaf = 0;
 
 function occlusionNow() {
-  // The strip no longer overlaps the stage (it sits beside it, in both modes):
-  // only the open card floats over it.
-  if (!strip || isStacked() || !inStudio() || !card.classList.contains("is-open")) return null;
+  // The strip no longer overlaps the stage (beside it on the desktop, and the stage
+  // ends above the bottom bar): only the open card, or sheet, floats over it.
+  if (!strip || !inStudio() || !card.classList.contains("is-open")) return null;
   const r = card.getBoundingClientRect();
   if (!(r.width > 0 && r.height > 0)) return null;
   return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) };
 }
 
 function publishOcclusion() {
+  // A held sheet follows the finger: the camera reframes once, on release.
+  if (drag) return;
   const detail = occlusionNow();
   const key = JSON.stringify(detail);
   if (key === lastOcclusion) return;
@@ -528,13 +628,15 @@ function stopAnims() {
   cleanupMorph();
 }
 
-const canAnimate = () => !reducedMotion() && !isStacked() && inStudio() && typeof card.animate === "function";
+const canAnimate = () => !reducedMotion() && inStudio() && typeof card.animate === "function";
 
 /** The strip icon's cell, or a stand-in at the strip's top. */
 function iconBox(id) {
   const button = buttonFor(id);
   const r = (button?.querySelector(".lp-ico") || button)?.getBoundingClientRect();
   if (r && r.width > 0) return r;
+  // On the bar a card with no icon of its own (Element, or a hidden slot) opens from the dots.
+  if (isStacked() && moreBtn) return moreBtn.getBoundingClientRect();
   const s = strip.getBoundingClientRect();
   return { left: s.left + (s.width - ICON_PX) / 2, top: s.top + 12, width: ICON_PX, height: ICON_PX };
 }
@@ -581,16 +683,23 @@ function enterRows(el, baseDelay) {
   ));
 }
 
-/** The card grows from its strip icon: 0.95 and transparent to full, ease-out. */
+/** The card pose it enters from and leaves to: nudged toward its icon (the sheet:
+ *  down toward the bar) and a little smaller. */
+const tuckedPose = () => (isStacked()
+  ? `translateY(${SHEET_RISE}px) scale(${ENTER_SCALE})`
+  : `translateX(-6px) scale(${ENTER_SCALE})`);
+
+/** The card grows from its strip icon (the sheet rises from the bar icon): 0.95 and
+ *  transparent to full, ease-out. */
 function animateOpen(id) {
   const to = card.getBoundingClientRect();
   const from = iconBox(id);
   const timing = motionTiming();
   card.style.transformOrigin = `${from.left + from.width / 2 - to.left}px ${from.top + from.height / 2 - to.top}px`;
   const grow = card.animate([
-    { opacity: 0, transform: `translateX(-6px) scale(${ENTER_SCALE})` },
+    { opacity: 0, transform: tuckedPose() },
     { opacity: 1, transform: "none" },
-  ], { duration: timing.duration, easing: easeToken("--ease-out", "ease-out") });
+  ], { duration: isStacked() ? SHEET_IN_MS : timing.duration, easing: easeToken("--ease-out", "ease-out") });
   const head = card.querySelector(".lp-card-head").animate([{ opacity: 0 }, { opacity: 1 }],
     { duration: timing.duration * 0.6, delay: 40, fill: "backwards" });
   settle([grow], null, [head, ...enterRows(activePane(), 80)]);
@@ -604,8 +713,8 @@ function animateClose(id, done) {
   card.style.transformOrigin = `${to.left + to.width / 2 - rect.left}px ${to.top + to.height / 2 - rect.top}px`;
   const shrink = card.animate([
     { opacity: 1, transform: "none" },
-    { opacity: 0, transform: `translateX(-6px) scale(${ENTER_SCALE})` },
-  ], { duration: timing.duration * 0.8, easing: "ease-in", fill: "forwards" });
+    { opacity: 0, transform: tuckedPose() },
+  ], { duration: isStacked() ? SHEET_OUT_MS : timing.duration * 0.8, easing: "ease-in", fill: "forwards" });
   settle([shrink], done);
 }
 
@@ -643,6 +752,9 @@ function show(next, { instant = false } = {}) {
 
   if (!wasOpen) {
     card.classList.add("is-open");
+    // A sheet always opens at half height.
+    snapName = "half";
+    applySheet();
     if (!animate) { publishOcclusion(); return; }
     animateOpen(next);
     return;
@@ -818,7 +930,7 @@ function onSectionChanged() {
     unfocus({ instant: true });
   }
   if (!shown) card.classList.remove("is-open");
-  const animate = !reducedMotion() && !isStacked() && typeof card.animate === "function";
+  const animate = !reducedMotion() && typeof card.animate === "function";
   const open = card.classList.contains("is-open");
 
   if (!inStudio()) {
@@ -833,8 +945,10 @@ function onSectionChanged() {
       animateOpen(shown);
     });
   }
-  setFolded(!inStudio(), animate);
+  // On the bar the children sit in the popover: nothing to glide.
+  setFolded(!inStudio(), animate && !isStacked());
   syncStrip(animate);
+  layoutBar();
   publishOcclusion();
 }
 
@@ -861,7 +975,11 @@ function childButton(child) {
 
 function buildChildren() {
   children.textContent = "";
-  treeChildren(categories()).forEach(child => children.appendChild(childButton(child)));
+  cardMeta.clear();
+  treeChildren(categories()).forEach(child => {
+    cardMeta.set(child.id, child);
+    children.appendChild(childButton(child));
+  });
   applyStaticText(children);
 }
 
@@ -949,6 +1067,8 @@ function bindStrip() {
   // Esc closes the card, unless something is selected (then it deselects, in
   // ui/shortcuts.js) or a field or a modal has its own use for it.
   document.addEventListener("keydown", e => {
+    // The dots popover answers first: Esc closes it, not the card.
+    if (moreOpen && handleMenuKey(e, { items: moreItems, close: returnFocus => setMore(false, { returnFocus }), stop: true })) return;
     if (e.key !== "Escape" || e.defaultPrevented || !shown || !inStudio()) return;
     if (state.selectedElement) return;
     if (document.querySelector("dialog[open]")) return;
@@ -1011,6 +1131,252 @@ function bindTips() {
   strip.addEventListener("focusout", hideTip);
 }
 
+// --- The bottom bar (small windows) ---------------------------------------------------
+
+/** The slot shows the card that is open, or the last one (Template at first); outside
+ *  Studio there is no card, so it goes. */
+function syncSlot() {
+  if (!slot) return;
+  const hidden = !inStudio();
+  const changed = slot.hidden !== hidden;
+  slot.hidden = hidden;
+  const id = shown ?? lastOpen;
+  const meta = cardMeta.get(id);
+  if (meta && id !== slotId) {
+    slotId = id;
+    slot.dataset.card = id;
+    slot.querySelector(".lp-ico").innerHTML = icon(meta.icon);
+    const label = slot.querySelector(".lp-label");
+    label.dataset.i18n = meta.labelKey;
+    label.textContent = t(meta.labelKey);
+    slot.setAttribute("data-i18n-aria-label", meta.labelKey);
+    slot.setAttribute("aria-label", t(meta.labelKey));
+  }
+  if (changed) layoutBar();
+}
+
+/** Moves the strip's pieces into the bar's shape: the other Studio children and the
+ *  foot go into the popover. Idempotent. */
+function enterBar() {
+  if (inBar || !more) return;
+  inBar = true;
+  more.append(children, foot);
+  layoutBar();
+  syncBarMetrics();
+}
+
+/** Puts them back for the desktop strip. */
+function leaveBar() {
+  if (!inBar || !more) return;
+  setMore(false);
+  barItems.forEach(item => { if (item.parentNode !== track) track.insertBefore(item, moreBtn); });
+  track.insertBefore(children, barItems[1]);
+  strip.insertBefore(foot, more);
+  inBar = false;
+  const root = document.documentElement.style;
+  root.removeProperty("--bar-h");
+  root.removeProperty("--head-h");
+  card.style.height = "";
+  delete card.dataset.snap;
+}
+
+/** Priority+: the items that fit stay on the bar, the rest lead the popover. */
+function layoutBar() {
+  if (!inBar) return;
+  const size = cssPx("--bar-btn", strip) || 44;
+  const gap = cssPx("--bar-gap", strip) || 4;
+  const items = barItems.filter(item => !item.hidden);
+  const fit = fitBar(items.map(() => size + gap), track.clientWidth + gap, size + gap);
+  items.forEach((item, i) => {
+    if (i < fit) {
+      if (item.parentNode !== track) track.insertBefore(item, moreBtn);
+    } else if (item.parentNode !== moreOver) {
+      moreOver.appendChild(item);
+    }
+  });
+  // A hidden item has no row in the popover either: it waits on the bar.
+  barItems.filter(item => item.hidden && item.parentNode !== track).forEach(item => track.insertBefore(item, moreBtn));
+}
+
+/** --bar-h (the bar and its bottom gutter) and --head-h (the stage head's bottom)
+ *  on <html>, for the shell, the flyouts and the popover. */
+function syncBarMetrics() {
+  if (!inBar) return;
+  const root = document.documentElement.style;
+  const gutter = parseFloat(getComputedStyle(strip).bottom) || 0;
+  root.setProperty("--bar-h", `${strip.offsetHeight + gutter}px`);
+  root.setProperty("--head-h", `${Math.round(headBottom())}px`);
+}
+
+const headBottom = () => document.getElementById("stage-head")?.getBoundingClientRect().bottom ?? 0;
+
+/** Everything that depends on the window's or the bar's size. */
+function syncBar() {
+  if (!inBar) return;
+  layoutBar();
+  syncBarMetrics();
+  if (!drag && !anims.length && card.classList.contains("is-open")) applySheet();
+  syncStrip(false);
+}
+
+// --- The dots popover ----------------------------------------------------------------
+
+const moreRows = () => [...more.querySelectorAll(".lp-strip-btn")].filter(b => b.id !== "lp-expand" && b.getClientRects().length > 0);
+const moreItems = () => moreRows().filter(b => !b.disabled);
+
+function onMoreOutside(e) {
+  if (!more.contains(e.target) && !moreBtn.contains(e.target)) setMore(false);
+}
+
+/** Opens or closes the popover. It grows from the dots button; its rows stagger in. */
+function setMore(open, { focus = false, returnFocus = false } = {}) {
+  if (!more || open === moreOpen) return;
+  moreOpen = open;
+  more.classList.toggle("is-open", open);
+  more.inert = !open;
+  moreBtn.classList.toggle("is-open", open);
+  moreBtn.setAttribute("aria-expanded", String(open));
+  if (!open) {
+    document.removeEventListener("pointerdown", onMoreOutside, true);
+    if (returnFocus) moreBtn.focus();
+    return;
+  }
+  document.addEventListener("pointerdown", onMoreOutside, true);
+  const at = offsetIn(moreBtn, strip);
+  if (at) more.style.transformOrigin = `${at.x + moreBtn.offsetWidth / 2 - more.offsetLeft}px ${at.y + moreBtn.offsetHeight / 2 - more.offsetTop}px`;
+  if (!reducedMotion() && typeof more.animate === "function") {
+    moreRows().forEach((row, i) => row.animate(
+      [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
+      { duration: MORE_IN_MS, delay: staggerDelay(i), easing: easeToken("--ease-out", "ease-out"), fill: "backwards" },
+    ));
+  }
+  if (focus) moreItems()[0]?.focus();
+}
+
+function bindMore() {
+  moreBtn.addEventListener("click", e => setMore(!moreOpen, { focus: e.detail === 0 }));
+  moreBtn.addEventListener("keydown", e => {
+    if (moreOpen || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault();
+    setMore(true, { focus: true });
+  });
+  // Choosing a row closes the popover. In the capture phase: the bell stops its click.
+  more.addEventListener("click", e => { if (e.target.closest?.(".lp-strip-btn")) setMore(false); }, true);
+  // The dots carry the bell's dot: a notification is otherwise out of sight in here.
+  const bell = $("notification-bell");
+  if (bell && typeof MutationObserver === "function") {
+    const sync = () => moreBtn.classList.toggle("has-dot", bell.classList.contains("has-notifications") || bell.classList.contains("pulse-active"));
+    new MutationObserver(sync).observe(bell, { attributes: true, attributeFilter: ["class"] });
+    sync();
+  }
+}
+
+// --- The sheet -------------------------------------------------------------------------
+
+let drag = null;            // a press on the handle or the head: { id, el, y0, h0, space, gutter, samples, moved }
+let swallowClick = false;   // the click that ends a drag is not a tap
+
+/** The room for the sheet: from the stage head's bottom to a gap above the bar. */
+function sheetSpace() {
+  const bottom = strip.getBoundingClientRect().top - SHEET_GAP;
+  return { space: Math.max(bottom - headBottom(), 0), gutter: cssPx("--gutter") || 16 };
+}
+
+/** Sets the sheet's height to its rest snap. A sheet has a height of its own, not
+ *  its content's: switching cards never moves it. */
+function applySheet() {
+  if (!card || !grip) return;
+  if (!isStacked()) {
+    card.style.height = "";
+    delete card.dataset.snap;
+    return;
+  }
+  const { space, gutter } = sheetSpace();
+  const heights = sheetHeights(space, gutter);
+  card.style.height = `${Math.round(snapName === "full" ? heights.full : heights.half)}px`;
+  card.dataset.snap = snapName;
+  const key = snapName === "full" ? "sheet.collapse" : "sheet.expand";
+  grip.setAttribute("data-i18n-aria-label", key);
+  grip.setAttribute("aria-label", t(key));
+}
+
+/** Eases the sheet to `name` ("half" | "full" | "closed") from where it is drawn. */
+function moveSheet(name) {
+  if (name === "closed") {
+    commit(null);
+    return;
+  }
+  snapName = name;
+  const from = card.getBoundingClientRect().height;
+  applySheet();
+  const to = card.getBoundingClientRect().height;
+  if (!canAnimate() || Math.abs(to - from) < 1) {
+    publishOcclusion();
+    return;
+  }
+  stopAnims();
+  const frames = [{ height: `${from}px` }, { height: `${to}px` }];
+  settle([card.animate(frames, { duration: tokenMs("--slow") || SHEET_IN_MS, easing: easeToken("--ease-out", "ease-out") })], null);
+}
+
+function onGripDown(e) {
+  if (!isStacked() || !shown || e.button > 0 || e.target.closest?.(".lp-close")) return;
+  stopAnims();
+  const { space, gutter } = sheetSpace();
+  drag = { id: e.pointerId, el: e.currentTarget, y0: e.clientY, h0: card.getBoundingClientRect().height, space, gutter, samples: [{ t: e.timeStamp, y: e.clientY }], moved: false };
+  swallowClick = false;
+  e.currentTarget.setPointerCapture?.(e.pointerId);
+}
+
+function onGripMove(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dy = e.clientY - drag.y0;
+  if (!drag.moved) {
+    if (Math.abs(dy) < DRAG_SLOP) return;
+    drag.moved = true;
+    card.classList.add("is-dragging");
+  }
+  drag.samples.push({ t: e.timeStamp, y: e.clientY });
+  if (drag.samples.length > 8) drag.samples.shift();
+  // Held: the sheet follows the finger, no tween (rule 14); past full it rubber-bands (rule 19).
+  card.style.height = `${sheetFollow(drag.h0 - dy, sheetHeights(drag.space, drag.gutter).full)}px`;
+}
+
+function onGripUp(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag;
+  drag = null;
+  d.el.releasePointerCapture?.(e.pointerId);
+  card.classList.remove("is-dragging");
+  if (!d.moved) {
+    publishOcclusion();
+    return;
+  }
+  swallowClick = true;
+  setTimeout(() => { swallowClick = false; }, 50);
+  const last = d.samples[d.samples.length - 1];
+  moveSheet(sheetSnap({ dy: last.y - d.y0, velocity: dragVelocity(d.samples), height: d.h0, viewport: d.space, gutter: d.gutter }));
+}
+
+function bindSheet() {
+  [grip, card.querySelector(".lp-card-head")].forEach(el => {
+    el.addEventListener("pointerdown", onGripDown);
+    el.addEventListener("pointermove", onGripMove);
+    el.addEventListener("pointerup", onGripUp);
+    el.addEventListener("pointercancel", onGripUp);
+  });
+  // A tap, or Enter / Space, switches half and full.
+  grip.addEventListener("click", () => {
+    if (swallowClick) { swallowClick = false; return; }
+    if (shown) moveSheet(snapName === "full" ? "half" : "full");
+  });
+  grip.addEventListener("keydown", e => {
+    if ((e.key !== "ArrowUp" && e.key !== "ArrowDown") || !shown) return;
+    e.preventDefault();
+    moveSheet(e.key === "ArrowUp" ? "full" : "half");
+  });
+}
+
 // --- Init ------------------------------------------------------------------------
 
 /**
@@ -1027,6 +1393,17 @@ export function initLeftPanel(options = {}) {
   if (!panel || !strip || !track || !children || !card) return;
   indicator = track.querySelector(".lp-indicator");
   indicatorInner = indicator?.firstElementChild ?? null;
+  more = panel.querySelector("#lp-more");
+  moreBtn = $("lp-more-btn");
+  moreOver = $("lp-more-over");
+  slot = $("lp-bar-card");
+  grip = $("lp-grip");
+  foot = strip.querySelector(".lp-strip-foot");
+  const studioBtn = strip.querySelector('[data-section="studio"]');
+  const layoutBtn = strip.querySelector('[data-section="layout"]');
+  const prvkyBtn = strip.querySelector('[data-section="prvky"]');
+  if (!(more && moreBtn && moreOver && slot && grip && foot && studioBtn && layoutBtn && prvkyBtn)) more = null;
+  else barItems = [studioBtn, layoutBtn, prvkyBtn, slot];
 
   tip = document.createElement("div");
   tip.className = "lp-tip";
@@ -1039,17 +1416,26 @@ export function initLeftPanel(options = {}) {
   bindStrip();
   bindTips();
   watchLibraryWork();
+  if (more) {
+    bindMore();
+    bindSheet();
+  }
 
   // What the card covers changes with the section on screen, the window and
   // the card's own content (a note appearing). A morph cut short by a section
   // change still has to finish what it was doing.
   deps.onSectionChange(onSectionChanged);
   window.addEventListener("resize", scheduleOcclusion);
+  window.addEventListener("resize", syncBar);
   if (typeof ResizeObserver === "function") {
     new ResizeObserver(scheduleOcclusion).observe(card);
     // The indicator follows its icon when the strip's layout moves under it
-    // (a no-op when it is already there).
-    new ResizeObserver(() => syncStrip(false)).observe(track);
+    // (a no-op when it is already there); on the bar, a change of width also
+    // decides what fits, and the bar's height is the stage's bottom.
+    new ResizeObserver(() => { syncBar(); syncStrip(false); }).observe(track);
+    new ResizeObserver(syncBarMetrics).observe(strip);
+    const head = document.getElementById("stage-head");
+    if (head) new ResizeObserver(syncBar).observe(head);
   }
 
   narrowQuery().addEventListener?.("change", e => {
@@ -1061,15 +1447,20 @@ export function initLeftPanel(options = {}) {
   stackedQuery().addEventListener?.("change", () => {
     // The card is laid out another way: re-apply what it shows without a morph.
     stopAnims();
+    drag = null;
+    if (isStacked()) enterBar(); else leaveBar();
     if (!shown) card.classList.remove("is-open");
     if (shown) fill(shown);
+    applySheet();
     applyMode(false);
     setFolded(!inStudio(), false);
     scheduleOcclusion();
   });
 
   onLocaleChange(() => {
+    slotId = null;
     if (shown) fill(shown);
+    applySheet();
     applyMode(false);
   });
 
@@ -1081,6 +1472,7 @@ export function initLeftPanel(options = {}) {
   });
   mode = startMode({ saved: prefs.panelMode, narrow: narrowQuery().matches });
   hasSelection = !!state.selectedElement;
+  if (isStacked()) enterBar();
   committed = start;
   if (start) lastOpen = start;
   setFolded(!inStudio(), false);
