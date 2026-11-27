@@ -699,7 +699,7 @@ export default {
   "elements.theme.lead": "Nahrajte soubor motivu Power BI (.json), který používá vaše firma. Jeho barvy a písma se ukážou v náhledech i na plátně. Do exportu se nezapisuje.",
   "elements.theme.upload": "Nahrát motiv (.json)",
   "elements.theme.library": "Nahrané motivy",
-  "elements.theme.none": "Žádný",
+  "elements.theme.kvapkaDefault": "kvapka (výchozí)",
   "elements.theme.slots": "Deset právě používaných barev motivu",
   "elements.theme.delete": "Smazat",
   "elements.theme.deleteNamed": "Smazat motiv {name}",

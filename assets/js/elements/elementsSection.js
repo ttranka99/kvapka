@@ -64,7 +64,8 @@ import {
   deletePbiTheme,
   findPbiTheme,
   parsePbiTheme,
-  initPbiTheme
+  initPbiTheme,
+  KVAPKA_THEME
 } from "../theme/pbiThemeStore.js";
 import { MAX_FILE_BYTES } from "../model/util.js";
 import { setHistoryDelegate, syncHistoryButtons } from "../state/history.js";
@@ -635,9 +636,17 @@ function buildThemeBlock() {
   chips.setAttribute("aria-label", t("elements.theme.library"));
 
   const none = el("button", "el-theme__chip el-theme__chip--none");
+  none.title = t("elements.theme.kvapkaDefault");
   none.type = "button";
   none.setAttribute("aria-pressed", String(active === null));
-  none.appendChild(el("span", "el-theme__chip-name", t("elements.theme.none")));
+  none.appendChild(el("span", "el-theme__chip-name", t("elements.theme.kvapkaDefault")));
+  const noneDots = el("span", "el-theme__dots");
+  KVAPKA_THEME.dataColors.slice(0, 5).forEach(hexValue => {
+    const dot = el("span", "el-theme__dot");
+    dot.style.background = hexValue;
+    noneDots.appendChild(dot);
+  });
+  none.appendChild(noneDots);
   none.addEventListener("click", () => setActivePbiTheme(null));
   chips.appendChild(el("div", "el-theme__item")).appendChild(none);
 
