@@ -20,7 +20,7 @@
   border-radius: var(--r-pill);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line-strong);
-  transition: background var(--fast) ease, box-shadow var(--fast) ease;
+  transition: background var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade);
 }
 
 /* 34px: the same "pick one, slate when chosen" pill as .tab. */
@@ -45,7 +45,7 @@
 }
 
 .theme-chip.active .theme-chip__label {
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -118,7 +118,8 @@ body.theme-editor-open .main {
   display: none;
 }
 
-.theme-editor__dialog {
+.theme-editor__dialog,
+.elements__card {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -128,7 +129,7 @@ body.theme-editor-open .main {
   background: var(--surface-float);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
+  box-shadow: var(--stage-edge), var(--shadow-float);
 }
 
 /* Top-aligned: the name input and buttons are both 36px, so they share a
@@ -161,7 +162,7 @@ body.theme-editor-open .main {
   border-radius: var(--r-pill);
   background: var(--surface-2);
   cursor: text;
-  transition: border-color var(--fast) ease, box-shadow var(--fast) ease, background var(--fast) ease;
+  transition: border-color var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
 }
 
 .theme-editor__name-box:hover {
@@ -195,7 +196,7 @@ body.theme-editor-open .main {
   width: 14px;
   height: 14px;
   color: var(--ink-3);
-  transition: color var(--fast) ease;
+  transition: color var(--fast) var(--ease-fade);
 }
 
 .theme-editor__name-box:hover svg,
@@ -216,7 +217,8 @@ body.theme-editor-open .main {
   display: none;
 }
 
-.theme-editor__body {
+.theme-editor__body,
+.elements__body {
   flex: 1;
   display: grid;
   /* The controls column is as wide as the sidebar card (sidebar minus its left
@@ -241,14 +243,7 @@ body.theme-editor-open .main {
   margin-top: 28px;
 }
 
-/* The same role as .panel h2 in the sidebar. */
-.theme-group__title {
-  margin: 0 0 12px;
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
+/* .theme-group__title shares .panel h2's rule in style.css. */
 .theme-group__note {
   margin: -4px 0 12px;
   font-size: var(--fs-xs);
@@ -261,7 +256,7 @@ body.theme-editor-open .main {
   padding: 8px 10px;
   margin: 0 -10px;
   border-radius: var(--r-md);
-  transition: background var(--fast) ease;
+  transition: background var(--fast) var(--ease-fade);
 }
 
 /* Room between rows, so two lit backgrounds never fuse into one block. */
@@ -277,7 +272,7 @@ body.theme-editor-open .main {
 /* A control added by a new placement fades in (themeEditor.js
    syncControlsPane). .m-reveal's own transition would lose to the one above. */
 .theme-field.m-reveal {
-  transition: background var(--fast) ease, opacity var(--base) ease;
+  transition: background var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade);
 }
 
 /* A control lit from its region on the preview. */
@@ -332,7 +327,7 @@ body.theme-editor-open .main {
   border-radius: 50%;
   background: var(--slate);
   box-shadow: 0 0 0 2px var(--surface), 0 1px 3px rgba(28, 33, 40, 0.3);
-  transition: background var(--fast) ease, transform var(--fast) var(--ease-out);
+  transition: background var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out);
 }
 
 .theme-field__range::-moz-range-thumb {
@@ -358,6 +353,17 @@ body.theme-editor-open .main {
   outline: none;
 }
 
+/* The thumb carries the focus: pink with a pink halo. */
+.theme-field__range:focus-visible::-webkit-slider-thumb {
+  background: var(--pink);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--pink);
+}
+
+.theme-field__range:focus-visible::-moz-range-thumb {
+  background: var(--pink);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--pink);
+}
+
 .theme-field__number {
   width: 72px;
   height: 32px;
@@ -371,7 +377,7 @@ body.theme-editor-open .main {
   color: var(--ink);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line-strong);
-  transition: box-shadow var(--fast) ease;
+  transition: box-shadow var(--fast) var(--ease-fade);
 }
 
 .theme-field__number:hover {
@@ -380,22 +386,13 @@ body.theme-editor-open .main {
 
 .theme-field__number:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 1px var(--slate), 0 0 0 3px var(--line);
+  box-shadow: inset 0 0 0 1px var(--pink), 0 0 0 3px var(--pink-ring);
 }
 
 .theme-field__unit {
   width: 20px;
   flex-shrink: 0;
   font-size: var(--fs-xs);
-  color: var(--ink-3);
-}
-
-/* One helper-note spec with .field-note in the sidebar. */
-.theme-field__hint {
-  margin: 8px 0 0;
-  font-size: var(--fs-xs);
-  letter-spacing: 0.01em;
-  line-height: 1.5;
   color: var(--ink-3);
 }
 
@@ -419,13 +416,6 @@ body.theme-editor-open .main {
 
 .theme-toggle__option:hover {
   color: var(--pink);
-}
-
-.theme-toggle__option.is-active,
-.theme-toggle__option.is-active:hover {
-  color: #fff;
-  font-weight: 600;
-  background: var(--slate);
 }
 
 /* A thumbed toggle (ui/thumb.js): the sliding pill is the background. */
@@ -465,7 +455,7 @@ body.theme-editor-open .main {
   border-radius: var(--r-md);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line-strong);
-  transition: background var(--fast) ease, box-shadow var(--fast) ease;
+  transition: background var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade);
 }
 
 .theme-kpi-band:hover {
@@ -536,7 +526,7 @@ body.theme-editor-open .main {
 }
 
 .theme-kpi-band__remove:hover {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--pink);
 }
 
@@ -608,16 +598,16 @@ body.theme-editor-open .main {
 
 .theme-preview {
   position: relative;
-  background: var(--page-bg, #F8F8F8);
+  background: var(--page-bg, var(--page-bg-default));
   box-shadow: 0 0 0 1px var(--line), var(--shadow-sheet);
-  transition: box-shadow var(--fast) ease;
+  transition: box-shadow var(--fast) var(--ease-fade);
 }
 
 .theme-region {
   position: absolute;
   border-radius: 3px;
   /* top/height animate during a reorder drag so the other bands glide. */
-  transition: box-shadow var(--fast) ease, opacity var(--base) ease,
+  transition: box-shadow var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade),
     top var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
 }
 
@@ -626,7 +616,7 @@ body.theme-editor-open .main {
    with its cards. A survivor glides from its old box, a newcomer fades in,
    a removed region fades out as a ghost. */
 .theme-region.is-moving {
-  transition: box-shadow var(--fast) ease, opacity var(--base) ease,
+  transition: box-shadow var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade),
     left var(--base) var(--ease-in-out), top var(--base) var(--ease-in-out),
     width var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
 }
@@ -652,7 +642,7 @@ body.theme-editor-open .main {
 
 /* Only after a drop/abort may the lifted band's transform animate back. */
 .theme-region--returning {
-  transition: box-shadow var(--fast) ease, top var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out), transform var(--base) var(--ease-out);
+  transition: box-shadow var(--fast) var(--ease-fade), top var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out), transform var(--base) var(--ease-out);
 }
 
 .theme-region.is-linked {
@@ -829,7 +819,7 @@ body.theme-editor-open .main {
   border-radius: 2px;
   background: var(--pink);
   opacity: 0;
-  transition: opacity var(--fast) ease;
+  transition: opacity var(--fast) var(--ease-fade);
 }
 
 .theme-handle--x::after {
@@ -849,11 +839,11 @@ body.theme-editor-open .main {
   padding-left: 6px;
   cursor: grab;
   outline: none;
-  transition: background var(--fast) ease, color var(--fast) ease, box-shadow var(--fast) ease;
+  transition: background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade);
 }
 
 .theme-grip:hover {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
   box-shadow: 0 0 0 1px var(--pink);
 }
@@ -1004,7 +994,7 @@ body.theme-editor-reordering .theme-grip {
   height: 24px;
   border-radius: 50%;
   background: var(--tone);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .theme-issue__body {
@@ -1067,7 +1057,7 @@ body.theme-editor-reordering .theme-grip {
    ignored and the controls get the whole height. The preview gets the rest,
    which for a 16:9 canvas is the difference between a picture and a
    thumbnail. */
-@media (max-width: 900px) {
+@media (width <= 900px) {
   .theme-editor__body {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: fit-content(35%) minmax(0, 1fr);
@@ -1075,5 +1065,29 @@ body.theme-editor-reordering .theme-grip {
 
   .theme-editor__controls {
     border: 0;
+  }
+}
+
+/* Reduced motion: colour and opacity fades stay; the preview's bands no longer
+   glide or resize, and the range thumb doesn't grow. */
+@media (prefers-reduced-motion: reduce) {
+  .theme-region,
+  .theme-region.is-moving,
+  .theme-region--returning {
+    transition: box-shadow var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade);
+  }
+
+  /* The lifted band still follows the pointer at once. */
+  .theme-region--dragging {
+    transition: none;
+  }
+
+  .theme-field__range::-webkit-slider-thumb {
+    transition: background var(--fast) var(--ease-fade);
+  }
+
+  .theme-field__range:hover::-webkit-slider-thumb,
+  .theme-field__range:active::-webkit-slider-thumb {
+    transform: none;
   }
 }

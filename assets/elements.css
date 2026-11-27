@@ -26,19 +26,7 @@ body.section-prvky .main {
   display: none;
 }
 
-.elements__card {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--r-panel);
-  background: var(--surface-float);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
-}
-
+/* .elements__card shares .theme-editor__dialog's rule in theme-editor.css. */
 /* --- Head ------------------------------------------------------------ */
 .elements__head {
   display: flex;
@@ -86,7 +74,8 @@ body.section-prvky .main {
 }
 
 /* A customized type says so on its tab. */
-.elements__type-dot {
+.elements__type-dot,
+.el-group__dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -96,7 +85,8 @@ body.section-prvky .main {
   transition: opacity var(--base) var(--ease-fade), transform var(--base) var(--ease-out);
 }
 
-.elements__type.has-changes .elements__type-dot {
+.elements__type.has-changes .elements__type-dot,
+.el-group.has-changes .el-group__dot {
   opacity: 1;
   transform: none;
 }
@@ -134,13 +124,7 @@ body.section-prvky .main {
 }
 
 /* --- Body: controls | stage ------------------------------------------- */
-.elements__body {
-  flex: 1;
-  display: grid;
-  grid-template-columns: calc(var(--sidebar) - var(--gutter)) minmax(0, 1fr);
-  min-height: 0;
-}
-
+/* .elements__body shares .theme-editor__body's rule in theme-editor.css. */
 .elements__controls {
   overflow-y: auto;
   scrollbar-width: thin;
@@ -178,7 +162,7 @@ body.section-prvky .main {
 
 .el-group__toggle:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--line);
+  box-shadow: 0 0 0 3px var(--pink-ring), inset 0 0 0 1px var(--pink);
 }
 
 /* .panel-head-name's voice (style.css). */
@@ -193,21 +177,6 @@ body.section-prvky .main {
 
 .el-group__toggle:hover .el-group__title {
   color: var(--pink);
-}
-
-.el-group__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--pink);
-  opacity: 0;
-  transform: scale(0.4);
-  transition: opacity var(--base) var(--ease-fade), transform var(--base) var(--ease-out);
-}
-
-.el-group.has-changes .el-group__dot {
-  opacity: 1;
-  transform: none;
 }
 
 /* Widen the fold by the rows' -10px bleed (.theme-field), so their rounded
@@ -395,7 +364,7 @@ body.section-prvky .main {
   position: relative;
   width: 30px;
   height: 30px;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line);
 }
@@ -483,7 +452,8 @@ body.section-prvky .main {
   box-shadow: 0 0 0 1px var(--line), var(--shadow-card);
 }
 
-.el-color-panel__label {
+.el-color-panel__label,
+.elements__strip-label {
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--ink-3);
@@ -539,7 +509,7 @@ body.section-prvky .main {
   height: 30px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   background: none;
   cursor: pointer;
 }
@@ -550,7 +520,7 @@ body.section-prvky .main {
   height: 30px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   font: inherit;
   font-size: var(--fs-sm);
   text-transform: uppercase;
@@ -560,7 +530,7 @@ body.section-prvky .main {
 
 .el-color-panel__hex:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 1px var(--slate), 0 0 0 3px var(--line);
+  box-shadow: inset 0 0 0 1px var(--pink), 0 0 0 3px var(--pink-ring);
 }
 
 /* --- Padding link --------------------------------------------------------- */
@@ -583,7 +553,7 @@ body.section-prvky .main {
 }
 
 .el-link[aria-pressed="true"] {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--slate);
   box-shadow: none;
 }
@@ -646,7 +616,7 @@ body.section-prvky .main {
 
 /* A pressed tool reads like the open project menu (.project-menu-btn). */
 .elements__tool[aria-pressed="true"] {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -657,7 +627,7 @@ body.section-prvky .main {
 }
 
 .elements__compare:active {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--slate);
 }
 
@@ -713,7 +683,7 @@ body.section-prvky .main {
 }
 
 .elements__zoom-value:hover {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -726,7 +696,7 @@ body.section-prvky .main {
   border-radius: var(--r-pill);
   font-size: var(--fs-xs);
   font-weight: 600;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--slate);
   opacity: 0;
   transform: translateY(-4px);
@@ -767,12 +737,6 @@ body.section-prvky .main {
   padding: 12px 20px 16px;
 }
 
-.elements__strip-label {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--ink-3);
-}
-
 .elements__strip-row {
   display: flex;
   flex-wrap: wrap;
@@ -788,7 +752,7 @@ body.section-prvky .main {
   padding: 10px;
   border-radius: var(--r-md);
   /* The draft page background (elementsSection.js syncStripPage). */
-  background: var(--strip-page, var(--page-bg, #F8F8F8));
+  background: var(--strip-page, var(--page-bg, var(--page-bg-default)));
   box-shadow: var(--shadow-float);
   transition: box-shadow var(--fast) var(--ease-fade), background-color var(--slow) var(--ease-fade);
 }
@@ -818,8 +782,8 @@ body.section-prvky .main {
 -----------------------------------------------------*/
 .el-frame {
   position: relative;
-  width: var(--w);
-  height: var(--h);
+  width: var(--w, auto);
+  height: var(--h, auto);
   /* The slicer grows into its list style rather than jumping to it. */
   transition: width var(--slow) var(--ease-in-out), height var(--slow) var(--ease-in-out);
   color: #252423;
@@ -834,11 +798,11 @@ body.section-prvky .main {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: var(--pt) var(--pr) var(--pb) var(--pl);
-  border: var(--bw) solid var(--bc);
-  border-radius: var(--r);
+  padding: var(--pt, 0px) var(--pr, 0px) var(--pb, 0px) var(--pl, 0px);
+  border: var(--bw, 0px) solid var(--bc, transparent);
+  border-radius: var(--r, 0px);
   background: var(--bg);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow, 0 0 transparent);
 }
 
 /* Discrete changes (switch, choice, reset, undo, compare) ease. A drag
@@ -849,10 +813,6 @@ body.section-prvky .main {
     background-color var(--slow) var(--ease-fade), border-color var(--slow) var(--ease-fade), border-width var(--slow) var(--ease-fade),
     box-shadow var(--slow) var(--ease-fade), color var(--slow) var(--ease-fade), font-size var(--slow) var(--ease-out),
     outline-color var(--base) var(--ease-fade), letter-spacing var(--slow) var(--ease-fade);
-}
-
-.el-frame.is-tweening .el-guide--content {
-  transition: inset var(--slow) var(--ease-out), opacity var(--base) var(--ease-fade);
 }
 
 /* The outline is always present but transparent, so the change highlight
@@ -880,7 +840,7 @@ body.section-prvky .main {
   padding: 4%;
   border: 0;
   border-radius: 2px;
-  background: var(--page-bg, #F8F8F8);
+  background: var(--page-bg, var(--page-bg-default));
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 10px 30px rgba(15, 23, 42, 0.08);
 }
 
@@ -978,7 +938,7 @@ body.section-prvky .main {
   font-size: var(--header-size);
   font-weight: var(--header-weight, 400);
   color: var(--header-color);
-  background: var(--header-bg);
+  background: var(--header-bg, transparent);
   line-height: 1.3;
 }
 
@@ -1010,7 +970,7 @@ body.section-prvky .main {
   margin-top: 4px;
   padding: 4px 8px;
   border-bottom: 1px solid #c8c6c4;
-  background: var(--items-bg);
+  background: var(--items-bg, transparent);
 }
 
 .el-chevron {
@@ -1023,7 +983,7 @@ body.section-prvky .main {
   flex-direction: column;
   gap: 2px;
   padding: 4px;
-  background: var(--items-bg);
+  background: var(--items-bg, transparent);
 }
 
 .el-frame[data-mode="dropdown"] .el-list,
@@ -1053,7 +1013,7 @@ body.section-prvky .main {
 .el-list__item.is-checked .el-list__box {
   border-color: #252423;
   background: #252423;
-  box-shadow: inset 0 0 0 2px var(--items-bg);
+  box-shadow: inset 0 0 0 2px var(--items-bg, transparent);
 }
 
 /* KPI card. */
@@ -1130,7 +1090,7 @@ body.section-prvky .main {
 }
 
 .el-chart__axis text {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   fill: #605e5c;
 }
 
@@ -1145,8 +1105,8 @@ body.section-prvky .main {
   gap: 1px;
   padding: 6px 10px;
   border-radius: 2px;
-  font-size: 11px;
-  color: #fff;
+  font-size: var(--fs-xs);
+  color: var(--on-accent);
   background: #252423;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
   opacity: 0;
@@ -1173,11 +1133,11 @@ body.section-prvky .main {
 .el-part.is-linked {
   outline-style: dashed;
   outline-color: var(--pink);
-  background-color: rgba(251, 73, 163, 0.08);
+  background-color: color-mix(in srgb, var(--pink) 8%, transparent);
 }
 
 .el-mock.is-linked {
-  box-shadow: var(--shadow), inset 0 0 0 999px rgba(251, 73, 163, 0.06);
+  box-shadow: var(--shadow, 0 0 transparent), inset 0 0 0 999px color-mix(in srgb, var(--pink) 6%, transparent);
 }
 
 .el-frame.lit-border .el-guide--border,
@@ -1204,15 +1164,15 @@ body.section-prvky .main {
 
 .el-guide__corner {
   position: absolute;
-  width: var(--r);
-  height: var(--r);
+  width: var(--r, 0px);
+  height: var(--r, 0px);
   border: 0 dashed var(--pink);
 }
 
-.el-guide__corner--tl { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: var(--r); }
-.el-guide__corner--tr { top: 0; right: 0; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: var(--r); }
-.el-guide__corner--bl { bottom: 0; left: 0; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: var(--r); }
-.el-guide__corner--br { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: var(--r); }
+.el-guide__corner--tl { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: var(--r, 0px); }
+.el-guide__corner--tr { top: 0; right: 0; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: var(--r, 0px); }
+.el-guide__corner--bl { bottom: 0; left: 0; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: var(--r, 0px); }
+.el-guide__corner--br { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: var(--r, 0px); }
 
 /* The arc's centre, so the radius reads as a length. */
 .el-guide__corner--br::after {
@@ -1229,25 +1189,25 @@ body.section-prvky .main {
 
 /* Padding: hatched bands between the border and the content. */
 .el-guide--padding {
-  inset: var(--bw);
+  inset: var(--bw, 0px);
 }
 
 .el-guide__band {
   position: absolute;
-  background: repeating-linear-gradient(-45deg, rgba(251, 73, 163, 0.35) 0 2px, rgba(251, 73, 163, 0.1) 2px 6px);
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--pink) 35%, transparent) 0 2px, color-mix(in srgb, var(--pink) 10%, transparent) 2px 6px);
 }
 
-.el-guide__band--top { top: 0; left: 0; right: 0; height: var(--pt); }
-.el-guide__band--bottom { bottom: 0; left: 0; right: 0; height: var(--pb); }
-.el-guide__band--left { top: var(--pt); bottom: var(--pb); left: 0; width: var(--pl); }
-.el-guide__band--right { top: var(--pt); bottom: var(--pb); right: 0; width: var(--pr); }
+.el-guide__band--top { top: 0; left: 0; right: 0; height: var(--pt, 0px); }
+.el-guide__band--bottom { bottom: 0; left: 0; right: 0; height: var(--pb, 0px); }
+.el-guide__band--left { top: var(--pt, 0px); bottom: var(--pb, 0px); left: 0; width: var(--pl, 0px); }
+.el-guide__band--right { top: var(--pt, 0px); bottom: var(--pb, 0px); right: 0; width: var(--pr, 0px); }
 
 /* Shadow: where the shadow's box lands, and which way it falls. */
 .el-guide--shadow {
   inset: 0;
   border: 1.5px dashed var(--pink);
-  border-radius: var(--r);
-  transform: translate(var(--sdx), var(--sdy)) scale(1.02);
+  border-radius: var(--r, 0px);
+  transform: translate(var(--sdx, 0px), var(--sdy, 0px)) scale(1.02);
 }
 
 .el-frame[data-shadow="off"] .el-guide--shadow {
@@ -1256,14 +1216,14 @@ body.section-prvky .main {
 }
 
 .el-frame[data-shadow="inner"] .el-guide--shadow {
-  transform: translate(var(--sdx), var(--sdy)) scale(0.96);
+  transform: translate(var(--sdx, 0px), var(--sdy, 0px)) scale(0.96);
 }
 
 /* Border: a halo tracing the edge. */
 .el-guide--border {
   inset: -5px;
   border: 2px solid var(--pink);
-  border-radius: calc(var(--r) + 5px);
+  border-radius: calc(var(--r, 0px) + 5px);
   box-shadow: 0 0 0 4px var(--pink-ring);
 }
 
@@ -1299,12 +1259,12 @@ body.section-prvky .main {
   padding: 3px 8px;
   border-radius: var(--r-pill);
   font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   white-space: nowrap;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--pink);
-  box-shadow: 0 4px 10px -4px rgba(251, 73, 163, 0.8);
+  box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--pink) 80%, transparent);
   transform: translate(-50%, 0) scale(calc(1 / var(--zoom, 1)));
   transform-origin: 50% 0;
   opacity: 0;
@@ -1324,8 +1284,8 @@ body.section-prvky .main {
 
 /* A pulse on the part just changed (motion.js R7). */
 @keyframes el-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(251, 73, 163, 0.55); }
-  100% { box-shadow: 0 0 0 10px rgba(251, 73, 163, 0); }
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pink) 55%, transparent); }
+  100% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--pink) 0%, transparent); }
 }
 
 .el-part.el-pulse {
@@ -1337,8 +1297,8 @@ body.section-prvky .main {
 }
 
 @keyframes el-pulse-box {
-  0% { outline: 3px solid rgba(251, 73, 163, 0.6); outline-offset: 0; }
-  100% { outline: 3px solid rgba(251, 73, 163, 0); outline-offset: 10px; }
+  0% { outline: 3px solid color-mix(in srgb, var(--pink) 60%, transparent); outline-offset: 0; }
+  100% { outline: 3px solid color-mix(in srgb, var(--pink) 0%, transparent); outline-offset: 10px; }
 }
 
 /* ----------------------------------------------------
@@ -1347,7 +1307,7 @@ body.section-prvky .main {
 -----------------------------------------------------*/
 .el-frame.show-changes .el-part.is-changed {
   outline-color: var(--pink);
-  background-color: rgba(251, 73, 163, 0.1);
+  background-color: color-mix(in srgb, var(--pink) 10%, transparent);
 }
 
 .el-part::after {
@@ -1400,8 +1360,8 @@ body.section-prvky .main {
 
 /* On the arc of the bottom-right corner, 45° round. */
 .el-handle--radius {
-  right: calc(var(--r) * 0.2929 - 7px);
-  bottom: calc(var(--r) * 0.2929 - 7px);
+  right: calc(var(--r, 0px) * 0.2929 - 7px);
+  bottom: calc(var(--r, 0px) * 0.2929 - 7px);
   width: 14px;
   height: 14px;
   border-radius: 50%;
@@ -1417,11 +1377,11 @@ body.section-prvky .main {
   --px: calc(1px / var(--zoom, 1));
   position: absolute;
   z-index: 2;
-  top: calc(var(--bw) + var(--pt));
-  right: calc(var(--bw) + var(--pr));
-  bottom: calc(var(--bw) + var(--pb));
-  left: calc(var(--bw) + var(--pl));
-  border: var(--px) dashed rgba(251, 73, 163, 0.7);
+  top: calc(var(--bw, 0px) + var(--pt, 0px));
+  right: calc(var(--bw, 0px) + var(--pr, 0px));
+  bottom: calc(var(--bw, 0px) + var(--pb, 0px));
+  left: calc(var(--bw, 0px) + var(--pl, 0px));
+  border: var(--px) dashed color-mix(in srgb, var(--pink) 70%, transparent);
   border-radius: calc(3 * var(--px));
   opacity: 0;
   transition: opacity var(--base) var(--ease-fade);
@@ -1489,7 +1449,7 @@ body.section-prvky .main {
 /* ----------------------------------------------------
    NARROW — the stage goes under the controls.
 -----------------------------------------------------*/
-@media (max-width: 900px) {
+@media (width <= 900px) {
   .elements__body {
     grid-template-columns: 1fr;
     grid-template-rows: auto auto;
@@ -1530,11 +1490,11 @@ body.section-prvky .main {
 
   /* Fades stay; nothing travels or grows. */
   .el-frame.m-enter {
-    animation-name: el-fade-in;
+    animation-name: fade-in;
   }
 
   .el-frame.m-leave {
-    animation-name: el-fade-out;
+    animation-name: fade-out;
   }
 
   .el-dropdown,
@@ -1547,12 +1507,4 @@ body.section-prvky .main {
   .el-grip.is-active {
     scale: 1;
   }
-}
-
-@keyframes el-fade-in {
-  from { opacity: 0; }
-}
-
-@keyframes el-fade-out {
-  to { opacity: 0; }
 }

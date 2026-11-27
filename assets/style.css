@@ -12,12 +12,23 @@
   --pink-hover: #e93a93;
   --pink-soft: #ffe9f3;
   --pink-ring: rgba(251, 73, 163, 0.25);
+  /* Pink as text on --pink-soft (hover fills, pressed tools): 4.6:1 there. --pink itself
+     is 2.8:1 on it and stays for fills, rings and icons. */
+  --pink-text: #c62779;
+  /* The filled primary button (Export): white on it is 4.5:1 or more, which --pink
+     (3.2:1) is not. The soft glow under it stays --pink. */
+  --pink-strong: #cf3c86;
+  --pink-strong-hover: #bd2f76;
 
   --slate: #2b3038;
+  /* Text on a pink or slate fill. */
+  --on-accent: #fff;
+  /* A page with no colour set yet: the fallback of --page-bg (pageStyle.js writes it). */
+  --page-bg-default: #f8f8f8;
 
   --ink: #1c2128;
   --ink-2: #5c6470;
-  --ink-3: #8a929c;
+  --ink-3: #6b737e;
   --ink-4: #c3c8cf;
 
   --bg: #f4f5f7;
@@ -26,13 +37,14 @@
   --line: rgba(28, 33, 40, 0.08);
   --line-strong: rgba(28, 33, 40, 0.14);
 
-  --warning: #b56a06;
-  --error: #d1384a;
-  --success: #17855b;
+  --warning: #9e5d05;
+  --error: #c13444;
+  --success: #157a54;
   --warning-bg: #fdf2df;
   --error-bg: #fdeaec;
   --success-bg: #e6f5ee;
 
+  --r-xs: 6px;
   --r-sm: 8px;
   --r-md: 12px;
   --r-lg: 16px;
@@ -41,14 +53,22 @@
   --shadow-card: 0 1px 2px rgba(28, 33, 40, 0.04), 0 8px 24px -12px rgba(28, 33, 40, 0.12);
   --shadow-sheet: 0 1px 2px rgba(28, 33, 40, 0.05), 0 24px 48px -24px rgba(28, 33, 40, 0.2);
   --shadow-pop: 0 4px 8px -4px rgba(28, 33, 40, 0.1), 0 20px 48px -16px rgba(28, 33, 40, 0.3);
+  /* A menu or popover card: a hairline, then the pop shadow. */
+  --shadow-menu: 0 0 0 1px var(--line), var(--shadow-pop);
+  /* The faint drop under a floating control on the stage (chips, the language pill). */
+  --shadow-chip: 0 1px 2px rgba(28, 33, 40, 0.06);
 
   /* The floating look: a faintly pink-tinted wash behind soft rounded cards.
      --ink-3 stays the muted secondary text. */
-  --app-bg: radial-gradient(1100px 640px at 88% -12%, rgba(251, 73, 163, 0.09), transparent 62%),
+  --app-bg: radial-gradient(1100px 640px at 88% -12%, color-mix(in srgb, var(--pink) 9%, transparent), transparent 62%),
     radial-gradient(900px 560px at -6% 108%, rgba(130, 120, 210, 0.07), transparent 62%), #f3f4f8;
   --stage-bg: #e9eaf1;
   --surface-float: rgba(255, 255, 255, 0.88);
   --shadow-float: 0 2px 4px rgba(28, 33, 40, 0.03), 0 18px 48px -18px rgba(28, 33, 40, 0.16);
+  /* The section cards' surface and edge (stage, elements.css, theme-editor.css),
+     so the frames read as one. */
+  --stage-surface: var(--surface-float);
+  --stage-edge: 0 0 0 1px var(--line);
   --r-panel: 22px;
   --r-control: 12px;
   --stage-pad: 32px;
@@ -88,11 +108,30 @@
      camera, the docked push). */
   --ease-cinematic: cubic-bezier(0.65, 0, 0.25, 1);
 
+  /* Z-SCALE of the layers that meet across the page (most-local rules, such as the
+     canvas handles and theme-editor regions, keep small literals inside their own
+     stacking contexts). Dialogs are native <dialog>s in the top layer, above all of it.
+       --z-head        the stage head (desktop)
+       --z-panel       the floating left panel and its card
+       --z-head-menu   the head while one of its menus is open, so a menu hangs over the card
+       --z-tip         the strip's tooltips
+       --z-sticky      the stacked page's pinned head
+       --z-drag        the drag layer: over the pinned head, under toasts and menus
+       --z-toast       toasts
+       --z-menu        menus, popovers and the bell panel */
+  --z-head: 2;
+  --z-panel: 3;
+  --z-head-menu: 4;
+  --z-tip: 75;
+  --z-sticky: 1000;
+  --z-drag: 1010;
+  --z-toast: 1050;
+  --z-menu: 1099;
+
   --gutter: 16px;
   /* The stage card's header row (R5-d): the page pills, undo / redo, Project, Export. */
   --stage-head: 56px;
-  /* The left panel (ui/leftPanel.js): expanded and collapsed widths. */
-  --panel: 288px;
+  /* The left panel (ui/leftPanel.js): the collapsed width. */
   --strip: 64px;
   /* The controls column of Custom Layout and Customize Elements. */
   --sidebar: 300px;
@@ -174,6 +213,15 @@ svg {
   }
 }
 
+/* The reduced-motion pair: a surface only fades, nothing travels or grows. */
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+
 @keyframes m-out {
   to {
     opacity: 0;
@@ -240,7 +288,7 @@ button.m-reveal {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: rgba(251, 73, 163, 0.05);
+  background: color-mix(in srgb, var(--pink) 5%, transparent);
   box-shadow: 0 0 0 5px var(--pink-ring);
   pointer-events: none;
   animation: m-flash calc(var(--slower) * 4);
@@ -305,14 +353,14 @@ button:active:not(:disabled),
 }
 
 .btn-primary {
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
-  background: var(--pink);
-  box-shadow: 0 6px 16px -8px rgba(251, 73, 163, 0.7);
+  background: var(--pink-strong);
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--pink) 70%, transparent);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--pink-hover);
+  background: var(--pink-strong-hover);
 }
 
 .btn-primary:disabled {
@@ -328,7 +376,7 @@ button:active:not(:disabled),
 }
 
 .btn-secondary:hover:not(:disabled) {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
   box-shadow: inset 0 0 0 1px var(--pink);
 }
@@ -338,7 +386,7 @@ button:active:not(:disabled),
 }
 
 .btn-ghost:hover:not(:disabled) {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -396,7 +444,7 @@ button:active:not(:disabled),
 .stage-head {
   position: relative;
   /* Above the viewport, so the Project menu hangs over the sheet's room. */
-  z-index: 2;
+  z-index: var(--z-head);
   flex: none;
   display: flex;
   align-items: center;
@@ -448,7 +496,7 @@ button:active:not(:disabled),
 
 .stage-head .project-menu-btn:hover:not(:disabled),
 .stage-head .project-menu-btn.menu-open {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -480,7 +528,7 @@ button:active:not(:disabled),
 .lang-switch {
   flex-shrink: 0;
   background: var(--surface-float);
-  box-shadow: 0 1px 2px rgba(28, 33, 40, 0.06);
+  box-shadow: var(--shadow-chip);
 }
 
 .lang-switch .template-option {
@@ -611,7 +659,7 @@ button:active:not(:disabled),
 }
 
 .tab-scroll:hover {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -665,7 +713,7 @@ button:active:not(:disabled),
 /* The slate is the sliding highlight behind the pill, not the pill's own. */
 .tab--active,
 .tab--active:hover {
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
   background: transparent;
   box-shadow: none;
@@ -707,7 +755,7 @@ button:active:not(:disabled),
 
 .tab--active .tab-more:hover,
 .tab--active.tab--menu-open .tab-more {
-  color: #fff;
+  color: var(--on-accent);
   background: rgba(255, 255, 255, 0.18);
 }
 
@@ -760,7 +808,7 @@ button:active:not(:disabled),
 }
 
 .tab-rename-input::selection {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--pink);
 }
 
@@ -771,7 +819,7 @@ button:active:not(:disabled),
 }
 
 .tab-add:hover:not(:disabled) {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -820,14 +868,14 @@ button:active:not(:disabled),
    trigger. Opens from the trigger at 0.95 in 200ms, leaves 20% quicker. */
 .tab-menu {
   position: fixed;
-  z-index: 1099;
+  z-index: var(--z-menu);
   display: flex;
   flex-direction: column;
   min-width: 168px;
   padding: 6px;
   border-radius: var(--r-md);
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
+  box-shadow: var(--shadow-menu);
   opacity: 0;
   transform: scale(0.95);
   pointer-events: none;
@@ -854,47 +902,59 @@ button:active:not(:disabled),
   white-space: nowrap;
   opacity: 0;
   transform: translateY(4px);
-  transition: opacity 120ms var(--ease-fade), transform 120ms var(--ease-out), background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
+  transition: opacity var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out), background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
 }
 
 /* Rows rise in, 30ms apart. */
 .tab-menu.open .tab-menu-item {
   opacity: 1;
   transform: none;
-  transition: opacity 180ms var(--ease-out) calc(var(--i) * 30ms + 40ms), transform 180ms var(--ease-out) calc(var(--i) * 30ms + 40ms),
+  transition: opacity var(--base) var(--ease-out) calc(var(--i, 0) * 30ms + 40ms), transform var(--base) var(--ease-out) calc(var(--i, 0) * 30ms + 40ms),
     background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
 }
 
-.tab-menu-item svg {
+.tab-menu-item svg,
+.project-menu-item svg {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
   color: var(--ink-3);
 }
 
+/* A long label ends in an ellipsis instead of running out of the fixed-height row. */
+.tab-menu-item > span,
+.project-menu-item > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .tab-menu-item:hover:not(:disabled),
-.tab-menu-item:focus-visible {
-  color: var(--pink);
+.tab-menu-item:focus-visible,
+.project-menu-item:hover:not(:disabled),
+.project-menu-item:focus-visible {
+  color: var(--pink-text);
   background: var(--pink-soft);
   outline: none;
 }
 
 .tab-menu-item:hover:not(:disabled) svg,
-.tab-menu-item:focus-visible svg {
+.tab-menu-item:focus-visible svg,
+.project-menu-item:hover:not(:disabled) svg,
+.project-menu-item:focus-visible svg {
   color: currentColor;
 }
 
 .tab-menu-item--danger:hover:not(:disabled),
 .tab-menu-item--danger:focus-visible {
-  color: #c4254f;
-  background: #fde9ee;
+  color: var(--error);
+  background: var(--error-bg);
 }
 
-.tab-menu-item:disabled {
-  color: var(--ink-4);
-}
-
-.tab-menu-item:disabled svg {
+.tab-menu-item:disabled,
+.project-menu-item:disabled,
+.tab-menu-item:disabled svg,
+.project-menu-item:disabled svg {
   color: var(--ink-4);
 }
 
@@ -930,11 +990,6 @@ button:active:not(:disabled),
    modes and the strip, which clips, is what widens: the labels are revealed,
    never squeezed. The card is one fixed width; its height is eased by JS.
 -----------------------------------------------------*/
-:root {
-  /* R6-a motion. The indicator's slide: fast start, soft landing, no bounce. */
-  --ease-slide: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
 .left-panel {
   --lp-row-r: var(--r-pill);
   --lp-expanded-w: 220px;
@@ -971,7 +1026,7 @@ button:active:not(:disabled),
   background: var(--surface-float);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
+  box-shadow: var(--stage-edge), var(--shadow-float);
 }
 
 /* Sections and their children take the middle and scroll there if there are
@@ -1025,9 +1080,9 @@ button:active:not(:disabled),
 }
 
 .lp-logo .lp-ico {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--pink);
-  box-shadow: 0 6px 14px -8px rgba(251, 73, 163, 0.8);
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--pink) 80%, transparent);
 }
 
 .lp-logo:hover .lp-ico {
@@ -1098,8 +1153,8 @@ button:active:not(:disabled),
   white-space: nowrap;
   /* The press scale pivots on the icon, not the (clipped) row's middle. */
   transform-origin: 20px 50%;
-  /* The icon colours of the old and new item crossfade over 120ms. */
-  transition: color 120ms var(--ease-fade), background var(--fast) var(--ease-fade), border-radius var(--lp-mode-dur) var(--ease-panel), transform var(--fast) var(--ease-out);
+  /* The icon colours of the old and new item crossfade over var(--fast). */
+  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), border-radius var(--lp-mode-dur) var(--ease-panel), transform var(--fast) var(--ease-out);
 }
 
 .lp-ico {
@@ -1152,7 +1207,7 @@ button:active:not(:disabled),
 .left-panel[data-mode="expanded"] .lp-label {
   opacity: 1;
   transform: none;
-  transition: opacity 160ms var(--ease-fade) 120ms, transform 200ms var(--ease-out) 120ms;
+  transition: opacity 160ms var(--ease-fade) var(--fast), transform 200ms var(--ease-out) var(--fast);
 }
 
 .left-panel[data-mode="expanded"] .lp-badge,
@@ -1167,17 +1222,17 @@ button:active:not(:disabled),
 
 /* Hover is a faint static tint, no ghost: the icon cell compact, the whole row
    expanded. The lit item has the indicator; the logo has its own pink. */
-.lp-strip-btn:hover:not(:disabled):not(.is-lit):not(.lp-logo) .lp-ico,
+.lp-strip-btn:where(:hover:not(:disabled):not(.is-lit):not(.lp-logo)) .lp-ico,
 .lp-strip-btn.menu-open .lp-ico {
   background: var(--surface-2);
 }
 
-.left-panel[data-mode="expanded"] .lp-strip-btn:hover:not(:disabled):not(.is-lit):not(.lp-logo),
+.left-panel[data-mode="expanded"] .lp-strip-btn:where(:hover:not(:disabled):not(.is-lit):not(.lp-logo)),
 .left-panel[data-mode="expanded"] .lp-strip-btn.menu-open {
   background: var(--surface-2);
 }
 
-.left-panel[data-mode="expanded"] .lp-strip-btn:hover:not(:disabled):not(.is-lit):not(.lp-logo) .lp-ico,
+.left-panel[data-mode="expanded"] .lp-strip-btn:where(:hover:not(:disabled):not(.is-lit):not(.lp-logo)) .lp-ico,
 .left-panel[data-mode="expanded"] .lp-strip-btn.menu-open .lp-ico {
   background: none;
 }
@@ -1186,17 +1241,17 @@ button:active:not(:disabled),
    takes it a beat later, so the two cross over while the indicator is between them. */
 .lp-strip-btn.is-lit,
 .lp-strip-btn.is-lit:hover {
-  color: #fff;
-  transition: color 120ms var(--ease-fade) 60ms, background var(--fast) var(--ease-fade), border-radius var(--lp-mode-dur) var(--ease-panel), transform var(--fast) var(--ease-out);
+  color: var(--on-accent);
+  transition: color var(--fast) var(--ease-fade) 60ms, background var(--fast) var(--ease-fade), border-radius var(--lp-mode-dur) var(--ease-panel), transform var(--fast) var(--ease-out);
 }
 
 .lp-strip-btn.is-lit .lp-badge {
-  color: #fff;
+  color: var(--on-accent);
   background: rgba(255, 255, 255, 0.18);
 }
 
 .lp-strip-btn.is-lit .lp-kbd {
-  color: #fff;
+  color: var(--on-accent);
   background: rgba(255, 255, 255, 0.18);
 }
 
@@ -1227,7 +1282,7 @@ button:active:not(:disabled),
   height: 40px;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 120ms var(--ease-fade), width var(--lp-mode-dur) var(--ease-panel);
+  transition: opacity var(--fast) var(--ease-fade), width var(--lp-mode-dur) var(--ease-panel);
   will-change: transform;
 }
 
@@ -1278,7 +1333,7 @@ button:active:not(:disabled),
   left: calc(100% + 8px);
   width: 0;
   height: 40px;
-  z-index: 1099;
+  z-index: var(--z-menu);
 }
 
 .bell-wrap {
@@ -1333,7 +1388,7 @@ button:active:not(:disabled),
   background: var(--surface-float);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
+  box-shadow: var(--stage-edge), var(--shadow-float);
 }
 
 .lp-card.is-open {
@@ -1342,13 +1397,13 @@ button:active:not(:disabled),
 
 /* No canvas to act on. While the card folds away with the section change it
    stays drawn until its exit ends (ui/leftPanel.js). */
-body.theme-editor-open .lp-card,
-body.section-prvky .lp-card {
-  display: none !important;
+body.theme-editor-open .lp-card:not(.is-folding),
+body.section-prvky .lp-card:not(.is-folding) {
+  display: none;
 }
 
 body .lp-card.is-folding {
-  display: flex !important;
+  display: flex;
   pointer-events: none;
 }
 
@@ -1482,13 +1537,13 @@ body .lp-card.is-folding {
    sections, Help and About. */
 .lp-tip {
   position: fixed;
-  z-index: 75;
+  z-index: var(--z-tip);
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
   border-radius: var(--r-sm);
-  color: #fff;
+  color: var(--on-accent);
   font-size: var(--fs-sm);
   font-weight: 500;
   white-space: nowrap;
@@ -1528,7 +1583,8 @@ body .lp-card.is-folding {
   padding-top: 2px;
 }
 
-.panel h2 {
+.panel h2,
+.theme-group__title {
   margin: 0 0 12px;
   font-size: var(--fs-lg);
   font-weight: 600;
@@ -1555,7 +1611,9 @@ body .lp-card.is-folding {
   margin-top: 12px;
 }
 
-.field-note {
+/* One helper-note spec for the sidebar and the editors' fields. */
+.field-note,
+.theme-field__hint {
   margin: 8px 0 0;
   font-size: var(--fs-xs);
   letter-spacing: 0.01em;
@@ -1599,8 +1657,10 @@ body .lp-card.is-folding {
   color: var(--ink-4);
 }
 
-.template-option.active {
-  color: #fff;
+.template-option.active,
+.theme-toggle__option.is-active,
+.theme-toggle__option.is-active:hover {
+  color: var(--on-accent);
   font-weight: 600;
   background: var(--slate);
 }
@@ -1692,8 +1752,8 @@ body .lp-card.is-folding {
 }
 
 .switch:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--pink-ring);
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
 }
 
 /* ----------------------------------------------------
@@ -1717,9 +1777,12 @@ select {
   font-feature-settings: inherit;
 }
 
+.panel-row select {
+  width: 72px;
+}
+
 .panel-row select,
 .el-select {
-  width: 72px;
   height: 32px;
   flex-shrink: 0;
   padding: 0 26px 0 12px;
@@ -1742,12 +1805,14 @@ select {
   box-shadow: inset 0 0 0 1px var(--pink);
 }
 
-.panel-row select:focus-visible {
+.panel-row select:focus-visible,
+.el-select:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 1px var(--slate), 0 0 0 3px var(--line);
+  box-shadow: inset 0 0 0 1px var(--pink), 0 0 0 3px var(--pink-ring);
 }
 
-.panel-row select:disabled {
+.panel-row select:disabled,
+.el-select:disabled {
   color: var(--ink-4);
   cursor: not-allowed;
 }
@@ -1835,7 +1900,7 @@ select {
   min-width: 20px;
   height: 20px;
   padding: 0 5px;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   font: inherit;
   font-size: var(--fs-xs);
   font-weight: 600;
@@ -1945,7 +2010,7 @@ select {
 }
 
 .lib-item:hover {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -1990,10 +2055,6 @@ select {
   color: var(--ink-3);
 }
 
-.sel-value {
-  font-weight: 500;
-}
-
 .copy-btn {
   display: inline-flex;
   align-items: center;
@@ -2011,7 +2072,7 @@ select {
 }
 
 .copy-btn:hover {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -2069,7 +2130,7 @@ select {
   padding: 0 8px;
   border: 0;
   border-radius: var(--r-sm);
-  box-shadow: inset 0 0 0 1px var(--slate), 0 0 0 3px var(--line);
+  box-shadow: inset 0 0 0 1px var(--pink), 0 0 0 3px var(--pink-ring);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -2145,7 +2206,7 @@ select {
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
   background: var(--surface-float);
-  box-shadow: 0 1px 2px rgba(28, 33, 40, 0.06);
+  box-shadow: var(--shadow-chip);
   cursor: pointer;
   user-select: none;
   transition: color var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade);
@@ -2153,12 +2214,12 @@ select {
 
 .fit-chip:hover {
   color: var(--ink);
-  box-shadow: 0 0 0 1px var(--line-strong), 0 1px 2px rgba(28, 33, 40, 0.06);
+  box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-chip);
 }
 
 .fit-chip:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--pink-ring);
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
 }
 
 #canvas {
@@ -2167,7 +2228,7 @@ select {
   /* The page's real colour (a later setting writes --page-bg), lifted off the
      stage by a soft shadow and a hairline ring. Cards keep a solid surface
      over it. */
-  background: var(--page-bg, #f8f8f8);
+  background: var(--page-bg, var(--page-bg-default));
   box-shadow: inset 0 0 0 1px var(--line), 0 0 0 1px rgba(28, 33, 40, 0.06), 0 2px 6px rgba(28, 33, 40, 0.06),
     0 24px 48px -24px rgba(28, 33, 40, 0.28);
   overflow: visible;
@@ -2189,7 +2250,7 @@ select {
 
 .canvas-element {
   position: absolute;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   color: var(--ink-2);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line-strong);
@@ -2268,7 +2329,6 @@ select {
 .canvas-element.chart {
   --glyph: var(--glyph-chart);
   overflow: visible;
-  position: absolute;
 }
 
 .canvas-element.chart::before {
@@ -2304,7 +2364,7 @@ select {
   align-items: center;
   padding-left: calc(var(--label-font-size, 10px) * 0.8);
   overflow: hidden;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--slate);
   box-shadow: none;
 }
@@ -2455,7 +2515,7 @@ select {
   width: 28px;
   height: 12px;
   transform: translate(-50%, -50%);
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   cursor: row-resize;
   transition: background var(--fast) var(--ease-fade);
 }
@@ -2509,9 +2569,9 @@ body.is-dnd-dragging .span-handle {
   --icon-glyph: 12px;
   position: absolute;
   z-index: 45;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--pink);
-  box-shadow: 0 0 0 2px var(--surface), 0 4px 10px -2px rgba(251, 73, 163, 0.5);
+  box-shadow: 0 0 0 2px var(--surface), 0 4px 10px -2px color-mix(in srgb, var(--pink) 50%, transparent);
   transform: translate(-50%, -50%);
   opacity: 0;
   pointer-events: none;
@@ -2545,7 +2605,7 @@ body.is-dnd-dragging .span-handle {
 .canvas-add-scope {
   position: absolute;
   z-index: 38;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--fast) var(--ease-fade);
@@ -2641,8 +2701,8 @@ body.is-resizing-chart .element-controls {
   justify-content: center;
   width: var(--icon-size);
   height: var(--icon-size);
-  border-radius: 6px;
-  color: #fff;
+  border-radius: var(--r-xs);
+  color: var(--on-accent);
   background: var(--slate);
   box-shadow: 0 2px 6px -1px rgba(28, 33, 40, 0.35);
   opacity: 0;
@@ -2716,7 +2776,7 @@ body.is-resizing-chart .element-controls {
    (renderBell() in warnings.js sets data-severity). The icon cell takes the
    colour: the row is wider than the strip when compact. */
 .notification-bell.pulse-active {
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .notification-bell.pulse-active .lp-ico,
@@ -2758,7 +2818,7 @@ body.is-resizing-chart .element-controls {
   border-radius: var(--r-pill);
   background: var(--slate);
   box-shadow: 0 0 0 2px var(--surface);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 10px;
   font-weight: 700;
   line-height: 18px;
@@ -2788,15 +2848,15 @@ body.is-resizing-chart .element-controls {
      ui/warnings.js shifts it up (--panel-shift) when it would pass the window's bottom. */
   top: var(--panel-shift, 0px);
   left: 0;
-  z-index: 1099;
+  z-index: var(--z-menu);
   width: var(--lp-card-w);
   /* 100vw includes the scrollbar, hence the extra slack over 2 * --gutter. */
   max-width: calc(100vw - 40px);
-  max-height: min(420px, calc(100vh - 32px));
+  max-height: min(420px, calc(100dvh - 32px));
   overflow-y: auto;
   border-radius: var(--r-md);
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
+  box-shadow: var(--shadow-menu);
   --motion-shift: -6px;   /* hangs from the bell, so it arrives from the strip's side */
   opacity: 0;
   transform: translateX(var(--motion-shift)) scale(var(--motion-scale));
@@ -2844,7 +2904,7 @@ body.is-resizing-chart .element-controls {
 }
 
 .project-menu-btn.menu-open {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -2852,7 +2912,7 @@ body.is-resizing-chart .element-controls {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  z-index: 1099;
+  z-index: var(--z-menu);
   display: flex;
   flex-direction: column;
   min-width: 220px;
@@ -2860,7 +2920,7 @@ body.is-resizing-chart .element-controls {
   padding: 6px;
   border-radius: var(--r-md);
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
+  box-shadow: var(--shadow-menu);
   --motion-shift: -4px;
   opacity: 0;
   /* Hidden, not just transparent, so a closed menu's items leave the tab order.
@@ -2892,33 +2952,6 @@ body.is-resizing-chart .element-controls {
   font-size: var(--fs-md);
   text-align: left;
   white-space: nowrap;
-}
-
-.project-menu-item svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  color: var(--ink-3);
-}
-
-.project-menu-item:hover:not(:disabled),
-.project-menu-item:focus-visible {
-  color: var(--pink);
-  background: var(--pink-soft);
-  outline: none;
-}
-
-.project-menu-item:hover:not(:disabled) svg,
-.project-menu-item:focus-visible svg {
-  color: currentColor;
-}
-
-.project-menu-item:disabled {
-  color: var(--ink-4);
-}
-
-.project-menu-item:disabled svg {
-  color: var(--ink-4);
 }
 
 .notification-panel-header h3 {
@@ -2993,7 +3026,7 @@ body.is-resizing-chart .element-controls {
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 1050;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -3021,7 +3054,7 @@ body.is-resizing-chart .element-controls {
   background: var(--surface-float);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
+  box-shadow: var(--stage-edge), var(--shadow-float);
   color: var(--ink);
   pointer-events: auto;
   transform-origin: left top;
@@ -3045,14 +3078,6 @@ body.is-resizing-chart .element-controls {
     opacity: 0;
     transform: translateX(-8px) scale(0.95);
   }
-}
-
-@keyframes toast-fade-in {
-  from { opacity: 0; }
-}
-
-@keyframes toast-fade-out {
-  to { opacity: 0; }
 }
 
 @keyframes toast-out {
@@ -3101,7 +3126,7 @@ body.is-resizing-chart .element-controls {
 
 .toast-message {
   margin-top: 2px;
-  font-size: 13px;
+  font-size: var(--fs-md);
   font-weight: 400;
   line-height: 1.45;
   color: var(--ink-3);
@@ -3174,7 +3199,7 @@ body.is-resizing-chart .element-controls {
   border-radius: var(--r-lg);
   color: var(--ink);
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
+  box-shadow: var(--shadow-menu);
 }
 
 .app-dialog::backdrop {
@@ -3241,7 +3266,7 @@ body.is-resizing-chart .element-controls {
   width: 40px;
   height: 40px;
   border-radius: var(--r-sm);
-  color: #fff;
+  color: var(--on-accent);
   background: var(--ink);
 }
 
@@ -3371,7 +3396,8 @@ body.is-resizing-chart .element-controls {
   padding-left: 18px;
 }
 
-.legal-doc code {
+.legal-doc code,
+.help-steps code {
   padding: 1px 5px;
   border-radius: var(--r-sm);
   background: var(--surface-2);
@@ -3436,7 +3462,7 @@ body.is-resizing-chart .element-controls {
   height: 24px;
   border-radius: 50%;
   background: var(--pink-soft);
-  color: var(--pink);
+  color: var(--pink-text);
   font-size: var(--fs-sm);
   font-weight: 600;
 }
@@ -3444,14 +3470,6 @@ body.is-resizing-chart .element-controls {
 .help-steps strong {
   color: var(--ink);
   font-weight: 600;
-}
-
-.help-steps code {
-  padding: 1px 5px;
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
 }
 
 .help-note {
@@ -3538,7 +3556,7 @@ html.legal-page body {
 /* Oversized scroll margin: the jump to #en/#cs clamps at the page top. */
 .legal-page #cs,
 .legal-page #en {
-  scroll-margin-top: 100vh;
+  scroll-margin-top: 100dvh;
 }
 
 .legal-page #en {
@@ -3559,7 +3577,7 @@ html.legal-page body {
 
 .legal-page:not(:has(#en:target)) .lang-switch a[href="#cs"],
 .legal-page:has(#en:target) .lang-switch a[href="#en"] {
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -3609,11 +3627,11 @@ html.legal-page body {
 
   /* A toast only fades; the bell's swing is pure movement. */
   .toast {
-    animation-name: toast-fade-in;
+    animation-name: fade-in;
   }
 
   .toast.m-leave {
-    animation-name: toast-fade-out;
+    animation-name: fade-out;
   }
 
   .notification-bell.ringing svg {
@@ -3628,7 +3646,7 @@ html.legal-page body {
 /* Narrow desktops: give the canvas back the chrome it can spare before
    stacking. 72 + 300 of fixed rail + sidebar used to hold down to 900px,
    leaving under 500px for the sheet. */
-@media (max-width: 1200px) {
+@media (width <= 1200px) {
   :root {
     --sidebar: 260px;
   }
@@ -3652,7 +3670,7 @@ html.legal-page body {
 /* Stack. 260px is the sidebar's floor (the three-way placement control needs
    ~204px of content width), so below 900px columns become rows instead of
    squeezing further. Everything here is about that, not widths. */
-@media (max-width: 900px) {
+@media (width <= 900px) {
   /* The stacked layout is the one place the page itself scrolls, so the root
      unlocks here and reserves the scrollbar gutter, which computeFitScale()'s
      stacked branch measures against. */
@@ -3681,7 +3699,7 @@ html.legal-page body {
   .stage-head {
     position: sticky;
     top: 0;
-    z-index: 1000;
+    z-index: var(--z-sticky);
     min-height: 0;
     padding: 10px var(--gutter);
     gap: 8px;
@@ -3699,7 +3717,7 @@ html.legal-page body {
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    color: #fff;
+    color: var(--on-accent);
     background: var(--pink);
   }
 
@@ -3717,7 +3735,7 @@ html.legal-page body {
 
   .stage-more:hover,
   .stage-head.more-open .stage-more {
-    color: var(--pink);
+    color: var(--pink-text);
     background: var(--pink-soft);
   }
 
@@ -3732,7 +3750,7 @@ html.legal-page body {
     padding: 6px;
     border-radius: var(--r-md);
     background: var(--surface);
-    box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
+    box-shadow: var(--shadow-menu);
     opacity: 0;
     visibility: hidden;
     transform: translateY(-4px) scale(0.95);
@@ -3855,7 +3873,7 @@ html.legal-page body {
     /* One gutter under the bar (its own padding supplies it). A sidebar taller
        than the viewport pins by its bottom edge instead, so its last panel stays
        reachable. */
-    top: min(var(--head-h, 60px), calc(100vh - var(--sidebar-h, 0px)));
+    top: min(var(--head-h, 60px), calc(100dvh - var(--sidebar-h, 0px)));
     z-index: 0;
   }
 
@@ -3875,7 +3893,7 @@ html.legal-page body {
     z-index: 1;
     /* Enough page below the sheet for it to reach the bar even when the sheet is
        shorter than the viewport. */
-    min-height: calc(100vh - var(--head-h, 60px));
+    min-height: calc(100dvh - var(--head-h, 60px));
     /* That box also lies over the pinned panels, and its empty part mustn't shield
        them. Only the sheet itself is a target, so whatever peeks out under it
        stays clickable. */
@@ -3990,7 +4008,7 @@ html.legal-page body {
 -----------------------------------------------------*/
 :root {
   --dnd-accent: var(--pink);
-  --dnd-accent-soft: rgba(251, 73, 163, 0.14);
+  --dnd-accent-soft: color-mix(in srgb, var(--pink) 14%, transparent);
   --dnd-denied: var(--error);
   --dnd-denied-soft: rgba(209, 56, 74, 0.14);
 }
@@ -4003,7 +4021,7 @@ body.is-dnd-dragging * {
 
 #dnd-layer {
   position: fixed;
-  z-index: 60;
+  z-index: var(--z-drag);
   pointer-events: none;
 }
 
@@ -4020,7 +4038,7 @@ body.is-dnd-dragging * {
 .dnd-ghost-inner {
   width: 100%;
   height: 100%;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   box-shadow: var(--shadow-pop);
   transform-origin: center;
   transition: transform var(--fast) var(--ease-out), opacity var(--base) var(--ease-fade);
@@ -4117,7 +4135,7 @@ body.is-dnd-dragging .canvas-add-scope {
 
 .dnd-veil {
   position: absolute;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   background: rgba(244, 245, 247, 0.6);
 }
 
@@ -4155,7 +4173,7 @@ body.is-dnd-dragging .canvas-add-scope {
   align-items: center;
   justify-content: center;
   border: 2px dashed var(--dnd-accent);
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   background: var(--dnd-accent-soft);
   /* Enters with a fade in step with the neighbours' glide (--base). While it
      stays up, a new target moves and resizes it the way the cards glide. */
@@ -4255,7 +4273,7 @@ body.is-dnd-dragging .canvas-add-scope {
   --ease-camera: var(--ease-cinematic);
 }
 
-@media (min-width: 901px) {
+@media (width > 900px) {
   /* The panel leaves the flow and floats over the stage's left edge. Its
      insides are the panel section's; its outer place is set here. */
   .app {
@@ -4265,12 +4283,18 @@ body.is-dnd-dragging .canvas-add-scope {
     padding-top: var(--gutter);
   }
 
+  /* While one of its menus is open the head rises above the floating panel, so the
+     Project and page menus hang over the card instead of under it. */
+  .stage-head:has(.project-menu.open, .tab-menu.open) {
+    z-index: var(--z-head-menu);
+  }
+
   .app > .left-panel {
     position: absolute;
     top: var(--gutter);
     bottom: var(--gutter);
     left: var(--gutter);
-    z-index: 3;
+    z-index: var(--z-panel);
     margin: 0;
   }
 
@@ -4303,32 +4327,10 @@ body.is-dnd-dragging .canvas-add-scope {
     transform-origin: 0 0;
     will-change: transform;
   }
-}
 
-/* ----------------------------------------------------
-   R5-b — THE STAGE CARD, THE DOCKED PUSH AND THE SECTION
-   FRAMES. The stage is its own floating card, like the
-   reference's main card: a surface a shade lighter than
-   the app wash, a hairline and the float shadow. Its top
-   is the left panel's top. Customize Elements and Custom
-   Layout use the same frame: same top, a gutter beside
-   the strip, same radius and edge.
-   --lp-dock-w (set by ui/leftPanel.js on <html>, in both
-   modes: R6-a) is the stage's whole left margin, from the
-   window's edge: gutter + strip (64 or about 220) + gap.
-   The stage always starts right of the strip; the panel's
-   card floats over it. The fallback is the compact value.
-   R5-d: with no top bar the card starts a gutter from the window's
-   top, like the strip and the section frames (.app's padding).
------------------------------------------------------*/
-:root {
-  /* The section cards' surface and edge (elements.css, theme-editor.css), so
-     the three frames read as one. */
-  --stage-surface: var(--surface-float);
-  --stage-edge: 0 0 0 1px var(--line);
-}
-
-@media (min-width: 901px) {
+  /* R5-b: the stage card, the docked push and the section frames. See the block
+     comment above the stage rules; the card's edge and surface are
+     --stage-edge / --stage-surface. */
   /* The push eases on the camera's own length and curve: the camera refits
      the sheet in the same move, by transform (ui/camera.js watchPush). */
   .main {
@@ -4344,12 +4346,6 @@ body.is-dnd-dragging .canvas-add-scope {
   }
 }
 
-@media (min-width: 901px) and (prefers-reduced-motion: reduce) {
-  .main {
-    transition: none;
-  }
-}
-
 /* ----------------------------------------------------
    R5-d — reduced motion for the Project popover: it appears and goes with a fade.
 -----------------------------------------------------*/
@@ -4358,5 +4354,10 @@ body.is-dnd-dragging .canvas-add-scope {
   .stage-head.more-open .stage-more-group {
     transform: none;
     transition: opacity var(--fast) var(--ease-fade);
+  }
+
+  /* The docked push: the stage card moves at once. */
+  .main {
+    transition: none;
   }
 }
