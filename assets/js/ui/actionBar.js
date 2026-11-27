@@ -103,7 +103,7 @@ function freeArea(host) {
   const vp = host.querySelector(".stage-viewport")?.getBoundingClientRect() ?? host.getBoundingClientRect();
   const free = { left: vp.left, top: vp.top, right: vp.right, bottom: vp.bottom };
   const o = occlusion;
-  if (o && o.right > vp.left && o.left < vp.right && o.top > (vp.top + vp.bottom) / 2 && o.top < vp.bottom) free.bottom = o.top;
+  if (o && o.edge === "bottom" && o.right > vp.left && o.left < vp.right && o.top < vp.bottom) free.bottom = o.top;
   return free;
 }
 

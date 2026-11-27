@@ -2581,13 +2581,18 @@ body.is-dnd-dragging .span-handle {
 }
 
 /* ----------------------------------------------------
-   "+" ADD CONTROLS — a button and a scope preview, in this
-   DOM order so the sibling selector below can show the
-   preview on hovering the button. They exist only for the
-   selected element (renderLayout's placeAddControls), so
-   a "+" you can see is one you can use, and a hidden one
-   is never in the DOM to take a stray click (R-D30).
+   "+" ADD CONTROLS — zone + button + scope, in this DOM
+   order so the sibling selectors below can reveal them.
+   With a mouse beside the strip they all exist and show on
+   hovering their trigger (the R6 workflow); a hidden one
+   takes no clicks. In action-bar mode (.has-action-bar:
+   compact or a coarse pointer) only the selected element's
+   exist, always shown: select first, then act (R-D30).
 -----------------------------------------------------*/
+.canvas-add-zone {
+  position: absolute;
+  z-index: 39;
+}
 .canvas-add-btn {
   --icon-size: 22px;
   --icon-glyph: 12px;
@@ -2597,6 +2602,22 @@ body.is-dnd-dragging .span-handle {
   background: var(--pink);
   box-shadow: 0 0 0 2px var(--surface), 0 4px 10px -2px color-mix(in srgb, var(--pink) 50%, transparent);
   transform: translate(-50%, -50%);
+}
+
+/* Hover mode: hidden, and deaf to clicks, until its trigger is hovered.
+   Un-revealing is instant so the "×" cluster can take over the same pixels;
+   only the reveal fades. */
+html:not(.has-action-bar) .canvas-add-btn {
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+}
+
+html:not(.has-action-bar) :is(.canvas-add-zone, .chart-resize-handle, .row-resize-handle, .stack-resize-handle):hover + .canvas-add-btn,
+html:not(.has-action-bar) .canvas-add-btn:hover {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity var(--fast) var(--ease-out);
 }
 
 .canvas-add-btn:hover {
@@ -2643,6 +2664,7 @@ body.is-dnd-dragging .span-handle {
   box-shadow: inset 3px 0 0 var(--pink);
 }
 
+body.is-resizing-chart .canvas-add-zone,
 body.is-resizing-chart .canvas-add-btn,
 body.is-resizing-chart .canvas-add-scope,
 body.is-resizing-chart .element-controls {
@@ -2701,12 +2723,13 @@ body.is-resizing-chart .element-controls {
   transform: translateY(-50%);
 }
 
-/* Mutual exclusion with the "+" controls, which can overlap this cluster. */
-#canvas:has(.canvas-add-btn:hover) .element-controls {
+/* Mutual exclusion with the "+" controls, which can overlap this cluster:
+   a "+" or its hover trigger under the pointer wins. */
+#canvas:has(:is(.canvas-add-zone, .chart-resize-handle, .row-resize-handle, .stack-resize-handle, .canvas-add-btn):hover) .element-controls {
   opacity: 0;
 }
 
-#canvas:has(.canvas-add-btn:hover) .element-controls button {
+#canvas:has(:is(.canvas-add-zone, .chart-resize-handle, .row-resize-handle, .stack-resize-handle, .canvas-add-btn):hover) .element-controls button {
   pointer-events: none;
 }
 
@@ -2735,8 +2758,9 @@ body.is-resizing-chart .element-controls {
   margin-left: 3px;
 }
 
-/* Shown, and live, on the selected card only. */
-.canvas-element.selected .element-controls button {
+/* Shown, and live, on the hovered or selected card (with a mouse beside the
+   strip; in action-bar mode the bar holds lock and ×, see below). */
+.canvas-element:is(:hover, .selected) .element-controls button {
   opacity: 1;
   pointer-events: auto;
 }
@@ -2748,15 +2772,15 @@ body.is-resizing-chart .element-controls {
 
 /* An engaged lock is the card's lock mark, so it never hides. Slate, not pink:
    pink means "you can act here", and this is a state. It takes no click until
-   the card is selected (the rule above); hovering it then goes pink like any
-   button and previews the unlock. */
+   the card is hovered or selected (the rule above); hovering it then goes pink
+   like any button and previews the unlock. */
 .element-controls .icon-btn.is-on {
   opacity: 1;
 }
 
-/* Unselected, the × folds away so the lock sits alone in the corner. Selecting
-   the card unfolds it, sliding the lock aside. */
-.canvas-element.is-locked:not(.selected) .element-controls .is-on ~ button {
+/* At rest the × folds away so the lock sits alone in the corner. Hovering or
+   selecting the card unfolds it, sliding the lock aside. */
+.canvas-element.is-locked:not(:hover, .selected) .element-controls .is-on ~ button {
   width: 0;
   margin-left: 0;
   overflow: hidden;
@@ -4313,6 +4337,7 @@ body.is-dnd-dragging .element-controls,
 body.is-dnd-dragging .chart-resize-handle,
 body.is-dnd-dragging .row-resize-handle,
 body.is-dnd-dragging .stack-resize-handle,
+body.is-dnd-dragging .canvas-add-zone,
 body.is-dnd-dragging .canvas-add-btn,
 body.is-dnd-dragging .canvas-add-scope {
   visibility: hidden;

@@ -202,6 +202,22 @@ function initCanvasRefit() {
   let lastWidth = main.clientWidth;
   let lastHeight = main.clientHeight;
   let queued = false;
+  let missed = false;   // a resize that came while the stage was moving
+  const refit = () => {
+    queued = true;
+    // Same frame, so the sheet follows the window instead of jumping after it.
+    requestAnimationFrame(() => { queued = false; renderLayout(); });
+  };
+  // A real window keeps resizing while the strip docks back beside the stage
+  // (a maximize animates, an edge drag goes on): those sizes were skipped
+  // below, so once the stage stops moving it is fitted to the window it ended in.
+  const pushEnd = e => {
+    if (e.target !== main || e.propertyName !== "margin-left" || !missed) return;
+    missed = false;
+    refit();
+  };
+  main.addEventListener("transitionend", pushEnd);
+  main.addEventListener("transitioncancel", pushEnd);
   new ResizeObserver(() => {
     // The shell is fixed at every size, so the viewport changes only with the
     // window (or the compact bar's height), never with the sheet: both axes count.
@@ -214,10 +230,8 @@ function initCanvasRefit() {
     lastHeight = height;
     // The docked panel pushing the stage: the camera refits it in one move
     // (ui/camera.js), so no render per frame here.
-    if (stageMoving()) return;
-    queued = true;
-    // Same frame, so the sheet follows the window instead of jumping after it.
-    requestAnimationFrame(() => { queued = false; renderLayout(); });
+    if (stageMoving()) { missed = true; return; }
+    refit();
   }).observe(main);
 }
 

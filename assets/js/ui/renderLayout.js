@@ -15,7 +15,7 @@ import { bandLimits } from "../model/reflow.js";
 import { slicerZoneKey, rectOf } from "../events/edit.js";
 import { isLocked } from "../model/util.js";
 import { snapshotCanvas, playCanvas, cardEl } from "./motion.js";
-import { initActionBar, syncActionBar } from "./actionBar.js";
+import { initActionBar, syncActionBar, actionBarMode } from "./actionBar.js";
 import { setSelected, syncSelectionLockState, selectElement, selectionFor } from "../ui/selection.js";
 import { renderWarnings, syncLayoutDiagnostics } from "../ui/warnings.js";
 import { isEngineOnly } from "../layout/engine/diagnostics.js";
@@ -255,10 +255,11 @@ function makeSelectable(node, select) {
 }
 
 // A new card for element `id`: the label, then the top-right cluster with
-// only lock and remove (adding uses the "+" on the relevant edge). The cluster
-// shows on the selected card only, and a hidden button takes no clicks, so a
-// first tap or click on a card only selects it (R-D30). On a coarse pointer
-// or in compact mode the bar in ui/actionBar.js takes lock and × over.
+// only lock and remove (adding uses the "+" on the relevant edge). With a
+// mouse beside the strip the cluster shows on hover, as it always has; a
+// hidden button takes no clicks either way. On a coarse pointer or in compact
+// mode the bar in ui/actionBar.js takes lock and × over, for the selected
+// element only (R-D30).
 // renderLayout patches everything that can change; this builds the parts
 // that can't.
 function buildCard(id, type) {
@@ -327,24 +328,30 @@ function computeEffectiveScale() {
   return fit == null ? state.EFFECTIVE_SCALE || state.SCALE : Math.max(0.12, fit);
 }
 
-// The "+" controls shown for the selected element (R-D30: select first, then
-// act). Every call site hands in the ids it belongs to (`owners`: the element
-// whose edge it sits on, or the two either side of a gap), and the control
-// exists only while one of them is selected: with nothing selected the canvas
-// has no "+" at all, and a hidden one could never take a stray click.
+// The "+" add controls. Two workflows (R-D30, revised 2026-11-27):
 //
-// The call sites only record a control here; placeAddControls() puts the ones
-// the selection owns on the canvas. That runs at the end of every render and
-// again on a selection change, which needs no render of its own (a selection
-// moves nothing).
+// - With a mouse beside the strip (no action bar), the R6 hover workflow
+//   stays for the users who know it: every "+" is on the canvas, revealed by
+//   hovering its trigger (a resize handle right before it, or its own
+//   invisible `zone` strip). A hidden "+" takes no clicks (style.css).
+// - In action-bar mode (the bottom bar at ≤900px, or a coarse pointer):
+//   select first, then act. A "+" exists only while one of its `owners` (the
+//   element whose edge it sits on, or the two either side of a gap) is
+//   selected, so a first tap can never land on one.
 //
-// Two pieces, always in this order so the CSS adjacent-sibling selector
-// (canvas-add-btn:hover + canvas-add-scope) can show the preview on hovering
-// the button:
-//   1. the circular "+" button.
-//   2. the scope preview: an invisible rect matching the element the new one
-//      goes next to, drawn only as a solid bar along `scope.edge` (the side
-//      it will appear on).
+// Hover mode appends each control in its render order, right after its
+// trigger, so the CSS sibling selectors (trigger:hover + canvas-add-btn,
+// canvas-add-btn:hover + canvas-add-scope) work. Action-bar mode records the
+// controls and placeAddControls() puts the selection's ones on the canvas, at
+// the end of every render and again on a selection change (no render needed).
+//
+// The pieces, in this order:
+//   1. `zone` (hover mode, optional): an invisible hover trigger. Omitted when
+//      a resize handle in the DOM right before it is the trigger.
+//   2. the circular "+" button.
+//   3. the scope preview: an invisible rect matching the element the new one
+//      goes next to, drawn only as a solid bar along `scope.edge` (the side it
+//      will appear on).
 //
 // The button (input layer) and the scope preview (visual layer) are
 // independent. A caller may nudge its button off a boundary to avoid another
@@ -352,46 +359,61 @@ function computeEffectiveScale() {
 // fold positional nudges into `scope`.
 //
 // Coordinates are final canvas-relative px (already scaled by the caller),
-// like every other #canvas child. The pair holds no state, so it is rebuilt
-// on every render.
+// like every other #canvas child. The pieces hold no state: every render
+// removes them with the rest of the chrome and builds them again.
 let addControls = [];
 
 function appendEdgeAddControl(control) {
-  addControls.push(control);
+  if (actionBarMode()) addControls.push(control);
+  else drawAddControl(control, true);
 }
 
 // The ids of the elements under `node` (a row or col of the layout tree, or a
 // leaf id): what a "+" on a container's edge belongs to.
 const leafIds = node => (typeof node === "string" ? [node] : node.children.flatMap(leafIds));
 
+function drawAddControl({ zone, btnPos, scope, onClick, title }, withZone) {
+  if (withZone && zone) {
+    const zoneEl = document.createElement("div");
+    zoneEl.className = "canvas-add-zone";
+    zoneEl.style.left = zone.left + "px";
+    zoneEl.style.top = zone.top + "px";
+    zoneEl.style.width = zone.width + "px";
+    zoneEl.style.height = zone.height + "px";
+    canvas.appendChild(zoneEl);
+  }
+  const btn = iconButton({ icon: "plus", label: title, className: "icon-circle canvas-add-btn" });
+  btn.style.left = btnPos.x + "px";
+  btn.style.top = btnPos.y + "px";
+  // A "+" click must not start a drag on the resize strip beneath it.
+  btn.addEventListener("pointerdown", (e) => e.stopPropagation());
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    onClick();
+  });
+  canvas.appendChild(btn);
+
+  const preview = document.createElement("div");
+  preview.className = `canvas-add-scope canvas-add-scope--${scope.edge}`;
+  preview.style.left = scope.left + "px";
+  preview.style.top = scope.top + "px";
+  preview.style.width = scope.width + "px";
+  preview.style.height = scope.height + "px";
+  canvas.appendChild(preview);
+}
+
+/** Action-bar mode: the selection's "+" controls, and no others. */
 function placeAddControls() {
+  if (!actionBarMode()) return;
   canvas.querySelectorAll(".canvas-add-btn, .canvas-add-scope").forEach(n => n.remove());
   const selected = state.selectedElement?.id;
   if (!selected) return;
-  addControls.forEach(({ owners, btnPos, scope, onClick, title }) => {
-    if (!owners.includes(selected)) return;
-    const btn = iconButton({ icon: "plus", label: title, className: "icon-circle canvas-add-btn" });
-    btn.style.left = btnPos.x + "px";
-    btn.style.top = btnPos.y + "px";
-    // A "+" click must not start a drag on the resize strip beneath it.
-    btn.addEventListener("pointerdown", (e) => e.stopPropagation());
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      onClick();
-    });
-    canvas.appendChild(btn);
-
-    const preview = document.createElement("div");
-    preview.className = `canvas-add-scope canvas-add-scope--${scope.edge}`;
-    preview.style.left = scope.left + "px";
-    preview.style.top = scope.top + "px";
-    preview.style.width = scope.width + "px";
-    preview.style.height = scope.height + "px";
-    canvas.appendChild(preview);
+  addControls.forEach(control => {
+    if (control.owners.includes(selected)) drawAddControl(control, false);
   });
 }
 
-// A selection changed: the "+" controls follow it without a render.
+// A selection changed: in action-bar mode the "+" controls follow it without a render.
 document.addEventListener("kvapka:selection", placeAddControls);
 
 // `opts.preview`: { page, layout, hideId } draws a candidate page (a drag's
@@ -705,6 +727,7 @@ export function renderLayout(opts) {
       if (topLevel && i === 0) {
         chrome.push(() => appendEdgeAddControl({
           owners: leafIds(child),
+          zone: { left: left - 8, top, width: 16, height },
           btnPos: { x: left, y: top + height / 2 },
           scope: { left, top, width, height, edge: "left" },
           onClick: () => handleAddChartBeside(cid, "left"),
@@ -715,6 +738,7 @@ export function renderLayout(opts) {
         const right = scale(r.x + r.w);
         chrome.push(() => appendEdgeAddControl({
           owners: leafIds(child),
+          zone: { left: right - 8, top, width: 16, height },
           btnPos: { x: right, y: top + height / 2 },
           scope: { left, top, width, height, edge: "right" },
           onClick: () => handleAddChartBeside(cid, "right"),
@@ -774,6 +798,7 @@ export function renderLayout(opts) {
         if (draggable) handle("stack-resize-handle", { left, width, top }, () => pairDrag(cid, nextId));
         appendEdgeAddControl({
           owners: [...leafIds(child), ...leafIds(kids[s + 1])],
+          zone: draggable ? null : { left, top: top - 7, width, height: 14 },
           btnPos: { x: left + width / 2, y: top },
           // Scoped to the chart above the gap: the new one lands below it.
           scope: { left, top: scale(cur.y), width, height: scale(cur.h), edge: "bottom" },
@@ -794,6 +819,7 @@ export function renderLayout(opts) {
     const btnY = Math.max(scale(cr.y) + 10, scale(cr.y + cr.h) - 10 - EDGE_ADD_STEP * colsBelow(col));
     chrome.push(() => appendEdgeAddControl({
       owners: leafIds(kids[kids.length - 1]),
+      zone: { left: scale(cr.x), top: btnY - 7, width: scale(cr.w), height: 14 },
       btnPos: { x: scale(cr.x + cr.w / 2), y: btnY },
       scope: { left: scale(last.x), top: scale(last.y), width: scale(last.w), height: scale(last.h), edge: "bottom" },
       onClick: () => handleAddStackChart(lastId),
@@ -816,6 +842,7 @@ export function renderLayout(opts) {
         const top = scale(a.y + a.h);
         chrome.push(() => appendEdgeAddControl({
           owners: leafIds(row),
+          zone: { left: scale(v.contentLeft), top: top - 7, width: scale(v.contentWidth), height: 14 },
           btnPos: { x: scale(v.contentLeft + v.contentWidth / 2), y: top },
           scope: fullRow,
           onClick: () => handleAddChartRow(row.id),

@@ -448,10 +448,14 @@ function watchPush() {
     if (!isPush(e) || !push) return;
     push = null;
     cache = null;
-    // The scene is the stage where it now is; whatever the prediction missed is a small move.
+    // The scene is the stage where it now is; whatever the prediction missed is a
+    // small move. Unless the window itself changed size meanwhile (a maximize or
+    // an edge drag across the compact breakpoint): then the old shot is no basis
+    // for a hold, and the camera reframes for the window it ended in.
     const g = geometry();
+    const resized = !!g && sceneOf(g) !== sceneKey;
     if (g) sceneKey = sceneOf(g);
-    retarget({ hold: true });
+    retarget({ hold: !resized });
   };
   main.addEventListener("transitionend", end);
   main.addEventListener("transitioncancel", end);
