@@ -343,8 +343,9 @@ function onDragMove(e) {
   drag.el.style.transform = `translateX(${shown}px)`;
 
   // The slot is the number of other pills whose middle the dragged one's
-  // middle has passed.
-  const centre = me.left + me.width / 2 + clamped;
+  // middle has passed. Unclamped: at the clamp its middle only meets the last
+  // pill's middle, so pulling past the end must still count as passing it.
+  const centre = me.left + me.width / 2 + rawDx;
   let to = 0;
   slots.forEach((s, j) => { if (j !== from && s.left + s.width / 2 < centre) to++; });
   drag.to = to;
@@ -628,7 +629,9 @@ function updateScrollAffordances() {
   const arrowsWidth = arrowsShown
     ? scrollBtnEls.reduce((sum, btn) => sum + btn.getBoundingClientRect().width + 6, 0)
     : 0;
-  const needsArrows = tabBarEl.scrollWidth > viewportEl.clientWidth + arrowsWidth + 1;
+  // offsetWidth is the pills' layout width: unlike scrollWidth it ignores a
+  // dragged pill's transform and the absolutely placed leaving pills.
+  const needsArrows = tabBarEl.offsetWidth > viewportEl.clientWidth + arrowsWidth + 1;
   scrollBtnEls.forEach(btn => { btn.hidden = !needsArrows; });
 
   const max = viewportEl.scrollWidth - viewportEl.clientWidth;

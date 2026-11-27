@@ -613,6 +613,10 @@ button:active:not(:disabled),
   padding: 3px 2px;
   /* The pills' offsetParent, and the sliding highlight's. */
   position: relative;
+  /* A dragged, rubber-banded or gliding pill is moved by a transform, and a
+     transform still counts as scrollable overflow: without the clip a drag
+     past the end would scroll the strip and light the arrows. */
+  overflow: clip;
 }
 
 /* One highlight behind the pills (ui/tabs.js placeIndicator): a switch slides
@@ -669,9 +673,10 @@ button:active:not(:disabled),
   align-items: center;
   gap: 4px;
   height: 34px;
-  /* The right side reserves the ⋯ (.tab-more) so showing it never changes the
-     pill's width, which the sliding highlight is measured from. */
-  padding: 0 22px 0 16px;
+  /* The right side reserves the ⋯ (.tab-more: 22px at right 3px) plus a 5px gap
+     from the name, so showing it never changes the pill's width, which the
+     sliding highlight is measured from, and never touches the text. */
+  padding: 0 30px 0 16px;
   position: relative;
   z-index: 1;
   border-radius: var(--r-pill);
