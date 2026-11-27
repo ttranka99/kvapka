@@ -129,7 +129,7 @@ body.theme-editor-open .main {
   background: var(--surface-float);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
+  box-shadow: var(--stage-edge), var(--shadow-float);
 }
 
 /* Top-aligned: the name input and buttons are both 36px, so they share a
@@ -353,6 +353,17 @@ body.theme-editor-open .main {
   outline: none;
 }
 
+/* The thumb carries the focus: pink with a pink halo. */
+.theme-field__range:focus-visible::-webkit-slider-thumb {
+  background: var(--pink);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--pink);
+}
+
+.theme-field__range:focus-visible::-moz-range-thumb {
+  background: var(--pink);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--pink);
+}
+
 .theme-field__number {
   width: 72px;
   height: 32px;
@@ -375,7 +386,7 @@ body.theme-editor-open .main {
 
 .theme-field__number:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 1px var(--slate), 0 0 0 3px var(--line);
+  box-shadow: inset 0 0 0 1px var(--pink), 0 0 0 3px var(--pink-ring);
 }
 
 .theme-field__unit {
@@ -1046,7 +1057,7 @@ body.theme-editor-reordering .theme-grip {
    ignored and the controls get the whole height. The preview gets the rest,
    which for a 16:9 canvas is the difference between a picture and a
    thumbnail. */
-@media (max-width: 900px) {
+@media (width <= 900px) {
   .theme-editor__body {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: fit-content(35%) minmax(0, 1fr);
@@ -1054,5 +1065,29 @@ body.theme-editor-reordering .theme-grip {
 
   .theme-editor__controls {
     border: 0;
+  }
+}
+
+/* Reduced motion: colour and opacity fades stay; the preview's bands no longer
+   glide or resize, and the range thumb doesn't grow. */
+@media (prefers-reduced-motion: reduce) {
+  .theme-region,
+  .theme-region.is-moving,
+  .theme-region--returning {
+    transition: box-shadow var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade);
+  }
+
+  /* The lifted band still follows the pointer at once. */
+  .theme-region--dragging {
+    transition: none;
+  }
+
+  .theme-field__range::-webkit-slider-thumb {
+    transition: background var(--fast) var(--ease-fade);
+  }
+
+  .theme-field__range:hover::-webkit-slider-thumb,
+  .theme-field__range:active::-webkit-slider-thumb {
+    transform: none;
   }
 }

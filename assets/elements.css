@@ -162,7 +162,7 @@ body.section-prvky .main {
 
 .el-group__toggle:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--line);
+  box-shadow: 0 0 0 3px var(--pink-ring), inset 0 0 0 1px var(--pink);
 }
 
 /* .panel-head-name's voice (style.css). */
@@ -530,7 +530,7 @@ body.section-prvky .main {
 
 .el-color-panel__hex:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 1px var(--slate), 0 0 0 3px var(--line);
+  box-shadow: inset 0 0 0 1px var(--pink), 0 0 0 3px var(--pink-ring);
 }
 
 /* --- Padding link --------------------------------------------------------- */
@@ -1449,7 +1449,7 @@ body.section-prvky .main {
 /* ----------------------------------------------------
    NARROW — the stage goes under the controls.
 -----------------------------------------------------*/
-@media (max-width: 900px) {
+@media (width <= 900px) {
   .elements__body {
     grid-template-columns: 1fr;
     grid-template-rows: auto auto;

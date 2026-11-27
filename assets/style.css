@@ -49,7 +49,7 @@
   /* A menu or popover card: a hairline, then the pop shadow. */
   --shadow-menu: 0 0 0 1px var(--line), var(--shadow-pop);
   /* The faint drop under a floating control on the stage (chips, the language pill). */
-  --stage-edge: 0 1px 2px rgba(28, 33, 40, 0.06);
+  --shadow-chip: 0 1px 2px rgba(28, 33, 40, 0.06);
 
   /* The floating look: a faintly pink-tinted wash behind soft rounded cards.
      --ink-3 stays the muted secondary text. */
@@ -58,6 +58,10 @@
   --stage-bg: #e9eaf1;
   --surface-float: rgba(255, 255, 255, 0.88);
   --shadow-float: 0 2px 4px rgba(28, 33, 40, 0.03), 0 18px 48px -18px rgba(28, 33, 40, 0.16);
+  /* The section cards' surface and edge (stage, elements.css, theme-editor.css),
+     so the frames read as one. */
+  --stage-surface: var(--surface-float);
+  --stage-edge: 0 0 0 1px var(--line);
   --r-panel: 22px;
   --r-control: 12px;
   --stage-pad: 32px;
@@ -96,6 +100,26 @@
   /* R5-b: the slow, eased-at-both-ends curve of the stage's large moves (the
      camera, the docked push). */
   --ease-cinematic: cubic-bezier(0.65, 0, 0.25, 1);
+
+  /* Z-SCALE of the layers that meet across the page (most-local rules, such as the
+     canvas handles and theme-editor regions, keep small literals inside their own
+     stacking contexts). Dialogs are native <dialog>s in the top layer, above all of it.
+       --z-head        the stage head (desktop)
+       --z-panel       the floating left panel and its card
+       --z-head-menu   the head while one of its menus is open, so a menu hangs over the card
+       --z-tip         the strip's tooltips
+       --z-sticky      the stacked page's pinned head
+       --z-drag        the drag layer: over the pinned head, under toasts and menus
+       --z-toast       toasts
+       --z-menu        menus, popovers and the bell panel */
+  --z-head: 2;
+  --z-panel: 3;
+  --z-head-menu: 4;
+  --z-tip: 75;
+  --z-sticky: 1000;
+  --z-drag: 1010;
+  --z-toast: 1050;
+  --z-menu: 1099;
 
   --gutter: 16px;
   /* The stage card's header row (R5-d): the page pills, undo / redo, Project, Export. */
@@ -413,7 +437,7 @@ button:active:not(:disabled),
 .stage-head {
   position: relative;
   /* Above the viewport, so the Project menu hangs over the sheet's room. */
-  z-index: 2;
+  z-index: var(--z-head);
   flex: none;
   display: flex;
   align-items: center;
@@ -497,7 +521,7 @@ button:active:not(:disabled),
 .lang-switch {
   flex-shrink: 0;
   background: var(--surface-float);
-  box-shadow: var(--stage-edge);
+  box-shadow: var(--shadow-chip);
 }
 
 .lang-switch .template-option {
@@ -837,7 +861,7 @@ button:active:not(:disabled),
    trigger. Opens from the trigger at 0.95 in 200ms, leaves 20% quicker. */
 .tab-menu {
   position: fixed;
-  z-index: 1099;
+  z-index: var(--z-menu);
   display: flex;
   flex-direction: column;
   min-width: 168px;
@@ -888,6 +912,14 @@ button:active:not(:disabled),
   height: 16px;
   flex-shrink: 0;
   color: var(--ink-3);
+}
+
+/* A long label ends in an ellipsis instead of running out of the fixed-height row. */
+.tab-menu-item > span,
+.project-menu-item > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tab-menu-item:hover:not(:disabled),
@@ -987,7 +1019,7 @@ button:active:not(:disabled),
   background: var(--surface-float);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
+  box-shadow: var(--stage-edge), var(--shadow-float);
 }
 
 /* Sections and their children take the middle and scroll there if there are
@@ -1294,7 +1326,7 @@ button:active:not(:disabled),
   left: calc(100% + 8px);
   width: 0;
   height: 40px;
-  z-index: 1099;
+  z-index: var(--z-menu);
 }
 
 .bell-wrap {
@@ -1349,7 +1381,7 @@ button:active:not(:disabled),
   background: var(--surface-float);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
+  box-shadow: var(--stage-edge), var(--shadow-float);
 }
 
 .lp-card.is-open {
@@ -1498,7 +1530,7 @@ body .lp-card.is-folding {
    sections, Help and About. */
 .lp-tip {
   position: fixed;
-  z-index: 75;
+  z-index: var(--z-tip);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1713,8 +1745,8 @@ body .lp-card.is-folding {
 }
 
 .switch:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--pink-ring);
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
 }
 
 /* ----------------------------------------------------
@@ -1769,7 +1801,7 @@ select {
 .panel-row select:focus-visible,
 .el-select:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 1px var(--slate), 0 0 0 3px var(--line);
+  box-shadow: inset 0 0 0 1px var(--pink), 0 0 0 3px var(--pink-ring);
 }
 
 .panel-row select:disabled,
@@ -2091,7 +2123,7 @@ select {
   padding: 0 8px;
   border: 0;
   border-radius: var(--r-sm);
-  box-shadow: inset 0 0 0 1px var(--slate), 0 0 0 3px var(--line);
+  box-shadow: inset 0 0 0 1px var(--pink), 0 0 0 3px var(--pink-ring);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -2167,7 +2199,7 @@ select {
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
   background: var(--surface-float);
-  box-shadow: var(--stage-edge);
+  box-shadow: var(--shadow-chip);
   cursor: pointer;
   user-select: none;
   transition: color var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade);
@@ -2175,12 +2207,12 @@ select {
 
 .fit-chip:hover {
   color: var(--ink);
-  box-shadow: 0 0 0 1px var(--line-strong), var(--stage-edge);
+  box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-chip);
 }
 
 .fit-chip:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--pink-ring);
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
 }
 
 #canvas {
@@ -2809,11 +2841,11 @@ body.is-resizing-chart .element-controls {
      ui/warnings.js shifts it up (--panel-shift) when it would pass the window's bottom. */
   top: var(--panel-shift, 0px);
   left: 0;
-  z-index: 1099;
+  z-index: var(--z-menu);
   width: var(--lp-card-w);
   /* 100vw includes the scrollbar, hence the extra slack over 2 * --gutter. */
   max-width: calc(100vw - 40px);
-  max-height: min(420px, calc(100vh - 32px));
+  max-height: min(420px, calc(100dvh - 32px));
   overflow-y: auto;
   border-radius: var(--r-md);
   background: var(--surface);
@@ -2873,7 +2905,7 @@ body.is-resizing-chart .element-controls {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  z-index: 1099;
+  z-index: var(--z-menu);
   display: flex;
   flex-direction: column;
   min-width: 220px;
@@ -2987,7 +3019,7 @@ body.is-resizing-chart .element-controls {
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 1050;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -3015,7 +3047,7 @@ body.is-resizing-chart .element-controls {
   background: var(--surface-float);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
+  box-shadow: var(--stage-edge), var(--shadow-float);
   color: var(--ink);
   pointer-events: auto;
   transform-origin: left top;
@@ -3517,7 +3549,7 @@ html.legal-page body {
 /* Oversized scroll margin: the jump to #en/#cs clamps at the page top. */
 .legal-page #cs,
 .legal-page #en {
-  scroll-margin-top: 100vh;
+  scroll-margin-top: 100dvh;
 }
 
 .legal-page #en {
@@ -3607,7 +3639,7 @@ html.legal-page body {
 /* Narrow desktops: give the canvas back the chrome it can spare before
    stacking. 72 + 300 of fixed rail + sidebar used to hold down to 900px,
    leaving under 500px for the sheet. */
-@media (max-width: 1200px) {
+@media (width <= 1200px) {
   :root {
     --sidebar: 260px;
   }
@@ -3631,7 +3663,7 @@ html.legal-page body {
 /* Stack. 260px is the sidebar's floor (the three-way placement control needs
    ~204px of content width), so below 900px columns become rows instead of
    squeezing further. Everything here is about that, not widths. */
-@media (max-width: 900px) {
+@media (width <= 900px) {
   /* The stacked layout is the one place the page itself scrolls, so the root
      unlocks here and reserves the scrollbar gutter, which computeFitScale()'s
      stacked branch measures against. */
@@ -3660,7 +3692,7 @@ html.legal-page body {
   .stage-head {
     position: sticky;
     top: 0;
-    z-index: 1000;
+    z-index: var(--z-sticky);
     min-height: 0;
     padding: 10px var(--gutter);
     gap: 8px;
@@ -3834,7 +3866,7 @@ html.legal-page body {
     /* One gutter under the bar (its own padding supplies it). A sidebar taller
        than the viewport pins by its bottom edge instead, so its last panel stays
        reachable. */
-    top: min(var(--head-h, 60px), calc(100vh - var(--sidebar-h, 0px)));
+    top: min(var(--head-h, 60px), calc(100dvh - var(--sidebar-h, 0px)));
     z-index: 0;
   }
 
@@ -3854,7 +3886,7 @@ html.legal-page body {
     z-index: 1;
     /* Enough page below the sheet for it to reach the bar even when the sheet is
        shorter than the viewport. */
-    min-height: calc(100vh - var(--head-h, 60px));
+    min-height: calc(100dvh - var(--head-h, 60px));
     /* That box also lies over the pinned panels, and its empty part mustn't shield
        them. Only the sheet itself is a target, so whatever peeks out under it
        stays clickable. */
@@ -3982,7 +4014,7 @@ body.is-dnd-dragging * {
 
 #dnd-layer {
   position: fixed;
-  z-index: 60;
+  z-index: var(--z-drag);
   pointer-events: none;
 }
 
@@ -4234,7 +4266,7 @@ body.is-dnd-dragging .canvas-add-scope {
   --ease-camera: var(--ease-cinematic);
 }
 
-@media (min-width: 901px) {
+@media (width > 900px) {
   /* The panel leaves the flow and floats over the stage's left edge. Its
      insides are the panel section's; its outer place is set here. */
   .app {
@@ -4244,12 +4276,18 @@ body.is-dnd-dragging .canvas-add-scope {
     padding-top: var(--gutter);
   }
 
+  /* While one of its menus is open the head rises above the floating panel, so the
+     Project and page menus hang over the card instead of under it. */
+  .stage-head:has(.project-menu.open, .tab-menu.open) {
+    z-index: var(--z-head-menu);
+  }
+
   .app > .left-panel {
     position: absolute;
     top: var(--gutter);
     bottom: var(--gutter);
     left: var(--gutter);
-    z-index: 3;
+    z-index: var(--z-panel);
     margin: 0;
   }
 
@@ -4282,32 +4320,10 @@ body.is-dnd-dragging .canvas-add-scope {
     transform-origin: 0 0;
     will-change: transform;
   }
-}
 
-/* ----------------------------------------------------
-   R5-b — THE STAGE CARD, THE DOCKED PUSH AND THE SECTION
-   FRAMES. The stage is its own floating card, like the
-   reference's main card: a surface a shade lighter than
-   the app wash, a hairline and the float shadow. Its top
-   is the left panel's top. Customize Elements and Custom
-   Layout use the same frame: same top, a gutter beside
-   the strip, same radius and edge.
-   --lp-dock-w (set by ui/leftPanel.js on <html>, in both
-   modes: R6-a) is the stage's whole left margin, from the
-   window's edge: gutter + strip (64 or about 220) + gap.
-   The stage always starts right of the strip; the panel's
-   card floats over it. The fallback is the compact value.
-   R5-d: with no top bar the card starts a gutter from the window's
-   top, like the strip and the section frames (.app's padding).
------------------------------------------------------*/
-:root {
-  /* The section cards' surface and edge (elements.css, theme-editor.css), so
-     the three frames read as one. */
-  --stage-surface: var(--surface-float);
-  --stage-edge: 0 0 0 1px var(--line);
-}
-
-@media (min-width: 901px) {
+  /* R5-b: the stage card, the docked push and the section frames. See the block
+     comment above the stage rules; the card's edge and surface are
+     --stage-edge / --stage-surface. */
   /* The push eases on the camera's own length and curve: the camera refits
      the sheet in the same move, by transform (ui/camera.js watchPush). */
   .main {
@@ -4323,12 +4339,6 @@ body.is-dnd-dragging .canvas-add-scope {
   }
 }
 
-@media (min-width: 901px) and (prefers-reduced-motion: reduce) {
-  .main {
-    transition: none;
-  }
-}
-
 /* ----------------------------------------------------
    R5-d — reduced motion for the Project popover: it appears and goes with a fade.
 -----------------------------------------------------*/
@@ -4337,5 +4347,10 @@ body.is-dnd-dragging .canvas-add-scope {
   .stage-head.more-open .stage-more-group {
     transform: none;
     transition: opacity var(--fast) var(--ease-fade);
+  }
+
+  /* The docked push: the stage card moves at once. */
+  .main {
+    transition: none;
   }
 }
