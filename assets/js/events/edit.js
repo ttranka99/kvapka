@@ -16,9 +16,6 @@ import { capProblem } from "../dnd/project.js";
 import { bandName } from "../layout/engine/diagnostics.js";
 import { clone, isLocked, elementsUnder, boxOf, topLevelRows as rowsOf } from "../model/util.js";
 
-// ui/renderLayout.js still reads it here; model/util.js owns it.
-export { isLocked };
-
 const idOf = node => (typeof node === "string" ? node : node.id);
 
 /**
