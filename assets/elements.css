@@ -773,8 +773,7 @@ body.section-prvky .main {
 /* The mocks are spans inside the button; they were divs. */
 .elements__strip-item .el-frame,
 .elements__strip-item .el-title,
-.elements__strip-item .el-kpi__category,
-.elements__strip-item .el-slicer__header {
+.elements__strip-item .el-kpi__category {
   display: block;
 }
 
@@ -938,128 +937,30 @@ body.section-prvky .main {
   text-overflow: ellipsis;
 }
 
-/* Slicer. */
-.el-slicer__header {
-  flex-shrink: 0;
-  padding: 2px 4px 4px;
+/* Slicer: one vector svg (visuals/slicerSvg.js). Its title IS its header; the
+   only HTML is .sv-title, an invisible box over the header text for the inline editor. */
+.el-slicer-svg {
+  display: block;
+  flex: none;
+  overflow: hidden;
+}
+
+.el-slicer-svg text {
+  letter-spacing: 0;
+}
+
+.el-mock > .sv-title {
+  position: absolute;
+  z-index: 1;
+  margin: 0;
+  overflow: hidden;
   font-family: var(--header-font);
   font-size: var(--header-size);
   font-weight: var(--header-weight, 400);
-  color: var(--header-color);
-  background: var(--header-bg, transparent);
   line-height: 1.3;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.el-slicer__name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* The outline eraser at the header's right, light grey like Power BI's. */
-.el-eraser {
-  flex-shrink: 0;
-  width: 1.15em;
-  height: 1.15em;
-  color: #605e5c;
-}
-
-/* Dropdown and list share the cell to cross-fade. Only the active style
-   sizes it; the other leaves the flow (below). Nothing stretches: a dropdown
-   stretched to the list's height pushed its text out of the slicer. */
-.el-slicer__items {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  align-content: start;
-  align-items: start;
-  font-family: var(--items-font);
-  font-size: var(--items-size);
-  color: var(--items-color);
-}
-
-.el-dropdown,
-.el-list {
-  grid-area: 1 / 1;
-  transition: opacity var(--slow) var(--ease-fade), translate var(--slow) var(--ease-out);
-}
-
-.el-dropdown {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 2px 4px 0;
-  padding: 0.14em 0.5em;
-  line-height: 1.2;
-  border: 1px solid #e1dfdd;
-  border-radius: 0;
-  background: var(--items-bg, #fff);
-}
-
-/* "All" in mid-grey, then the thin chevron. */
-.el-dropdown__text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #7a7876;
-}
-
-.el-chevron {
-  flex-shrink: 0;
-  width: 1.4em;
-  height: 0.7em;
-  color: #8a8886;
-}
-
-/* Power BI's Basic list: rows with an outline checkbox, a thin grey scrollbar when they overflow. */
-.el-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  min-height: 0;
-  max-height: 100%;
-  overflow-y: auto;
-  padding: 2px 4px;
-  background: var(--items-bg, transparent);
-  scrollbar-width: thin;
-  scrollbar-color: #c8c6c4 transparent;
-}
-
-.el-frame[data-mode="dropdown"] .el-list,
-.el-frame[data-mode="basic"] .el-dropdown {
-  position: absolute;
-  inset: 0 0 auto 0;
-  opacity: 0;
-  translate: 0 -6px;
-  pointer-events: none;
-}
-
-.el-list__item {
-  display: flex;
-  align-items: center;
-  gap: 0.7em;
-  padding: 0.3em 0;
-}
-
-.el-list__box {
-  width: 1.05em;
-  height: 1.05em;
-  flex-shrink: 0;
-  border: 1px solid #a19f9d;
-  border-radius: 0;
-}
-
-.el-list__item.is-checked .el-list__box {
-  border-color: #252423;
-  background: #252423;
-  box-shadow: inset 0 0 0 2px var(--items-bg, transparent);
+  color: transparent;
+  outline: 0;
 }
 
 /* KPI card. */
@@ -1543,8 +1444,6 @@ body.section-prvky .main {
     animation-name: fade-out;
   }
 
-  .el-dropdown,
-  .el-list,
   .el-chrome {
     translate: none !important;
   }
