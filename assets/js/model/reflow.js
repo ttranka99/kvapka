@@ -10,9 +10,7 @@
 // per-row cap select changes.
 
 import { computeChartGroups } from "../layout/chartGroups.js";
-import { own } from "./util.js";
-
-export const clone = v => JSON.parse(JSON.stringify(v));
+import { clone, own, MAX_PER_ROW } from "./util.js";
 
 const num = (v, fallback) => (Number.isFinite(v) ? v : fallback);
 
@@ -31,18 +29,6 @@ export function collectIds(page) {
     if (z.kind === "content") (z.rows || []).forEach(visit);
   });
   return ids;
-}
-
-/** A fresh "el_" / "ct_" id (six base36 chars) that is not in `taken`; it is added to it. */
-export function makeId(prefix, taken) {
-  let id;
-  do {
-    let s = "";
-    for (let i = 0; i < 6; i++) s += Math.floor(Math.random() * 36).toString(36);
-    id = prefix + s;
-  } while (taken.has(id));
-  taken.add(id);
-  return id;
 }
 
 // --- band wrap rule ----------------------------------------------------
@@ -68,8 +54,8 @@ export function bandCaps(page, theme, zoneKey) {
   const section = (theme.sections || []).find(s => s.id === zoneKey);
   if (!section || (section.type !== "slicers" && section.type !== "kpi")) return null;
   const per = page.settings?.maxPerRow || {};
-  const raw = num(section.type === "slicers" ? per.slicers : per.kpis, num(theme.maxPerRow, 12));
-  const lo = num(theme.minPerRow, 1), hi = num(theme.maxPerRow, 12);
+  const raw = num(section.type === "slicers" ? per.slicers : per.kpis, num(theme.maxPerRow, MAX_PER_ROW));
+  const lo = num(theme.minPerRow, 1), hi = num(theme.maxPerRow, MAX_PER_ROW);
   const cap = Math.max(1, Math.min(hi, Math.max(lo, raw)));
   return { cap };
 }

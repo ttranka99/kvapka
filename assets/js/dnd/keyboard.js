@@ -37,6 +37,7 @@ import { zoneAccepts } from "../model/page.js";
 import { project } from "./project.js";
 import * as feedback from "./feedback.js";
 import { cardEl } from "../ui/motion.js";
+import { boxOf, topLevelRows } from "../model/util.js";
 
 const DIRS = {
   left: { axis: "x", sign: -1, side: "left" },
@@ -49,7 +50,6 @@ const nodeId = node => (typeof node === "string" ? node : node.id);
 
 // --- geometry (canvas px, from the solved layout) ---------------------------
 
-const boxOf = (layout, id) => layout?.boxes?.get(id) ?? layout?.containers?.get(id) ?? null;
 const centreX = (layout, id) => {
   const b = boxOf(layout, id);
   return b ? b.x + b.w / 2 : 0;
@@ -256,17 +256,12 @@ function columnCandidates(page, layout, theme, id, at, dir) {
 
 // --- content ----------------------------------------------------------------
 
-// Every top-level row of every content zone, in reading order.
-const allRows = (page, theme) => (theme.sections || [])
-  .map(s => page.zones[s.id])
-  .filter(z => z && z.kind === "content")
-  .flatMap(z => z.rows);
-
 const zoneOfRow = (page, rowId) => ops.locate(page, rowId)?.zoneKey;
 
 function contentCandidates(page, layout, theme, id, dir) {
   const d = DIRS[dir];
-  const rows = allRows(page, theme);
+  // Every top-level row of every content zone, in reading order.
+  const rows = topLevelRows(page, theme);
   let cur = id;
   for (;;) {
     const at = ops.locate(page, cur);

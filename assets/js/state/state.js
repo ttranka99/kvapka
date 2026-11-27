@@ -23,7 +23,7 @@ import { t, getLocale } from "../i18n/i18n.js";
 import { solve } from "../layout/engine/solve.js";
 import { reflow as reflowPage } from "../model/reflow.js";
 import { normalize } from "../model/page.js";
-import { own } from "../model/util.js";
+import { own, clone, freshId, DEFAULT_SCALE } from "../model/util.js";
 import { noteLineage, noteAbsorb } from "../ui/motion.js";
 
 export let activeTheme = normalizeTheme(BUILTIN_THEMES[0]);
@@ -48,8 +48,6 @@ export let MAX_SLICER_COLUMN_WIDTH = activeTheme.maxSlicerColumnWidth;
 export let SLICER_FILL_THRESHOLD = activeTheme.slicerFillThreshold;
 export let KPI_MIN_HEIGHT = activeTheme.kpiMinHeight;
 export let MIN_SLICER_WIDTH = activeTheme.minSlicerWidth;
-// KPIs have no theme minimum, so a fixed floor.
-export const MIN_KPI_WIDTH = 50;
 export let MIN_CHART_ROW_HEIGHT = activeTheme.minChartRowHeight;
 export let MIN_CHART_WIDTH = activeTheme.minChartWidth;
 // Absolute floor for a chart row or stacked cell when the usual minimums
@@ -58,7 +56,7 @@ export let MIN_CHART_WIDTH = activeTheme.minChartWidth;
 // the user they were shrunk below the normal minimum.
 export let HARD_MIN_CHART_HEIGHT = activeTheme.hardMinChartHeight;
 export let USABLE_WIDTH = CANVAS_WIDTH - 2 * MARGIN;
-export const SCALE = 0.4;
+export const SCALE = DEFAULT_SCALE;
 // The scale actually used for rendering: SCALE, shrunk if the viewport is too
 // narrow for the canvas. Read by renderLayout.js (drawing) and
 // events/dragResize.js (converting drag deltas back to px).
@@ -174,8 +172,6 @@ export function getActiveTheme() { return cloneTheme(activeTheme); }
 let livePage = null;
 let layoutMemo = [];   // [{ page, theme, locale, layout }], see layoutOf()
 
-const clonePage = v => JSON.parse(JSON.stringify(v));
-
 /** The live v2 page. Treat it as immutable. */
 export function getPage() {
   // Before any page is loaded (a test, a module read early): an empty page
@@ -247,7 +243,7 @@ export function checkFit(candidate, baseline = getLayout()) {
  * returns the new page, which is reflowed and stored as is.
  */
 export function editPage(fn) {
-  setPage(reflowPage(fn(clonePage(getPage())), activeTheme).page);
+  setPage(reflowPage(fn(clone(getPage())), activeTheme).page);
   return livePage;
 }
 
@@ -293,7 +289,7 @@ export function tryEdit(fn, { reflow = true } = {}) {
  */
 export function adoptTheme(theme) {
   const oldSections = activeTheme.sections;
-  const page = clonePage(getPage());
+  const page = clone(getPage());
   applyTheme(theme);
   const t = activeTheme;
 
@@ -362,13 +358,7 @@ function reconcileKpiZones(page, oldSections, newSections) {
   });
   const taken = new Set([...Object.keys(page.elements)]);
   const freshKpi = () => {
-    let id;
-    do {
-      let s = "";
-      for (let i = 0; i < 6; i++) s += Math.floor(Math.random() * 36).toString(36);
-      id = "el_" + s;
-    } while (taken.has(id));
-    taken.add(id);
+    const id = freshId(taken, "el_");
     page.elements[id] = { type: "kpi" };
     return id;
   };

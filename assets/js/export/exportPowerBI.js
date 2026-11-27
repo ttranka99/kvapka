@@ -23,6 +23,7 @@ import { visualTypes } from "../visuals/registry.js";
 import { getElementStyles } from "../elements/elementStyles.js";
 import { createZip } from "./zip.js";
 import { downloadBlob } from "./download.js";
+import { fileTimestamp } from "../model/util.js";
 import { addWarning, renderWarnings } from "../ui/warnings.js";
 import { t, isFrom } from "../i18n/i18n.js";
 
@@ -145,8 +146,7 @@ function buildExport(liveSnap) {
 
   files.unshift({ path: `${PAGES_ROOT}/pages.json`, data: JSON.stringify(pages, null, 2) });
 
-  const timestamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
-  return { zip: createZip(files), filename: `kvapka-layout-${timestamp}.zip` };
+  return { zip: createZip(files), filename: `kvapka-layout-${fileTimestamp()}.zip` };
 }
 
 export function initExportEvents() {

@@ -12,7 +12,8 @@ import { renderLayout } from "../ui/renderLayout.js";
 import { flash } from "../ui/motion.js";
 import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
-import { isLocked, blockersOf, slicerWidthMessage, refuse, sizeNow, slicerZoneKey, tryAdd, afterInRow, newBandRow } from "./edit.js";
+import { blockersOf, slicerWidthMessage, refuse, sizeNow, slicerZoneKey, tryAdd, afterInRow, newBandRow } from "./edit.js";
+import { isLocked } from "../model/util.js";
 
 /** How many slicers the page has. */
 export function slicerCount(page = state.getPage()) {

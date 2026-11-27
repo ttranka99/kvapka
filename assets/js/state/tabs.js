@@ -12,7 +12,8 @@ import { t, onLocaleChange } from "../i18n/i18n.js";
 import { layoutWarningTexts } from "../ui/warnings.js";
 import { getElementStyles, replaceElementStyles } from "../elements/elementStyles.js";
 import { defaultElementStyles, normalizeElementStyles } from "../elements/elementStyleModel.js";
-import { ID_PATTERN, validate, normalize, containersOf, PAGE_FORMAT } from "../model/page.js";
+import { validate, normalize, containersOf, PAGE_FORMAT } from "../model/page.js";
+import { ID_PATTERN, isObj, clone } from "../model/util.js";
 import { migrate } from "../model/migrate.js";
 
 export const MAX_TABS = 12;
@@ -24,8 +25,6 @@ let nextPageNumber = 1;   // monotonic so "Page N" names don't repeat after clos
 
 export function getTabs() { return tabs; }
 export function getActiveTabIndex() { return activeTabIndex; }
-
-const clone = v => JSON.parse(JSON.stringify(v));
 
 // The tab snapshot (page-format-v2.md §1): the live v2 page, the theme by
 // value, and the warnings of the moment.
@@ -204,7 +203,7 @@ export function serializeTabs() {
       // name. A saved project holds layout data only.
       snapshot: { ...(i === activeTabIndex ? captureSnapshot() : clone(tab.snapshot)), warnings: [] }
     })),
-    elementStyles: JSON.parse(JSON.stringify(getElementStyles()))
+    elementStyles: clone(getElementStyles())
   };
 }
 
@@ -229,7 +228,6 @@ export function sessionJSON() {
   });
 }
 
-const isObject = v => v !== null && typeof v === "object" && !Array.isArray(v);
 const size = v => (Number.isFinite(v) && v >= 0 && v <= MAX_SIZE ? v : null);
 const list = (v, map) => {
   if (!Array.isArray(v) || v.length > MAX_ITEMS) throw new Error("bad list");
@@ -245,7 +243,7 @@ const withId = (out, v) => {
 // Slicers have both sizes, KPI cards only a height, so a size is kept only
 // where the stored element had one.
 const sized = v => {
-  if (!isObject(v)) throw new Error("bad element");
+  if (!isObj(v)) throw new Error("bad element");
   const out = withId({}, v);
   if ("width" in v) out.width = size(v.width);
   if ("height" in v) out.height = size(v.height);
@@ -284,10 +282,10 @@ function sanitizeTheme(raw) {
 // rewrite it), so a snapshot is rebuilt field by field from an allow-list.
 // Throws on a shape it can't use.
 function sanitizeSnapshotV1(snap) {
-  if (!isObject(snap)) throw new Error("bad snapshot");
+  if (!isObj(snap)) throw new Error("bad snapshot");
   const theme = sanitizeTheme(snap.theme);
   const kpiBands = {};
-  const bands = isObject(snap.kpiBands) ? snap.kpiBands : {};
+  const bands = isObj(snap.kpiBands) ? snap.kpiBands : {};
   // Only the bands this theme defines. Any other key (e.g. "__proto__") is
   // dropped.
   theme.sections
@@ -299,7 +297,7 @@ function sanitizeSnapshotV1(snap) {
   // One height per band. Files from before it existed may still have
   // per-card heights (the row took the tallest), so that becomes the band's.
   const kpiBandHeights = {};
-  const storedHeights = isObject(snap.kpiBandHeights) ? snap.kpiBandHeights : {};
+  const storedHeights = isObj(snap.kpiBandHeights) ? snap.kpiBandHeights : {};
   Object.keys(kpiBands).forEach(id => {
     const stored = Object.prototype.hasOwnProperty.call(storedHeights, id) ? size(storedHeights[id]) : null;
     const legacy = kpiBands[id].map(k => k.height).filter(h => h !== null && h !== undefined);
@@ -337,8 +335,8 @@ function sanitizeSnapshotV1(snap) {
 const MAX_ELEMENTS = 400;     // 12 pages of a few dozen elements is a lot already
 
 function capAxes(obj) {
-  if (!isObject(obj)) return;
-  if (isObject(obj.size)) {
+  if (!isObj(obj)) return;
+  if (isObj(obj.size)) {
     for (const axis of Object.keys(obj.size)) {
       if (!(Number.isFinite(obj.size[axis]) && obj.size[axis] <= MAX_SIZE)) delete obj.size[axis];
     }
@@ -353,7 +351,7 @@ function capAxes(obj) {
 // validate() accepts it as is, or normalize() repairs what it can; the
 // result must pass validate(). A value that is not a page at all throws.
 function sanitizePage(raw, theme) {
-  if (!isObject(raw) || raw.format !== PAGE_FORMAT || !isObject(raw.elements) || !isObject(raw.zones)) {
+  if (!isObj(raw) || raw.format !== PAGE_FORMAT || !isObj(raw.elements) || !isObj(raw.zones)) {
     throw new Error("bad page");
   }
   if (Object.keys(raw.elements).length > MAX_ELEMENTS) throw new Error("too many elements");
@@ -363,9 +361,9 @@ function sanitizePage(raw, theme) {
   Object.values(page.elements).forEach(capAxes);
   containersOf(page).forEach(({ node }) => capAxes(node));
   Object.values(page.zones).forEach(zone => {
-    if (isObject(zone) && "rowHeight" in zone && !(Number.isFinite(zone.rowHeight) && zone.rowHeight <= MAX_SIZE)) zone.rowHeight = null;
+    if (isObj(zone) && "rowHeight" in zone && !(Number.isFinite(zone.rowHeight) && zone.rowHeight <= MAX_SIZE)) zone.rowHeight = null;
   });
-  if (isObject(page.settings) && !(Number.isFinite(page.settings.slicerColumnWidth) && page.settings.slicerColumnWidth <= MAX_SIZE)) {
+  if (isObj(page.settings) && !(Number.isFinite(page.settings.slicerColumnWidth) && page.settings.slicerColumnWidth <= MAX_SIZE)) {
     page.settings.slicerColumnWidth = null;
   }
   if (validate(page).ok) return page;
@@ -378,7 +376,7 @@ function sanitizePage(raw, theme) {
 // the theme as in v1, the page through validate() / normalize(). Warnings
 // belong to the moment they were raised, not the page.
 function sanitizeSnapshot(snap) {
-  if (!isObject(snap)) throw new Error("bad snapshot");
+  if (!isObj(snap)) throw new Error("bad snapshot");
   const theme = sanitizeTheme(snap.theme);
   return { page: sanitizePage(snap.page, theme), theme, warnings: [] };
 }
@@ -396,12 +394,12 @@ function v1ToV2Snapshot(snap) {
 // restoreTabs() also treats as a refusal). A file newer than this app is
 // not touched.
 function upgradeSession(data) {
-  if (!isObject(data) || data.version !== V1_SESSION_VERSION) return data;
+  if (!isObj(data) || data.version !== V1_SESSION_VERSION) return data;
   if (!Array.isArray(data.tabs) || data.tabs.length > MAX_TABS) return data;
   return {
     ...data,
     version: SESSION_VERSION,
-    tabs: data.tabs.map(tab => (isObject(tab) ? { ...tab, snapshot: v1ToV2Snapshot(tab.snapshot) } : tab))
+    tabs: data.tabs.map(tab => (isObj(tab) ? { ...tab, snapshot: v1ToV2Snapshot(tab.snapshot) } : tab))
   };
 }
 
@@ -413,14 +411,14 @@ function upgradeSession(data) {
 export function restoreTabs(input) {
   try {
     const data = upgradeSession(input);
-    if (!isObject(data) || data.version !== SESSION_VERSION) return false;
+    if (!isObj(data) || data.version !== SESSION_VERSION) return false;
     if (!Array.isArray(data.tabs) || data.tabs.length === 0 || data.tabs.length > MAX_TABS) return false;
     const active = data.activeTabIndex;
     if (!Number.isInteger(active) || active < 0 || active >= data.tabs.length) return false;
 
     const restored = data.tabs.map((tab, i) => {
       const n = tab?.number;
-      if (!isObject(tab) || !Number.isInteger(n) || n < 1 || n > MAX_PAGE_NUMBER) throw new Error("bad tab");
+      if (!isObj(tab) || !Number.isInteger(n) || n < 1 || n > MAX_PAGE_NUMBER) throw new Error("bad tab");
       const named = tab.named === true && typeof tab.name === "string" && tab.name.trim() !== "";
       return {
         id: i + 1,

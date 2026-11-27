@@ -36,7 +36,8 @@ import { addWarning } from "../ui/warnings.js";
 import { refreshSelection } from "../ui/selection.js";
 import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
-import { isLocked, elementsUnder, rectOf, withZoneRowHeight } from "./edit.js";
+import { rectOf, withZoneRowHeight } from "./edit.js";
+import { clone, isLocked, elementsUnder, MIN_KPI_WIDTH } from "../model/util.js";
 import { bandLimits } from "../model/reflow.js";
 import { projectSpan } from "../dnd/project.js";
 import * as feedback from "../dnd/feedback.js";
@@ -453,7 +454,7 @@ export function bandRowRect(zone, layout, id, r, gap = state.GAP_SMALL) {
 // The width a band card may not go below: the engine's own minimum by zone.
 function bandMinWidth(page, theme, id) {
   return Math.max(typeMinWidth(page, theme, id)
-    ?? (page.elements[id]?.type === "kpi" ? state.MIN_KPI_WIDTH : state.MIN_SLICER_WIDTH), 1);
+    ?? (page.elements[id]?.type === "kpi" ? MIN_KPI_WIDTH : state.MIN_SLICER_WIDTH), 1);
 }
 
 // Ids in any row `ids` cover: they move with the drag, so they're not snap
@@ -595,7 +596,7 @@ export function columnDrag() {
     guideAt: w => (right ? outer - w : outer + w),
     blockedMessage: "warnings.slicer.columnWidthMax",
     project: w => {
-      const out = JSON.parse(JSON.stringify(page));
+      const out = clone(page);
       out.settings.slicerColumnWidth = w;
       return out;
     }

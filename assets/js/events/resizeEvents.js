@@ -18,8 +18,9 @@ import { initState } from "../state/initState.js";
 import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
 import {
-  isLocked, lockedCards, blockersOf, refuse, sizeTarget, withZoneRowHeight, topLevelRows, slicerZoneKey
+  lockedCards, blockersOf, refuse, sizeTarget, withZoneRowHeight, topLevelRows, slicerZoneKey
 } from "./edit.js";
+import { isLocked, MIN_KPI_WIDTH } from "../model/util.js";
 
 const resetBtn = document.getElementById("reset-layout");
 const applySelectionBtn = document.getElementById("apply-selection");
@@ -82,7 +83,7 @@ function applyWidthValue(info, val) {
   // A slicer or KPI in a band.
   // By zone kind, so a KPI in the slicer band needs a slicer's width.
   const minWidth = typeMinWidth(state.getPage(), state.activeTheme, info.id)
-    ?? (info.type === "kpi" ? state.MIN_KPI_WIDTH : state.MIN_SLICER_WIDTH);
+    ?? (info.type === "kpi" ? MIN_KPI_WIDTH : state.MIN_SLICER_WIDTH);
   if (isNaN(val) || val < minWidth) {
     warn2("warnings.size.minWidth", { min: minWidth });
     return;

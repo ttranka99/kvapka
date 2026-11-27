@@ -7,7 +7,8 @@
 // per-row cap and the page height are the only limits.
 
 import { report, MSG, bandName, kpiBandTag } from "./diagnostics.js";
-import { isLocked, sizeOf, typeMin } from "./context.js";
+import { sizeOf, typeMin } from "./context.js";
+import { isLocked } from "../../model/util.js";
 
 // A row with locks stays compact only while its cards fit in this share of
 // the band (decision G1; it was 0.65 before).

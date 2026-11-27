@@ -14,6 +14,7 @@
 // Two open copies of the app share one session; the last one to save wins.
 
 import { sessionJSON, restoreTabs } from "./tabs.js";
+import { MAX_FILE_BYTES } from "../model/util.js";
 
 // The key keeps its v1 name so an autosave from an older build is found; the
 // data inside says which version it is (state/tabs.js upgrades a v1 one on
@@ -29,7 +30,7 @@ const SAVE_DELAY_MS = 300;
 // this app, so it isn't parsed, and a session past it isn't written either
 // (it would replace a readable copy with one the next visit refuses).
 // In UTF-16 code units, as String.length counts.
-const MAX_STORED_LENGTH = 1024 * 1024;
+const MAX_STORED_LENGTH = MAX_FILE_BYTES;
 
 let timer = null;
 // What this tab last wrote. Every render asks for a save, most of them after

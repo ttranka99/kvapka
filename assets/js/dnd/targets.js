@@ -53,6 +53,7 @@
 import * as ops from "../model/ops.js";
 import { reflow, bandIds } from "../model/reflow.js";
 import { zoneAccepts } from "../model/page.js";
+import { boxOf, DEFAULT_SCALE } from "../model/util.js";
 
 // Screen px (phase-C.md).
 export const GAP_PAD = 12;        // a sibling gap's hit area, each side
@@ -75,7 +76,6 @@ export const GROUP_PAD = 14;      // and is this deep; the next nested group's s
 const PRIORITY = { gap: 0, seam: 0, newRow: 0, empty: 0, edge: 1, self: 1, end: 2 };
 
 const idOf = node => (typeof node === "string" ? node : node.id);
-const boxOf = (layout, id) => layout.boxes.get(id) ?? layout.containers.get(id) ?? null;
 
 // --- no-op detection --------------------------------------------------------
 
@@ -423,7 +423,7 @@ export function rejectedZones(page, theme, dragged) {
  * and hitTest reports no target there.
  */
 export function buildTargets(page, layout, theme, dragged, opts = {}) {
-  const scale = opts.scale > 0 ? opts.scale : 0.4;
+  const scale = opts.scale > 0 ? opts.scale : DEFAULT_SCALE;
   const draggedId = dragged.id || null;
   const type = draggedType(page, dragged);
   const fn = draggedId ? "move" : "insert";
@@ -540,7 +540,7 @@ export const CANVAS_MARGIN = 16;   // screen px the pointer may stray off the ca
 
 /** True when p (canvas px) is more than CANVAS_MARGIN screen px off a w x h canvas. */
 export function outsideCanvas(p, bounds, scale) {
-  const m = CANVAS_MARGIN / (scale > 0 ? scale : 0.4);
+  const m = CANVAS_MARGIN / (scale > 0 ? scale : DEFAULT_SCALE);
   return p.x < -m || p.y < -m || p.x > bounds.w + m || p.y > bounds.h + m;
 }
 
@@ -554,12 +554,12 @@ const result = hit => ({ hit: hit || null, target: hit && !hit.noop ? hit : null
  *     6 screen px, or a rival is at least 8 screen px closer;
  *   - a chart card's dead centre (the middle half on each axis) keeps prev
  *     when prev is about that card, else its triangle decides.
- * opts.scale: screen px per canvas px (EFFECTIVE_SCALE; default 0.4).
+ * opts.scale: screen px per canvas px (visualScale(); default DEFAULT_SCALE, 0.4).
  * Returns { hit, target }: hit is the winner, noop targets included (pass it
  * back as prev); target is hit unless that is a noop, else null.
  */
 export function hitTest(targets, point, prev, opts = {}) {
-  const s = opts.scale > 0 ? opts.scale : 0.4;
+  const s = opts.scale > 0 ? opts.scale : DEFAULT_SCALE;
   const p = point;
   // Off the canvas (opts.bounds { w, h }, canvas px) nothing is a target, whatever
   // the kind: a release out there must cancel.

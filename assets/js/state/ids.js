@@ -17,9 +17,11 @@
 import * as state from "./state.js";
 import { locate as locateNode } from "../model/ops.js";
 import { elementIdsInReadingOrder, validate, normalize } from "../model/page.js";
-import { collectIds, makeId } from "../model/reflow.js";
+import { collectIds } from "../model/reflow.js";
+import { ID_PATTERN, freshId } from "../model/util.js";
 
-export const ID_PATTERN = /^[a-z][a-z0-9_-]{0,39}$/;
+// Exported for the harness (ids.test.mjs); model/util.js owns it.
+export { ID_PATTERN };
 
 // --- v1 snapshots (migration input) ---------------------------------------
 //
@@ -55,19 +57,6 @@ function walk(page, bandIds, visit) {
   });
 }
 
-function rollId() {
-  let s = "";
-  for (let i = 0; i < 6; i++) s += Math.floor(Math.random() * 36).toString(36);
-  return "el_" + s;
-}
-
-function freshId(taken) {
-  let id = rollId();
-  while (taken.has(id)) id = rollId();
-  taken.add(id);
-  return id;
-}
-
 // Gives every element a valid, unique id. The first occurrence in reading
 // order keeps a duplicated id; later ones get new ids. A stacked cell's own
 // id is dropped (its first chart takes it if that has none), and a cell that
@@ -91,7 +80,7 @@ function repair(page, bandIds) {
       seen.add(ref.id);
       return;
     }
-    ref.id = freshId(taken);
+    ref.id = freshId(taken, "el_");
     seen.add(ref.id);
   });
   return page;
@@ -108,7 +97,7 @@ export function ensureSnapshotIds(snap) {
 
 /** A new element id ("el_" + 6 base36 chars), unique on the live page. */
 export function newId() {
-  return makeId("el_", collectIds(state.getPage()));
+  return freshId(collectIds(state.getPage()), "el_");
 }
 
 /**

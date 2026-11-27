@@ -43,6 +43,7 @@ import { containersOf, elementIdsInReadingOrder } from "../model/page.js";
 import { solve } from "../layout/engine/solve.js";
 import { bandName } from "../layout/engine/diagnostics.js";
 import { t } from "../i18n/i18n.js";
+import { clone, isLocked, elementsUnder } from "../model/util.js";
 
 // One solve per baseline page, shared across a drag's projections.
 const baselines = new WeakMap();
@@ -55,7 +56,6 @@ function solved(page, theme) {
   return m.layout;
 }
 
-const isLocked = (holder, axis) => !!(holder && Array.isArray(holder.lock) && holder.lock.includes(axis) && Number.isFinite(holder.size?.[axis]));
 const anyLock = holder => isLocked(holder, "w") || isLocked(holder, "h");
 const baseCode = code => String(code).split(":")[0];
 const deny = (key, params = {}, blockers = [], extra = {}) => ({ ok: false, page: null, layout: null, landing: null, reason: { key, params }, blockers, ...extra });
@@ -70,11 +70,6 @@ export function elementName(page, theme, id) {
   }
   if (type === "slicer" || type === "kpi" || type === "chart") return t("canvas." + type, { n });
   return t("canvas.unknown", { type, n });
-}
-
-function elementsUnder(node) {
-  if (typeof node === "string") return [node];
-  return (node?.children || []).flatMap(elementsUnder);
 }
 
 // The cards a diagnostic names: elements as is, a container for its locked cards.
@@ -138,7 +133,7 @@ const OPTS = theme => ({ theme });
 function run(page, theme, dragged, op, stripLocks) {
   let src = page;
   if (stripLocks && dragged.id) {
-    src = JSON.parse(JSON.stringify(page));
+    src = clone(page);
     const el = src.elements[dragged.id];
     delete el.lock;
     delete el.size;

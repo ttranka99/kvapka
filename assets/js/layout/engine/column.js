@@ -6,7 +6,8 @@
 // with a soft height keeps it too but bends (see columnHeights).
 
 import { report, MSG, bandName } from "./diagnostics.js";
-import { isLocked, sizeOf, typeMin } from "./context.js";
+import { sizeOf, typeMin } from "./context.js";
+import { isLocked } from "../../model/util.js";
 
 /** A column zone's items. A band zone read on a vertical theme keeps reading order. */
 export function columnIds(zone) {

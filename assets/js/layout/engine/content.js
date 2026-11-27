@@ -22,7 +22,8 @@
 //                        the soft ones bend toward their minimums first.
 export const softPolicy = Object.freeze({ root: "ignore", row: "fixed", col: "proportional" });
 
-import { isLocked, sizeOf, typeMin } from "./context.js";
+import { sizeOf, typeMin } from "./context.js";
+import { isLocked } from "../../model/util.js";
 
 const isContainer = node => node !== null && typeof node === "object";
 const dirOf = node => (node.dir === "col" ? "col" : "row");

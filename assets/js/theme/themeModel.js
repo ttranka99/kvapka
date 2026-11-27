@@ -18,7 +18,7 @@
 // needs one entry there and nothing else.
 
 import { t } from "../i18n/i18n.js";
-import { ID_PATTERN } from "../model/util.js";
+import { ID_PATTERN, MAX_PER_ROW } from "../model/util.js";
 
 export const THEME_SCHEMA = "kvapka-theme@3";
 
@@ -114,14 +114,14 @@ export const FIELDS = [
   //
   // In a vertical layout slicers stand in one column, so these bound KPI cards
   // alone. The vertical wording drops the slicer half of the label.
-  { key: "minPerRow", group: "limits", get label() { return t("themeField.minPerRow.label"); }, min: 1, max: 12, step: 1, region: null,
+  { key: "minPerRow", group: "limits", get label() { return t("themeField.minPerRow.label"); }, min: 1, max: MAX_PER_ROW, step: 1, region: null,
     get verticalLabel() { return t("themeField.minPerRow.verticalLabel"); } },
-  { key: "maxPerRow", group: "limits", get label() { return t("themeField.maxPerRow.label"); }, min: 1, max: 12, step: 1, region: null,
+  { key: "maxPerRow", group: "limits", get label() { return t("themeField.maxPerRow.label"); }, min: 1, max: MAX_PER_ROW, step: 1, region: null,
     get verticalLabel() { return t("themeField.maxPerRow.verticalLabel"); } },
-  { key: "defaultSlicersPerRow", group: "limits", get label() { return t("themeField.defaultSlicersPerRow.label"); }, min: 1, max: 12, step: 1, region: "slicer",
+  { key: "defaultSlicersPerRow", group: "limits", get label() { return t("themeField.defaultSlicersPerRow.label"); }, min: 1, max: MAX_PER_ROW, step: 1, region: "slicer",
     scope: "horizontal",
     get hint() { return t("themeField.defaultSlicersPerRow.hint"); } },
-  { key: "defaultKpisPerRow", group: "limits", get label() { return t("themeField.defaultKpisPerRow.label"); }, min: 1, max: 12, step: 1, region: "kpi" },
+  { key: "defaultKpisPerRow", group: "limits", get label() { return t("themeField.defaultKpisPerRow.label"); }, min: 1, max: MAX_PER_ROW, step: 1, region: "kpi" },
 
   // --- Mřížka ---
   { key: "step", group: "grid", get label() { return t("themeField.step.label"); }, unit: "px", min: 1, max: 50, step: 1, region: null,

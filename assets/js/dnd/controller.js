@@ -32,6 +32,7 @@ import * as feedback from "./feedback.js";
 import { renderLayout } from "../ui/renderLayout.js";
 import { setSelected } from "../ui/selection.js";
 import { visualScale } from "./scale.js";
+import { elementsUnder } from "../model/util.js";
 import { noteLineage, reducedMotion } from "../ui/motion.js";
 import { bandIds } from "../model/reflow.js";
 import { t } from "../i18n/i18n.js";
@@ -136,14 +137,12 @@ function dimList(page, layout, theme, dragged) {
   const out = [];
   rejectedZones(page, theme, dragged).forEach(key => {
     const zone = page.zones[key];
-    const ids = zone.kind === "band" ? bandIds(zone) : zone.kind === "column" ? zone.items : contentIds(zone.rows);
+    const ids = zone.kind === "band" ? bandIds(zone) : zone.kind === "column" ? zone.items : zone.rows.flatMap(elementsUnder);
     if (ids.length) out.push(...ids);
     else if (layout.zones.get(key)) out.push(layout.zones.get(key));
   });
   return out;
 }
-
-const contentIds = nodes => nodes.flatMap(n => (typeof n === "string" ? [n] : contentIds(n.children)));
 
 // A locked element is carried at its real size (decision H4); null otherwise.
 function lockedSize(dragged, layout) {

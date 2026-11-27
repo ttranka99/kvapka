@@ -10,13 +10,11 @@
 //                           and its result always passes validate()
 
 import { isVerticalPlacement } from "../theme/themeModel.js";
-import { own } from "./util.js";
+import { ID_PATTERN, MAX_PER_ROW, isObj, isNum, clone, own, freshId, elementsUnder } from "./util.js";
 
 export const PAGE_FORMAT = "kvapka/page";
 export const PAGE_VERSION = 2;
 
-// Same pattern as state/ids.js (not imported: that module pulls in state).
-export const ID_PATTERN = /^[a-z][a-z0-9_-]{0,39}$/;
 
 // The three zone kinds, and which element types each zone takes. Data, not
 // code. "slicers" says whether the zone is the slicer zone (key "slicers") or
@@ -81,9 +79,6 @@ export const NORMALIZE_CODES = codes([
   "container-unwrapped", "dir-fixed"
 ]);
 
-const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
-const isNum = v => typeof v === "number" && Number.isFinite(v);
-const clone = v => JSON.parse(JSON.stringify(v));
 const opp = dir => (dir === "row" ? "col" : "row");
 const esc = s => String(s).replace(/~/g, "~0").replace(/\//g, "~1");
 const ptr = (...parts) => parts.map(p => "/" + esc(p)).join("");
@@ -123,22 +118,9 @@ function usedIds(page) {
   return used;
 }
 
-function rollId(prefix) {
-  let s = "";
-  for (let i = 0; i < 6; i++) s += Math.floor(Math.random() * 36).toString(36);
-  return prefix + "_" + s;
-}
-
-function freshId(taken, prefix) {
-  let id = rollId(prefix);
-  while (taken.has(id)) id = rollId(prefix);
-  taken.add(id);
-  return id;
-}
-
 /** A new id ("el_xxxxxx", or "ct_xxxxxx" with prefix "ct"), unique on the page. */
 export function makeId(page, prefix = "el") {
-  return freshId(usedIds(page), prefix);
+  return freshId(usedIds(page), prefix + "_");
 }
 
 // ---------------------------------------------------------------- walking
@@ -152,19 +134,11 @@ function bandIds(rows) {
   return out;
 }
 
-function contentIds(nodes, out = []) {
-  for (const n of nodes) {
-    if (typeof n === "string") out.push(n);
-    else if (isObj(n) && Array.isArray(n.children)) contentIds(n.children, out);
-  }
-  return out;
-}
-
 function zoneIds(zone) {
   if (!isObj(zone)) return [];
   if (zone.kind === "band") return bandIds(Array.isArray(zone.rows) ? zone.rows : []);
   if (zone.kind === "column") return Array.isArray(zone.items) ? zone.items.filter(x => typeof x === "string") : [];
-  if (zone.kind === "content") return contentIds(Array.isArray(zone.rows) ? zone.rows : []);
+  if (zone.kind === "content") return Array.isArray(zone.rows) ? zone.rows.flatMap(elementsUnder) : [];
   return [];
 }
 
@@ -290,7 +264,7 @@ function run(page, err) {
           for (const k of Object.keys(m)) if (!["slicers", "kpis"].includes(k)) err("/settings/maxPerRow/" + esc(k), "unknown-key", 'Unknown key "' + k + '".');
           for (const k of ["slicers", "kpis"]) {
             if (!(k in m)) err("/settings/maxPerRow/" + k, "missing-key", 'Missing key "' + k + '".');
-            else if (!Number.isInteger(m[k]) || m[k] < 1 || m[k] > 12) err("/settings/maxPerRow/" + k, "bad-max-per-row", "maxPerRow." + k + " must be an integer from 1 to 12.");
+            else if (!Number.isInteger(m[k]) || m[k] < 1 || m[k] > MAX_PER_ROW) err("/settings/maxPerRow/" + k, "bad-max-per-row", "maxPerRow." + k + " must be an integer from 1 to " + MAX_PER_ROW + ".");
           }
         }
       }
@@ -481,7 +455,7 @@ export function normalize(input, theme) {
     }
     let id = oldId;
     if (!ID_PATTERN.test(oldId)) {
-      id = freshId(taken, "el");
+      id = freshId(taken, "el_");
       fix(p, "id-replaced", 'Replaced the invalid id "' + oldId + '" with "' + id + '".');
     }
     idMap.set(oldId, id);
@@ -588,7 +562,7 @@ export function normalize(input, theme) {
     }
     let id = node.id;
     if (typeof id !== "string" || !ID_PATTERN.test(id) || taken.has(id)) {
-      id = freshId(taken, "ct");
+      id = freshId(taken, "ct_");
       fix(path + "/id", "id-replaced", 'Gave the container the id "' + id + '".');
     } else taken.add(id);
     if (node.dir !== expectedDir) fix(path + "/dir", "dir-fixed", 'Set dir to "' + expectedDir + '".');
@@ -682,7 +656,7 @@ export function normalize(input, theme) {
       if (last && last.length < capFor(target.key)) last.push(o.id);
       else z.rows.push([o.id]);
     } else if (target.kind === "column") z.items.push(o.id);
-    else z.rows.push({ id: freshId(taken, "ct"), dir: "row", children: [o.id] });
+    else z.rows.push({ id: freshId(taken, "ct_"), dir: "row", children: [o.id] });
     placed.set(o.id, target.key);
     fix(o.path, o.fresh ? "orphan-placed" : "element-moved", 'Placed "' + o.id + '" in "' + target.key + '".');
   }
@@ -722,7 +696,7 @@ function chunk(list, n) {
 function repairSettings(s, theme, fix) {
   const src = isObj(s) ? s : {};
   const m = isObj(src.maxPerRow) ? src.maxPerRow : {};
-  const good = v => Number.isInteger(v) && v >= 1 && v <= 12;
+  const good = v => Number.isInteger(v) && v >= 1 && v <= MAX_PER_ROW;
   const pick = (v, alt) => (good(v) ? v : good(alt) ? alt : 7);
   const out = {
     maxPerRow: { slicers: pick(m.slicers, theme?.defaultSlicersPerRow), kpis: pick(m.kpis, theme?.defaultKpisPerRow) },

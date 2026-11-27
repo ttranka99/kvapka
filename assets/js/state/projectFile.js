@@ -18,21 +18,19 @@
 import { serializeTabs, serializeBlankTabs, restoreTabs, SESSION_VERSION } from "./tabs.js";
 import { containersOf, elementIdsInReadingOrder } from "../model/page.js";
 import { t } from "../i18n/i18n.js";
+import { isObj, fileTimestamp, MAX_FILE_BYTES } from "../model/util.js";
 
 const PROJECT_FORMAT = "kvapka-project";
-// Same limit as the autosave (state/persist.js).
-export const MAX_PROJECT_BYTES = 1024 * 1024;
+// Same limit as the autosave (state/persist.js), in bytes (File.size).
+export const MAX_PROJECT_BYTES = MAX_FILE_BYTES;
 
 export function buildProjectJson() {
   return JSON.stringify({ format: PROJECT_FORMAT, savedAt: new Date().toISOString(), ...serializeTabs() }, null, 2);
 }
 
 export function projectFileName() {
-  const timestamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
-  return `kvapka-project-${timestamp}.kvapka.json`;
+  return `kvapka-project-${fileTimestamp()}.kvapka.json`;
 }
-
-const isObject = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
 // --- Unsaved changes ---------------------------------------------------------
 //
@@ -103,7 +101,7 @@ export function openProjectText(text) {
   } catch {
     return { ok: false, error: t("project.invalidJson") };
   }
-  if (!isObject(data) || data.format !== PROJECT_FORMAT) return { ok: false, error: t("project.notProject") };
+  if (!isObj(data) || data.format !== PROJECT_FORMAT) return { ok: false, error: t("project.notProject") };
   if (Number.isInteger(data.version) && data.version > SESSION_VERSION) {
     return { ok: false, error: t("project.newerVersion") };
   }

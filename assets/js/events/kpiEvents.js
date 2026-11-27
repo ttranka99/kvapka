@@ -12,7 +12,8 @@ import { flash } from "../ui/motion.js";
 import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
 import { bandIds } from "../model/reflow.js";
-import { isLocked, blockersOf, kpiWidthMessage, refuse, kpiNoFitText, sizeNow, tryAdd, afterInRow, newBandRow } from "./edit.js";
+import { blockersOf, kpiWidthMessage, refuse, kpiNoFitText, sizeNow, tryAdd, afterInRow, newBandRow } from "./edit.js";
+import { isLocked } from "../model/util.js";
 
 function sectionFor(bandId) {
   return state.activeTheme.sections.find(s => s.type === "kpi" && s.id === bandId);
