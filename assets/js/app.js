@@ -33,8 +33,6 @@ import { initAbout } from "./ui/about.js";
 import { initHelp, openHelp, maybeShowWelcome } from "./ui/help.js";
 import { rewrapBand } from "./model/reflow.js";
 import { initShortcuts } from "./ui/shortcuts.js";
-import { initStackedCover } from "./ui/stackedCover.js";
-import { isStacked } from "./ui/layoutMode.js";
 import { t, applyStaticText, onLocaleChange } from "./i18n/i18n.js";
 
 // The static text in index.html, filled before anything reads or measures it.
@@ -171,7 +169,6 @@ function start() {
   syncRowLimitOptions();
   renderLayout();
   initLeftPanel({ activeSection, onSectionChange, clearSelection: () => setSelected(null) });
-  initStackedCover();
   initResizeEvents();
   initExportEvents();
   initProjectMenu({ refreshUI: refreshUIFromState });
@@ -188,7 +185,7 @@ function start() {
 }
 
 // Refits the canvas in the same frame the stage changes size (window drag,
-// snap, scrollbar, stacked breakpoint), not 150ms after the last resize
+// snap, compact breakpoint), not 150ms after the last resize
 // event, when the old wider sheet would push the page sideways. The camera
 // (ui/camera.js) sees the new size and cuts to its shot, with no tween. The
 // panel floats over the stage, so opening or morphing it doesn't resize
@@ -206,14 +203,12 @@ function initCanvasRefit() {
   let lastHeight = main.clientHeight;
   let queued = false;
   new ResizeObserver(() => {
-    // Width always matters. Height matters on the desktop, where it changes
-    // only with the window; in the stacked layout it changes on every render
-    // (the sheet is part of it) and must not re-enter.
+    // The shell is fixed at every size, so the viewport changes only with the
+    // window (or the compact bar's height), never with the sheet: both axes count.
     // Zero means hidden behind another rail section; rail.js refits on return.
     const width = main.clientWidth;
     const height = main.clientHeight;
-    const stacked = isStacked();
-    const changed = width !== lastWidth || (!stacked && height !== lastHeight);
+    const changed = width !== lastWidth || height !== lastHeight;
     if (width === 0 || !changed || queued) return;
     lastWidth = width;
     lastHeight = height;

@@ -33,14 +33,21 @@
 // and --camera-inv (1 / k) for the fixed-size lock badge. Two custom
 // properties on #canvas: one style write, no render.
 //
-// The stacked layout (≤900px) has no camera: the sheet fits the width and
-// the page scrolls, as before.
+// Compact windows (≤900px, ui/layoutMode.js) run the same camera: the shell is
+// fixed there too (style.css § RESPONSIVE: shell), the strip is a bottom bar
+// the stage already ends above, and the bottom sheet's rect comes in as the
+// occlusion (cameraMath freeRect frames the area above it).
+//
+// Whenever the view comes to rest (a move ends, a cut, or a selection the
+// hysteresis holds), window gets one kvapka:camera-settled (no detail), so
+// chrome placed in screen px (the action bar) knows the element stays put.
 
 import * as state from "../state/state.js";
 import * as M from "./cameraMath.js";
 import { reducedMotion, durationMs } from "./motion.js";
 import { getActiveTabIndex } from "../state/tabs.js";
 import { isTextField } from "./keys.js";
+import { isStacked } from "./layoutMode.js";
 
 const root = document.documentElement;
 
@@ -56,7 +63,7 @@ let tween = null;            // { from, to, start, dur, e, fromLabel, toLabel };
 let shownLabel = null;       // the label font on screen (screen px), as placeCamera last wrote it
 let raf = 0;
 let sceneKey = null;         // viewport size, sheet size, page and template: a change cuts
-let active = false;          // false while stacked or hidden
+let active = false;          // false while hidden (another section has the work area)
 let push = null;             // { to }: the docked stage moving to margin --lp-dock-w (dock px)
 let deferred = 0;            // the rAF a selection waits for
 let cache = null;            // geometry, read once per task (reads come before writes)
@@ -139,8 +146,8 @@ function measure() {
   };
   // The strip floats at the stage's left edge (the shell block in
   // style.css), unless the panel is docked beside the stage: then nothing
-  // floats over it.
-  const docked = document.body.classList.contains("lp-docked");
+  // floats over it. In compact mode it is the bottom bar, below the stage.
+  const docked = document.body.classList.contains("lp-docked") || isStacked();
   const mainLeft = mainRect.left + shift - r.left;
   const strip = docked ? null : { left: mainLeft, top: -Infinity, right: mainLeft + px(getComputedStyle(root).getPropertyValue("--strip")), bottom: Infinity };
   const local = occlusion
@@ -204,14 +211,19 @@ function retarget({ animate = true, hold = true, dur = null } = {}) {
   const shot = targetShot(g);
   if (view && hold && shot.box && M.shouldHold({ current: view, framed, box: shot.box, next: shot.view, free: g.free })) {
     // Kept. A tween still running goes on to the shot that holds it.
+    settled();
     return;
   }
   framed = shot.region;
-  if (view && !tween && Math.abs(view.scale - shot.view.scale) < 1e-4 && Math.abs(view.x - shot.view.x) < 0.5 && Math.abs(view.y - shot.view.y) < 0.5) return;
+  if (view && !tween && Math.abs(view.scale - shot.view.scale) < 1e-4 && Math.abs(view.x - shot.view.x) < 0.5 && Math.abs(view.y - shot.view.y) < 0.5) {
+    settled();
+    return;
+  }
   if (!view || !animate || reducedMotion()) {
     tween = null;
     view = shot.view;
     renderAt(view.scale);
+    settled();
     return;
   }
   ease = ease || cameraEase();
@@ -256,6 +268,7 @@ function tick(now) {
     if (p >= 1) {
       tween = null;
       stats.last = 0;
+      settled();
     }
   }
   // At rest the drawn scale is the one on screen: a move that ended off it
@@ -270,6 +283,19 @@ function tick(now) {
   if (tween) schedule();
 }
 
+// kvapka:camera-settled, once per rest: a no-op while a move runs (its last
+// frame says it), and several calls in one task (a cut inside a render, then a
+// hold) send one event. Sent after the task, so listeners never run inside a render.
+let settlePending = false;
+function settled() {
+  if (tween || settlePending) return;
+  settlePending = true;
+  queueMicrotask(() => {
+    settlePending = false;
+    if (!tween) window.dispatchEvent(new Event("kvapka:camera-settled"));
+  });
+}
+
 function sample(list, v) {
   list.push(v);
   if (list.length > SAMPLES) list.shift();
@@ -277,20 +303,12 @@ function sample(list, v) {
 
 /**
  * Called by renderLayout before it draws: the scale to draw at. `fit` is
- * the plain fit (used as is while stacked). A changed scene (window or
+ * the plain fit (kept while the stage is hidden). A changed scene (window or
  * sheet size, another page or template) cuts to the new shot; otherwise the
  * sheet is drawn where the camera put it, so an edit never moves it. Mid-move
  * that is the move's drawn scale, and the transform keeps the motion going.
  */
-export function cameraScale(fit, { stacked }) {
-  if (stacked) {
-    active = false;
-    view = null;
-    drawn = null;
-    tween = null;
-    shownLabel = null;
-    return fit;
-  }
+export function cameraScale(fit) {
   if (rendering && drawn != null) return drawn;
   const g = geometry();
   // Hidden (another section has the work area): keep what was there.
@@ -308,6 +326,7 @@ export function cameraScale(fit, { stacked }) {
     view = shot.view;
     framed = shot.region;
     drawn = view.scale;
+    settled();
   } else if (!view) {
     view = targetShot(g).view;
     drawn = view.scale;
@@ -317,7 +336,7 @@ export function cameraScale(fit, { stacked }) {
 
 const sceneOf = g => [Math.round(g.rect.width), Math.round(g.rect.height), g.sheet.w, g.sheet.h, getActiveTabIndex(), state.activeTemplate].join("|");
 
-/** The plain fit on the desktop: the sheet in the stage minus the strip. Null when hidden. */
+/** The plain fit: the sheet in the stage minus the strip (none in compact mode). Null when hidden. */
 export function baseFit() {
   const g = geometry();
   return g ? M.fitScale(g.sheet, g.base) : null;
