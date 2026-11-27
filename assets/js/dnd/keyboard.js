@@ -34,6 +34,9 @@ import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
 import { reflow } from "../model/reflow.js";
 import { zoneAccepts } from "../model/page.js";
+import { project } from "./project.js";
+import * as feedback from "./feedback.js";
+import { cardEl } from "../ui/motion.js";
 
 const DIRS = {
   left: { axis: "x", sign: -1, side: "left" },
@@ -347,11 +350,9 @@ export async function moveSelectedBy(dir) {
   if (!id || !page.elements[id]) return false;
   const target = adjacentTarget(page, state.getLayout(), state.activeTheme, id, dir);
   if (!target) return false;
-
-  // Loaded here so adjacentTarget works without a DOM, and before C-1 / C-2 land.
-  const [{ project }, feedback, { renderLayout }, { cardEl }] = await Promise.all([
-    import("./project.js"), import("./feedback.js"), import("../ui/renderLayout.js"), import("../ui/motion.js")
-  ]);
+  // renderLayout.js wires the canvas when it loads, so it is loaded on first
+  // use: adjacentTarget (and this module) stay importable without a DOM.
+  const { renderLayout } = await import("../ui/renderLayout.js");
   const verdict = project(page, state.activeTheme, { id }, target, page);
   const card = cardEl(id);
   const box = card?.getBoundingClientRect();

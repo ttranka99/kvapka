@@ -31,8 +31,7 @@ import { project } from "./project.js";
 import * as feedback from "./feedback.js";
 import { renderLayout } from "../ui/renderLayout.js";
 import { setSelected } from "../ui/selection.js";
-import { cameraK } from "../ui/camera.js";
-import { visualScale as visual } from "../ui/cameraMath.js";
+import { visualScale } from "./scale.js";
 import { noteLineage, reducedMotion } from "../ui/motion.js";
 import { bandIds } from "../model/reflow.js";
 import { t } from "../i18n/i18n.js";
@@ -101,7 +100,7 @@ function begin(dragged, sourceEl, event, startPointer, fromPalette) {
 
   drag = {
     dragged, sourceEl, fromPalette, page, layout, theme,
-    targets: buildTargets(page, layout, theme, dragged),
+    targets: buildTargets(page, layout, theme, dragged, { scale: visualScale() }),
     verdicts: new Map(),
     pointerId: event.pointerId,
     start: startPointer,
@@ -169,14 +168,8 @@ function onMove(e) {
   if (drag.raf === null) drag.raf = requestAnimationFrame(frame);
 }
 
-/**
- * Screen px per canvas px as the sheet is on screen now: EFFECTIVE_SCALE
- * times the camera's FLIP scale k (ui/camera.js), which is 1 at rest and
- * eases to 1 during a camera move. A drag that starts mid-move maps right.
- */
-export function visualScale() {
-  return visual(state.EFFECTIVE_SCALE, cameraK());
-}
+// dnd/scale.js owns it; kept on the controller's API as before.
+export { visualScale };
 
 // Screen px -> canvas px.
 function toCanvas(p) {

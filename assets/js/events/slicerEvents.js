@@ -10,7 +10,7 @@ import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
 import { renderLayout } from "../ui/renderLayout.js";
 import { flash } from "../ui/motion.js";
-import { t, isFrom } from "../i18n/i18n.js";
+import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
 import { isLocked, blockersOf, slicerWidthMessage, refuse, sizeNow, slicerZoneKey, tryAdd, afterInRow, newBandRow } from "./edit.js";
 
@@ -70,10 +70,8 @@ export function handleAppendSlicer() {
 export function handleRemoveSlicer(id) {
   const r = state.tryEdit(p => ops.remove(p, id));
   if (!r.ok) return;
-  // Below the per-row cap, the slicer count warnings no longer apply.
-  if (slicerCount() < state.MAX_SLICERS) {
-    state.setWarnings(state.warnings.filter(w => !isFrom(w, "warnings.slicer.")));
-  }
+  // No warning clear here: the layout conditions follow the page on the next
+  // render (syncLayoutDiagnostics), and one-off refusals stay in the bell.
   renderLayout();
 }
 

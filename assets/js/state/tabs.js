@@ -1,5 +1,5 @@
 import * as state from "./state.js";
-import { initState } from "./initState.js";
+import { initState, freshPage } from "./initState.js";
 import { getTheme, getDefaultThemeId, makeThemeId } from "../theme/themeStore.js";
 import {
   normalizeTheme,
@@ -53,11 +53,13 @@ export function loadSnapshot(snap) {
   // (settings, band heights, sizes) live in the page, so nothing is restored
   // after it. normalize() makes the page fit this theme (a theme edited since
   // the snapshot was taken, an in-memory snapshot).
-  state.applyTheme(snap.theme ?? normalizeTheme({}));
-  state.setPage(normalize(snap.page, snap.theme).page);
+  // Everything that can throw runs first, so a bad snapshot changes nothing.
+  const page = normalize(snap.page, snap.theme).page;
   // Nothing of the previous page stays. Its layout conditions come back from
   // the next render.
   const stored = Array.isArray(snap.warnings) ? snap.warnings.filter(w => typeof w === "string") : [];
+  state.applyTheme(snap.theme ?? normalizeTheme({}));
+  state.setPage(page);
   state.setWarnings(clone(stored));
 }
 
@@ -147,19 +149,25 @@ export function resetTabs() {
 }
 
 /**
- * What serializeTabs() would return for a new project, without touching the
- * pages. A fresh page is made live briefly and the real ones are put back,
- * as applyThemeToAllTabs() does.
+ * What serializeTabs() would return for a new project (resetTabs(), then
+ * default element styles), built aside: live state and the pages are never
+ * touched.
  */
 export function serializeBlankTabs() {
-  const saved = { tabs, activeTabIndex, nextTabId, nextPageNumber, live: captureSnapshot() };
-  resetTabs();
-  // A new project also has the default element styles. The live ones are
-  // untouched.
-  const blank = { ...serializeTabs(), elementStyles: defaultElementStyles() };
-  ({ tabs, activeTabIndex, nextTabId, nextPageNumber } = saved);
-  loadSnapshot(saved.live);
-  return blank;
+  // The theme as applyTheme() would hold it (captureSnapshot clones that).
+  const theme = normalizeTheme(newPageTheme(getTheme(getDefaultThemeId()) ?? normalizeTheme({})));
+  return {
+    version: SESSION_VERSION,
+    activeTabIndex: 0,
+    nextPageNumber: 2,
+    tabs: [{
+      number: 1,
+      name: t("tabs.defaultName", { n: 1 }),
+      named: false,
+      snapshot: { page: freshPage(theme), theme: clone(theme), warnings: [] }
+    }],
+    elementStyles: defaultElementStyles()
+  };
 }
 
 // --- Session persistence -------------------------------------------------

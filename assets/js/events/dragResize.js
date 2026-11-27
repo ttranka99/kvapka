@@ -40,9 +40,10 @@ import { isLocked, elementsUnder, rectOf, withZoneRowHeight } from "./edit.js";
 import { bandLimits } from "../model/reflow.js";
 import { projectSpan } from "../dnd/project.js";
 import * as feedback from "../dnd/feedback.js";
+import { visualScale } from "../dnd/scale.js";
 import { cardEl } from "../ui/motion.js";
 
-// The strong-snap catch radius, in screen px: divided by EFFECTIVE_SCALE at
+// The strong-snap catch radius, in screen px: divided by visualScale() at
 // drag time so it feels the same at any preview scale.
 const STRONG_SNAP_SCREEN_PX = 8;
 
@@ -140,7 +141,7 @@ export function dragValue(d, delta) {
   let value = snapToStep(raw);
   let snapped = false;
   if (d.targets?.length) {
-    const hit = nearest(d.edgeOf(raw), d.targets, STRONG_SNAP_SCREEN_PX / state.EFFECTIVE_SCALE);
+    const hit = nearest(d.edgeOf(raw), d.targets, STRONG_SNAP_SCREEN_PX / visualScale());
     if (hit !== null) {
       // Rounded so a fractional solved edge can't end up in the page.
       value = Math.round(d.valueAt(hit));
@@ -156,9 +157,10 @@ function onMove(event) {
   const d = active;
   if (!d) return;
   const pointer = d.axis === "x" ? event.clientX : event.clientY;
-  const delta = Math.round((pointer - d.startPointer) / state.EFFECTIVE_SCALE);
+  const delta = Math.round((pointer - d.startPointer) / visualScale());
   let { value, snapped } = dragValue(d, delta);
 
+  // The guide sits inside #canvas, under the camera's transform: drawn px.
   const guide = () => updateSnapGuide(snapped ? d.guideAt(value) * state.EFFECTIVE_SCALE : null, d.axis);
   if (value === d.value) { guide(); return; }
 
@@ -653,7 +655,7 @@ function onSpanMove(event) {
   if (!d) return;
   const canvas = document.getElementById("canvas");
   const r = canvas.getBoundingClientRect();
-  const y = (event.clientY - r.top - canvas.clientTop) / state.EFFECTIVE_SCALE;
+  const y = (event.clientY - r.top - canvas.clientTop) / visualScale();
   const k = spanRowAt(d, y);
   if (k === d.last || k === d.deniedAt) return;
   const v = projectSpan(d.page, d.theme, d.id, d.first, k, d.page);

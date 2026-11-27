@@ -18,9 +18,15 @@ import {
   PLACEMENTS
 } from "./themeModel.js";
 import { t } from "../i18n/i18n.js";
+import { MAX_FILE_BYTES } from "../model/util.js";
+import { downloadBlob } from "../export/download.js";
 
 const STORAGE_KEY = "kvapka-themes-v1";
 const DEFAULT_KEY = "kvapka-default-theme-v1";
+// A theme file is untrusted input, capped like a project file
+// (state/projectFile.js): the same size, and a theme count no real
+// collection reaches.
+const MAX_THEMES_PER_FILE = 50;
 
 // localStorage can throw (Safari private mode, blocked site data, file://
 // origin in some builds). That must not take the app down; the themes just
@@ -193,6 +199,9 @@ export function exportThemeJson(theme) {
  * @returns {{ ok: boolean, themes?: object[], error?: string }}
  */
 export function parseThemeFile(text) {
+  if (typeof text !== "string" || text.length > MAX_FILE_BYTES) {
+    return { ok: false, error: t("themeStore.tooLarge") };
+  }
   let parsed;
   try {
     parsed = JSON.parse(text);
@@ -206,9 +215,11 @@ export function parseThemeFile(text) {
       ? parsed.themes
       : [parsed];
 
-  const themes = raw
-    .filter(t => t && typeof t === "object")
-    .map(t => normalizeTheme(t));
+  const candidates = raw.filter(t => t && typeof t === "object");
+  if (candidates.length > MAX_THEMES_PER_FILE) {
+    return { ok: false, error: t("themeStore.tooMany", { max: MAX_THEMES_PER_FILE }) };
+  }
+  const themes = candidates.map(t => normalizeTheme(t));
 
   if (!themes.length) return { ok: false, error: t("themeStore.noThemes") };
   return { ok: true, themes };
@@ -237,13 +248,5 @@ export function importThemes(themes, reserved = []) {
 }
 
 export function downloadJson(filename, json) {
-  const blob = new Blob([json], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  downloadBlob(new Blob([json], { type: "application/json" }), filename);
 }

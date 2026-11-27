@@ -4,7 +4,8 @@
 // layout and theme in, a list of Targets out; no DOM, no store. The layout is
 // the one frozen at drag start, so targets never chase a projected preview.
 //
-//   buildTargets(page, layout, theme, dragged)  every target for this drag
+//   buildTargets(page, layout, theme, dragged, opts)  every target for this drag
+//                                                (opts.scale as in hitTest)
 //   hitTest(targets, point, prev, opts)         the one under the pointer
 //
 // A Target is the phase C contract shape:
@@ -140,7 +141,7 @@ function bandGeometry(zr, drawn, gap) {
 // every row it covers. So each slot's area is the stretch of its row between
 // two card centres, the areas tile the band, and the op is always an explicit
 // { zone, row, index }, never "beside" a card that may sit in another row.
-function bandTargets(out, page, layout, theme, key, zone, fn, draggedId, gap) {
+function bandTargets(out, page, layout, theme, key, zone, fn, draggedId, gap, scale) {
   // A dragged span keeps its rows (G2): its band targets carry the count.
   const span = draggedId ? ops.spanOf(page, draggedId) : 1;
   const sp = target => (span > 1 ? { ...target, span } : target);
@@ -148,7 +149,7 @@ function bandTargets(out, page, layout, theme, key, zone, fn, draggedId, gap) {
   const ids = bandIds(zone);
   if (ids.length === 0 || !zr) {
     // An empty band has no rect: a strip between the sections around it.
-    const r = emptyBandRect(layout, theme, key);
+    const r = emptyBandRect(layout, theme, key, scale);
     if (r) make(out, { key: "empty:" + key, kind: "empty", zone: key, op: { fn, target: span > 1 ? { zone: key, row: 0, index: 0, span } : { zone: key, index: 0 } }, rect: r, area: r });
     return;
   }
@@ -377,7 +378,8 @@ function contentTargets(out, layout, key, zone, fn, draggedId, gap) {
 }
 
 // Where an empty band would sit: between the placed sections around it.
-function emptyBandRect(layout, theme, key) {
+// `scale` is screen px per canvas px, so the strip is EMPTY_MIN on screen.
+function emptyBandRect(layout, theme, key, scale) {
   const v = layout.layout;
   const placed = v.sectionById || {};
   const sections = theme.sections || [];
@@ -395,7 +397,7 @@ function emptyBandRect(layout, theme, key) {
   if (bottom === null) bottom = top + (theme.gapKpiToCharts || theme.gapSmall || 10);
   // On a full page the strip has no height (or lies at the canvas edge): keep a
   // thin strip on the boundary, inside the canvas, so it can always be hit.
-  const min = EMPTY_MIN / 0.4;
+  const min = EMPTY_MIN / scale;
   let h = Math.max(0, bottom - top), y = top;
   if (h < min) { y = top + h / 2 - min / 2; h = min; }
   y = Math.max(0, Math.min(y, (theme.canvasHeight || Infinity) - h));
@@ -420,7 +422,8 @@ export function rejectedZones(page, theme, dragged) {
  * dragged element's own slot is kept but marked noop: it holds the pointer,
  * and hitTest reports no target there.
  */
-export function buildTargets(page, layout, theme, dragged) {
+export function buildTargets(page, layout, theme, dragged, opts = {}) {
+  const scale = opts.scale > 0 ? opts.scale : 0.4;
   const draggedId = dragged.id || null;
   const type = draggedType(page, dragged);
   const fn = draggedId ? "move" : "insert";
@@ -429,7 +432,7 @@ export function buildTargets(page, layout, theme, dragged) {
   (theme.sections || []).forEach(s => {
     const zone = page.zones[s.id];
     if (!zone || !zoneAccepts(type, s.id, zone.kind)) return;
-    if (zone.kind === "band") bandTargets(out, page, layout, theme, s.id, zone, fn, draggedId, gap);
+    if (zone.kind === "band") bandTargets(out, page, layout, theme, s.id, zone, fn, draggedId, gap, scale);
     else if (zone.kind === "column") columnTargets(out, layout, s.id, zone, fn, draggedId, gap);
     else if (zone.kind === "content") contentTargets(out, layout, s.id, zone, fn, draggedId, gap);
   });

@@ -9,7 +9,7 @@ import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
 import { renderLayout } from "../ui/renderLayout.js";
 import { flash } from "../ui/motion.js";
-import { t, isFrom } from "../i18n/i18n.js";
+import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
 import { bandIds } from "../model/reflow.js";
 import { isLocked, blockersOf, kpiWidthMessage, refuse, kpiNoFitText, sizeNow, tryAdd, afterInRow, newBandRow } from "./edit.js";
@@ -81,9 +81,8 @@ export function handleRemoveKpi(id) {
   if (!at) return;
   const r = state.tryEdit(p => ops.remove(p, id));
   if (!r.ok) return;
-  if (kpiCards(at.zoneKey).length < state.MAX_KPIS) {
-    state.setWarnings(state.warnings.filter(w => !isFrom(w, "warnings.kpi.")));
-  }
+  // No warning clear here: the layout conditions follow the page on the next
+  // render (syncLayoutDiagnostics), and one-off refusals stay in the bell.
   renderLayout();
 }
 
