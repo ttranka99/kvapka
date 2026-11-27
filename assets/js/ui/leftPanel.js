@@ -49,8 +49,9 @@
 //     closed. Deselecting returns to the card that was open before, or closes
 //     it if none was. The selection comes in as the kvapka:selection event
 //     (ui/selection.js).
-//   - real canvas work (a move, a resize, a drop, an add) closes a Template or
-//     group card so the sheet has the room back, never the Element card.
+//   - canvas work (a move, a resize, a drop, an add) never closes the card:
+//     filling a page means dropping visual after visual from the same card.
+//     Only the user closes it (×, Esc, Studio, its own icon).
 //   - Esc closes the card (when nothing is selected: then Esc deselects);
 //     / opens a group's search.
 //
@@ -104,12 +105,6 @@ export function reduceSelect({ card, back }, selected) {
   if (selected) return card === "element" ? { card, back } : { card: "element", back: card };
   if (card === "element") return { card: back ?? null, back: null };
   return { card, back: null };
-}
-
-/** What real canvas work does: closes a Template or group card, never Element
- *  (which also forgets the card it would return to: the work closed that). */
-export function reduceWork({ card, back }) {
-  return card === "element" ? { card, back: null } : { card: null, back: null };
 }
 
 /** The card to start with: the saved one if this build still has it, closed
@@ -715,17 +710,6 @@ function onSelection(detail) {
   syncStrip();
 }
 
-/** Real work on the canvas happened (see watchCanvasWork). */
-function onCanvasWork() {
-  if (!inStudio()) return;
-  const next = reduceWork({ card: committed, back });
-  if (next.card === committed && next.back === back) return;
-  committed = next.card;
-  back = next.back;
-  // The work closed it; that isn't a choice to remember.
-  show(committed);
-}
-
 // --- Studio = Esc ------------------------------------------------------------------
 
 let studioIntent = false;   // Studio was clicked in another section: unfocus once it is on screen
@@ -809,30 +793,11 @@ export function searchVisuals() {
   return true;
 }
 
-// A gesture on the sheet (a move, a resize, a "+", a lock) is work when it
-// changed the page. A plain selection doesn't. The page is replaced on every
-// edit (state.js), so identity says it all. The edit commits in the handlers'
-// own pointerup / click, after this one, so it is read a task later. A
-// cancelled gesture (a touch turned scroll) isn't work.
-function watchCanvasWork() {
-  let before = null;
-  window.addEventListener("pointerdown", e => {
-    before = e.target?.closest?.("#canvas") ? state.getPage() : null;
-  }, true);
-  window.addEventListener("pointerup", () => {
-    if (!before) return;
-    const page = before;
-    before = null;
-    setTimeout(() => { if (state.getPage() !== page) onCanvasWork(); }, 0);
-  }, true);
-  window.addEventListener("pointercancel", () => { before = null; }, true);
-
-  // Adds and drops from the library. A drag starting keeps the card open (the
-  // camera shows the whole sheet beside it); only a drop that lands closes it.
-  onLibraryEvent(event => {
-    if (event.kind === "drag") adoptPreview();
-    else onCanvasWork();
-  });
+// Drags, drops and adds from the library keep the card open, so a page fills
+// visual after visual from the same card. A hover-previewed card the user
+// works from becomes the committed one, so leaving the strip doesn't swap it.
+function watchLibraryWork() {
+  onLibraryEvent(() => adoptPreview());
 }
 
 // --- The section change ------------------------------------------------------------
@@ -1069,7 +1034,7 @@ export function initLeftPanel(options = {}) {
   bindLang();
   bindStrip();
   bindTips();
-  watchCanvasWork();
+  watchLibraryWork();
 
   // What the card covers changes with the section on screen, the window and
   // the card's own content (a note appearing). A morph cut short by a section
