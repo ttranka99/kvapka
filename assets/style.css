@@ -4705,7 +4705,9 @@ body.is-dnd-dragging .canvas-add-scope {
 }
 
 /* Nothing eases inside a layer: it is redrawn at the solved size every render. */
-.canvas-visual .el-fold {
+.canvas-visual .el-fold,
+.canvas-visual .sv-dd,
+.canvas-visual .sv-list {
   transition: none;
 }
 
@@ -4959,7 +4961,7 @@ body:not(.visual-mode) #sel-sample {
   animation: vz-rise 320ms var(--ease-out) calc(var(--enter-delay, 0ms) + 60ms) both;
 }
 
-.canvas-visual.is-entering .sv-dd {
+.canvas-visual.is-entering .sv-dd:not(.is-off) {
   animation: vz-fade 240ms var(--ease-out) var(--enter-delay, 0ms) both;
 }
 

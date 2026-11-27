@@ -7,7 +7,7 @@
 //
 //   svg.el-slicer-svg
 //     rect.sv-hbg, text.sv-header                 the header (the title, or the field name)
-//     g.sv-dd     rect.sv-box, text.sv-all, polyline.sv-chevron     dropdown: one box, nothing below
+//     g.sv-dd     (class is-off when hidden: opacity 0, cross-faded by CSS, never removed)  rect.sv-box, text.sv-all, polyline.sv-chevron     dropdown: one box, nothing below
 //     g.sv-list   g.sv-row (rect.sv-check, polyline.sv-tick, text.sv-item)…, rect.sv-scroll
 //
 // Nodes are built once (the rows when the item count changes); a later call
@@ -116,7 +116,7 @@ export function drawSlicerSvg(svg, opts) {
   const dd = svg.querySelector(".sv-dd");
   const boxH = Math.round(is * 1.2 + 8);
   const top = headerH + 2;
-  set(dd, { display: list ? "none" : "inline" });
+  dd.classList.toggle("is-off", list);
   const box = dd.querySelector(".sv-box");
   set(box, { x: 4.5, y: top + 0.5, width: px(Math.max(0, w - 9)), height: boxH - 1, rx: px(Math.min(radius, (boxH - 1) / 2)), fill: iBg, stroke: line, "stroke-width": 1 });
   const all = dd.querySelector(".sv-all");
@@ -130,7 +130,7 @@ export function drawSlicerSvg(svg, opts) {
 
   // --- List: checkbox rows, a scrollbar only on overflow
   const g = svg.querySelector(".sv-list");
-  set(g, { display: list ? "inline" : "none" });
+  g.classList.toggle("is-off", !list);
   const items = (s.items || []).slice(0, MAX_ROWS);
   if (s.rows.length !== items.length) {
     s.rows.forEach(r => r.remove());

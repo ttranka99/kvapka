@@ -949,6 +949,20 @@ body.section-prvky .main {
   letter-spacing: 0;
 }
 
+/* The two kinds stay in the svg and cross-fade (the Customize Elements mock):
+   the one that is off sits at opacity 0, lifted a little, as the old HTML parts did. */
+.sv-dd,
+.sv-list {
+  transition: opacity var(--slow) var(--ease-fade), translate var(--slow) var(--ease-out);
+}
+
+.sv-dd.is-off,
+.sv-list.is-off {
+  opacity: 0;
+  translate: 0 -6px;
+  pointer-events: none;
+}
+
 .el-mock > .sv-title {
   position: absolute;
   z-index: 1;
@@ -1442,6 +1456,12 @@ body.section-prvky .main {
 
   .el-frame.m-leave {
     animation-name: fade-out;
+  }
+
+  .sv-dd,
+  .sv-list {
+    transition: none;
+    translate: none !important;
   }
 
   .el-chrome {
