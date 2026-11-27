@@ -6,7 +6,7 @@
 //
 // Built on every open, so it is always in the current language.
 
-import { openModal, makeButton, uniqueId } from "./dialog.js";
+import { openModal, makeButton, modalCard, modalMessage, uniqueId } from "./dialog.js";
 import { openLegal } from "./legalDialog.js";
 import { icon } from "./icon.js";
 import { t, getLocale } from "../i18n/i18n.js";
@@ -88,15 +88,6 @@ export function initAbout() {
 export function openAbout() {
   const titleId = uniqueId("about-title");
 
-  const heading = document.createElement("h2");
-  heading.id = titleId;
-  heading.className = "app-dialog__title";
-  heading.textContent = t("about.title");
-
-  const subtitle = document.createElement("p");
-  subtitle.className = "app-dialog__message";
-  subtitle.textContent = t("topbar.subtitle");
-
   const meta = document.createElement("p");
   meta.className = "about__meta";
   const version = document.createElement("span");
@@ -128,14 +119,13 @@ export function openAbout() {
     links.appendChild(li);
   }
 
-  const actions = document.createElement("div");
-  actions.className = "app-dialog__actions";
   const closeButton = makeButton(t("about.close"), "btn-secondary");
-  actions.appendChild(closeButton);
-
-  const card = document.createElement("div");
-  card.className = "app-dialog__card";
-  card.append(heading, subtitle, meta, buildGithubPanel(), links, actions);
+  const card = modalCard({
+    title: t("about.title"),
+    titleId,
+    content: [modalMessage(t("topbar.subtitle")), meta, buildGithubPanel(), links],
+    actions: [closeButton]
+  });
 
   const { close } = openModal({ card, labelledBy: titleId, initialFocus: closeButton, returnFocus: document.getElementById("about-btn") });
   closeButton.addEventListener("click", () => close());

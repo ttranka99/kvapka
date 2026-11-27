@@ -1,5 +1,7 @@
 import { getTabs, getActiveTabIndex, switchTab, addTab, removeTab, renameTab, moveTab, duplicateTab, tabElementCount, MAX_TABS, MAX_NAME_LENGTH } from "../state/tabs.js";
 import { icon } from "./icon.js";
+import { iconButton } from "./iconButton.js";
+import { handleMenuKey } from "./menuController.js";
 import { reducedMotion } from "./motion.js";
 import { stackedQuery } from "./layoutMode.js";
 import { confirmDialog } from "./dialog.js";
@@ -143,12 +145,7 @@ function buildPill() {
 
   // The ⋯ lies over the pill's right padding (every pill reserves it), so
   // showing it on hover never changes the pill's width.
-  const moreBtn = document.createElement("button");
-  moreBtn.type = "button";
-  moreBtn.className = "icon-circle tab-more";
-  moreBtn.innerHTML = icon("more");
-  moreBtn.title = t("tabs.more");
-  moreBtn.setAttribute("aria-label", t("tabs.more"));
+  const moreBtn = iconButton({ icon: "more", label: t("tabs.more"), className: "icon-circle tab-more" });
   moreBtn.setAttribute("aria-haspopup", "menu");
   moreBtn.setAttribute("aria-expanded", "false");
   moreBtn.tabIndex = -1;
@@ -511,17 +508,7 @@ function openMenu(tabEl, index, viaKeyboard) {
   tabEl.querySelector(".tab-more").setAttribute("aria-expanded", "true");
 
   const onDown = e => { if (!el.contains(e.target) && !e.target.closest(".tab-more")) closeMenu(false); };
-  const onKey = e => {
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenu(true); return; }
-    if (e.key === "Tab") { closeMenu(false); return; }
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    e.preventDefault();
-    const enabled = buttons.filter(b => !b.disabled);
-    if (!enabled.length) return;
-    const at = enabled.indexOf(document.activeElement);
-    const next = e.key === "ArrowDown" ? (at + 1) % enabled.length : (at - 1 + enabled.length) % enabled.length;
-    enabled[at < 0 && e.key === "ArrowUp" ? enabled.length - 1 : next].focus();
-  };
+  const onKey = e => { handleMenuKey(e, { items: () => buttons, close: closeMenu, stop: true }); };
   const onAway = () => closeMenu(false);
   document.addEventListener("pointerdown", onDown, true);
   document.addEventListener("keydown", onKey, true);

@@ -75,6 +75,7 @@ import { getPrefs, updatePrefs, PANEL_MODES } from "./uiPrefs.js";
 import { onLibraryEvent, focusLibrarySearch, setLibraryGroup } from "./palette.js";
 import { reducedMotion } from "./motion.js";
 import { stackedQuery, isStacked } from "./layoutMode.js";
+import { isTextField } from "./keys.js";
 import { t, applyStaticText, onLocaleChange, getLocale, setLocale } from "../i18n/i18n.js";
 import { icon } from "./icon.js";
 
@@ -951,7 +952,7 @@ function bindStrip() {
     if (e.key !== "Escape" || e.defaultPrevented || !shown || !inStudio()) return;
     if (state.selectedElement) return;
     if (document.querySelector("dialog[open]")) return;
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || "")) return;
+    if (isTextField(e.target)) return;
     e.preventDefault();
     const id = shown;
     commit(null);

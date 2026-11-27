@@ -19,6 +19,7 @@ import { isEngineOnly } from "../layout/engine/diagnostics.js";
 import { elementIdsInReadingOrder } from "../model/page.js";
 import { syncSlicerFill } from "./slicerFill.js";
 import { icon } from "../ui/icon.js";
+import { iconButton, setLabel } from "./iconButton.js";
 import { updateFitChip } from "./fitChip.js";
 import { cameraScale, placeCamera, baseFit, setCameraRenderer } from "./camera.js";
 import { labelSize } from "./cameraMath.js";
@@ -139,8 +140,7 @@ function suppressHoverIfCursorOver(btn) {
 // Returns whether the state flipped, which is when the cursor, still on the
 // button after the click, needs suppressHoverIfCursorOver.
 function syncLockButton(btn, locked, title) {
-  btn.title = title;
-  btn.setAttribute("aria-label", title);
+  setLabel(btn, title);
   btn.setAttribute("aria-pressed", String(locked));
   if (btn._locked === locked) return false;
   btn._locked = locked;
@@ -378,12 +378,7 @@ function appendEdgeAddControl({ zone, btnPos, scope, onClick, title }) {
     canvas.appendChild(zoneEl);
   }
 
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "icon-circle canvas-add-btn";
-  btn.innerHTML = icon("plus");
-  btn.title = title;
-  btn.setAttribute("aria-label", title);
+  const btn = iconButton({ icon: "plus", label: title, className: "icon-circle canvas-add-btn" });
   btn.style.left = btnPos.x + "px";
   btn.style.top = btnPos.y + "px";
   // A "+" click must not start a drag on the resize strip beneath it.
@@ -479,8 +474,7 @@ export function renderLayout(opts) {
     const parts = el._parts;
     parts.label.textContent = labelText;
     el.setAttribute("aria-label", labelText);
-    parts.removeBtn.title = removeTitle;
-    parts.removeBtn.setAttribute("aria-label", removeTitle);
+    setLabel(parts.removeBtn, removeTitle);
     const flipped = syncLockButton(parts.lockBtn, lock.button, lock.title);
     if (flipped || parts.fresh) lockButtons.push(parts.lockBtn);
     parts.fresh = false;

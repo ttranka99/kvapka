@@ -8,7 +8,7 @@
 // If the fetch fails (file://, offline) the tab navigates there instead,
 // never a new window.
 
-import { openModal, makeButton, uniqueId } from "./dialog.js";
+import { openModal, makeButton, modalCard, uniqueId } from "./dialog.js";
 import { t, getLocale } from "../i18n/i18n.js";
 
 let loading = false;
@@ -63,11 +63,6 @@ export async function openLegal(page, { onBack, trigger } = {}) {
 
   const titleId = uniqueId("legal-title");
 
-  const heading = document.createElement("h2");
-  heading.id = titleId;
-  heading.className = "app-dialog__title";
-  heading.textContent = article.querySelector("h1")?.textContent ?? "";
-
   const meta = document.createElement("p");
   meta.className = "about__meta";
   meta.textContent = article.querySelector(".legal-meta")?.textContent ?? "";
@@ -88,15 +83,15 @@ export async function openLegal(page, { onBack, trigger } = {}) {
     a.rel = "noopener";
   }
 
-  const actions = document.createElement("div");
-  actions.className = "app-dialog__actions";
   const backButton = makeButton(t("legal.back"), "btn-secondary legal-card__back");
   const closeButton = makeButton(t("about.close"), "btn-secondary");
-  actions.append(backButton, closeButton);
-
-  const card = document.createElement("div");
-  card.className = "app-dialog__card legal-card";
-  card.append(heading, meta, body, actions);
+  const card = modalCard({
+    title: article.querySelector("h1")?.textContent ?? "",
+    titleId,
+    className: "legal-card",
+    content: [meta, body],
+    actions: [backButton, closeButton]
+  });
 
   const { close } = openModal({
     card,

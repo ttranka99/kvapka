@@ -24,7 +24,7 @@ import {
 } from "../theme/themeStore.js";
 import { openThemeEditor } from "../theme/themeEditor.js";
 import { setActiveSection } from "./rail.js";
-import { icon } from "./icon.js";
+import { iconButton } from "./iconButton.js";
 import { initThumb, syncThumb } from "./thumb.js";
 import { applyThemeToAllTabs, retargetTabsToTheme, newPageTheme } from "../state/tabs.js";
 import { addWarning } from "./warnings.js";
@@ -200,12 +200,7 @@ export function renderThemeSelector() {
 
     // Built-ins stay untouched. Edit a copy via the "+" button below.
     if (!theme.builtin && !theme.orphaned) {
-      const edit = document.createElement("button");
-      edit.type = "button";
-      edit.className = "theme-chip__edit";
-      edit.innerHTML = icon("pencil");
-      edit.title = t("template.chipEdit", { label: theme.label });
-      edit.setAttribute("aria-label", edit.title);
+      const edit = iconButton({ icon: "pencil", label: t("template.chipEdit", { label: theme.label }), className: "theme-chip__edit" });
       edit.addEventListener("click", event => {
         event.stopPropagation();
         openEditorFor(getTheme(theme.id));

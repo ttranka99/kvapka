@@ -51,6 +51,8 @@ import {
 import { walkSections } from "../layout/sectionWalker.js";
 import { computeChartGroups } from "../layout/chartGroups.js";
 import { icon } from "../ui/icon.js";
+import { iconButton } from "../ui/iconButton.js";
+import { el } from "../visuals/previewDom.js";
 import { initThumb, syncThumb } from "../ui/thumb.js";
 import { leave, durationMs, flashEl, snapshotBoxes, playBoxes, settleBoxes } from "../ui/motion.js";
 import { confirmDialog } from "../ui/dialog.js";
@@ -89,12 +91,6 @@ let shownFindings = null;
 // charts fit in a row (that follows from minChartWidth at layout time).
 const PREVIEW_CHART_COLS = 2;
 
-const el = (tag, className, text) => {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text != null) node.textContent = text;
-  return node;
-};
 
 // --- Public API --------------------------------------------------------
 
@@ -631,12 +627,7 @@ function renderKpiBandsList(g, motion) {
     const head = el("div", "theme-kpi-band__head");
     head.appendChild(el("span", "theme-kpi-band__title", bandTitle(section, i, g)));
 
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "icon-circle theme-kpi-band__remove";
-    removeBtn.title = t("editor.band.remove");
-    removeBtn.setAttribute("aria-label", t("editor.band.remove"));
-    removeBtn.innerHTML = icon("close");
+    const removeBtn = iconButton({ icon: "close", label: t("editor.band.remove"), className: "icon-circle theme-kpi-band__remove" });
     // The card fades out before the list is rebuilt without it (R2).
     removeBtn.addEventListener("click", () => leave(row, () => removeSection(bandId)));
     head.appendChild(removeBtn);

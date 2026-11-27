@@ -52,9 +52,9 @@
 </head>
 
 <body>
-    <!-- Icon sprite. Glyphs used more than once, and all glyphs built in JS, are
-         <use href="#i-..."> of these, so no JS file carries SVG and stroke weight
-         can't drift. Icons used once (export arrow, reset button) stay inline. -->
+    <!-- Icon sprite. Every glyph of the app's controls is a <use href="#i-..."> of
+         these, so no JS file carries SVG and stroke weight can't drift. (The mock
+         visuals in Customize Elements draw their own artwork and stay as they are.) -->
     <svg class="icon-sprite" width="0" height="0" aria-hidden="true">
         <defs>
             <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></g></symbol>
@@ -98,6 +98,22 @@
             <symbol id="i-cat-tableMatrix" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 14.75h18M9 4v16"/></g></symbol>
             <symbol id="i-cat-maps" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></g></symbol>
             <symbol id="i-cat-other" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><circle cx="16.5" cy="7.5" r="3.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M13 16.5h7M16.5 13v7"/></g></symbol>
+            <!-- The editor's own icons: project and history buttons, Customize Elements tools. -->
+            <symbol id="i-reset-cw" viewBox="0 0 24 24"><g fill="none"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-undo" viewBox="0 0 24 24"><g fill="none"><path d="M9 14 4 9l5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-redo" viewBox="0 0 24 24"><g fill="none"><path d="m15 14 5-5-5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-folder" viewBox="0 0 24 24"><g fill="none"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-doc-new" viewBox="0 0 24 24"><g fill="none"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5M12 11v6m-3-3h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-doc-save" viewBox="0 0 24 24"><g fill="none"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 3v5h7V3M8 21v-6h8v6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-upload" viewBox="0 0 24 24"><g fill="none"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-download" viewBox="0 0 24 24"><g fill="none"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-reset" viewBox="0 0 24 24"><g fill="none"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-highlight" viewBox="0 0 24 24"><g fill="none"><path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4L12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-compare" viewBox="0 0 24 24"><g fill="none"><rect x="4" y="6" width="16" height="12" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M12 6v12" stroke="currentColor" stroke-width="1.7"/><path d="M6.5 6H12v12H6.5A2.5 2.5 0 0 1 4 15.5v-7A2.5 2.5 0 0 1 6.5 6Z" fill="currentColor" opacity="0.3"/></g></symbol>
+            <symbol id="i-minus" viewBox="0 0 24 24"><g fill="none"><path d="M6 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g></symbol>
+            <symbol id="i-zoom-in" viewBox="0 0 24 24"><g fill="none"><path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g></symbol>
+            <symbol id="i-fit" viewBox="0 0 24 24"><g fill="none"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-link" viewBox="0 0 24 24"><g fill="none"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g></symbol>
         </defs>
     </svg>
 
@@ -225,7 +241,7 @@
                             </div>
 
                             <button id="reset-layout" class="btn btn-ghost full-btn">
-                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                <svg aria-hidden="true"><use href="#i-reset-cw"/></svg>
                                 <span data-i18n="template.reset"></span>
                             </button>
                     </section>
@@ -319,10 +335,10 @@
                              Enabled by state/history.js. -->
                         <div class="history-buttons" role="group" data-i18n-aria-label="history.group">
                             <button type="button" id="undo-btn" class="btn btn-ghost history-btn" data-i18n-aria-label="history.undo" data-i18n-title="history.undo" disabled>
-                                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 14 4 9l5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                <svg aria-hidden="true"><use href="#i-undo"/></svg>
                             </button>
                             <button type="button" id="redo-btn" class="btn btn-ghost history-btn" data-i18n-aria-label="history.redo" data-i18n-title="history.redo" disabled>
-                                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m15 14 5-5-5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                <svg aria-hidden="true"><use href="#i-redo"/></svg>
                             </button>
                         </div>
 
@@ -331,20 +347,20 @@
                              Wired in ui/projectMenu.js. -->
                         <div class="project-wrap">
                             <button type="button" id="project-menu-btn" class="btn btn-ghost project-menu-btn" data-i18n-aria-label="project.menu" aria-haspopup="menu" aria-expanded="false" aria-controls="project-menu">
-                                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                                <svg aria-hidden="true"><use href="#i-folder"/></svg>
                                 <span data-i18n="project.menu" data-i18n-stable></span>
                             </button>
                             <div id="project-menu" class="project-menu" role="menu" data-i18n-aria-label="project.menu">
                                 <button type="button" id="project-new" class="project-menu-item" role="menuitem">
-                                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5M12 11v6m-3-3h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                    <svg aria-hidden="true"><use href="#i-doc-new"/></svg>
                                     <span data-i18n="project.new"></span>
                                 </button>
                                 <button type="button" id="project-save" class="project-menu-item" role="menuitem">
-                                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 3v5h7V3M8 21v-6h8v6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                                    <svg aria-hidden="true"><use href="#i-doc-save"/></svg>
                                     <span data-i18n="project.save"></span>
                                 </button>
                                 <button type="button" id="project-open" class="project-menu-item" role="menuitem">
-                                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                    <svg aria-hidden="true"><use href="#i-upload"/></svg>
                                     <span data-i18n="project.open"></span>
                                 </button>
                             </div>
@@ -353,7 +369,7 @@
                     </div>
 
                     <button id="export-layout" class="btn btn-primary">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <svg aria-hidden="true"><use href="#i-download"/></svg>
                         <span data-i18n="topbar.export" data-i18n-stable></span>
                     </button>
 
