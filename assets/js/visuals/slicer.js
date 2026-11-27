@@ -21,7 +21,9 @@ function buildSlicerBody(host) {
 
 // sample: { header, items, selected, dropdown? }. The dropdown shows the
 // selected item unless the sample names its own text (the mock's "All").
-// ctx.tall: a card tall enough for the list under the dropdown too.
+// ctx.mode (visual mode): the slicer's own kind, "dropdown" or "list"
+// (model/ops.js slicerModeOf). It wins over the style's data.mode, so each
+// card is drawn as what it exports as. The mock passes no ctx.
 function fillSlicer(host, sample, styles, ctx) {
   setText(host.querySelector(".el-slicer__header"), sample.header);
   setText(host.querySelector(".el-dropdown__text"), sample.dropdown ?? sample.items[sample.selected] ?? "");
@@ -40,7 +42,8 @@ function fillSlicer(host, sample, styles, ctx) {
     row.classList.toggle("is-checked", i === sample.selected);
     setText(row.lastElementChild, text);
   });
-  host.classList.toggle("is-tall", !!(ctx && ctx.tall));
+  const frame = host.parentNode;
+  if (ctx && ctx.mode && frame) frame.dataset.mode = ctx.mode === "list" ? "basic" : "dropdown";
 }
 
 function buildSlicer(mock) {
@@ -58,7 +61,13 @@ export const slicer = {
   labelKey: "elements.type.slicer",
   family: "filter",
   category: "filters",
-  keywords: ["filter", "slicer", "dropdown", "list", "filtr", "průřez", "výběr", "seznam"],
+  keywords: ["filter", "slicer", "filtr", "průřez", "výběr"],
+  // One library item each (ui/palette.js). The id is stored as
+  // props.slicerMode (decision V-D7): a dropdown is one row, a list can span.
+  variants: [
+    { id: "dropdown", labelKey: "library.slicer.dropdown", icon: "slicer", keywords: ["dropdown", "rozbalovací"] },
+    { id: "list", labelKey: "library.slicer.list", icon: "slicer-list", keywords: ["list", "basic", "seznam"] }
+  ],
   styleFields: [
     choice("data.mode", "style", "items", ["Dropdown", "Basic"], "Dropdown"),
     bool("header.show", "header", "header", true),

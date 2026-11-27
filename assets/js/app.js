@@ -40,7 +40,7 @@ applyStaticText();
 
 // The visual library comes first (its rows are the kpi and slicer palette).
 initPalette(document.getElementById("visual-library"), {
-  slicer: () => handleAppendSlicer(),
+  slicer: variant => handleAppendSlicer(variant),
   kpi: () => handleAppendKpi(state.kpiBandIds()[0]),
   chart: () => {
     // A click adds a row with one chart at the end of the content zones.

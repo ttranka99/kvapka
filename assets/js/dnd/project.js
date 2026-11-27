@@ -130,6 +130,11 @@ function opErrorReason(error) {
 
 const OPTS = theme => ({ theme });
 
+/** The element a create drag ({ type, props? }, from the palette) inserts. */
+export function newElement(dragged) {
+  return dragged.props ? { type: dragged.type, props: clone(dragged.props) } : { type: dragged.type };
+}
+
 function run(page, theme, dragged, op, stripLocks) {
   let src = page;
   if (stripLocks && dragged.id) {
@@ -138,7 +143,7 @@ function run(page, theme, dragged, op, stripLocks) {
     delete el.lock;
     delete el.size;
   }
-  if (op.fn === "insert") return ops.insert(src, { type: dragged.type }, op.target, OPTS(theme));
+  if (op.fn === "insert") return ops.insert(src, newElement(dragged), op.target, OPTS(theme));
   return ops.move(src, dragged.id, op.target, OPTS(theme));
 }
 

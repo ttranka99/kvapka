@@ -21,6 +21,7 @@ import {
   lockedCards, blockersOf, refuse, sizeTarget, withZoneRowHeight, topLevelRows, slicerZoneKey
 } from "./edit.js";
 import { isLocked, MIN_KPI_WIDTH } from "../model/util.js";
+import { rowHeightOfCard } from "../layout/engine/bands.js";
 
 const resetBtn = document.getElementById("reset-layout");
 const applySelectionBtn = document.getElementById("apply-selection");
@@ -114,6 +115,9 @@ function applyHeightValue(info, val) {
   if (target.scope === "zone") {
     const isSlicer = target.id === slicerZoneKey();
     const min = isSlicer ? state.SLICER_HEIGHT : state.KPI_MIN_HEIGHT;
+    // The card shows its own height; a span's covers several rows, so the
+    // row height is its share (typed as-is it grew the band instead).
+    if (!isNaN(val)) val = snapToStep(rowHeightOfCard(page.zones[target.id], info.id, val, state.GAP_SMALL));
     if (isNaN(val) || val < min) {
       warn2(isSlicer ? "warnings.slicer.minHeight" : "warnings.kpi.minHeight", { min });
       return;

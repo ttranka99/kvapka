@@ -395,6 +395,13 @@ export default {
   "library.cat.tableMatrix": "Tabulka a matice",
   "library.cat.maps": "Mapy",
   "library.cat.other": "Ostatní",
+  "library.slicer.dropdown": "Rozbalovací slicer",
+  "library.slicer.list": "Seznamový slicer",
+  "library.slicer.mode": "Druh sliceru",
+  "library.slicer.modeDropdown": "Rozbalovací",
+  "library.slicer.modeList": "Seznam",
+  "library.slicer.noSpan": "Rozbalovací slicer má jen jednu řadu; přes více řad natáhnete seznamový slicer",
+  "library.slicer.noShrink": "Seznamový slicer se tu nevejde do jedné řady, proto zůstává seznamem",
 
   // --- Paleta a přetahování -----------------------------------------------
   "palette.dragHint": "Kliknutím přidáte, nebo přetáhněte na plátno",

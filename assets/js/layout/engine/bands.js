@@ -346,6 +346,16 @@ export function bandRowHeight(c, section, zone) {
 }
 
 /**
+ * The band row height a card height `h` on band element `id` means: a span
+ * is as tall as its rows plus the gaps between them, so its height is shared
+ * out over them; any other card is one row. Not snapped: the caller does.
+ */
+export function rowHeightOfCard(zone, id, h, gap) {
+  const n = Math.max(1, (zone?.rows || []).filter(r => r.includes(id)).length);
+  return (h - (n - 1) * gap) / n;
+}
+
+/**
  * The rows (ids) of a band and its height on the page (0 when empty). Every
  * row is drawn (decision G4): too many rows squeeze the page instead.
  */

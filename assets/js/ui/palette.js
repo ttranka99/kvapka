@@ -40,8 +40,11 @@ export function matchesTokens(tokens, words) {
 
 /**
  * What the library shows for `query`:
- *   { searching, groups: [{ id, icon, labelKey, open, items: [{ id, labelKey, icon }] }],
- *     hits: [typeId…], single: typeId | null }
+ *   { searching, groups: [{ id, icon, labelKey, open, items: [{ id, labelKey, icon, variant? }] }],
+ *     hits: [typeId…], single: typeId | null, singleVariant }
+ * A descriptor with `variants` (the slicer's dropdown and list) gives one item
+ * per variant, matched by the variant's label and keywords plus the type's.
+ * `hits` lists each type once; `single` is set only when one item matches.
  * `groups` is categories() (or a test's own), `labelOf` translates a key.
  * Searching, only groups with hits remain, all open. Without a search the
  * stored open state applies (a group not listed is open), and `only` (a group
@@ -53,30 +56,33 @@ export function libraryView({ groups, query = "", labelOf = key => key, groupsOp
   const out = groups
     .map(g => {
       const groupLabel = labelOf(g.labelKey);
-      const visuals = searching
-        ? g.visuals.filter(v => matchesTokens(tokens, [labelOf(v.labelKey), ...(v.keywords || []), groupLabel, v.id]))
-        : g.visuals;
+      const items = g.visuals.flatMap(v => (v.variants?.length
+        ? v.variants.map(x => ({ item: { id: v.id, labelKey: x.labelKey, icon: x.icon || v.icon || v.id, variant: x.id }, words: [labelOf(x.labelKey), ...(x.keywords || [])] }))
+        : [{ item: { id: v.id, labelKey: v.labelKey, icon: v.icon || v.id }, words: [] }])
+        .map(({ item, words }) => ({ item, words: [...words, labelOf(v.labelKey), ...(v.keywords || []), groupLabel, v.id] })));
       return {
         id: g.id,
         icon: g.icon,
         labelKey: g.labelKey,
         open: searching || groupsOpen[g.id] !== false,
-        items: visuals.map(v => ({ id: v.id, labelKey: v.labelKey, icon: v.icon || v.id })),
+        items: (searching ? items.filter(x => matchesTokens(tokens, x.words)) : items).map(x => x.item),
       };
     })
     .filter(g => (searching ? g.items.length > 0 : !only || g.id === only));
-  const hits = out.flatMap(g => g.items.map(item => item.id));
+  const all = out.flatMap(g => g.items);
+  const one = searching && all.length === 1 ? all[0] : null;
   return {
     searching,
     groups: out,
-    hits,
-    single: searching && hits.length === 1 ? hits[0] : null,
+    hits: [...new Set(all.map(item => item.id))],
+    single: one ? one.id : null,
+    singleVariant: one ? one.variant ?? null : null,
   };
 }
 
 // --- Events --------------------------------------------------------------------
 
-// { kind: "add" | "drag" | "drop", type }. "add" is a click, "drag" a drag
+// { kind: "add" | "drag" | "drop", type, variant? }. "add" is a click, "drag" a drag
 // starting, "drop" a drag that changed the page (it landed).
 const listeners = [];
 
@@ -106,13 +112,13 @@ const loadController = () => (controller ||= import("../dnd/controller.js"));
 // A drag from the library, until its pointerup tells whether it landed.
 let pendingDrop = null;
 
-/** Adds one `type` the way a click on its row does. */
-export function addVisual(type) {
+/** Adds one `type` (of library `variant`, if it has variants) the way a click on its row does. */
+export function addVisual(type, variant) {
   const page = getPage();
-  handlers[type]?.();
+  handlers[type]?.(variant);
   // A refusal (a full band) changes nothing and isn't an add.
   if (getPage() === page) return;
-  emit({ kind: "add", type });
+  emit({ kind: "add", type, ...(variant ? { variant } : {}) });
 }
 
 /** A button that adds `visual` on click and drags it onto the canvas. */
@@ -121,15 +127,16 @@ function visualButton(visual) {
   button.type = "button";
   button.className = "lib-item lib-item--row";
   button.dataset.type = visual.id;
+  if (visual.variant) button.dataset.variant = visual.variant;
   button.setAttribute("data-i18n-title", "palette.dragHint");
   button.title = t("palette.dragHint");
   button.innerHTML = icon(visual.icon || visual.id) + `<span class="lib-item-label" data-i18n="${visual.labelKey}"></span>`;
   button.querySelector(".lib-item-label").textContent = t(visual.labelKey);
-  bind(button, visual.id);
+  bind(button, visual.id, visual.variant);
   return button;
 }
 
-function bind(tile, type) {
+function bind(tile, type, variant) {
   let press = null;
   let dragged = false;
 
@@ -150,10 +157,10 @@ function bind(tile, type) {
     try { tile.releasePointerCapture(e.pointerId); } catch { /* already released */ }
     loadController().then(c => {
       if (c.isDragging()) return;
-      pendingDrop = { type, page: getPage() };
-      c.beginPaletteDrag(type, e, tile);
+      pendingDrop = { type, variant, page: getPage() };
+      c.beginPaletteDrag(type, e, tile, variant);
       // After the drag has measured the tile: a flyout may close now.
-      emit({ kind: "drag", type });
+      emit({ kind: "drag", type, ...(variant ? { variant } : {}) });
     });
   });
 
@@ -164,7 +171,7 @@ function bind(tile, type) {
   tile.addEventListener("click", e => {
     // The click that ends a drag isn't an add.
     if (dragged) { dragged = false; return; }
-    addVisual(type);
+    addVisual(type, variant);
     // A mouse click lets go of the tile so the arrow keys work on the new card at
     // once. Enter / Space (detail 0) keep the focus: that is the keyboard rule.
     if (e.detail > 0) tile.blur();
@@ -181,7 +188,7 @@ function watchDrops() {
       if (pendingDrop !== drop) return;
       pendingDrop = null;
       if (getPage() === drop.page) return;
-      emit({ kind: "drop", type: drop.type });
+      emit({ kind: "drop", type: drop.type, ...(drop.variant ? { variant: drop.variant } : {}) });
     }, 0);
   };
   window.addEventListener("pointerup", settle);
@@ -250,7 +257,8 @@ export function focusLibrarySearch() {
 
 /**
  * Builds the library into `container` (#visual-library). `onAdd` maps a type
- * to its click handler: { slicer: fn, kpi: fn, chart: fn }. A type without a
+ * to its click handler: { slicer: fn, kpi: fn, chart: fn }; a type with
+ * variants gets the clicked variant's id. A type without a
  * handler still renders and can be dragged.
  */
 export function initPalette(container, onAdd = {}) {
@@ -268,7 +276,7 @@ export function initPalette(container, onAdd = {}) {
       // One hit: Enter adds it, so "/ kpi Enter" works without the mouse.
       if (view?.single) {
         e.preventDefault();
-        addVisual(view.single);
+        addVisual(view.single, view.singleVariant ?? undefined);
       }
     } else if (e.key === "Escape") {
       // The nearest thing closes first: a query clears, an empty field lets

@@ -18,6 +18,8 @@
 // element styles reach it through the same applyStyles() the mock uses.
 
 import { getVisual } from "../visuals/registry.js";
+import { getPage } from "../state/state.js";
+import { slicerModeOf } from "../model/ops.js";
 import { seededSample } from "../visuals/sampleData.js";
 import { el, part, fold, setText } from "../visuals/previewDom.js";
 import { applyStyles } from "../elements/elementPreview.js";
@@ -53,7 +55,8 @@ export const visualTitleNode = layer => layer?._vz?.mock.querySelector(".el-titl
  *   scale       the canvas scale (drawn px per Power BI px)
  *   title       the text shown as the visual's title; placeholder: it is the auto name
  *   styles      the type's element styles (Customize Elements), or null
- *   minHeight   the type's minimum height: a card twice that tall counts as tall
+ *   minHeight   the type's minimum height (not read: a slicer is drawn by its
+ *               mode, slicerModeOf(), not by how tall its card is)
  *   epoch       bumped when styles or theme colors change, so the layer redraws
  * Does nothing if nothing it shows changed, except the scale, which is one
  * variable. Returns true if it redrew.
@@ -69,8 +72,9 @@ export function syncVisualLayer(layer, spec) {
   const sample = seededSample(vz.type, spec.id, spec.userSample);
   const w = Math.round(spec.w);
   const h = Math.round(spec.h);
-  const tall = spec.minHeight > 0 && h >= 2 * spec.minHeight;
-  const key = [spec.epoch, spec.locale, w, h, tall, spec.title, spec.placeholder, JSON.stringify(sample)].join("\x01");
+  // A slicer draws as its own kind, a dropdown box or a header + list (V-D7).
+  const mode = vz.type === "slicer" ? slicerModeOf(getPage(), spec.id) : null;
+  const key = [spec.epoch, spec.locale, w, h, mode, spec.title, spec.placeholder, JSON.stringify(sample)].join("\x01");
   if (vz.key === key) return false;
   vz.key = key;
 
@@ -87,7 +91,7 @@ export function syncVisualLayer(layer, spec) {
   setText(title, spec.title);
   title.classList.toggle("is-placeholder", !!spec.placeholder);
 
-  visual.sample.fill(vz.mock, sample, styles, { w, h, tall });
+  visual.sample.fill(vz.mock, sample, styles, { w, h, mode });
   return true;
 }
 

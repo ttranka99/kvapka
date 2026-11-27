@@ -36,12 +36,14 @@ import { addWarning } from "../ui/warnings.js";
 import { refreshSelection } from "../ui/selection.js";
 import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
-import { rectOf, withZoneRowHeight } from "./edit.js";
+import { rectOf, withZoneRowHeight, refuse } from "./edit.js";
 import { clone, isLocked, elementsUnder, MIN_KPI_WIDTH } from "../model/util.js";
 import { bandLimits } from "../model/reflow.js";
+import { slicerModeOf } from "../model/ops.js";
 import { projectSpan } from "../dnd/project.js";
 import * as feedback from "../dnd/feedback.js";
 import { visualScale } from "../dnd/scale.js";
+import { rowHeightOfCard } from "../layout/engine/bands.js";
 import { cardEl } from "../ui/motion.js";
 
 // The strong-snap catch radius, in screen px: divided by visualScale() at
@@ -549,8 +551,12 @@ export function bandDrag(zoneKey) {
   const zoneRect = layout.zones.get(zoneKey);
   if (!zone || zone.kind !== "band" || !zoneRect) return null;
   const rows = Math.max(1, zone.rows.length);
+  // The row height, not the first card's: that card may be a span, as tall
+  // as several rows, and starting from it made every upward drag ask for
+  // taller rows (the bar couldn't move up).
   const first = zone.rows[0]?.[0];
-  const startValue = Math.round(layout.boxes.get(first)?.h ?? zone.rowHeight ?? 0);
+  const box = layout.boxes.get(first);
+  const startValue = Math.round(box ? rowHeightOfCard(zone, first, box.h, state.GAP_SMALL) : zone.rowHeight ?? 0);
   const isSlicers = state.activeTheme.sections.find(s => s.id === zoneKey)?.type === "slicers";
   const own = new Set(zone.rows.flat());
   const top = zoneRect.y;
@@ -695,6 +701,13 @@ function spanTick() {
   const y = (p.y - r.top - canvas.clientTop) / visualScale();
   const k = spanRowAt(d, y);
   if (k === d.last || k === d.deniedAt) return;
+  // A dropdown slicer is one row (decision V-D7): growing it is refused with
+  // the reason, once per row tried; shrinking an old span back is fine.
+  if (k > d.first && slicerModeOf(d.page, d.id) === "dropdown") {
+    d.deniedAt = k;
+    refuse(t("library.slicer.noSpan"), [d.id]);
+    return;
+  }
   const v = projectSpan(d.page, d.theme, d.id, d.first, k, d.page);
   if (!v.ok) {
     d.deniedAt = k;

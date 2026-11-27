@@ -164,6 +164,7 @@
           "type": "object",
           "properties": {
             "title": { "type": "string" },
+            "slicerMode": { "enum": ["dropdown", "list"] },
             "sample": {
               "type": "object",
               "additionalProperties": false,
