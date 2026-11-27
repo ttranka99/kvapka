@@ -42,6 +42,7 @@ import { bandLimits } from "../model/reflow.js";
 import { projectSpan } from "../dnd/project.js";
 import * as feedback from "../dnd/feedback.js";
 import { visualScale } from "../dnd/scale.js";
+import { rowHeightOfCard } from "../layout/engine/bands.js";
 import { cardEl } from "../ui/motion.js";
 
 // The strong-snap catch radius, in screen px: divided by visualScale() at
@@ -549,8 +550,12 @@ export function bandDrag(zoneKey) {
   const zoneRect = layout.zones.get(zoneKey);
   if (!zone || zone.kind !== "band" || !zoneRect) return null;
   const rows = Math.max(1, zone.rows.length);
+  // The row height, not the first card's: that card may be a span, as tall
+  // as several rows, and starting from it made every upward drag ask for
+  // taller rows (the bar couldn't move up).
   const first = zone.rows[0]?.[0];
-  const startValue = Math.round(layout.boxes.get(first)?.h ?? zone.rowHeight ?? 0);
+  const box = layout.boxes.get(first);
+  const startValue = Math.round(box ? rowHeightOfCard(zone, first, box.h, state.GAP_SMALL) : zone.rowHeight ?? 0);
   const isSlicers = state.activeTheme.sections.find(s => s.id === zoneKey)?.type === "slicers";
   const own = new Set(zone.rows.flat());
   const top = zoneRect.y;
