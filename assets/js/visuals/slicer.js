@@ -3,64 +3,76 @@
 import { t } from "../i18n/i18n.js";
 import { SLICER_TEMPLATE } from "../export/visualTemplates.js";
 import { theme, num, bool, color, font, choice, background, border, shadow, padding, visualHeader } from "./styleFields.js";
-import { el, part, fold, svg, CHEVRON, ERASER, textVars, colorOf, setText } from "./previewDom.js";
+import { part, textVars, colorOf, setText } from "./previewDom.js";
+import { createSlicerSvg, drawSlicerSvg } from "./slicerSvg.js";
 
 // The slicer's drawing, shared by the Customize Elements mock and the canvas
-// in visual mode (ui/canvasVisual.js): the header, a dropdown and a list.
+// in visual mode (ui/canvasVisual.js): one vector <svg> (visuals/slicerSvg.js)
+// holding the header, a dropdown box and a list. Its title IS its header.
+//
+// The only HTML is .sv-title: an invisible box over the header text, so the
+// inline title editor (renderLayout.js) has a text node to type into.
 function buildSlicerBody(host) {
-  // Power BI's header: the field name, and the eraser (clear selections) at the far right.
-  const header = part("div", "el-slicer__header", "header");
-  header.appendChild(el("span", "el-slicer__name"));
-  header.appendChild(svg(ERASER));
-  host.appendChild(fold("header", header));
-
-  const items = part("div", "el-slicer__items", "items");
-  const dropdown = el("div", "el-dropdown");
-  dropdown.appendChild(el("span", "el-dropdown__text"));
-  dropdown.appendChild(svg(CHEVRON));
-  items.appendChild(dropdown);
-  items.appendChild(el("div", "el-list"));
-  host.appendChild(items);
+  host.appendChild(createSlicerSvg());
+  host.appendChild(part("div", "sv-title", "header"));
 }
 
-// sample: { header, items, selected, dropdown? }. The dropdown shows the
-// selected item unless the sample names its own text ("All", as Power BI
-// draws a slicer with nothing selected).
+// The svg's box: the frame minus its border and padding, in Power BI px.
+function contentBox(styles, w, h) {
+  const bw = styles["border.show"] ? Number(styles["border.width"]) || 0 : 0;
+  const p = side => Number(styles[`padding.${side}`]) || 0;
+  return { x: bw + p("left"), y: bw + p("top"), w: Math.max(1, w - 2 * bw - p("left") - p("right")), h: Math.max(1, h - 2 * bw - p("top") - p("bottom")) };
+}
+
+function draw(host, styles, w, h, extra) {
+  const svg = host.querySelector(".el-slicer-svg");
+  const box = contentBox(styles, w, h);
+  const hb = drawSlicerSvg(svg, { w: box.w, h: box.h, styles, ...extra });
+  // The title box sits over the header text.
+  const title = host.querySelector(".sv-title");
+  const s = title.style;
+  s.setProperty("left", `${box.x + hb.x}px`);
+  s.setProperty("top", `${box.y + hb.y}px`);
+  s.setProperty("width", `${hb.w}px`);
+  s.setProperty("height", `${hb.h}px`);
+}
+
+// sample: { header, items, selected, dropdown? }. The dropdown reads "All" (as
+// Power BI draws a slicer with nothing selected) unless the sample names its own text.
 // ctx.mode (visual mode): the slicer's own kind, "dropdown" or "list"
 // (model/ops.js slicerModeOf). It wins over the style's data.mode, so each
-// card is drawn as what it exports as. The mock passes no ctx.
-function fillSlicer(host, sample, styles, ctx) {
-  setText(host.querySelector(".el-slicer__name"), sample.header);
-  setText(host.querySelector(".el-dropdown__text"), sample.dropdown ?? sample.items[sample.selected] ?? "");
-  const list = host.querySelector(".el-list");
-  // Rows are built only when the number of items changes.
-  if (list.children.length !== sample.items.length) {
-    list.replaceChildren(...sample.items.map(() => {
-      const row = el("div", "el-list__item");
-      row.appendChild(el("span", "el-list__box"));
-      row.appendChild(el("span", "el-list__text"));
-      return row;
-    }));
-  }
-  sample.items.forEach((text, i) => {
-    const row = list.children[i];
-    row.classList.toggle("is-checked", i === sample.selected);
-    // The fill-in animation staggers the rows by this (visual mode, at most 8).
-    row.style.setProperty("--i", String(Math.min(i, 7)));
-    setText(row.lastElementChild, text);
-  });
+// card is drawn as what it exports as. ctx.title is the typed title (it is
+// the header), else the sample's field name. The mock passes no ctx.
+function fillSlicer(host, sample, styles, ctx = {}) {
+  const header = ctx.title || sample.header;
+  const mode = ctx.mode ? (ctx.mode === "list" ? "list" : "dropdown") : (styles["data.mode"] === "Basic" ? "list" : "dropdown");
+  setText(host.querySelector(".sv-title"), header);
   const frame = host.parentNode;
-  if (ctx && ctx.mode && frame) frame.dataset.mode = ctx.mode === "list" ? "basic" : "dropdown";
+  if (frame) frame.dataset.mode = mode === "list" ? "basic" : "dropdown";
+  draw(host, styles, ctx.w || 240, ctx.h || 92, {
+    mode, header, headerShow: !!ctx.title || styles["header.show"] !== false,
+    items: sample.items, selected: sample.selected,
+    all: sample.dropdown ?? sample.items[sample.selected] ?? "",
+    scale: ctx.scale
+  });
+}
+
+// A zoom change redraws nothing but the svg's real size.
+function rescaleSlicer(host, scale) {
+  const svg = host.querySelector(".el-slicer-svg");
+  if (svg) drawSlicerSvg(svg, { scale });
 }
 
 function buildSlicer(mock) {
   buildSlicerBody(mock);
-  fillSlicer(mock, {
+  // The mock keeps its sample, so a restyle redraws without being handed one.
+  mock._sample = {
     header: t("elements.sample.slicerHeader"),
     items: ["europe", "americas", "asia", "africa"].map(key => t(`elements.sample.${key}`)),
     selected: 0,
     dropdown: t("elements.sample.all")
-  });
+  };
+  fillSlicer(mock, mock._sample, {}, {});
 }
 
 export const slicer = {
@@ -99,7 +111,9 @@ export const slicer = {
     build: buildSlicer,
     applyStyles(frame, values) {
       const s = frame.style;
-      frame.dataset.mode = values["data.mode"] === "Basic" ? "basic" : "dropdown";
+      const [w, h] = slicer.preview.size(values);
+      const mock = frame.querySelector(".el-mock");
+      if (mock?._sample) fillSlicer(mock, mock._sample, values, { w, h });
       frame.dataset.header = values["header.show"] ? "on" : "off";
       textVars(s, "header", values, "header", { sizeKey: "textSize", colorKey: "fontColor" });
       s.setProperty("--header-bg", colorOf(values["header.background"]));
@@ -117,7 +131,8 @@ export const slicer = {
       dropdown: t("elements.sample.all")
     }),
     build: buildSlicerBody,
-    fill: fillSlicer
+    fill: fillSlicer,
+    rescale: rescaleSlicer
   },
   pbir: { template: SLICER_TEMPLATE, zBase: 1000 }
 };

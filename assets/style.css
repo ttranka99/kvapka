@@ -4671,7 +4671,10 @@ body.is-dnd-dragging .canvas-add-scope {
 /* ===== V2 visual mode ===== */
 /* Visual mode draws each visual with dummy data (ui/canvasVisual.js): one
    .canvas-visual layer per card, under the label and the controls, at Power BI
-   px (--w, --h) scaled by the canvas scale (--vscale). It never takes a click. */
+   px (--w, --h), enlarged by the canvas scale (--vscale) with CSS zoom, so text and
+   lines are laid out and drawn at the real size (crisp at any zoom); a slicer's svg
+   undoes the zoom and takes its real size itself. It never takes a click. No
+   permanent compositing hint here: only the running fill-in may composite. */
 
 /* The stage-head toggle. */
 .visual-mode-btn[aria-pressed="true"] {
@@ -4697,15 +4700,14 @@ body.is-dnd-dragging .canvas-add-scope {
   left: 0;
   width: var(--w, 100%);
   height: var(--h, 100%);
-  transform: scale(var(--vscale, 1));
-  transform-origin: 0 0;
+  zoom: var(--vscale, 1);
   transition: none;
 }
 
 /* Nothing eases inside a layer: it is redrawn at the solved size every render. */
 .canvas-visual .el-fold,
-.canvas-visual .el-dropdown,
-.canvas-visual .el-list {
+.canvas-visual .sv-dd,
+.canvas-visual .sv-list {
   transition: none;
 }
 
@@ -4731,6 +4733,16 @@ body.visual-mode .canvas-element.has-visual:hover:not(.selected) {
 body.visual-mode .canvas-element.has-visual::before,
 body.visual-mode .canvas-element.has-visual .canvas-element-label {
   opacity: 0;
+}
+
+/* A slicer's header text gives way to the editor while its title is edited. */
+.canvas-element.is-title-editing .canvas-visual .sv-header {
+  opacity: 0;
+}
+
+.canvas-element.is-title-editing .canvas-visual .sv-title {
+  color: var(--header-color, #252423);
+  overflow: visible;
 }
 
 /* The title, inside the visual. */
@@ -4949,11 +4961,11 @@ body:not(.visual-mode) #sel-sample {
   animation: vz-rise 320ms var(--ease-out) calc(var(--enter-delay, 0ms) + 60ms) both;
 }
 
-.canvas-visual.is-entering .el-dropdown {
+.canvas-visual.is-entering .sv-dd:not(.is-off) {
   animation: vz-fade 240ms var(--ease-out) var(--enter-delay, 0ms) both;
 }
 
-.canvas-visual.is-entering .el-list__item {
+.canvas-visual.is-entering .sv-row {
   animation: vz-fade 220ms var(--ease-out) calc(var(--enter-delay, 0ms) + var(--i, 0) * 30ms) both;
 }
 

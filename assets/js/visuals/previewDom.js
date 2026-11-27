@@ -62,12 +62,6 @@ export const svg = markup => {
   return wrap.firstElementChild;
 };
 
-// Power BI's thin, wide chevron (it points up when the box is open).
-export const CHEVRON = '<svg class="el-chevron" viewBox="0 0 16 8" aria-hidden="true"><path d="M1 1l7 6 7-6" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
-// The outline eraser in a slicer's header.
-export const ERASER = '<svg class="el-eraser" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.2 2.4l4.4 4.4a1 1 0 010 1.4L8.5 13.3H5.3L2.4 10.4a1 1 0 010-1.4l5.4-5.4a1 1 0 011.4-.2zM5 6.2l4.8 4.8M7 13.3h7" fill="none" stroke="currentColor" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
 // Power BI's visual header: the icons shown over a visual on hover.
 export function chrome() {
   const node = part("div", "el-chrome", "chrome");
