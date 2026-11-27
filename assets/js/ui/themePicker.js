@@ -83,7 +83,9 @@ export function initThemePicker(options) {
 
 function syncScopeButtons() {
   scopeButtons.forEach(button => {
-    button.classList.toggle("active", button.dataset.scope === scope);
+    const on = button.dataset.scope === scope;
+    button.classList.toggle("active", on);
+    button.setAttribute("aria-pressed", String(on));
   });
   if (scopeButtons.length) syncThumb(scopeButtons[0].parentElement);
 }
@@ -108,6 +110,7 @@ export function syncPlacementControls() {
     const usable = available.includes(placement);
 
     button.classList.toggle("active", placement === active);
+    button.setAttribute("aria-pressed", String(placement === active));
     button.disabled = !usable;
     if (!usable) {
       missing.push(placementLabel(placement));
@@ -169,7 +172,9 @@ export function renderThemeSelector() {
   const signature = JSON.stringify(themes.map(t => [t.id, t.label, t.canvasWidth, t.canvasHeight, t.builtin, t.orphaned]));
   if (signature === builtSignature) {
     Array.from(selectorEl.children).forEach((chip, i) => {
-      chip.classList.toggle("active", themes[i].id === activeId);
+      const on = themes[i].id === activeId;
+      chip.classList.toggle("active", on);
+      chip.firstChild.setAttribute("aria-pressed", String(on));
     });
     return;
   }
@@ -186,6 +191,7 @@ export function renderThemeSelector() {
     const pick = document.createElement("button");
     pick.type = "button";
     pick.className = "theme-chip__label";
+    pick.setAttribute("aria-pressed", String(theme.id === activeId));
     // Marked, so it isn't mistaken for a live layout with the same name.
     pick.textContent = theme.orphaned ? t("template.chipDeleted", { label: theme.label }) : theme.label;
     pick.title = t("template.chipTitle", { label: theme.label, width: theme.canvasWidth, height: theme.canvasHeight });

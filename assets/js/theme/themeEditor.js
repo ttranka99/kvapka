@@ -575,7 +575,9 @@ function toggle(className, options, onPick) {
 
 function setToggleValue(group, value) {
   group.querySelectorAll(".theme-toggle__option").forEach(b => {
-    b.classList.toggle("is-active", b.dataset.value === String(value));
+    const on = b.dataset.value === String(value);
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-pressed", String(on));
   });
   syncThumb(group);
 }
@@ -867,7 +869,9 @@ function renderControls(g, motion) {
   });
 
   root.querySelectorAll("[data-placement]").forEach(b => {
-    b.classList.toggle("active", b.dataset.placement === draft.placement);
+    const on = b.dataset.placement === draft.placement;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", String(on));
   });
   const placementGroup = root.querySelector(".theme-editor__placement .segmented");
   if (placementGroup) syncThumb(placementGroup);

@@ -140,6 +140,8 @@ function suppressHoverIfCursorOver(btn) {
 // button after the click, needs suppressHoverIfCursorOver.
 function syncLockButton(btn, locked, title) {
   btn.title = title;
+  btn.setAttribute("aria-label", title);
+  btn.setAttribute("aria-pressed", String(locked));
   if (btn._locked === locked) return false;
   btn._locked = locked;
   btn.classList.toggle("is-on", locked);
@@ -237,6 +239,19 @@ const removeTitle = type => ({
   chart: t("canvas.removeChart")
 })[type] ?? t("canvas.removeUnknown");
 
+// Makes a canvas box reachable by keyboard: it takes Tab focus and Enter or
+// Space selects it, as a click does. Only when the key lands on the box itself,
+// so the lock and × buttons keep their own Enter and Space.
+function makeSelectable(node, select) {
+  node.tabIndex = 0;
+  node.setAttribute("role", "group");
+  node.addEventListener("keydown", (e) => {
+    if (e.target !== node || (e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault();
+    select();
+  });
+}
+
 // A new card for element `id`: the label, then the top-right cluster with
 // only lock and remove (adding uses the hover "+" on the relevant edge).
 // renderLayout patches everything that can change; this builds the parts
@@ -276,6 +291,7 @@ function buildCard(id, type) {
     e.stopPropagation();
     selectElement(id);
   });
+  makeSelectable(el, () => selectElement(id));
   // A press on the body arms a move (dnd/controller.js); under 4 px it stays
   // the click above. The lock and × buttons never arm one.
   el.addEventListener("pointerdown", (e) => armCardDrag(e, id, el));
@@ -367,6 +383,7 @@ function appendEdgeAddControl({ zone, btnPos, scope, onClick, title }) {
   btn.className = "icon-circle canvas-add-btn";
   btn.innerHTML = icon("plus");
   btn.title = title;
+  btn.setAttribute("aria-label", title);
   btn.style.left = btnPos.x + "px";
   btn.style.top = btnPos.y + "px";
   // A "+" click must not start a drag on the resize strip beneath it.
@@ -461,7 +478,9 @@ export function renderLayout(opts) {
     markLocked(el, lock.width, lock.height);
     const parts = el._parts;
     parts.label.textContent = labelText;
+    el.setAttribute("aria-label", labelText);
     parts.removeBtn.title = removeTitle;
+    parts.removeBtn.setAttribute("aria-label", removeTitle);
     const flipped = syncLockButton(parts.lockBtn, lock.button, lock.title);
     if (flipped || parts.fresh) lockButtons.push(parts.lockBtn);
     parts.fresh = false;
@@ -489,19 +508,21 @@ export function renderLayout(opts) {
     const titleLabel = document.createElement("div");
     titleLabel.className = "canvas-element-label";
     title.appendChild(titleLabel);
+    const selectTitle = () => setSelected({
+      kind: "title",
+      labelType: t("selection.kind.header"),
+      x: state.MARGIN,
+      y: state.getLayout().layout.TITLE_Y,
+      width: state.USABLE_WIDTH,
+      height: state.TITLE_HEIGHT,
+      id: null,
+      editable: { w: false, h: false }
+    });
     title.addEventListener("click", (e) => {
       e.stopPropagation();
-      setSelected({
-        kind: "title",
-        labelType: t("selection.kind.header"),
-        x: state.MARGIN,
-        y: state.getLayout().layout.TITLE_Y,
-        width: state.USABLE_WIDTH,
-        height: state.TITLE_HEIGHT,
-        id: null,
-        editable: { w: false, h: false }
-      });
+      selectTitle();
     });
+    makeSelectable(title, selectTitle);
     canvas.prepend(title);
   }
   title.style.left = scale(state.MARGIN) + "px";
@@ -510,6 +531,7 @@ export function renderLayout(opts) {
   title.style.height = scale(state.TITLE_HEIGHT) + "px";
   const titleLabel = title.firstChild;
   titleLabel.textContent = t("canvas.header", { width: state.USABLE_WIDTH, height: state.TITLE_HEIGHT });
+  title.setAttribute("aria-label", titleLabel.textContent);
   // Scales like other labels, but is also capped by the title box's height
   // (which shrinks with the template, e.g. HD), so at extreme zoom-out the
   // text can't outgrow the box. The cap is in drawn px, like the box, and

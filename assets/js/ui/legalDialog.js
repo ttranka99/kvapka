@@ -58,6 +58,7 @@ export async function openLegal(page, { onBack, trigger } = {}) {
   const body = document.createElement("div");
   body.className = "legal-doc";
   body.tabIndex = 0;
+  body.setAttribute("role", "region");
   body.setAttribute("aria-labelledby", titleId);
   const source = article.querySelector(".legal-doc");
   for (const node of source ? source.childNodes : []) {

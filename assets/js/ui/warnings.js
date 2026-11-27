@@ -518,14 +518,29 @@ function initBell() {
 
   bell.addEventListener("animationend", () => bell.classList.remove("ringing"));
 
+  const setOpen = (open) => {
+    if (open) fitPanel(panel);
+    panel.classList.toggle("open", open);
+    bell.classList.toggle("menu-open", open);
+    bell.setAttribute("aria-expanded", String(open));
+  };
+
   bell.addEventListener("click", (e) => {
     e.stopPropagation();
     const isOpen = !panel.classList.contains("open");
-    if (isOpen) fitPanel(panel);
-    panel.classList.toggle("open", isOpen);
-    bell.classList.toggle("menu-open", isOpen);
+    setOpen(isOpen);
     if (isOpen) collapseActiveToastsToPanel();
   });
+
+  // Esc closes the panel and hands focus back to the bell. Capture phase, so
+  // it goes before the editor's and the shortcuts' Esc, which then stand down.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented || !panel.classList.contains("open")) return;
+    if (document.querySelector("dialog[open]")) return;
+    e.preventDefault();
+    setOpen(false);
+    bell.focus({ preventScroll: true });
+  }, true);
 
   window.addEventListener("resize", () => {
     if (panel.classList.contains("open")) fitPanel(panel);
@@ -535,8 +550,7 @@ function initBell() {
   document.addEventListener("click", (e) => {
     if (!panel.classList.contains("open")) return;
     if (panel.contains(e.target) || bell.contains(e.target)) return;
-    panel.classList.remove("open");
-    bell.classList.remove("menu-open");
+    setOpen(false);
   });
 }
 

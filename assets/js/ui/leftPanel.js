@@ -875,7 +875,10 @@ function bindLang() {
     const now = getLocale();
     code.textContent = now.toUpperCase();
     code.lang = now;
-    button.setAttribute("aria-label", t(otherLocale(now) === "en" ? "topbar.languageToEn" : "topbar.languageToCs"));
+    // The name holds the visible text (the code, and "Language" in the expanded strip).
+    const action = t(otherLocale(now) === "en" ? "topbar.languageToEn" : "topbar.languageToCs");
+    button.setAttribute("aria-label", t("topbar.languageName", { code: now.toUpperCase(), action }));
+    button.dataset.tip = action;   // the tooltip says only where a click goes
   };
   button.addEventListener("click", () => setLocale(otherLocale(getLocale())));
   sync();
@@ -965,7 +968,7 @@ let tipTimer = 0;
 function showTip(button) {
   // Expanded, the labels are on screen.
   if (!tip || isExpanded()) return;
-  const text = button.getAttribute("aria-label") || "";
+  const text = button.dataset.tip || button.getAttribute("aria-label") || "";
   if (!text) return;
   tip.querySelector(".lp-tip-text").textContent = text;
   const kbd = tip.querySelector("kbd");

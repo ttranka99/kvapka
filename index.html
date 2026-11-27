@@ -124,7 +124,7 @@
                 <div class="lp-strip-foot">
                     <!-- The bell opens to the right of the strip (its flyout is after the card: the strip
                          clips, it can't live in it). The language pill is a one-click CS / EN toggle. -->
-                    <button id="notification-bell" type="button" class="lp-strip-btn notification-bell" aria-haspopup="true" data-i18n-aria-label="topbar.notifications"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-bell"/></svg><span class="notification-badge" aria-hidden="true"></span></span><span class="lp-label" data-i18n="topbar.notifications"></span></button>
+                    <button id="notification-bell" type="button" class="lp-strip-btn notification-bell" aria-expanded="false" aria-controls="notification-panel" data-i18n-aria-label="topbar.notifications"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-bell"/></svg><span class="notification-badge" aria-hidden="true"></span></span><span class="lp-label" data-i18n="topbar.notifications"></span></button>
                     <button type="button" id="lang-btn" class="lp-strip-btn" data-i18n-aria-label="topbar.language"><span class="lp-ico"><span class="lp-lang-code" id="lang-code" aria-hidden="true">CS</span></span><span class="lp-label" data-i18n="topbar.language"></span></button>
                     <button type="button" id="help-btn" class="lp-strip-btn" aria-haspopup="dialog" data-i18n-aria-label="rail.help" data-kbd="?"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-help"/></svg></span><span class="lp-label" data-i18n="rail.help"></span><kbd class="lp-kbd" aria-hidden="true">?</kbd></button>
                     <button type="button" id="about-btn" class="lp-strip-btn" aria-haspopup="dialog" data-i18n-aria-label="rail.about"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-info"/></svg></span><span class="lp-label" data-i18n="rail.about"></span></button>
@@ -202,7 +202,7 @@
                                 <div class="collapsible" id="slicer-fill-field">
                                     <div class="collapsible-inner">
                                         <div class="panel-row">
-                                            <label id="label-slicer-fill" data-i18n="template.slicerFill"></label>
+                                            <label id="label-slicer-fill" for="slicer-fill" data-i18n="template.slicerFill"></label>
                                             <!-- The switch is built by app.js (ui/switch.js). -->
                                             <span id="slicer-fill-mount"></span>
                                         </div>
@@ -227,19 +227,19 @@
                     <section class="lp-pane" data-pane="element" id="selection-details">
                             <div class="sel-row" id="sel-row-height">
                                 <strong data-i18n="selection.height"></strong>
-                                <span class="editable-value" id="edit-height-wrapper" tabindex="0" data-i18n-title="selection.editHint">
+                                <span class="editable-value" id="edit-height-wrapper" data-i18n-title="selection.editHint">
                                     <span id="sel-height"></span><span class="unit">px</span>
                                 </span>
-                                <input id="input-height" type="number" class="inline-edit-input m-reveal hidden" />
+                                <input id="input-height" type="number" class="inline-edit-input m-reveal hidden" data-i18n-aria-label="selection.height" />
                                 <button class="icon-swap copy-btn edit-pencil-btn push-right" type="button" id="edit-height-pencil" data-i18n-title="selection.editValue" data-i18n-aria-label="selection.editHeight"><svg aria-hidden="true"><use href="#i-pencil"/></svg></button>
                                 <button class="icon-swap copy-btn" type="button" data-copy-target="sel-height" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyHeight"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
                             </div>
                             <div class="sel-row" id="sel-row-width">
                                 <strong data-i18n="selection.width"></strong>
-                                <span class="editable-value" id="edit-width-wrapper" tabindex="0" data-i18n-title="selection.editHint">
+                                <span class="editable-value" id="edit-width-wrapper" data-i18n-title="selection.editHint">
                                     <span id="sel-width"></span><span class="unit">px</span>
                                 </span>
-                                <input id="input-width" type="number" class="inline-edit-input m-reveal hidden" />
+                                <input id="input-width" type="number" class="inline-edit-input m-reveal hidden" data-i18n-aria-label="selection.width" />
                                 <button class="icon-swap copy-btn edit-pencil-btn push-right" type="button" id="edit-width-pencil" data-i18n-title="selection.editValue" data-i18n-aria-label="selection.editWidth"><svg aria-hidden="true"><use href="#i-pencil"/></svg></button>
                                 <button class="icon-swap copy-btn" type="button" data-copy-target="sel-width" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyWidth"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
                             </div>
@@ -278,7 +278,7 @@
                     <div id="notification-list" class="notification-list"></div>
                 </div>
 
-                <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
+                <div id="toast-container" class="toast-container"></div>
             </div>
           </div>
         </nav>
@@ -350,7 +350,7 @@
                     </button>
 
                     <!-- Stacked only: opens the group above. -->
-                    <button type="button" id="stage-more" class="icon-circle stage-more" aria-haspopup="true" aria-expanded="false" aria-controls="stage-more-group" data-i18n-aria-label="stage.more" data-i18n-title="stage.more">
+                    <button type="button" id="stage-more" class="icon-circle stage-more" aria-expanded="false" aria-controls="stage-more-group" data-i18n-aria-label="stage.more" data-i18n-title="stage.more">
                         <svg aria-hidden="true"><use href="#i-more"/></svg>
                     </button>
                 </div>
@@ -362,7 +362,7 @@
                 </div>
             </div>
             <!-- The real size the sheet is drawn at; a click shows the whole sheet (ui/fitChip.js, ui/camera.js). -->
-            <button type="button" id="fit-chip" class="fit-chip" data-i18n-title="stage.fitAll" data-i18n-aria-label="stage.fitAll"></button>
+            <button type="button" id="fit-chip" class="fit-chip" data-i18n-title="stage.fitAll"></button>
         </main>
 
         <!-- The rail's "Customize Elements" section (ui/rail.js), built by

@@ -60,6 +60,7 @@ import { setHistoryDelegate, syncHistoryButtons } from "../state/history.js";
 import { icon } from "../ui/icon.js";
 import { createSwitch } from "../ui/switch.js";
 import { initThumb, syncThumb } from "../ui/thumb.js";
+import { bindRoving, syncRoving } from "../ui/roving.js";
 import { durationMs, leave } from "../ui/motion.js";
 import { choiceDialog } from "../ui/dialog.js";
 import { setRailDot } from "../ui/rail.js";
@@ -214,6 +215,7 @@ function buildHead() {
     button.addEventListener("click", () => selectType(type));
     types.appendChild(button);
   });
+  bindRoving(types, ".elements__type");
   head.appendChild(types);
   // One slate pill slides to the chosen type (ui/thumb.js).
   initThumb(types);
@@ -312,7 +314,7 @@ function buildStage() {
     button.dataset.type = type;
     button.title = typeLabel(type);
     button.setAttribute("aria-label", typeLabel(type));
-    const frame = buildFrame(type);
+    const frame = buildFrame(type, { inline: true });   // a button holds spans, not divs
     frame.setAttribute("aria-hidden", "true");
     button.appendChild(frame);
     button.addEventListener("click", () => selectType(type));
@@ -375,6 +377,7 @@ function selectType(type, { force = false } = {}) {
     button.classList.toggle("active", active);
     button.setAttribute("aria-selected", String(active));
   });
+  syncRoving(root.querySelector(".elements__types"), ".elements__type");
   syncThumb(root.querySelector(".elements__types"));
   root.querySelectorAll(".elements__strip-item").forEach(button => {
     button.classList.toggle("is-active", button.dataset.type === type);
@@ -740,14 +743,18 @@ function enumField(field) {
     });
     group.appendChild(button);
   });
+  bindRoving(group, "[data-value]");
   row.appendChild(group);
   rows.set(field.key, {
     row, field,
-    update: value => group.querySelectorAll("[data-value]").forEach(b => {
-      const on = b.dataset.value === value;
-      b.classList.toggle("is-active", on);
-      b.setAttribute("aria-checked", String(on));
-    })
+    update: value => {
+      group.querySelectorAll("[data-value]").forEach(b => {
+        const on = b.dataset.value === value;
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-checked", String(on));
+      });
+      syncRoving(group, "[data-value]");
+    }
   });
   return row;
 }
@@ -770,14 +777,18 @@ function presetField(field) {
     button.addEventListener("click", () => edit(field, preset));
     pad.appendChild(button);
   });
+  bindRoving(pad, "[data-value]", { columns: 3 });
   row.appendChild(pad);
   rows.set(field.key, {
     row, field,
-    update: value => pad.querySelectorAll("[data-value]").forEach(b => {
-      const on = b.dataset.value === value;
-      b.classList.toggle("is-active", on);
-      b.setAttribute("aria-checked", String(on));
-    })
+    update: value => {
+      pad.querySelectorAll("[data-value]").forEach(b => {
+        const on = b.dataset.value === value;
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-checked", String(on));
+      });
+      syncRoving(pad, "[data-value]");
+    }
   });
   return row;
 }

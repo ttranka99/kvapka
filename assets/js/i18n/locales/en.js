@@ -391,6 +391,8 @@ export default {
   // R6-a: the language item switches CS / EN with one click; these name where it goes.
   "topbar.languageToEn": "Switch to English",
   "topbar.languageToCs": "Switch to Czech",
+  // Audit: the language item's name starts with what it shows (CS / EN), as its label does.
+  "topbar.languageName": "Language {code}: {action}",
   "shortcuts.move": "Move the selected element",
   "dnd.deny.noFit": "It doesn't fit here. The page has no room left.",
   "dnd.deny.locked": "“{name}” is locked, so it can't make room.",

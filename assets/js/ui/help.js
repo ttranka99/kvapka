@@ -107,7 +107,7 @@ function shortcutTable() {
 }
 
 function heading(key) {
-  const h = document.createElement("h2");
+  const h = document.createElement("h3");
   h.textContent = t(key);
   return h;
 }
@@ -127,6 +127,7 @@ export function openHelp({ section, returnFocus } = {}) {
   const body = document.createElement("div");
   body.className = "legal-doc help-doc";
   body.tabIndex = 0;
+  body.setAttribute("role", "region");
   body.setAttribute("aria-labelledby", titleId);
 
   const importSteps = document.createElement("ol");
