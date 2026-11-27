@@ -39,7 +39,7 @@ function buildChart(mock) {
 
 // --- The canvas drawing (visual mode) --------------------------------------
 //
-// sample: { series, categories, values }. The plot is a stretched SVG (grid,
+// sample: { xTitle, yTitle, categories, values }. The plot is a stretched SVG (grid,
 // area, line); every text is HTML, so a wide or tall card never squashes a
 // letter. Built once; fill() only writes numbers, texts and the color.
 
@@ -53,8 +53,8 @@ function buildChartBody(host) {
   const yAxis = el("div", "vz-chart__y");
   yAxis.appendChild(el("span", "vz-chart__ymax"));
   yAxis.appendChild(el("span", "vz-chart__ymin"));
+  body.appendChild(el("div", "vz-chart__ytitle"));
   body.appendChild(yAxis);
-
   const plot = el("div", "el-chart__plot vz-chart__plot");
   const chart = svgEl("svg", { viewBox: `0 0 ${PLOT} ${PLOT}`, preserveAspectRatio: "none", "aria-hidden": "true" });
   const grid = svgEl("g", {}, "el-chart__grid");
@@ -65,12 +65,8 @@ function buildChartBody(host) {
   plot.appendChild(chart);
   body.appendChild(plot);
   body.appendChild(el("div", "vz-chart__x"));
+  body.appendChild(el("div", "vz-chart__xtitle"));
   root.appendChild(body);
-
-  const legend = el("div", "vz-chart__legend");
-  legend.appendChild(el("span", "vz-chart__swatch"));
-  legend.appendChild(el("span", "vz-chart__series"));
-  root.appendChild(legend);
   host.appendChild(root);
 }
 
@@ -98,7 +94,8 @@ function fillChart(host, sample) {
   if (x.children.length !== n) x.replaceChildren(...values.map(() => el("span", "vz-chart__tick")));
   sample.categories.slice(0, n).forEach((text, i) => setText(x.children[i], text));
 
-  setText(host.querySelector(".vz-chart__series"), sample.series);
+  setText(host.querySelector(".vz-chart__xtitle"), sample.xTitle);
+  setText(host.querySelector(".vz-chart__ytitle"), sample.yTitle);
   // Data color 2 of the theme: the first color after the background and foreground.
   const color = resolveColor(SERIES_COLOR);
   host.style.setProperty("--series", color);
@@ -138,7 +135,8 @@ export const chart = {
   // Visual mode draws the chart with dummy data (see registry.js, "sample").
   sample: {
     defaults: rng => ({
-      series: t("visual.sample.series"),
+      xTitle: t("visual.sample.xTitle"),
+      yTitle: t("visual.sample.yTitle"),
       categories: t("visual.sample.months").split(","),
       values: walk(rng, 8)
     }),
