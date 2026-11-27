@@ -10,7 +10,7 @@ import { handleAddSlicer, handleAddSlicerRow, handleRemoveSlicer, handleToggleSl
 import { handleAddKpi, handleAddKpiRow, handleRemoveKpi, handleToggleKpiLock } from "../events/kpiEvents.js";
 import { handleAddChartBeside, handleAddChartRow, handleRemoveChart, handleToggleChartLock } from "../events/chartEvents.js";
 import { handleAddStackChart, handleRemoveStackChart, handleToggleStackLock } from "../events/stackEvents.js";
-import { attachDrag, attachSpanDrag, pairDrag, bandDrag, columnDrag, itemDrag, bandSeams, bandRowRect, bandSeamDrag, bandEdgeDrag } from "../events/dragResize.js";
+import { attachDrag, attachSpanDrag, pairDrag, bandDrag, bandRowSeamDrag, columnDrag, itemDrag, bandSeams, bandRowRect, bandSeamDrag, bandEdgeDrag } from "../events/dragResize.js";
 import { bandLimits } from "../model/reflow.js";
 import { slicerZoneKey, rectOf } from "../events/edit.js";
 import { isLocked } from "../model/util.js";
@@ -920,8 +920,8 @@ export function renderLayout(opts) {
     bandSeams(zone.rows).forEach(s => {
       const own = s.kind === "seam" ? s.a : s.id;
       const b = layout.boxes.get(own);
-      const first = b && bandRowRect(zone, layout, own, s.rows[0]);
-      const last = b && bandRowRect(zone, layout, own, s.rows[1]);
+      const first = b && bandRowRect(zone, layout, own, s.rows[0], state.GAP_SMALL, section.id);
+      const last = b && bandRowRect(zone, layout, own, s.rows[1], state.GAP_SMALL, section.id);
       const next = s.kind === "seam" ? layout.boxes.get(s.b) : null;
       if (!first || !last || (s.kind === "seam" && !next)) return;
       const x = s.kind === "seam" ? (scale(b.x + b.w) + scale(next.x)) / 2 : scale(b.x + b.w);
@@ -949,6 +949,12 @@ export function renderLayout(opts) {
       chrome.push(() => {
         const bottom = scale(bottomOf(boxes));
         handle("row-resize-handle", { left: scale(rect.x), width: scale(rect.w), top: bottom }, () => bandDrag(section.id));
+        // Between two rows: trades their heights, the band's total stays (V-D8).
+        const rowGeo = layout.bandRows?.get(section.id);
+        for (let i = 0; rowGeo && i < rowGeo.heights.length - 1; i++) {
+          const y = scale(rowGeo.tops[i] + rowGeo.heights[i] + state.GAP_SMALL / 2);
+          handle("row-resize-handle band-row-seam", { left: scale(rect.x), width: scale(rect.w), top: y }, () => bandRowSeamDrag(section.id, i));
+        }
         // A new row below the last one, while the band may grow. Its "+" sits
         // at the band's left end, clear of the span grips centred on the cards.
         if (canGrow) {

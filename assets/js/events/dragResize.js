@@ -444,10 +444,13 @@ export function bandSeams(rows) {
 }
 
 /** The y and height of row `r` of band element `id`, from its solved box (a span's box covers its rows and the gaps). */
-export function bandRowRect(zone, layout, id, r, gap = state.GAP_SMALL) {
+export function bandRowRect(zone, layout, id, r, gap = state.GAP_SMALL, zoneKey = null) {
   const box = layout.boxes.get(id);
   const [first, last] = rowsOfId(zone, id);
   if (!box || first < 0 || r < first || r > last) return null;
+  // Rows can differ in height (V-D8): the solver says where each one is.
+  const rows = zoneKey && layout.bandRows?.get(zoneKey);
+  if (rows && rows.tops[r] !== undefined) return { y: rows.tops[r], h: rows.heights[r] };
   const k = last - first + 1;
   const h = (box.h - (k - 1) * gap) / k;
   return { y: box.y + (r - first) * (h + gap), h };
@@ -579,6 +582,57 @@ export function bandDrag(zoneKey) {
   };
 }
 
+/**
+ * The seam between band rows `i` and `i + 1` (V-D8): height moves from one row
+ * to the other and the band's total stays, so nothing below it moves. It
+ * works on the rows' relative shares (ops.setRowShares); the uniform
+ * rowHeight, the bottom bar and the goldens are untouched. startValue is row
+ * i's height; the pair can't go under the band's minimum on either side.
+ */
+export function bandRowSeamDrag(zoneKey, i) {
+  const page = state.getPage();
+  const layout = state.getLayout();
+  const zone = page.zones[zoneKey];
+  const rows = layout.bandRows?.get(zoneKey);
+  const zoneRect = layout.zones.get(zoneKey);
+  const n = zone?.kind === "band" ? zone.rows.length : 0;
+  if (!rows || !zoneRect || i < 0 || i + 1 >= n || rows.heights.length !== n) return null;
+  const gap = state.GAP_SMALL;
+  const h = rows.heights;
+  // The band's base row height: its total is always n × base plus the gaps.
+  const base = (zoneRect.h - (n - 1) * gap) / n;
+  const startValue = h[i];
+  const pairTotal = h[i] + h[i + 1];
+  const isSlicers = state.activeTheme.sections.find(s => s.id === zoneKey)?.type === "slicers";
+  const min = isSlicers ? state.SLICER_HEIGHT : state.KPI_MIN_HEIGHT;
+  const rowTop = rows.tops[i];
+  const own = new Set(zone.rows.flat());
+  // The band's other row edges stay put, so they are snap targets too.
+  const edges = [];
+  for (let j = 0; j < n; j++) {
+    if (j !== i) edges.push(rows.tops[j] + h[j]);
+    if (j !== i + 1) edges.push(rows.tops[j] - gap);
+  }
+  return {
+    axis: "y",
+    startValue,
+    min,
+    max: Math.max(pairTotal - min, startValue),
+    baseline: layout,
+    targets: [...snapTargets(layout, "y", id => own.has(id)), ...edges],
+    edgeOf: v => rowTop + v,
+    valueAt: edge => edge - rowTop,
+    guideAt: v => rowTop + v + gap / 2,
+    blockedMessage: isSlicers ? "warnings.slicer.rowHeightNoFit" : "warnings.kpi.bandHeightNoFit",
+    project: v => {
+      const shares = h.map(x => x / base);
+      shares[i] = v / base;
+      shares[i + 1] = (pairTotal - v) / base;
+      return ops.setRowShares(page, zoneKey, shares).page;
+    }
+  };
+}
+
 /** The vertical slicer column's inner edge: the column width. */
 export function columnDrag() {
   const page = state.getPage();
@@ -660,6 +714,9 @@ export function spanDrag(id) {
   const drawn = zone.rows.length;
   const gap = state.GAP_SMALL;
   const rowH = (zr.h - (drawn - 1) * gap) / drawn;
+  // Rows can differ in height (V-D8): the solver's row geometry, else even rows.
+  const rows = layout.bandRows?.get(at.zoneKey);
+  const heightOf = r => rows?.heights[r] ?? rowH;
   const first = at.row;
   let last = first;
   while (last + 1 < zone.rows.length && zone.rows[last + 1].includes(id)) last++;
@@ -668,8 +725,9 @@ export function spanDrag(id) {
     // Rows are unlimited (G4): one new row below is always tried; the page
     // height refuses it through the projection.
     maxLast: lim ? drawn : drawn - 1,
-    top: r => zr.y + r * (rowH + gap),
+    top: r => rows?.tops[r] ?? zr.y + r * (rowH + gap),
     rowH,
+    heightOf,
     deniedAt: null
   };
 }
@@ -677,8 +735,9 @@ export function spanDrag(id) {
 /** The last row a span reaches at canvas y, from 'last' with the hysteresis. */
 export function spanRowAt(d, y, last = d.last) {
   let k = last;
-  while (k < d.maxLast && y > d.top(k + 1) + d.rowH * (0.5 + SPAN_HYSTERESIS)) k++;
-  while (k > d.first && y < d.top(k) + d.rowH * (0.5 - SPAN_HYSTERESIS)) k--;
+  const height = r => (d.heightOf ? d.heightOf(r) : d.rowH);
+  while (k < d.maxLast && y > d.top(k + 1) + height(k + 1) * (0.5 + SPAN_HYSTERESIS)) k++;
+  while (k > d.first && y < d.top(k) + height(k) * (0.5 - SPAN_HYSTERESIS)) k--;
   return k;
 }
 

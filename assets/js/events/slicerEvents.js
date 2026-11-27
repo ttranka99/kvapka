@@ -14,7 +14,7 @@ import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
 import { blockersOf, slicerWidthMessage, refuse, sizeNow, slicerZoneKey, tryAdd, afterInRow, newBandRow } from "./edit.js";
 import { isLocked } from "../model/util.js";
-import { slicerModeOf, variantProps, SLICER_MODES } from "../model/ops.js";
+import { variantProps } from "../model/ops.js";
 
 /** How many slicers the page has. */
 export function slicerCount(page = state.getPage()) {
@@ -67,31 +67,11 @@ export function handleAddSlicerRow() {
  * The palette click: a new slicer in the last row while it has room, else in
  * a new row, else refused when the page has no height for it (D §4). A column appends.
  * `variant` is the library item's ("dropdown" | "list", decision V-D7);
- * without one the slicer is a dropdown.
+ * without one the slicer is a dropdown. A list starts two rows tall (V-D8):
+ * ops.insert gives it the span, and the band grows a row if it has only one.
  */
 export function handleAppendSlicer(variant = "dropdown") {
   return add({ zone: slicerZoneKey(), append: true }, variantProps("slicer", variant));
-}
-
-/**
- * The Element card's Dropdown / List switch. A dropdown is one row, so a
- * spanning list shrinks to its first row first; refused (and nothing
- * changes) when the layout can't take that. One undo step.
- */
-export function handleSetSlicerMode(id, mode) {
-  const page = state.getPage();
-  const now = slicerModeOf(page, id);
-  if (!SLICER_MODES.includes(mode) || !now || now === mode) return false;
-  const r = state.tryEdit(p => {
-    const out = ops.setProps(p, id, { slicerMode: mode });
-    return mode === "dropdown" && ops.spanOf(out.page, id) > 1 ? ops.setSpan(out.page, id, 1) : out;
-  });
-  if (!r.ok) {
-    refuse(t("library.slicer.noShrink"), [id, ...blockersOf(r.diagnostics)]);
-    return false;
-  }
-  renderLayout();
-  return true;
 }
 
 export function handleRemoveSlicer(id) {

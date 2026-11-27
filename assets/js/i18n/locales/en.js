@@ -398,11 +398,7 @@ export default {
   "library.cat.other": "Other",
   "library.slicer.dropdown": "Dropdown slicer",
   "library.slicer.list": "List slicer",
-  "library.slicer.mode": "Slicer kind",
-  "library.slicer.modeDropdown": "Dropdown",
-  "library.slicer.modeList": "List",
   "library.slicer.noSpan": "A dropdown slicer is one row; use a list slicer to span rows",
-  "library.slicer.noShrink": "This list slicer can't shrink to one row here, so it stays a list",
 
   // --- Palette and drag-and-drop ------------------------------------------
   "palette.dragHint": "Click to add, or drag onto the canvas",
