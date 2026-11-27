@@ -12,6 +12,13 @@
   --pink-hover: #e93a93;
   --pink-soft: #ffe9f3;
   --pink-ring: rgba(251, 73, 163, 0.25);
+  /* Pink as text on --pink-soft (hover fills, pressed tools): 4.6:1 there. --pink itself
+     is 2.8:1 on it and stays for fills, rings and icons. */
+  --pink-text: #c62779;
+  /* The filled primary button (Export): white on it is 4.5:1 or more, which --pink
+     (3.2:1) is not. The soft glow under it stays --pink. */
+  --pink-strong: #cf3c86;
+  --pink-strong-hover: #bd2f76;
 
   --slate: #2b3038;
   /* Text on a pink or slate fill. */
@@ -21,7 +28,7 @@
 
   --ink: #1c2128;
   --ink-2: #5c6470;
-  --ink-3: #8a929c;
+  --ink-3: #6b737e;
   --ink-4: #c3c8cf;
 
   --bg: #f4f5f7;
@@ -30,9 +37,9 @@
   --line: rgba(28, 33, 40, 0.08);
   --line-strong: rgba(28, 33, 40, 0.14);
 
-  --warning: #b56a06;
-  --error: #d1384a;
-  --success: #17855b;
+  --warning: #9e5d05;
+  --error: #c13444;
+  --success: #157a54;
   --warning-bg: #fdf2df;
   --error-bg: #fdeaec;
   --success-bg: #e6f5ee;
@@ -348,12 +355,12 @@ button:active:not(:disabled),
 .btn-primary {
   color: var(--on-accent);
   font-weight: 600;
-  background: var(--pink);
+  background: var(--pink-strong);
   box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--pink) 70%, transparent);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--pink-hover);
+  background: var(--pink-strong-hover);
 }
 
 .btn-primary:disabled {
@@ -369,7 +376,7 @@ button:active:not(:disabled),
 }
 
 .btn-secondary:hover:not(:disabled) {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
   box-shadow: inset 0 0 0 1px var(--pink);
 }
@@ -379,7 +386,7 @@ button:active:not(:disabled),
 }
 
 .btn-ghost:hover:not(:disabled) {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -489,7 +496,7 @@ button:active:not(:disabled),
 
 .stage-head .project-menu-btn:hover:not(:disabled),
 .stage-head .project-menu-btn.menu-open {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -652,7 +659,7 @@ button:active:not(:disabled),
 }
 
 .tab-scroll:hover {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -812,7 +819,7 @@ button:active:not(:disabled),
 }
 
 .tab-add:hover:not(:disabled) {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -926,7 +933,7 @@ button:active:not(:disabled),
 .tab-menu-item:focus-visible,
 .project-menu-item:hover:not(:disabled),
 .project-menu-item:focus-visible {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
   outline: none;
 }
@@ -2003,7 +2010,7 @@ select {
 }
 
 .lib-item:hover {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -2065,7 +2072,7 @@ select {
 }
 
 .copy-btn:hover {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -2897,7 +2904,7 @@ body.is-resizing-chart .element-controls {
 }
 
 .project-menu-btn.menu-open {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -3455,7 +3462,7 @@ body.is-resizing-chart .element-controls {
   height: 24px;
   border-radius: 50%;
   background: var(--pink-soft);
-  color: var(--pink);
+  color: var(--pink-text);
   font-size: var(--fs-sm);
   font-weight: 600;
 }
@@ -3728,7 +3735,7 @@ html.legal-page body {
 
   .stage-more:hover,
   .stage-head.more-open .stage-more {
-    color: var(--pink);
+    color: var(--pink-text);
     background: var(--pink-soft);
   }
 

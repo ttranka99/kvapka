@@ -616,7 +616,7 @@ body.section-prvky .main {
 
 /* A pressed tool reads like the open project menu (.project-menu-btn). */
 .elements__tool[aria-pressed="true"] {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -683,7 +683,7 @@ body.section-prvky .main {
 }
 
 .elements__zoom-value:hover {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 

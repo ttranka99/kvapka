@@ -843,7 +843,7 @@ body.theme-editor-open .main {
 }
 
 .theme-grip:hover {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
   box-shadow: 0 0 0 1px var(--pink);
 }
