@@ -4886,9 +4886,34 @@ body:not(.visual-mode) #sel-sample {
   background: transparent;
 }
 
+.sel-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Shuffle: an icon-only ghost button on the title's line; its icon turns half a way on click. */
 .sel-sample-shuffle {
-  align-self: flex-start;
-  margin-top: 4px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.has-action-bar .sel-sample-shuffle {
+  width: 36px;
+  height: 36px;
+}
+
+.sel-sample-shuffle svg {
+  transition: transform var(--base) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sel-sample-shuffle svg {
+    transition: none;
+  }
 }
 
 .sel-row-sample .sel-sample-input:focus-visible {

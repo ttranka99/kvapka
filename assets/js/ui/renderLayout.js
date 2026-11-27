@@ -16,7 +16,7 @@ import { slicerZoneKey, rectOf } from "../events/edit.js";
 import { isLocked } from "../model/util.js";
 import { snapshotCanvas, playCanvas, cardEl } from "./motion.js";
 import { initActionBar, syncActionBar, actionBarMode } from "./actionBar.js";
-import { setSelected, syncSelectionLockState, selectElement, selectionFor, SAMPLE_FIELDS } from "../ui/selection.js";
+import { setSelected, syncSelectionLockState, selectElement, selectionFor, animateCardRows, SAMPLE_FIELDS } from "../ui/selection.js";
 import { hasVisualLayer, buildVisualLayer, syncVisualLayer, showVisualLayer, hideVisualLayer, visualTitleNode } from "./canvasVisual.js";
 import { getPrefs, updatePrefs } from "./uiPrefs.js";
 import { renderWarnings, syncLayoutDiagnostics } from "../ui/warnings.js";
@@ -437,7 +437,8 @@ const redrawLayers = () => renderLayout(lastPreview ? { preview: lastPreview, mo
 /** Turns visual mode on or off, remembers it and redraws the cards. */
 export function setVisualMode(on) {
   on = !!on;
-  document.body.classList.toggle("visual-mode", on);
+  // The Element card's Sample data group shows with it: the card eases to its new height.
+  if (on !== isVisualMode()) animateCardRows(() => document.body.classList.toggle("visual-mode", on));
   document.getElementById("visual-mode-btn")?.setAttribute("aria-pressed", String(on));
   updatePrefs({ visualMode: on });
   redrawLayers();
@@ -490,7 +491,12 @@ export function shuffleSample(id) {
   renderLayout();
   return true;
 }
-document.getElementById("btn-sample-shuffle")?.addEventListener("click", () => {
+document.getElementById("btn-sample-shuffle")?.addEventListener("click", e => {
+  const turn = e.currentTarget.querySelector("svg");
+  if (turn) {
+    turn.dataset.turn = String((Number(turn.dataset.turn) || 0) + 180);
+    turn.style.transform = `rotate(${turn.dataset.turn}deg)`;
+  }
   const id = state.selectedElement?.id;
   if (id) shuffleSample(id);
 });
