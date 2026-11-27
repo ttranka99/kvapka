@@ -19,7 +19,7 @@ import { svgEl } from "./previewDom.js";
 const PX = 4 / 3;                // pt -> px
 const MAX_ROWS = 12;
 const MUTED = 0.6;               // "All" and the chevron: the item colour, softened
-const LINE = "#c8c6c4";          // the dropdown box outline, as Power BI draws it
+const LINE = "#c8c6c4";          // the dropdown box outline, as Power BI draws it (square corners)
 const px = n => Math.round(n * 100) / 100;
 
 const set = (node, attrs) => {
@@ -98,7 +98,6 @@ export function drawSlicerSvg(svg, opts) {
   // The box keeps its own outline: the card's border colour defaults to the
   // background (white), which would hide the box against the card.
   const line = LINE;
-  const radius = Math.max(0, Number(st["border.radius"]) || 0);
   const showHeader = s.headerShow !== false;
   const sig = [hFont, hs, iFont, is].join("|");
 
@@ -120,7 +119,7 @@ export function drawSlicerSvg(svg, opts) {
   const top = headerH + 2;
   dd.classList.toggle("is-off", list);
   const box = dd.querySelector(".sv-box");
-  set(box, { x: 4.5, y: top + 0.5, width: px(Math.max(0, w - 9)), height: boxH - 1, rx: px(Math.min(radius, (boxH - 1) / 2)), fill: iBg, stroke: line, "stroke-width": 1 });
+  set(box, { x: 4.5, y: top + 0.5, width: px(Math.max(0, w - 9)), height: boxH - 1, rx: 0, fill: iBg, stroke: line, "stroke-width": 1 });
   const all = dd.querySelector(".sv-all");
   set(all, { x: 14, y: px(top + boxH / 2), "dominant-baseline": "central", "font-family": iFont, "font-size": px(is), fill: iColor, "fill-opacity": MUTED });
   fit(svg, all, s.all ?? "", w - 50, "a" + sig);
