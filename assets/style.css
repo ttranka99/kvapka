@@ -1269,6 +1269,8 @@ button:active:not(:disabled),
 .left-panel {
   --lp-foot-pad: 12px;
   --lp-slot: 46px;
+  /* One width for the card, the bell's panel and the toasts, so they can't drift apart. */
+  --lp-card-w: 300px;
 }
 
 .lp-fly {
@@ -1310,20 +1312,21 @@ button:active:not(:disabled),
    the shell's, and JS eases it. .sidebar on it keeps the stacked layout's
    pinning and the other sections' hide rules working, so the desktop's
    scrolling is undone here. It always floats over the stage (R6-a), the same in
-   compact and expanded mode: its top is the stage viewport's top, just below the
-   head row, so it never covers the page pills, and its height is capped to the
-   viewport's. Opening, switching and closing it moves nothing else. */
+   compact and expanded mode, a gutter in from the stage's left edge and a gutter
+   below the viewport's top (just under the head row, so it never covers the page
+   pills), and its height is capped so a gutter stays at the bottom too. Opening,
+   switching and closing it moves nothing else. */
 .lp-card {
-  --card-w: 300px;
   position: absolute;
-  top: var(--stage-head);
-  left: calc(100% + 8px);
+  top: calc(var(--stage-head) + var(--gutter));
+  left: calc(100% + 8px + var(--gutter));
   display: none;
   flex-direction: column;
   flex: none;
-  width: var(--card-w);
-  /* The stage's viewport: under the head row, 8px above the card's bottom edge. */
-  max-height: calc(100% - var(--stage-head) - 8px);
+  width: var(--lp-card-w);
+  /* The stage's viewport ends 8px above the panel's bottom; keep a gutter of it free
+     under the card, as above it. */
+  max-height: calc(100% - var(--stage-head) - 2 * var(--gutter) - 8px);
   overflow: hidden;
   scrollbar-gutter: auto;
   border-radius: var(--r-panel);
@@ -2786,7 +2789,7 @@ body.is-resizing-chart .element-controls {
   top: var(--panel-shift, 0px);
   left: 0;
   z-index: 1099;
-  width: 340px;
+  width: var(--lp-card-w);
   /* 100vw includes the scrollbar, hence the extra slack over 2 * --gutter. */
   max-width: calc(100vw - 40px);
   max-height: min(420px, calc(100vh - 32px));
@@ -2995,7 +2998,7 @@ body.is-resizing-chart .element-controls {
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  width: 300px;
+  width: var(--lp-card-w);
   pointer-events: none;
 }
 
@@ -3009,7 +3012,7 @@ body.is-resizing-chart .element-controls {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  width: 300px;
+  width: var(--lp-card-w);
   max-width: 100%;
   box-sizing: border-box;
   padding: 14px;
