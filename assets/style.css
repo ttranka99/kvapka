@@ -4896,7 +4896,68 @@ body:not(.visual-mode) #sel-sample {
   outline-offset: 1px;
 }
 
+/* The data fills in (ui/canvasVisual.js adds .is-entering on mode-on and on Shuffle).
+   Only transform, opacity and a clip animate; --enter-delay is this card's place
+   in the wave. The layer's own span animation tells the script when it is over. */
+.canvas-visual.is-entering {
+  animation: vz-span 480ms linear var(--enter-delay, 0ms) both;
+}
+
+.canvas-visual.is-entering .vz-chart__plot svg {
+  animation: vz-draw 420ms var(--ease-out) var(--enter-delay, 0ms) both;
+}
+
+.canvas-visual.is-entering .el-chart__area {
+  animation: vz-fade 240ms var(--ease-out) calc(var(--enter-delay, 0ms) + 160ms) both;
+}
+
+.canvas-visual.is-entering .vz-chart__xtitle,
+.canvas-visual.is-entering .vz-chart__ytitle {
+  animation: vz-fade 240ms var(--ease-out) calc(var(--enter-delay, 0ms) + 120ms) both;
+}
+
+.canvas-visual.is-entering .el-kpi__value {
+  animation: vz-rise 320ms var(--ease-out) var(--enter-delay, 0ms) both;
+}
+
+.canvas-visual.is-entering .el-kpi__category {
+  animation: vz-rise 320ms var(--ease-out) calc(var(--enter-delay, 0ms) + 60ms) both;
+}
+
+.canvas-visual.is-entering .el-dropdown {
+  animation: vz-fade 240ms var(--ease-out) var(--enter-delay, 0ms) both;
+}
+
+.canvas-visual.is-entering .el-list__item {
+  animation: vz-fade 220ms var(--ease-out) calc(var(--enter-delay, 0ms) + var(--i, 0) * 30ms) both;
+}
+
+@keyframes vz-span {
+  from { translate: 0 0; }
+  to { translate: 0 0; }
+}
+
+@keyframes vz-draw {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes vz-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vz-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .canvas-visual.is-entering,
+  .canvas-visual.is-entering * {
+    animation: none;
+  }
+
   .canvas-visual,
   .canvas-element.has-visual::before,
   .canvas-element.has-visual .canvas-element-label {

@@ -41,7 +41,11 @@ export function buildVisualLayer(type) {
   visual.sample.build(mock);
   frame.appendChild(mock);
   root.appendChild(frame);
-  root._vz = { type, frame, mock, key: null, scale: null, leaving: false };
+  root._vz = { type, frame, mock, key: null, scale: null, leaving: false, seed: undefined };
+  // One listener per layer: the fill-in is done when the layer's own span animation ends.
+  root.addEventListener("animationend", e => {
+    if (e.target === root) root.classList.remove("is-entering");
+  });
   return root;
 }
 
@@ -92,18 +96,45 @@ export function syncVisualLayer(layer, spec) {
   title.classList.toggle("is-placeholder", !!spec.placeholder);
 
   visual.sample.fill(vz.mock, sample, styles, { w, h, mode });
+
+  // Shuffle data changed this card's seed: its data fills in again. The first
+  // sync only records the seed (the layer's show animates itself).
+  const seed = spec.userSample?.seed || 0;
+  const reseeded = vz.seed !== undefined && vz.seed !== seed;
+  vz.seed = seed;
+  if (reseeded && layer.classList.contains("is-shown") && !vz.leaving) enterVisualLayer(layer, 0);
   return true;
 }
 
-/** Fades the layer in (after one reflow, so the start state lands first). */
-export function showVisualLayer(layer) {
+// The fill-in is one class: the CSS animates transform, opacity and a clip only.
+// Not under reduced motion (an instant fill).
+const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ENTER_STEP = 25;          // ms of wave per card in reading order
+const ENTER_CAP = 250;
+
+/** Plays the data fill-in on one layer; `order` is its place in the wave (0 = first). */
+export function enterVisualLayer(layer, order = 0) {
+  if (reducedMotion()) return;
+  layer.style.setProperty("--enter-delay", `${Math.min(order * ENTER_STEP, ENTER_CAP)}ms`);
+  layer.classList.remove("is-entering");
+  void layer.offsetWidth;       // so a second fill restarts the animation
+  layer.classList.add("is-entering");
+}
+
+/**
+ * Fades the layer in (after one reflow, so the start state lands first). With
+ * `order` (its place among the layers shown together) the data fills in too;
+ * a layer shown again while it was leaving does not.
+ */
+export function showVisualLayer(layer, order) {
   layer._vz.leaving = false;
   void layer.offsetWidth;
   layer.classList.add("is-shown");
+  if (typeof order === "number") enterVisualLayer(layer, order);
 }
 
 /** Starts the fade out; the caller removes the layer once it has run. */
 export function hideVisualLayer(layer) {
   layer._vz.leaving = true;
-  layer.classList.remove("is-shown");
+  layer.classList.remove("is-shown", "is-entering");
 }
