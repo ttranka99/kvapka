@@ -301,6 +301,24 @@ const STACK_GUTTER = 16;
 const STACK_GAP = 8;
 const GLIDE_MS = 240;
 
+// Where a stack of toasts (newest first, their heights) hangs from `top0` in a window
+// `winH` tall: the shift up needed to keep its bottom a gutter above the window's, how
+// many toasts fit (the oldest drop first when even the full shift isn't enough), and
+// each one's top. Pure, so the layout can be tested without a DOM.
+export function stackFit(heights, top0, winH) {
+  const cap = winH - STACK_GUTTER;
+  const stackH = n => heights.slice(0, n).reduce((a, h) => a + h, 0) + STACK_GAP * Math.max(0, n - 1);
+  const room = Math.max(top0 - STACK_GUTTER, 0);   // how far up the stack may go
+  let count = heights.length;
+  let over = top0 + stackH(count) - cap;
+  while (over > room && count > 1) over = top0 + stackH(--count) - cap;
+  const shift = 0 - Math.min(Math.max(over, 0), room);   // 0 - x, so no shift is 0, not -0
+  const tops = [];
+  let y = top0 + shift;
+  for (let i = 0; i < count; i++) { tops.push(y); y += heights[i] + STACK_GAP; }
+  return { shift, count, tops };
+}
+
 // A toast stays until its warning is resolved (gone from state.warnings), it is
 // closed, or TIMEOUT_MS passes, when it moves into the bell's panel.
 //
@@ -350,13 +368,9 @@ function renderToasts() {
   // The shift, and the oldest toasts that still don't fit.
   let shift = 0;
   if (!fixed) {
-    const cap = window.innerHeight - STACK_GUTTER;
-    const stackH = n => heights.slice(0, n).reduce((a, h) => a + h, 0) + STACK_GAP * Math.max(0, n - 1);
-    const room = Math.max(top0 - STACK_GUTTER, 0);   // how far up the stack may go
-    let n = live.length;
-    let over = top0 + stackH(n) - cap;
-    while (over > room && n > 1) over = top0 + stackH(--n) - cap;
-    shift = -Math.min(Math.max(over, 0), room);
+    const fit = stackFit(heights, top0, window.innerHeight);
+    const n = fit.count;
+    shift = fit.shift;
     // Past the room there is, the oldest go to the panel, where they stay until resolved.
     for (let k = live.length - 1; k >= n; k--) {
       const el = live[k];
