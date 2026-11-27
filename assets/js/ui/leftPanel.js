@@ -680,8 +680,12 @@ function rowsOf(el) {
 
 /** Rows fade in and rise 8px, 30ms apart, from `baseDelay` (ease-out). */
 function enterRows(el, baseDelay) {
+  return enterEls(rowsOf(el), baseDelay);
+}
+
+function enterEls(rows, baseDelay) {
   const easing = easeToken("--ease-out", "ease-out");
-  return rowsOf(el).map((row, i) => row.animate(
+  return rows.map((row, i) => row.animate(
     [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
     { duration: tokenMs("--slow") || 240, delay: baseDelay + staggerDelay(i), easing, fill: "backwards" },
   ));
@@ -796,6 +800,32 @@ function show(next, { instant = false } = {}) {
   extras.push(card.querySelector(".lp-card-head").animate([{ opacity: 0 }, { opacity: 1 }], { duration: timing.duration * 0.6, fill: "backwards" }));
   extras.push(...enterRows(incoming, 60));
   settle(size, null, extras);
+}
+
+/**
+ * Runs `mutate` (it shows or hides rows of the open card) and eases the card
+ * from its old height to the new one; rows that appeared fade in and rise.
+ * The sheet (≤900px) keeps its snap height, so only the rows animate. Nothing
+ * animates when the card is closed, under reduced motion, or when the height
+ * and the visible rows are the same afterwards.
+ */
+export function animateCardChange(mutate) {
+  if (!card || !card.classList.contains("is-open") || !canAnimate()) { mutate(); return; }
+  stopAnims();
+  const probe = () => [...card.querySelectorAll(".sel-group, .sel-row, .field-note, .lp-pane button")];
+  const visible = els => new Set(els.filter(el => el.getClientRects().length > 0));
+  const before = visible(probe());
+  const from = card.getBoundingClientRect();
+  mutate();
+  const to = card.getBoundingClientRect();
+  const appeared = probe().filter(el => !before.has(el) && el.getClientRects().length > 0);
+  const size = [];
+  if (!isStacked() && Math.abs(to.height - from.height) >= 1) {
+    const frames = [{ height: `${from.height}px` }, { height: `${to.height}px` }];
+    size.push(card.animate(frames, motionTiming()));
+  }
+  const extras = enterEls(appeared, 0);
+  if (size.length || extras.length) settle(size, null, extras);
 }
 
 // --- Committing ------------------------------------------------------------------
