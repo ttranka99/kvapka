@@ -187,7 +187,7 @@ function applyHeightValue(info, val) {
 }
 
 // Apply: one button that applies whichever of width/height changed.
-export function handleApplySelection() {
+function handleApplySelection() {
   const info = state.selectedElement;
   if (!info || !info.id) return;
 
@@ -207,7 +207,7 @@ export function handleApplySelection() {
 }
 
 // Reset layout: the page a new one starts with, for the same theme.
-export function handleResetLayout() {
+function handleResetLayout() {
   state.setWarnings([]);
   renderWarnings();
   initState({ keepKpis: true });

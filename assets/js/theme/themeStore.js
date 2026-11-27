@@ -95,7 +95,7 @@ export function getTheme(id) {
   return found ? cloneTheme(found) : null;
 }
 
-export function themeExists(id) {
+function themeExists(id) {
   return getTheme(id) !== null;
 }
 

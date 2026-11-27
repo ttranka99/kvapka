@@ -278,7 +278,7 @@ export function getBuiltinTheme(id) {
  * right-side built-in ships, so without this a right-side layout would fall
  * back to a horizontal one.
  */
-export function baselineIdFor(placement, preferredId) {
+function baselineIdFor(placement, preferredId) {
   const named = getBuiltinTheme(preferredId);
   if (named && isVerticalPlacement(named.placement) === isVerticalPlacement(placement)) {
     return named.id;

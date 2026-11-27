@@ -44,7 +44,6 @@ let plural = new Intl.PluralRules(locale);
 const listeners = [];
 
 export const getLocale = () => locale;
-export const availableLocales = () => Object.keys(LOCALES);
 
 /** Registers fn(convert) to run after every language switch. */
 export function onLocaleChange(fn) {

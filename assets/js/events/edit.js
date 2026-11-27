@@ -173,15 +173,15 @@ export function sizeTarget(at, axis) {
 // --- click adds (phase D §4) ---------------------------------------------------
 
 /** The ops options every click add uses: the theme (append needs it) and strict depth. */
-export function addOpts() {
-  return { theme: state.activeTheme, strictDepth: true };
+function addOpts() {
+  return { theme: state.activeTheme };
 }
 
 /**
  * The refusal text for an add's OpError, or null when it isn't a limit:
  *   rowCap   the band's next row takes nothing
  */
-export function appendRefusal(error) {
+function appendRefusal(error) {
   if (!error || error.name !== "OpError") return null;
   if (error.code === "rowCap") return t("dnd.deny.rowCap", { max: error.params?.max ?? 0 });
   return null;

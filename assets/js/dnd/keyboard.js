@@ -120,7 +120,7 @@ function zonesOfBase(page, theme) {
 function trial(page, theme, id, target) {
   let moved;
   try {
-    moved = ops.move(page, id, target.op.target, { strictDepth: true, theme }).page;
+    moved = ops.move(page, id, target.op.target, { theme }).page;
   } catch (error) {
     if (error && error.name === "OpError") return null;
     throw error;
@@ -370,7 +370,7 @@ export async function moveSelectedBy(dir) {
   if (!verdict.ok) return refuse(verdict);
 
   // project() fits the span (writes it into the target's op).
-  const result = state.tryEdit(p => ops.move(p, id, target.op.target, { strictDepth: true, theme: state.activeTheme }));
+  const result = state.tryEdit(p => ops.move(p, id, target.op.target, { theme: state.activeTheme }));
   if (!result.ok) return refuse({ reason: { key: "dnd.deny.noFit", params: {} }, blockers: [] });
   renderLayout();
   return true;

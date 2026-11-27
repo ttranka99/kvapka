@@ -29,7 +29,7 @@ export function kpiCards(bandId, page = state.getPage()) {
  * Today's message for a KPI add the engine refused (row caps and the row
  * limit are refused before it, by edit.js tryAdd).
  */
-export function kpiLimitMessage(bandId, diagnostics = []) {
+function kpiLimitMessage(diagnostics = []) {
   // Locked widths that leave no room say so (the engine's own message).
   // A band that can't hold the card reports it as band.tooNarrow instead.
   const width = kpiWidthMessage(diagnostics)
@@ -43,7 +43,7 @@ function add(bandId, target) {
   if (!sectionFor(bandId)) return false;
   const r = tryAdd("kpi", target, bandId);
   if (!r.ok) {
-    refuse(r.message ?? kpiLimitMessage(bandId, r.diagnostics), blockersOf(r.diagnostics));
+    refuse(r.message ?? kpiLimitMessage(r.diagnostics), blockersOf(r.diagnostics));
     return false;
   }
   renderLayout();

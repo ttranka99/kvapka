@@ -50,7 +50,7 @@ export function wrapBand(ids, cap) {
  * clamped to the theme's bounds as the engine reads it), or null if the theme
  * has no such band section. Every row of a band has the same cap (decision F3).
  */
-export function bandCaps(page, theme, zoneKey) {
+function bandCaps(page, theme, zoneKey) {
   const section = (theme.sections || []).find(s => s.id === zoneKey);
   if (!section || (section.type !== "slicers" && section.type !== "kpi")) return null;
   const per = page.settings?.maxPerRow || {};

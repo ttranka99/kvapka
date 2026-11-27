@@ -26,7 +26,7 @@ export function slicerCount(page = state.getPage()) {
  * second-row one is for an add in a later row that doesn't fit vertically.
  * (The row cap and a new row's page height are refused before this, by tryAdd.)
  */
-export function slicerLimitMessage(diagnostics = [], laterRow = false) {
+function slicerLimitMessage(diagnostics = [], laterRow = false) {
   if (state.isVerticalSlicers()) return t("warnings.slicer.columnFull");
   return slicerWidthMessage(diagnostics, laterRow) ?? t("warnings.slicer.secondRowNoFit");
 }

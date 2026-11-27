@@ -16,7 +16,7 @@ export const COMPACT_ROW_SHARE = 0.5;
 // The compact card width per band kind: a KPI in the slicer band is
 // slicer-like (decision 2).
 const COMPACT_WIDTH = { slicers: 350, band: 250 };
-export const compactWidthOf = rule => (rule === "slicers" ? COMPACT_WIDTH.slicers : COMPACT_WIDTH.band);
+const compactWidthOf = rule => (rule === "slicers" ? COMPACT_WIDTH.slicers : COMPACT_WIDTH.band);
 
 const sumOf = list => list.reduce((s, v) => s + v, 0);
 
@@ -48,7 +48,7 @@ function spansInOrder(rows) {
 
 // A card's width kind (decision H2): "fixed" (locked), "soft" (a dragged
 // size, no lock) or "free" (no size).
-export const widthKind = it => (it.locked ? "fixed" : it.width > 0 ? "soft" : "free");
+const widthKind = it => (it.locked ? "fixed" : it.width > 0 ? "soft" : "free");
 
 /**
  * Settles the soft widths per row (decision H2) and hands layoutRows rows
@@ -138,7 +138,7 @@ function softWidths(c, rows, available, compact, minWidth) {
  * overflow; `tight[r]` whether its unlocked cards got less than their
  * minimums. The placed rows are always inside the band, never overlapping.
  */
-export function layoutRows(c, given, left, available, compact, minWidth) {
+function layoutRows(c, given, left, available, compact, minWidth) {
   const end = left + available;
   const gapsOf = n => Math.max(0, n - 1) * c.gap;
   // Locked widths alone overflowing (soft ones bend, so they don't count).
@@ -338,8 +338,6 @@ export function bandRowIds(zone) {
   return [];
 }
 
-export const distinctCount = rows => new Set(rows.flat()).size;
-
 /** The shared card height of a band (setSlicerRowHeight / setKpiBandHeight). */
 export function bandRowHeight(c, section, zone) {
   const min = section && section.type === "kpi" ? c.theme.kpiMinHeight : c.theme.slicerHeight;
@@ -358,7 +356,7 @@ export function measureBand(c, section, zone) {
 }
 
 /** Every row's cap: the per-row setting of the band's kind (decision F3). */
-export function rowCapOf(c, rule) {
+function rowCapOf(c, rule) {
   return rule === "slicers" ? c.maxSlicers : c.maxKpis;
 }
 

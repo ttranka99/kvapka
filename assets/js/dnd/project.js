@@ -23,7 +23,7 @@
 //                                         locked {name: the dragged element}
 //     slicer.manualWidthSum / tightFit, kpi.row*ManualWidthSum, a locked
 //     card in the band                    locked {name: that card}
-//     kpi.bandOverflow / row1Overflow, band.tooNarrow / spanNoFit /
+//     kpi.row1Overflow, band.tooNarrow / spanNoFit /
 //     rowOverflow, slicer.columnOverflow  bandFull {name: the zone}
 //     the drop opens a band row and the content no longer fits the height
 //                                         bandRowHeight {name: the band}
@@ -61,7 +61,7 @@ const baseCode = code => String(code).split(":")[0];
 const deny = (key, params = {}, blockers = [], extra = {}) => ({ ok: false, page: null, layout: null, landing: null, reason: { key, params }, blockers, ...extra });
 
 /** An element's canvas name ("Chart 3"), numbered in reading order on page. */
-export function elementName(page, theme, id) {
+function elementName(page, theme, id) {
   const type = page.elements[id]?.type;
   let n = 0;
   for (const x of elementIdsInReadingOrder(page, theme)) {
@@ -122,7 +122,7 @@ export function capProblem(page, theme, zoneKey, baselinePage = null) {
 }
 
 /** The reason for an op's OpError: the click-add cap, else noFit. */
-export function opErrorReason(error) {
+function opErrorReason(error) {
   const code = error?.code;
   if (code === "rowCap") return { key: "dnd.deny.rowCap", params: { max: error.params?.max ?? 0 } };
   return { key: "dnd.deny.noFit", params: {} };
@@ -144,7 +144,7 @@ function run(page, theme, dragged, op, stripLocks) {
 
 // The band zone whose drawn rows 'next' has more of than 'before' (a drop or
 // a span that opens a band row), or null.
-function grownBand(before, next, theme) {
+function grownBand(before, next) {
   const drawn = (page, key) => {
     const z = page.zones[key];
     if (!z || z.kind !== "band") return 0;
@@ -222,7 +222,7 @@ function projectOnce(page, theme, dragged, target, baselinePage) {
       if (!error || error.name !== "OpError") throw error;
     }
   }
-  return explain(next, theme, problems, zoneKey, { page: next, layout }, id => !!baselinePage.elements[id], grownBand(baselinePage, next, theme));
+  return explain(next, theme, problems, zoneKey, { page: next, layout }, id => !!baselinePage.elements[id], grownBand(baselinePage, next));
 }
 
 function explain(page, theme, problems, zoneKey, extra, onScreen, grown = null) {
@@ -238,7 +238,7 @@ function explain(page, theme, problems, zoneKey, extra, onScreen, grown = null) 
   // The engine's own band cap (one for every row, decision F3).
   const rowCap = problems.find(d => baseCode(d.code) === "band.rowCap");
   if (rowCap) return deny("dnd.deny.rowCap", { max: rowCap.params?.max ?? 0 }, blockers, extra);
-  const band = problems.find(d => /^(kpi\.bandOverflow|kpi\.row1Overflow|band\.|slicer\.(columnOverflow|manualWidthSum|tightFit)|kpi\.row[12]ManualWidthSum)/.test(d.code));
+  const band = problems.find(d => /^(kpi\.row1Overflow|band\.|slicer\.(columnOverflow|manualWidthSum|tightFit)|kpi\.row[12]ManualWidthSum)/.test(d.code));
   if (band) {
     const name = band.params?.band || String(band.code).split(":")[1] || zoneKey || "";
     return deny("dnd.deny.bandFull", { name: bandName(theme, name) }, [...new Set([...blockers, ...zoneLocks])], extra);
@@ -289,5 +289,5 @@ export function projectSpan(page, theme, id, first, last, baselinePage = page) {
   const layout = solve(next, theme);
   const problems = fresh(layout, baseLayout);
   if (problems.length === 0) return { ok: true, page: next, layout, landing: layout.boxes.get(id) ?? null, reason: null, blockers: [] };
-  return explain(next, theme, problems, zoneKey, { page: next, layout }, x => !!baselinePage.elements[x], grownBand(baselinePage, next, theme));
+  return explain(next, theme, problems, zoneKey, { page: next, layout }, x => !!baselinePage.elements[x], grownBand(baselinePage, next));
 }

@@ -51,7 +51,6 @@ export class OpError extends Error {
 }
 
 const AXES = ["w", "h"];
-const isElementId = (v) => typeof v === "string";
 
 // --- locating ------------------------------------------------------------
 
@@ -562,7 +561,7 @@ function spansConsistent(rows) {
   for (const spots of where.values()) {
     for (let k = 1; k < spots.length; k++) if (spots[k][0] !== spots[k - 1][0] + 1) return false;
   }
-  const ids = [...where.keys()].filter(id => where.get(id).length > 1 || true);
+  const ids = [...where.keys()];
   for (let a = 0; a < ids.length; a++) {
     for (let b = a + 1; b < ids.length; b++) {
       const A = new Map(where.get(ids[a]));

@@ -77,10 +77,6 @@ function syncSlicerRowVisibility() {
   slicersPerRowSelect.disabled = vertical;
 }
 
-function syncRowLimitControls() {
-  syncRowLimitOptions();
-}
-
 // A per-row cap re-wraps its bands (reflow). Only those cards' sizes and the
 // chart row heights can be invalidated (the band's height changes the chart
 // region); chart widths are unaffected, so their locks stay.
@@ -102,7 +98,7 @@ function setPerRow(kind, value) {
   });
   state.setWarnings([]);
   setSelected(null);
-  syncRowLimitControls();
+  syncRowLimitOptions();
   renderLayout();
   renderWarnings();
 }
@@ -119,7 +115,7 @@ function refreshUIFromState({ motion = "swap" } = {}) {
   syncTemplateControls();
   syncPlacementControls();
   syncSlicerRowVisibility();
-  syncRowLimitControls();
+  syncRowLimitOptions();
   // Another page or theme is new content, not moved content (see motion.js
   // R3), so it fades in instead of morphing card by card.
   renderLayout({ motion });
@@ -134,7 +130,7 @@ function refreshUIFromState({ motion = "swap" } = {}) {
 function initLocaleSync() {
   onLocaleChange(() => {
     syncTemplateControls();
-    syncRowLimitControls();
+    syncRowLimitOptions();
     renderTabBar();
     // The cards are patched in place, so the selection mark stays, and the
     // selection itself survived (ui/selection.js relabelled it).
@@ -172,7 +168,7 @@ function start() {
   initSlicerFill({ onChange: () => { renderLayout(); refreshSelection(); } });
   syncTemplateControls();
   syncSlicerRowVisibility();
-  syncRowLimitControls();
+  syncRowLimitOptions();
   renderLayout();
   initLeftPanel({ activeSection, onSectionChange, clearSelection: () => setSelected(null) });
   initStackedCover();

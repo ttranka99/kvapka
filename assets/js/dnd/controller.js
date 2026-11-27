@@ -37,10 +37,10 @@ import { noteLineage, reducedMotion } from "../ui/motion.js";
 import { bandIds } from "../model/reflow.js";
 import { t } from "../i18n/i18n.js";
 
-export const START_PX = 4;        // screen px a card press moves before it is a drag
-export const DWELL_MS = 150;      // hover before the projected reflow
-export const DWELL_SPEED = 1.2;   // px/ms: faster than this, the dwell doesn't start
-export const GRACE_MS = 80;       // before a lost target clears
+const START_PX = 4;        // screen px a card press moves before it is a drag
+const DWELL_MS = 150;      // hover before the projected reflow
+const DWELL_SPEED = 1.2;   // px/ms: faster than this, the dwell doesn't start
+const GRACE_MS = 80;       // before a lost target clears
 const IDLE_MS = 40;               // no move for this long reads as a stop
 
 // A lineage source key for a palette drop: not an element id (ids start with a letter).
@@ -391,7 +391,7 @@ function ghostBox(d, p) {
 function commit(d, target, v, e) {
   const op = target.op;
   // Strict depth, as project() judged it: a 4th level is refused, not redirected.
-  const opts = { strictDepth: true, theme: state.activeTheme };
+  const opts = { theme: state.activeTheme };
   const result = state.tryEdit(page => (op.fn === "insert"
     ? ops.insert(page, { type: d.dragged.type }, op.target, opts)
     : ops.move(page, d.dragged.id, op.target, opts)));

@@ -16,7 +16,6 @@ import {
   isVerticalPlacement,
   sideOfPlacement
 } from "../theme/themeModel.js";
-import { getTheme } from "../theme/themeStore.js";
 import { setStep } from "../layout/sizeStep.js";
 import { addWarning } from "../ui/warnings.js";
 import { t, getLocale } from "../i18n/i18n.js";
@@ -148,17 +147,6 @@ export function applyTheme(theme) {
   SLICER_SIDE = sideOfPlacement(t.placement);
 
   return activeTheme;
-}
-
-/**
- * Applies a theme by id (built-in or saved custom). Unknown ids are ignored,
- * so a page whose custom theme was deleted keeps what it renders now instead
- * of falling back to a default.
- */
-export function setLayoutTemplate(templateKey) {
-  const theme = getTheme(templateKey);
-  if (!theme) return null;
-  return applyTheme(theme);
 }
 
 export function getActiveTheme() { return cloneTheme(activeTheme); }

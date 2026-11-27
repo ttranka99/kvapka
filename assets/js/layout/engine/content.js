@@ -285,7 +285,7 @@ function fitTo(c, heights, idx, target) {
  * down first when short) and the unsized split the rest; each at least its minimum, then
  * squeezed toward the hard floor if the cell is short.
  */
-export function colHeights(c, col, cellHeight) {
+function colHeights(c, col, cellHeight) {
   const kids = kidsOf(col);
   const n = kids.length;
   const available = Math.max(0, cellHeight - (n - 1) * c.gap);

@@ -28,13 +28,13 @@ function itemsOf(c, ids) {
 }
 
 // A locked item counts its height, an unlocked one its minimum.
-export function columnRequiredHeight(c, items) {
+function columnRequiredHeight(c, items) {
   if (items.length === 0) return 0;
   return items.reduce((s, it) => s + (it.locked ? it.height : it.min), 0) + (items.length - 1) * c.gap;
 }
 
 /** v1's column-heights rule: fill past the theme's threshold or with the page's Fill switch. */
-export function columnHeights(c, items, columnHeight) {
+function columnHeights(c, items, columnHeight) {
   const n = items.length;
   if (n === 0) return [];
   const gaps = (n - 1) * c.gap;

@@ -13,7 +13,7 @@ import { isVerticalPlacement } from "../theme/themeModel.js";
 import { ID_PATTERN, MAX_PER_ROW, isObj, isNum, clone, own, freshId, elementsUnder } from "./util.js";
 
 export const PAGE_FORMAT = "kvapka/page";
-export const PAGE_VERSION = 2;
+const PAGE_VERSION = 2;
 
 
 // The three zone kinds, and which element types each zone takes. Data, not

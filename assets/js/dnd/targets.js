@@ -56,14 +56,14 @@ import { zoneAccepts } from "../model/page.js";
 import { boxOf, DEFAULT_SCALE } from "../model/util.js";
 
 // Screen px (phase-C.md).
-export const GAP_PAD = 12;        // a sibling gap's hit area, each side
-export const SEAM_PAD = 16;       // a content row seam, each side
-export const END_MIN = 40;        // the least free space that makes an "end" (canvas px)
+const GAP_PAD = 12;        // a sibling gap's hit area, each side
+const SEAM_PAD = 16;       // a content row seam, each side
+const END_MIN = 40;        // the least free space that makes an "end" (canvas px)
 export const EMPTY_MIN = 16;      // an empty band strip is at least this tall
 export const HOLD_PAD = 6;        // the current target holds this far outside its area
-export const RIVAL_WIN = 8;       // a rival must be this much closer to win
-export const DEAD_CENTRE = 0.5;   // a chart card's middle half (each axis) keeps the previous target
-export const NEW_ROW_PX = 24;     // the new-row strip below a band's last row
+const RIVAL_WIN = 8;       // a rival must be this much closer to win
+const DEAD_CENTRE = 0.5;   // a chart card's middle half (each axis) keeps the previous target
+const NEW_ROW_PX = 24;     // the new-row strip below a band's last row
 export const GROUP_IN = 8;        // a group-end strip starts this far inside the group's edge
 export const GROUP_PAD = 14;      // and is this deep; the next nested group's strip follows it
 
@@ -444,7 +444,7 @@ export function buildTargets(page, layout, theme, dragged, opts = {}) {
     out.forEach(t => {
       if (t.noop || !t.op) return;
       try {
-        t.noop = shapeOf(ops.move(page, draggedId, t.op.target, { strictDepth: true, theme }).page, theme) === here;
+        t.noop = shapeOf(ops.move(page, draggedId, t.op.target, { theme }).page, theme) === here;
       } catch (error) {
         if (!error || error.name !== "OpError") throw error;   // project() denies it
       }
@@ -536,7 +536,7 @@ function measureGroupEdge(g, p, s, hold) {
   return { inArea: inX(0) && inD(0), inHold: inX(hold) && inD(hold), dist: Math.abs(depth - (from + to) / 2) };
 }
 
-export const CANVAS_MARGIN = 16;   // screen px the pointer may stray off the canvas
+const CANVAS_MARGIN = 16;   // screen px the pointer may stray off the canvas
 
 /** True when p (canvas px) is more than CANVAS_MARGIN screen px off a w x h canvas. */
 export function outsideCanvas(p, bounds, scale) {
