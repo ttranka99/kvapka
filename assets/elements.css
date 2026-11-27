@@ -770,6 +770,14 @@ body.section-prvky .main {
   pointer-events: none;
 }
 
+/* The mocks are spans inside the button; they were divs. */
+.elements__strip-item .el-frame,
+.elements__strip-item .el-title,
+.elements__strip-item .el-kpi__category,
+.elements__strip-item .el-slicer__header {
+  display: block;
+}
+
 .elements__note {
   margin-top: 10px;
   font-size: var(--fs-xs);
