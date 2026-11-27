@@ -39,6 +39,7 @@
 //     (column), as soft sizes hold only until the next addition (decision H2).
 
 import { collectIds, bandLimits } from "./reflow.js";
+import { cleanTitle } from "./page.js";
 import { ID_PATTERN, clone, freshId, isPos } from "./util.js";
 
 export class OpError extends Error {
@@ -604,6 +605,23 @@ export function setSize(page, id, axis, value, lock) {
     holder.lock = (holder.lock || []).filter(a => a !== axis);
   }
   tidySize(holder);
+  return { page: out, lineage: {} };
+}
+
+/**
+ * Merges `patch` into an element's props. A key set to "" or null is deleted;
+ * a title is cleaned like normalize() does (trimmed, capped), and one that
+ * cleans to nothing is deleted. Returns { page, lineage: {} }.
+ */
+export function setProps(page, id, patch) {
+  const out = clone(page);
+  if (!locate(out, id) || !out.elements[id]) throw new OpError("unknown-id", "No such id on the page: " + id);
+  const props = { ...(out.elements[id].props || {}) };
+  for (const [key, value] of Object.entries(patch || {})) {
+    const v = key === "title" ? cleanTitle(value) : value;
+    if (v === "" || v === null || v === undefined) delete props[key]; else props[key] = v;
+  }
+  out.elements[id].props = props;
   return { page: out, lineage: {} };
 }
 

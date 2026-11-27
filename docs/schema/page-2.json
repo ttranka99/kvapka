@@ -161,7 +161,10 @@
           "$ref": "#/$defs/lock"
         },
         "props": {
-          "type": "object"
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" }
+          }
         },
         "styleOverrides": {
           "type": "object",

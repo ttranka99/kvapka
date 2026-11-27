@@ -49,7 +49,7 @@ Elements and containers share one id space. An id matches `^[a-z][a-z0-9_-]{0,39
 - **`type`** (required): a non-empty string. Known types are `slicer`, `kpi` and `chart`. Any other string is a valid **unknown type**: kvapka keeps it, saves it again and shows a labelled placeholder.
 - **`size`** (optional): `{ "w": …, "h": … }` in canvas pixels. Each is a number above 0, or left out (`null` is not allowed in a saved page). A size without a lock is a *soft* size: a preference the layout may bend.
 - **`lock`** (optional): a list drawn from `["w","h"]`, in that order, no duplicates. A locked axis is fixed, and must have a size on that axis **(validator)**.
-- **`props`** (optional): an object. Empty for now; later it holds titles. Unknown keys inside are kept.
+- **`props`** (optional): an object. Unknown keys inside are kept. `props.title` (optional string, up to 120 characters, trimmed, no control characters) is the visual's title: shown on the canvas card and exported as the Power BI visual title. Without it the card shows its automatic name and nothing is exported.
 - **`styleOverrides`** (optional): `{}` only, reserved.
 
 Every element must be placed in exactly one zone, once **(validator)**. A span (below) counts as one placement.
@@ -180,6 +180,7 @@ These come from the theme and the page settings. They are not checked by `valida
 | `bad-lock` | `lock` is not a list drawn from `["w","h"]` in that order without duplicates. |
 | `lock-without-size` | A locked axis has no size on that axis. |
 | `bad-props` | `props` is not an object. |
+| `bad-title` | `props.title` is not a string. |
 | `bad-style-overrides` | `styleOverrides` is not `{}`. |
 | `bad-zones` | `zones` is not an object. |
 | `bad-zone-key` | A zone key is empty. |
@@ -212,7 +213,7 @@ These come from the theme and the page settings. They are not checked by `valida
 | `meta-repaired` | `meta` was not an object and became `{}`. |
 | `id-replaced` | An invalid or clashing id was replaced with a generated one. |
 | `element-dropped` | An element with no valid type, or with no zone that takes it, was removed. |
-| `element-repaired` | `props` or `styleOverrides` was reset. |
+| `element-repaired` | `props` or `styleOverrides` was reset, or `props.title` was dropped (not a string) or cleaned and cut to 120 characters. |
 | `size-dropped` | An invalid size was removed. |
 | `size-snapped` | A size was rounded to the theme step. |
 | `lock-dropped` | A lock that was invalid or had no size was removed. |

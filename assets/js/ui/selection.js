@@ -281,7 +281,9 @@ function inspectorEls() {
     editWidthPencilEl: byId("edit-width-pencil"),
     editHeightPencilEl: byId("edit-height-pencil"),
     inputWidthEl: byId("input-width"),
-    inputHeightEl: byId("input-height")
+    inputHeightEl: byId("input-height"),
+    titleRowEl: byId("sel-row-title"),
+    inputTitleEl: byId("input-title")
   };
   return inspector;
 }
@@ -306,8 +308,15 @@ export function setSelected(info, opts = {}) {
   const {
     selTypeEl, selIndexEl, selXEl, selYEl, selWidthEl, selHeightEl,
     editWidthWrapperEl, editHeightWrapperEl, editWidthPencilEl, editHeightPencilEl,
-    inputWidthEl, inputHeightEl
+    inputWidthEl, inputHeightEl, titleRowEl, inputTitleEl
   } = inspectorEls();
+  // The Title field is for elements only (the report header has no id). Not
+  // while it is being typed in: a re-read must not drop the caret.
+  titleRowEl.classList.toggle("hidden", !info.id);
+  if (info.id && document.activeElement !== inputTitleEl) {
+    inputTitleEl.value = state.getPage().elements[info.id]?.props?.title || "";
+    inputTitleEl.placeholder = selectedCard(info)?._parts?.auto || t("selection.titlePlaceholder");
+  }
   selTypeEl.textContent = info.labelType;
   selIndexEl.textContent = info.labelIndex ?? "-";
   selXEl.textContent = info.x;

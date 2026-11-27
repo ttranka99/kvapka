@@ -4609,3 +4609,61 @@ body.is-dnd-dragging .canvas-add-scope {
     transition: none;
   }
 }
+
+/* ===== V1 titles ===== */
+/* A card without a title shows its automatic name, faint. */
+.canvas-element-label.is-placeholder {
+  opacity: 0.55;
+  font-style: italic;
+}
+
+/* The inline title editor: the label stays as the sizer, the input sits over it. */
+.canvas-element.is-title-editing .canvas-element-label {
+  pointer-events: auto;
+  font-style: normal;
+  opacity: 1;
+}
+
+.canvas-title-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 4ch;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  caret-color: currentColor;
+  outline: none;
+  pointer-events: auto;
+}
+
+.canvas-title-input::placeholder {
+  color: inherit;
+  opacity: 0.55;
+}
+
+.canvas-title-input::selection {
+  color: var(--on-accent);
+  background: var(--pink);
+}
+
+/* The Element card's Title field. */
+.sel-row-title .sel-title-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-xs);
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  background: transparent;
+}
+
+.sel-row-title .sel-title-input:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 1px;
+}

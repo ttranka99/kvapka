@@ -259,6 +259,10 @@
                     <!-- Element: the selected element's size and position. The ids belong to
                          ui/selection.js and events/edit.js. -->
                     <section class="lp-pane" data-pane="element" id="selection-details">
+                            <div class="sel-row sel-row-title" id="sel-row-title">
+                                <label for="input-title"><strong data-i18n="selection.title"></strong></label>
+                                <input id="input-title" type="text" class="sel-title-input" autocomplete="off" />
+                            </div>
                             <div class="sel-row" id="sel-row-height">
                                 <strong data-i18n="selection.height"></strong>
                                 <span class="editable-value" id="edit-height-wrapper" data-i18n-title="selection.editHint">

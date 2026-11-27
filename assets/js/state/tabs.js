@@ -12,7 +12,7 @@ import { t, onLocaleChange } from "../i18n/i18n.js";
 import { layoutWarningTexts } from "../ui/warnings.js";
 import { getElementStyles, replaceElementStyles } from "../elements/elementStyles.js";
 import { defaultElementStyles, normalizeElementStyles } from "../elements/elementStyleModel.js";
-import { validate, normalize, containersOf, PAGE_FORMAT } from "../model/page.js";
+import { validate, normalize, containersOf, cleanTitle, PAGE_FORMAT } from "../model/page.js";
 import { ID_PATTERN, isObj, clone } from "../model/util.js";
 import { migrate } from "../model/migrate.js";
 
@@ -359,6 +359,14 @@ function sanitizePage(raw, theme) {
   // The theme by value (snapshot.theme) is the truth; the id follows it.
   page.theme = theme.id;
   Object.values(page.elements).forEach(capAxes);
+  // A title is untrusted text too: cap it here; a non-string is left for
+  // normalize() below to drop.
+  Object.values(page.elements).forEach(el => {
+    if (isObj(el) && isObj(el.props) && typeof el.props.title === "string") {
+      const title = cleanTitle(el.props.title);
+      if (title) el.props.title = title; else delete el.props.title;
+    }
+  });
   containersOf(page).forEach(({ node }) => capAxes(node));
   Object.values(page.zones).forEach(zone => {
     if (isObj(zone) && "rowHeight" in zone && !(Number.isFinite(zone.rowHeight) && zone.rowHeight <= MAX_SIZE)) zone.rowHeight = null;

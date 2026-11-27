@@ -19,7 +19,9 @@ import { initActionBar, syncActionBar, actionBarMode } from "./actionBar.js";
 import { setSelected, syncSelectionLockState, selectElement, selectionFor } from "../ui/selection.js";
 import { renderWarnings, syncLayoutDiagnostics } from "../ui/warnings.js";
 import { isEngineOnly } from "../layout/engine/diagnostics.js";
-import { elementIdsInReadingOrder } from "../model/page.js";
+import { elementIdsInReadingOrder, cleanTitle, MAX_TITLE_LENGTH } from "../model/page.js";
+import { setProps } from "../model/ops.js";
+import { isTextField } from "./keys.js";
 import { syncSlicerFill } from "./slicerFill.js";
 import { icon } from "../ui/icon.js";
 import { iconButton, setLabel } from "./iconButton.js";
@@ -301,15 +303,114 @@ function buildCard(id, type) {
   // A press on the body arms a move (dnd/controller.js); under 4 px it stays
   // the click above. The lock and × buttons never arm one.
   el.addEventListener("pointerdown", (e) => armCardDrag(e, id, el));
+  // A double-click on the label (the pointer-events of the label are off, so
+  // the point is tested against its box) renames the visual.
+  el.addEventListener("dblclick", (e) => {
+    if (e.target.closest(".element-controls, button, input")) return;
+    const r = label.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+    e.stopPropagation();
+    startTitleEdit(id, el);
+  });
 
   el._parts = { label, lockBtn, removeBtn, fresh: true };
   return el;
 }
 
+/** Sets (or clears, with "") the title of element `id`. True if the page changed. */
+export function commitTitle(id, value) {
+  const page = state.getPage();
+  const now = page.elements[id]?.props?.title || "";
+  if (!page.elements[id] || cleanTitle(value) === now) return false;
+  // No layout effect, so no reflow; undo, autosave and the dirty check come from tryEdit + renderLayout.
+  const r = state.tryEdit(p => setProps(p, id, { title: value }), { reflow: false });
+  if (!r.ok) return false;
+  renderLayout();
+  const field = document.getElementById("input-title");
+  if (field && state.selectedElement?.id === id && document.activeElement !== field) field.value = cleanTitle(value);
+  return true;
+}
+
+// Edits the title on the card itself, as a page pill is renamed (ui/tabs.js
+// startRename): the label stays as the sizer, the input sits over it, and
+// Enter or blur commits, Esc cancels.
+function startTitleEdit(id, el) {
+  const label = el._parts?.label;
+  if (!label || el.classList.contains("is-title-editing")) return;
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = "canvas-title-input";
+  input.value = state.getPage().elements[id]?.props?.title || "";
+  input.maxLength = MAX_TITLE_LENGTH;
+  input.placeholder = el._parts.auto || "";
+  input.setAttribute("aria-label", t("canvas.editTitle"));
+  const shown = label.textContent;
+  const auto = el._parts.auto || shown;
+  el.classList.add("is-title-editing");
+  label.appendChild(input);
+  input.focus();
+  input.select();
+
+  input.addEventListener("input", () => { label.firstChild.textContent = input.value || auto; });
+
+  let finished = false;   // blur fires again while the input is torn down
+  const finish = save => {
+    if (finished) return;
+    finished = true;
+    const value = input.value;
+    input.remove();
+    el.classList.remove("is-title-editing");
+    label.textContent = shown;
+    if (save) commitTitle(id, value);
+  };
+  input.addEventListener("blur", () => finish(true));
+  input.addEventListener("keydown", e => {
+    e.stopPropagation();          // not a shortcut: Delete, arrows, Esc are for typing
+    if (e.key === "Enter") { e.preventDefault(); finish(true); el.focus?.(); }
+    else if (e.key === "Escape") { e.preventDefault(); finish(false); el.focus?.(); }
+  });
+  for (const type of ["pointerdown", "pointerup", "click", "dblclick"]) input.addEventListener(type, e => e.stopPropagation());
+}
+
+// F2 on the selected card renames it, as F2 renames a page pill.
+document.addEventListener("keydown", e => {
+  if (e.key !== "F2" || e.defaultPrevented || isTextField(e.target) || isTextField(document.activeElement)) return;
+  if (e.target.closest?.('[role="tablist"]')) return;
+  const id = state.selectedElement?.id;
+  const card = id && cardEl(id);
+  if (!card || !canvas.contains(card)) return;
+  e.preventDefault();
+  startTitleEdit(id, card);
+});
+
+// The Element card's Title field commits at once (it has no layout effect, so
+// it does not go through Apply).
+{
+  const field = document.getElementById("input-title");
+  if (field) {
+    field.maxLength = MAX_TITLE_LENGTH;
+    field.addEventListener("change", () => {
+      const id = state.selectedElement?.id;
+      if (!id) return;
+      commitTitle(id, field.value);
+      field.value = state.getPage().elements[id]?.props?.title || "";
+    });
+    field.addEventListener("keydown", e => {
+      e.stopPropagation();
+      if (e.key === "Enter") { e.preventDefault(); field.blur(); }
+      else if (e.key === "Escape") {
+        e.preventDefault();
+        field.value = state.getPage().elements[state.selectedElement?.id]?.props?.title || "";
+        field.blur();
+      }
+    });
+  }
+}
+
 // An inspector width/height field is open for typing. Re-reading the
 // selection would close it and drop the caret, so the render leaves it be.
 function inspectorFieldOpen() {
-  return ["input-width", "input-height"].some(id => {
+  return ["input-width", "input-height", "input-title"].some(id => {
     const input = document.getElementById(id);
     return input && !input.classList.contains("hidden");
   });
@@ -481,7 +582,7 @@ export function renderLayout(opts) {
   }
 
   // The parts every card patches the same way. `box` is in canvas px.
-  function patch(el, type, box, labelText, lock, removeTitle) {
+  function patch(el, type, box, labelText, lock, removeTitle, placeholder, auto) {
     styleCard(el, type);
     el.style.left = scale(box.x) + "px";
     el.style.top = scale(box.y) + "px";
@@ -490,7 +591,10 @@ export function renderLayout(opts) {
     placeControls(el, scale(box.h));
     markLocked(el, lock.width, lock.height);
     const parts = el._parts;
-    parts.label.textContent = labelText;
+    // An open title input lives inside the label: leave its text be.
+    if (!el.classList.contains("is-title-editing")) parts.label.textContent = labelText;
+    parts.label.classList.toggle("is-placeholder", placeholder);
+    parts.auto = auto;
     el.setAttribute("aria-label", labelText);
     setLabel(parts.removeBtn, removeTitle);
     const flipped = syncLockButton(parts.lockBtn, lock.button, lock.title);
@@ -557,7 +661,9 @@ export function renderLayout(opts) {
     if (!box || !at) return;
     const type = cardType(at.type);
     const el = card(id, type);
-    patch(el, type, box, labelOf(at.type, numbers.get(id)), lockState(page, at), removeTitle(type));
+    const auto = labelOf(at.type, numbers.get(id));
+    const custom = page.elements[id]?.props?.title;
+    patch(el, type, box, custom || auto, lockState(page, at), removeTitle(type), !custom, auto);
     // The drag's style hook: [data-drag-source] marks the card being moved
     // (set by the controller); a projection hides it where it would land.
     el.style.visibility = id === hideId ? "hidden" : "";
