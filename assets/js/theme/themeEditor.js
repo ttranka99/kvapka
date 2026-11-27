@@ -58,6 +58,7 @@ import { leave, durationMs, flashEl, snapshotBoxes, playBoxes, settleBoxes } fro
 import { confirmDialog } from "../ui/dialog.js";
 import { themeIdsInUse } from "../state/tabs.js";
 import { t, onLocaleChange } from "../i18n/i18n.js";
+import { MAX_FILE_BYTES } from "../model/util.js";
 
 // renderPreview() and renderReadout() call the draft theme `t`, so they use
 // this second name for the translator.
@@ -1772,6 +1773,12 @@ function handleImportFile(event) {
   const file = event.target.files && event.target.files[0];
   event.target.value = "";           // so re-picking the same file still fires
   if (!file) return;
+
+  // Checked before reading, so an oversized file is never loaded.
+  if (file.size > MAX_FILE_BYTES) {
+    flash(t("themeStore.tooLarge"), "error");
+    return;
+  }
 
   const reader = new FileReader();
   reader.onload = () => {
