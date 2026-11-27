@@ -86,7 +86,8 @@ import { categories } from "../visuals/registry.js";
 import * as state from "../state/state.js";
 import { getPrefs, updatePrefs, PANEL_MODES } from "./uiPrefs.js";
 import { onLibraryEvent, focusLibrarySearch, setLibraryGroup } from "./palette.js";
-import { reducedMotion } from "./motion.js";
+import { reducedMotion, leave } from "./motion.js";
+import { exitRows } from "./rowExit.js";
 import { stackedQuery, isStacked } from "./layoutMode.js";
 import { handleMenuKey } from "./menuController.js";
 import { isTextField } from "./keys.js";
@@ -623,7 +624,12 @@ function cleanupMorph() {
   card.querySelectorAll(".lp-pane.is-leaving").forEach(p => { p.classList.remove("is-leaving"); p.style.width = ""; });
 }
 
+// The exit of rows an Element card change hid (animateCardChange): ended cleanly by stopAnims().
+let endExit = null;
+
 function stopAnims() {
+  endExit?.();
+  endExit = null;
   // A morph cut short stops following the card; whoever cut it publishes.
   tracking = false;
   cancelAnimationFrame(trackRaf);
@@ -680,8 +686,12 @@ function rowsOf(el) {
 
 /** Rows fade in and rise 8px, 30ms apart, from `baseDelay` (ease-out). */
 function enterRows(el, baseDelay) {
+  return enterEls(rowsOf(el), baseDelay);
+}
+
+function enterEls(rows, baseDelay) {
   const easing = easeToken("--ease-out", "ease-out");
-  return rowsOf(el).map((row, i) => row.animate(
+  return rows.map((row, i) => row.animate(
     [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
     { duration: tokenMs("--slow") || 240, delay: baseDelay + staggerDelay(i), easing, fill: "backwards" },
   ));
@@ -796,6 +806,42 @@ function show(next, { instant = false } = {}) {
   extras.push(card.querySelector(".lp-card-head").animate([{ opacity: 0 }, { opacity: 1 }], { duration: timing.duration * 0.6, fill: "backwards" }));
   extras.push(...enterRows(incoming, 60));
   settle(size, null, extras);
+}
+
+/**
+ * Runs `mutate` (it shows or hides rows of the open card) and eases the card
+ * from its old height to the new one; rows that appeared fade in and rise.
+ * The sheet (≤900px) keeps its snap height, so only the rows animate. Nothing
+ * animates when the card is closed, under reduced motion, or when the height
+ * and the visible rows are the same afterwards. Rows the change hid fade out
+ * first (they stay shown until the exit ends, then are hidden again).
+ */
+export function animateCardChange(mutate) {
+  if (!card || !card.classList.contains("is-open") || !canAnimate()) { mutate(); return; }
+  stopAnims();
+  const probe = () => [...card.querySelectorAll(".sel-group, .sel-row, .field-note, .lp-pane button")];
+  const visible = els => new Set(els.filter(el => el.getClientRects().length > 0));
+  const all = probe();
+  const before = visible(all);
+  const shown = new Map([...before].map(el => [el, getComputedStyle(el).display]));
+  const from = card.getBoundingClientRect();
+  mutate();
+  const to = card.getBoundingClientRect();
+  const appeared = all.filter(el => !before.has(el) && el.getClientRects().length > 0);
+  // Rows the change hid: only the outermost (a hidden group takes its rows along).
+  const gone = all.filter(el => before.has(el) && el.getClientRects().length === 0);
+  const leaving = gone.filter(el => !gone.some(o => o !== el && o.contains(el)))
+    .map(el => ({ el, display: shown.get(el), hadHidden: el.classList.contains("hidden") }));
+  // The exit (--fast, shorter than the entrance) runs first; the height eases from halfway through it.
+  const exitMs = leaving.length ? (tokenMs("--fast") || 120) : 0;
+  const size = [];
+  if (!isStacked() && Math.abs(to.height - from.height) >= 1) {
+    const frames = [{ height: `${from.height}px` }, { height: `${to.height}px` }];
+    size.push(card.animate(frames, { ...motionTiming(), delay: exitMs / 2, fill: "backwards" }));
+  }
+  const extras = enterEls(appeared, exitMs);
+  if (leaving.length) endExit = exitRows(leaving, leave, () => { endExit = null; });
+  if (size.length || extras.length) settle(size, null, extras);
 }
 
 // --- Committing ------------------------------------------------------------------

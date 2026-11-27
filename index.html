@@ -101,6 +101,7 @@
             <symbol id="i-cat-other" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><circle cx="16.5" cy="7.5" r="3.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M13 16.5h7M16.5 13v7"/></g></symbol>
             <!-- The editor's own icons: project and history buttons, Customize Elements tools. -->
             <symbol id="i-reset-cw" viewBox="0 0 24 24"><g fill="none"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-shuffle" viewBox="0 0 24 24"><g fill="none"><path d="M3 7h3.5c4 0 6 10 11 10H21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 14l3 3-3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 17h3.5c1.6 0 2.9-.8 4-2M14 9c1-1.2 2.2-2 3.5-2H21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 4l3 3-3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
             <symbol id="i-undo" viewBox="0 0 24 24"><g fill="none"><path d="M9 14 4 9l5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
             <symbol id="i-redo" viewBox="0 0 24 24"><g fill="none"><path d="m15 14 5-5-5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
             <symbol id="i-folder" viewBox="0 0 24 24"><g fill="none"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></g></symbol>
@@ -293,7 +294,10 @@
                             <!-- Visual mode only (V2): the dummy data this visual is drawn with.
                                  Wired in ui/renderLayout.js, filled in ui/selection.js. -->
                             <div class="sel-group" id="sel-sample" role="group" aria-labelledby="sel-sample-title">
-                                <strong class="sel-group-title" id="sel-sample-title" data-i18n="selection.sample.title"></strong>
+                                <div class="sel-group-head">
+                                    <strong class="sel-group-title" id="sel-sample-title" data-i18n="selection.sample.title"></strong>
+                                    <button type="button" id="btn-sample-shuffle" class="btn btn-ghost icon-btn sel-sample-shuffle" data-i18n-title="selection.sample.shuffle" data-i18n-aria-label="selection.sample.shuffle"><svg aria-hidden="true"><use href="#i-shuffle"/></svg></button>
+                                </div>
                                 <div class="sel-row sel-row-sample" data-type="chart">
                                     <label for="input-sample-xtitle"><strong data-i18n="selection.sample.xTitle"></strong></label>
                                     <input id="input-sample-xtitle" type="text" class="sel-sample-input" autocomplete="off" maxlength="40" />
@@ -306,7 +310,6 @@
                                     <label for="input-sample-label"><strong data-i18n="selection.sample.label"></strong></label>
                                     <input id="input-sample-label" type="text" class="sel-sample-input" autocomplete="off" maxlength="40" />
                                 </div>
-                                <button type="button" id="btn-sample-shuffle" class="sel-sample-shuffle" data-i18n="selection.sample.shuffle"></button>
                                 <p class="field-note" data-i18n="selection.sample.hint"></p>
                             </div>
 

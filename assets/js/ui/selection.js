@@ -15,6 +15,12 @@ export const SAMPLE_FIELDS = [
   { id: "input-sample-label", key: "label", type: "kpi" }
 ];
 
+// Wraps a change to the card's rows so the card eases to its new height
+// (leftPanel.js animateCardChange; app.js injects it, this module can't import the panel).
+let animateChange = mutate => mutate();
+export const animateCardRows = mutate => animateChange(mutate);
+export function setCardAnimator(fn) { animateChange = typeof fn === "function" ? fn : (mutate => mutate()); }
+
 // Fills the group for the selected element: what the user typed, and the
 // default as the placeholder. A field being typed in is left alone.
 function fillSampleFields(info) {
@@ -22,12 +28,21 @@ function fillSampleFields(info) {
   if (!group) return;
   const user = info?.id ? state.getPage().elements[info.id]?.props?.sample : null;
   const seeded = info?.id ? seededSample(info.type, info.id, null) : null;
-  group.classList.toggle("hidden", !seeded);
+  const rowsHidden = () => SAMPLE_FIELDS.map(({ id }) => document.getElementById(id)?.closest(".sel-row")?.classList.contains("hidden"));
+  const apply = () => {
+    group.classList.toggle("hidden", !seeded);
+    if (!seeded) return;
+    SAMPLE_FIELDS.forEach(({ id, type }) => {
+      document.getElementById(id)?.closest(".sel-row")?.classList.toggle("hidden", type !== info.type);
+    });
+  };
+  const wanted = SAMPLE_FIELDS.map(({ type }) => !!seeded && type !== info?.type);
+  const changed = group.classList.contains("hidden") !== !seeded || (seeded && wanted.some((h, i) => h !== rowsHidden()[i]));
+  if (changed) animateChange(apply); else apply();
   if (!seeded) return;
-  SAMPLE_FIELDS.forEach(({ id, key, type }) => {
+  SAMPLE_FIELDS.forEach(({ id, key }) => {
     const input = document.getElementById(id);
     if (!input) return;
-    input.closest(".sel-row")?.classList.toggle("hidden", type !== info.type);
     if (document.activeElement === input) return;
     input.value = user?.[key] ?? "";
     input.placeholder = seeded[key] ?? "";
@@ -156,8 +171,12 @@ function syncApplyButton() {
   const applyBtn = document.getElementById("apply-selection");
   const info = state.selectedElement;
 
+  const setHidden = hide => {
+    if (applyBtn.classList.contains("hidden") !== hide) animateChange(() => applyBtn.classList.toggle("hidden", hide));
+  };
+
   if (!info) {
-    applyBtn.classList.add("hidden");
+    setHidden(true);
     applyBtn.disabled = true;
     return;
   }
@@ -166,12 +185,12 @@ function syncApplyButton() {
   const heightEditable = isHeightEditable(info);
 
   if (!widthEditable && !heightEditable) {
-    applyBtn.classList.add("hidden");
+    setHidden(true);
     applyBtn.disabled = true;
     return;
   }
 
-  applyBtn.classList.remove("hidden");
+  setHidden(false);
 
   const dirty =
     (widthEditable && pending.width !== info.width) ||
@@ -340,7 +359,7 @@ export function setSelected(info, opts = {}) {
   } = inspectorEls();
   // The Title field is for elements only (the report header has no id). Not
   // while it is being typed in: a re-read must not drop the caret.
-  titleRowEl.classList.toggle("hidden", !info.id);
+  if (titleRowEl.classList.contains("hidden") === !!info.id) animateChange(() => titleRowEl.classList.toggle("hidden", !info.id));
   if (info.id && document.activeElement !== inputTitleEl) {
     inputTitleEl.value = state.getPage().elements[info.id]?.props?.title || "";
     inputTitleEl.placeholder = selectedCard(info)?._parts?.auto || t("selection.titlePlaceholder");

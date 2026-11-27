@@ -1,5 +1,5 @@
 // assets/js/app.js
-import { setSelected, initSelectionCopyButtons, initSelectionInlineEditing, refreshSelection } from "./ui/selection.js";
+import { setSelected, setCardAnimator, initSelectionCopyButtons, initSelectionInlineEditing, refreshSelection } from "./ui/selection.js";
 import { addWarning, renderWarnings } from "./ui/warnings.js";
 import { initResizeEvents } from "./events/resizeEvents.js";
 import { initExportEvents } from "./export/exportPowerBI.js";
@@ -23,7 +23,7 @@ import {
   openActiveThemeEditor
 } from "./ui/themePicker.js";
 import { initPalette } from "./ui/palette.js";
-import { initLeftPanel } from "./ui/leftPanel.js";
+import { initLeftPanel, animateCardChange } from "./ui/leftPanel.js";
 import { handleAddChartRow } from "./events/chartEvents.js";
 import { topLevelRows } from "./events/edit.js";
 import { initRail, activeSection, onSectionChange } from "./ui/rail.js";
@@ -168,6 +168,7 @@ function start() {
   syncSlicerRowVisibility();
   syncRowLimitOptions();
   renderLayout();
+  setCardAnimator(animateCardChange);
   initLeftPanel({ activeSection, onSectionChange, clearSelection: () => setSelected(null) });
   initResizeEvents();
   initExportEvents();
