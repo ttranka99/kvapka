@@ -82,7 +82,7 @@
 //           sheet scrolls its body. It publishes its rect as the occlusion
 //           while it is open, so the camera frames what is above it.
 
-import { categories } from "../visuals/registry.js";
+import { categories, itemCount } from "../visuals/registry.js";
 import * as state from "../state/state.js";
 import { getPrefs, updatePrefs, PANEL_MODES } from "./uiPrefs.js";
 import { onLibraryEvent, focusLibrarySearch, setLibraryGroup } from "./palette.js";
@@ -162,7 +162,7 @@ export function treeChildren(groups) {
   return [
     { id: "template", kind: "template", labelKey: "template.title", icon: "template" },
     { id: "element", kind: "element", labelKey: "selection.title", icon: "element" },
-    ...groups.map(g => ({ id: g.id, kind: "group", labelKey: g.labelKey, icon: g.icon, count: g.visuals.length })),
+    ...groups.map(g => ({ id: g.id, kind: "group", labelKey: g.labelKey, icon: g.icon, count: itemCount(g) })),
   ];
 }
 
@@ -353,7 +353,7 @@ function fill(id) {
   } else {
     const group = categories().find(g => g.id === id);
     title.textContent = group ? t(group.labelKey) : "";
-    count.textContent = String(group?.visuals.length ?? 0);
+    count.textContent = String(itemCount(group));
     $("lp-sub").textContent = t("palette.dragHint");
     setLibraryGroup(id);
   }

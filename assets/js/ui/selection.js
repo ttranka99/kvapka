@@ -2,7 +2,8 @@ import * as state from "../state/state.js";
 import { addWarning, renderWarnings } from "./warnings.js";
 import { icon } from "./icon.js";
 import { t, onLocaleChange } from "../i18n/i18n.js";
-import { locate, readingNumbers } from "../state/ids.js";
+import { locate } from "../state/ids.js";
+import { chartKindOf, kindNumbers } from "../model/ops.js";
 import { cardEl } from "./motion.js";
 import { sizeTarget } from "../events/edit.js";
 import { seededSample } from "../visuals/sampleData.js";
@@ -66,12 +67,13 @@ export function isAxisEditable(info, axis) {
 const isWidthEditable = info => isAxisEditable(info, "w");
 const isHeightEditable = info => isAxisEditable(info, "h");
 
-// The Element card's type name for an element type. An unknown type (from a
-// newer file) is named by its type string.
-function typeLabel(type) {
+// The Element card's type name for an element type; a chart's is its kind's
+// ("Pie chart", as on its canvas card). An unknown type (from a newer file)
+// is named by its type string.
+function typeLabel(type, kind) {
   if (type === "slicer") return t("selection.kind.slicer");
   if (type === "kpi") return t("selection.kind.kpi");
-  if (type === "chart") return t("selection.kind.chart");
+  if (type === "chart") return kind ? t("library.chart." + kind) : t("selection.kind.chart");
   return t("selection.kind.unknown", { type });
 }
 
@@ -92,9 +94,9 @@ export function selectionFor(id) {
     id,
     zoneKey: at.zoneKey,
     zoneKind: at.zoneKind,
-    labelType: typeLabel(at.type),
+    labelType: typeLabel(at.type, chartKindOf(state.getPage(), id)),
     // Reading order across the page, as on the card (decision 11).
-    labelIndex: readingNumbers().get(id),
+    labelIndex: kindNumbers(state.getPage(), state.activeTheme).get(id),
     x: Math.round(box.x),
     y: Math.round(box.y),
     width: Math.round(box.w),

@@ -80,13 +80,31 @@ const CATEGORY_IDS = new Set(CATEGORIES.map(c => c.id));
  *  typo still shows the type somewhere. */
 export const categoryOf = visual => (CATEGORY_IDS.has(visual?.category) ? visual.category : "other");
 
+// A variant's group: its own category when it names one, else its descriptor's.
+const variantCategory = (visual, variant) => (CATEGORY_IDS.has(variant?.category) ? variant.category : categoryOf(visual));
+
 /**
  * The groups that have members, in CATEGORIES order, each with its visuals in
  * display order: [{ id, icon, labelKey, visuals: [descriptor…] }]. `visuals`
  * defaults to the registry; tests pass their own list.
+ *
+ * A descriptor whose variants name categories (the chart's kinds) appears in
+ * every group one of them names, as a copy holding only that group's
+ * variants. The slicer's variants name none, so it stays whole in Filters.
  */
 export function categories(visuals = VISUALS) {
   return CATEGORIES
-    .map(c => ({ ...c, visuals: visuals.filter(v => categoryOf(v) === c.id) }))
+    .map(c => ({
+      ...c,
+      visuals: visuals.flatMap(v => {
+        if (!v.variants?.length) return categoryOf(v) === c.id ? [v] : [];
+        const own = v.variants.filter(x => variantCategory(v, x) === c.id);
+        if (!own.length) return [];
+        return [own.length === v.variants.length ? v : { ...v, variants: own }];
+      })
+    }))
     .filter(c => c.visuals.length > 0);
 }
+
+/** How many library rows a group shows: one per variant, one for a type with none. */
+export const itemCount = group => (group?.visuals || []).reduce((n, v) => n + (v.variants?.length || 1), 0);

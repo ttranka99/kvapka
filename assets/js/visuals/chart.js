@@ -117,6 +117,23 @@ export const chart = {
   family: "chart",
   category: "other",
   keywords: ["chart", "graph", "visual", "bar", "column", "line", "graf", "vizuál", "sloupcový", "spojnicový"],
+  // --- chart kinds (W1) ---
+  // One library row per Power BI kind (model/ops.js CHART_KINDS, in that order),
+  // each in its own group. visualType is what it exports as (CHART_KIND_PBIR).
+  variants: [
+    { id: "barStacked", labelKey: "library.chart.barStacked", icon: "chart-barStacked", category: "barColumn", visualType: "barChart", keywords: ["stacked", "bar", "horizontal", "skládaný", "pruhový"] },
+    { id: "columnStacked", labelKey: "library.chart.columnStacked", icon: "chart-columnStacked", category: "barColumn", visualType: "columnChart", keywords: ["stacked", "column", "vertical", "skládaný", "sloupcový"] },
+    { id: "barClustered", labelKey: "library.chart.barClustered", icon: "chart-barClustered", category: "barColumn", visualType: "clusteredBarChart", keywords: ["clustered", "bar", "grouped", "skupinový", "pruhový"] },
+    { id: "columnClustered", labelKey: "library.chart.columnClustered", icon: "chart-columnClustered", category: "barColumn", visualType: "clusteredColumnChart", keywords: ["clustered", "column", "grouped", "skupinový", "sloupcový"] },
+    { id: "line", labelKey: "library.chart.line", icon: "chart-line", category: "lineArea", visualType: "lineChart", keywords: ["line", "trend", "spojnicový", "čára"] },
+    { id: "area", labelKey: "library.chart.area", icon: "chart-area", category: "lineArea", visualType: "areaChart", keywords: ["area", "plošný", "plocha"] },
+    { id: "areaStacked", labelKey: "library.chart.areaStacked", icon: "chart-areaStacked", category: "lineArea", visualType: "stackedAreaChart", keywords: ["stacked", "area", "skládaný", "plošný"] },
+    { id: "pie", labelKey: "library.chart.pie", icon: "chart-pie", category: "pieDonut", visualType: "pieChart", keywords: ["pie", "slice", "výsečový", "koláč"] },
+    { id: "donut", labelKey: "library.chart.donut", icon: "chart-donut", category: "pieDonut", visualType: "donutChart", keywords: ["donut", "ring", "prstenec", "prstencový"] },
+    { id: "table", labelKey: "library.chart.table", icon: "chart-table", category: "tableMatrix", visualType: "tableEx", keywords: ["table", "grid", "rows", "tabulka", "řádky"] },
+    { id: "treemap", labelKey: "library.chart.treemap", icon: "chart-treemap", category: "other", visualType: "treemap", keywords: ["treemap", "tiles", "stromová", "mapa"] }
+  ],
+  // --- end chart kinds ---
   styleFields: [
     ...title({ show: true, fontFamily: "Arial", fontSize: 13 }),
     ...background({}),

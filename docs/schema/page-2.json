@@ -165,6 +165,7 @@
           "properties": {
             "title": { "type": "string" },
             "slicerMode": { "enum": ["dropdown", "list"] },
+            "chartType": { "enum": ["barStacked", "columnStacked", "barClustered", "columnClustered", "line", "area", "areaStacked", "pie", "donut", "table", "treemap"] },
             "sample": {
               "type": "object",
               "additionalProperties": false,

@@ -48,9 +48,11 @@ export function handleAddChartBeside(id, side) {
     refuse(allLockedRowMessage(at.parent), lockedCards(page, at.parent, at.parent.children.map(idOf)));
     return;
   }
-  // A "+" next to a KPI in content adds a KPI; next to charts, a chart.
+  // A "+" next to a KPI in content adds a KPI; next to charts, a chart of the
+  // neighbour's kind (a pie beside a pie).
   const type = page.elements[id]?.type === "kpi" ? "kpi" : "chart";
-  const r = state.tryEdit(p => ops.insert(p, { type }, { beside: id, side }));
+  const props = type === "chart" ? ops.variantProps("chart", ops.chartKindOf(page, id)) : null;
+  const r = state.tryEdit(p => ops.insert(p, { type, ...(props ? { props } : {}) }, { beside: id, side }));
   if (!r.ok) {
     if (type === "kpi") { refuse(t("dnd.deny.noFit"), blockersOf(r.diagnostics, page)); return; }
     refuse(t(side === "left" ? "warnings.chart.noSpace" : "warnings.chart.tooSmall"), blockersOf(r.diagnostics, page));
@@ -62,12 +64,14 @@ export function handleAddChartBeside(id, side) {
 /**
  * Adds a row with one chart below top-level row `rowId`. Every row height,
  * locked or not, is freed first (ops), as users can't unlock one by hand.
- * reflow then re-splits the rows across the content zones.
+ * reflow then re-splits the rows across the content zones. `kind` is the
+ * chart's kind (ops.CHART_KINDS); none is a line chart.
  */
-export function handleAddChartRow(rowId) {
+export function handleAddChartRow(rowId, kind) {
   const at = locate(rowId);
   if (!at || at.kind !== "container") return;
-  const r = state.tryEdit(p => ops.insert(p, { type: "chart" }, { zone: at.zoneKey, newRowAt: at.index + 1 }));
+  const props = ops.variantProps("chart", kind);
+  const r = state.tryEdit(p => ops.insert(p, { type: "chart", ...(props ? { props } : {}) }, { zone: at.zoneKey, newRowAt: at.index + 1 }));
   if (!r.ok) {
     refuse(t("warnings.chart.adjustRowHeights"), blockersOf(r.diagnostics));
     return;

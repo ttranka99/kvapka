@@ -181,6 +181,14 @@ export const CHART_TEMPLATE = {
         }
       }
     ],
+    // From the sample report: Power BI's own charts hide the subtitle.
+    subTitle: [
+      {
+        properties: {
+          show: { expr: { Literal: { Value: "false" } } }
+        }
+      }
+    ],
     border: [
       {
         properties: {
@@ -223,4 +231,37 @@ export const CHART_TEMPLATE = {
     ]
   },
   drillFilterOtherVisuals: true
+};
+
+// The chart kinds (v10, model/ops.js CHART_KINDS): each kind's visualType and
+// the objects it adds over CHART_TEMPLATE, read from the sample report's
+// visual.json files. Only the table has any: its grid, as Power BI writes it.
+export const CHART_KIND_PBIR = {
+  barStacked: { visualType: "barChart" },
+  columnStacked: { visualType: "columnChart" },
+  barClustered: { visualType: "clusteredBarChart" },
+  columnClustered: { visualType: "clusteredColumnChart" },
+  line: { visualType: "lineChart" },
+  area: { visualType: "areaChart" },
+  areaStacked: { visualType: "stackedAreaChart" },
+  pie: { visualType: "pieChart" },
+  donut: { visualType: "donutChart" },
+  table: {
+    visualType: "tableEx",
+    objects: {
+      grid: [
+        {
+          properties: {
+            gridHorizontal: { expr: { Literal: { Value: "true" } } },
+            gridHorizontalColor: {
+              solid: {
+                color: { expr: { ThemeDataColor: { ColorId: 0, Percent: -0.2 } } }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  treemap: { visualType: "treemap" }
 };

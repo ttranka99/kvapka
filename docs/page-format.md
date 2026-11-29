@@ -51,6 +51,7 @@ Elements and containers share one id space. An id matches `^[a-z][a-z0-9_-]{0,39
 - **`lock`** (optional): a list drawn from `["w","h"]`, in that order, no duplicates. A locked axis is fixed, and must have a size on that axis **(validator)**.
 - **`props`** (optional): an object. Unknown keys inside are kept. `props.title` (optional string, up to 120 characters, trimmed, no control characters) is the visual's title: shown on the canvas card and exported as the Power BI visual title. Without it the card shows its automatic name and nothing is exported.
   `props.slicerMode` (optional, slicers only): `"dropdown"` (one row, never spans) or `"list"` (Power BI's Basic list, can span rows; exported with mode `Basic`). Without it a slicer spanning more than one row is a list and any other a dropdown, so older pages need no change. `normalize()` drops any other value.
+  `props.chartType` (optional, charts only): the chart's Power BI kind, one of `"barStacked"`, `"columnStacked"`, `"barClustered"`, `"columnClustered"`, `"line"`, `"area"`, `"areaStacked"`, `"pie"`, `"donut"`, `"table"`, `"treemap"`. It picks the exported `visualType` (`barChart`, `columnChart`, `clusteredBarChart`, `clusteredColumnChart`, `lineChart`, `areaChart`, `stackedAreaChart`, `pieChart`, `donutChart`, `tableEx`, `treemap`) and the canvas name. Without it a chart is a line chart, so older pages need no change. `normalize()` drops any other value.
   `props.sample` (optional object) is the dummy data the canvas draws the visual with in visual mode, not exported. Only these keys are kept: `xTitle`, `yTitle` (chart axis titles) and `label` (KPI), strings up to 40 characters, and `seed` (an integer 0 to 9999 that shuffles the generated numbers). Older keys (`series`, `categories`, `items`, `header`, `value`) are dropped on load. Strings are trimmed and have no control characters; empty values are dropped.
 - **`styleOverrides`** (optional): `{}` only, reserved.
 
@@ -186,6 +187,7 @@ These come from the theme and the page settings. They are not checked by `valida
 | `bad-props` | `props` is not an object. |
 | `bad-title` | `props.title` is not a string. |
 | `bad-slicer-mode` | `props.slicerMode` is not `"dropdown"` or `"list"`. |
+| `bad-chart-type` | `props.chartType` is not one of the chart kinds. |
 | `bad-sample` | `props.sample` is not an object, has an unknown key, or a value of the wrong type or over its cap. |
 | `bad-style-overrides` | `styleOverrides` is not `{}`. |
 | `bad-zones` | `zones` is not an object. |
