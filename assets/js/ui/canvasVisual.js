@@ -22,7 +22,7 @@
 
 import { getVisual } from "../visuals/registry.js";
 import { getPage } from "../state/state.js";
-import { slicerModeOf } from "../model/ops.js";
+import { chartKindOf, slicerModeOf } from "../model/ops.js";
 import { seededSample } from "../visuals/sampleData.js";
 import { el, part, fold, setText } from "../visuals/previewDom.js";
 import { applyStyles } from "../elements/elementPreview.js";
@@ -87,8 +87,7 @@ export function syncVisualLayer(layer, spec) {
   // A slicer draws as its own kind, a dropdown box or a header + list (V-D7).
   const mode = vz.type === "slicer" ? slicerModeOf(getPage(), spec.id) : null;
   // A chart draws as its own kind (bars, pie, table…); a missing one is a line.
-  // TODO(merge): chartKindOf()
-  const kind = vz.type === "chart" ? (getPage()?.elements?.[spec.id]?.props?.chartType || "line") : null;
+  const kind = chartKindOf(getPage(), spec.id);
   const key = [spec.epoch, spec.locale, w, h, mode, kind, spec.title, spec.placeholder, JSON.stringify(sample)].join("\x01");
   if (vz.key === key) return false;
   vz.key = key;
