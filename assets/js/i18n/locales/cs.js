@@ -705,6 +705,12 @@ export default {
   "header.position.bottom": "Dole",
   "header.reset": "Podle rozvržení",
   "header.fullWidth": "Plná šířka",
+  // --- HD-2: header controls on the canvas ---------------------------------
+  "band.name.charts": "grafy",
+  "band.name.chartsN": "grafy {n}",
+  "warnings.header.sizeNoFit": "Hlavička už nemůže být větší; zbytek stránky potřebuje místo.",
+  "warnings.header.heightRange": "Výška hlavičky musí být mezi {min} a {max} px.",
+  "warnings.header.noFit": "Hlavička tam být nemůže; zbytek stránky by se nevešel.",
   "themeField.slicerHeight.label": "Výška sliceru",
   "themeField.slicerHeight.hint": "Minimální (a výchozí) výška slicerů ve vodorovném pásu. Stránka může pás zvýšit.",
   "themeField.slicerHeight.verticalLabel": "Min. výška sliceru",

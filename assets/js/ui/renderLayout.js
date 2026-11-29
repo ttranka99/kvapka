@@ -10,13 +10,13 @@ import { handleAddSlicer, handleAddSlicerRow, handleRemoveSlicer, handleToggleSl
 import { handleAddKpi, handleAddKpiRow, handleRemoveKpi, handleToggleKpiLock } from "../events/kpiEvents.js";
 import { handleAddChartBeside, handleAddChartRow, handleRemoveChart, handleToggleChartLock } from "../events/chartEvents.js";
 import { handleAddStackChart, handleRemoveStackChart, handleToggleStackLock } from "../events/stackEvents.js";
-import { attachDrag, attachSpanDrag, pairDrag, bandDrag, bandRowSeamDrag, columnDrag, itemDrag, bandSeams, bandRowRect, bandSeamDrag, bandEdgeDrag } from "../events/dragResize.js";
+import { attachDrag, attachSpanDrag, pairDrag, bandDrag, bandRowSeamDrag, columnDrag, headerHeightDrag, headerWidthDrag, itemDrag, bandSeams, bandRowRect, bandSeamDrag, bandEdgeDrag } from "../events/dragResize.js";
 import { bandLimits } from "../model/reflow.js";
 import { slicerZoneKey, rectOf } from "../events/edit.js";
 import { isLocked } from "../model/util.js";
 import { snapshotCanvas, playCanvas, cardEl } from "./motion.js";
 import { initActionBar, syncActionBar, actionBarMode } from "./actionBar.js";
-import { setSelected, syncSelectionLockState, selectElement, selectionFor, animateCardRows, SAMPLE_FIELDS } from "../ui/selection.js";
+import { setSelected, syncSelectionLockState, selectElement, selectionFor, headerSelection, headerAlignOf, animateCardRows, SAMPLE_FIELDS } from "../ui/selection.js";
 import { hasVisualLayer, buildVisualLayer, syncVisualLayer, showVisualLayer, hideVisualLayer, visualTitleNode } from "./canvasVisual.js";
 import { getPrefs, updatePrefs } from "./uiPrefs.js";
 import { renderWarnings, syncLayoutDiagnostics } from "../ui/warnings.js";
@@ -653,6 +653,16 @@ function placeAddControls() {
 // A selection changed: in action-bar mode the "+" controls follow it without a render.
 document.addEventListener("kvapka:selection", placeAddControls);
 
+// The header's handles from the last render (renderLayout's chrome), shown
+// only while the header is selected. Rebuilt like the rest of the chrome.
+let headerHandles = [];
+function placeHeaderHandles() {
+  canvas.querySelectorAll(".header-handle").forEach(n => n.remove());
+  if (state.selectedElement?.kind !== "title") return;
+  headerHandles.forEach(draw => draw());
+}
+document.addEventListener("kvapka:selection", placeHeaderHandles);
+
 // `opts.preview`: { page, layout, hideId } draws a candidate page (a drag's
 // projection) instead of the live one: the same keyed patch and motion, but
 // no chrome, no store, history, save, warnings or selection, and the card of
@@ -812,16 +822,8 @@ export function renderLayout(opts) {
     const titleLabel = document.createElement("div");
     titleLabel.className = "canvas-element-label";
     title.appendChild(titleLabel);
-    const selectTitle = () => setSelected({
-      kind: "title",
-      labelType: t("selection.kind.header"),
-      x: state.MARGIN,
-      y: state.getLayout().layout.TITLE_Y,
-      width: state.USABLE_WIDTH,
-      height: state.TITLE_HEIGHT,
-      id: null,
-      editable: { w: false, h: false }
-    });
+    // Its rect, both sizes typed, no lock (selection.js headerSelection).
+    const selectTitle = () => setSelected(headerSelection());
     title.addEventListener("click", (e) => {
       e.stopPropagation();
       selectTitle();
@@ -829,18 +831,21 @@ export function renderLayout(opts) {
     makeSelectable(title, selectTitle);
     canvas.prepend(title);
   }
-  title.style.left = scale(state.MARGIN) + "px";
-  title.style.top = scale(v.TITLE_Y) + "px";
-  title.style.width = scale(state.USABLE_WIDTH) + "px";
-  title.style.height = scale(state.TITLE_HEIGHT) + "px";
+  // Placed from the solved header rect (HD-1: the page's height, width, align
+  // and position applied). playCanvas() glides it like a card (motion.js CARD).
+  const hd = v.header;
+  title.style.left = scale(hd.x) + "px";
+  title.style.top = scale(hd.y) + "px";
+  title.style.width = scale(hd.w) + "px";
+  title.style.height = scale(hd.h) + "px";
   const titleLabel = title.firstChild;
-  titleLabel.textContent = t("canvas.header", { width: state.USABLE_WIDTH, height: state.TITLE_HEIGHT });
+  titleLabel.textContent = t("canvas.header", { width: Math.round(hd.w), height: Math.round(hd.h) });
   title.setAttribute("aria-label", titleLabel.textContent);
   // Scales like other labels, but is also capped by the title box's height
   // (which shrinks with the template, e.g. HD), so at extreme zoom-out the
   // text can't outgrow the box. The cap is in drawn px, like the box, and
   // the label size is the variable, so the camera's per-frame size reaches it.
-  titleLabel.style.fontSize = "min(var(--label-font-size, 10px), " + Math.max(6, scale(state.TITLE_HEIGHT) * 0.45) + "px)";
+  titleLabel.style.fontSize = "min(var(--label-font-size, 10px), " + Math.max(6, scale(hd.h) * 0.45) + "px)";
 
   // --- cards, in reading order ---------------------------------------------
   elementIdsInReadingOrder(page, state.activeTheme).forEach(id => {
@@ -898,6 +903,21 @@ export function renderLayout(opts) {
   const slicerKey = slicerZoneKey();
   const boxesOf = ids => ids.map(id => layout.boxes.get(id)).filter(Boolean);
   const bottomOf = boxes => Math.max(...boxes.map(b => b.y + b.h));
+
+  // The header's handles (HD-2), drawn only while it is selected (in both
+  // control modes: select first, then drag): its bottom edge sets the height,
+  // its free edge (both edges when centred) the width. Kept for
+  // placeHeaderHandles(), which a selection change calls without a render.
+  {
+    const hd = v.header;
+    const align = headerAlignOf(page);
+    const edges = align === "center" ? ["left", "right"] : [align === "right" ? "left" : "right"];
+    headerHandles = [
+      () => handle("row-resize-handle header-handle", { left: scale(hd.x), width: scale(hd.w), top: scale(hd.y + hd.h) }, () => headerHeightDrag()),
+      ...edges.map(edge => () => handle("chart-resize-handle header-handle",
+        { left: scale(edge === "left" ? hd.x : hd.x + hd.w), top: scale(hd.y), height: scale(hd.h) }, () => headerWidthDrag(edge)))
+    ];
+  }
 
   // Slicers and KPI bands: a "+" on each card's growing edge, and one handle
   // along the band's bottom edge (every card in a band shares its height).
@@ -1201,6 +1221,7 @@ export function renderLayout(opts) {
 
   chrome.forEach(add => add());
   placeAddControls();
+  placeHeaderHandles();
 
   // A lock button that is new or just flipped may be under the cursor that
   // clicked it. Without this its icon would flip to the opposite state at
@@ -1212,7 +1233,9 @@ export function renderLayout(opts) {
   // element is gone, nothing is selected; if what it can edit changed (a col
   // that collapsed to this chart, a chart that was split), it is read afresh.
   const selected = state.selectedElement;
-  if (selected?.id) {
+  if (selected?.kind === "title") {
+    if (!inspectorFieldOpen()) setSelected(headerSelection(), { preservePending: true });
+  } else if (selected?.id) {
     const now = selectionFor(selected.id);
     if (!now) setSelected(null);
     else if (JSON.stringify(now.editable) !== JSON.stringify(selected.editable) || now.zoneKey !== selected.zoneKey) selectElement(selected.id);

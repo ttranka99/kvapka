@@ -155,9 +155,11 @@ export function withZoneRowHeight(page, zoneKey, h) {
  *   column   w: none (the column's);    h: the element
  *   content  along the parent: the element; across a row: the row
  *            container; across a col: none (the col's width)
- * Returns { scope: "element" | "zone" | "container", id, axis } or null.
+ *   header   (kind "title", HD-2) w and h: page.settings.header, no lock
+ * Returns { scope: "element" | "zone" | "container" | "header", id, axis } or null.
  */
 export function sizeTarget(at, axis) {
+  if (at?.kind === "title") return axis === "w" || axis === "h" ? { scope: "header", id: null, axis } : null;
   if (!at || at.kind !== "element") return null;
   if (at.zoneKind === "band") return axis === "w" ? { scope: "element", id: at.id, axis } : { scope: "zone", id: at.zoneKey, axis };
   if (at.zoneKind === "column") return axis === "h" ? { scope: "element", id: at.id, axis } : null;

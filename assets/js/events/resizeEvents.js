@@ -13,7 +13,7 @@ import { renderLayout } from "../ui/renderLayout.js";
 import { flash } from "../ui/motion.js";
 import { renderWarnings, addWarning } from "../ui/warnings.js";
 import { snapToStep } from "../layout/sizeStep.js";
-import { setSelected, getPendingWidth, getPendingHeight, refreshSelection, isAxisEditable } from "../ui/selection.js";
+import { setSelected, getPendingWidth, getPendingHeight, refreshSelection, isAxisEditable, headerAlignOf } from "../ui/selection.js";
 import { initState } from "../state/initState.js";
 import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
@@ -22,6 +22,9 @@ import {
 } from "./edit.js";
 import { isLocked, MIN_KPI_WIDTH } from "../model/util.js";
 import { rowHeightOfCard } from "../layout/engine/bands.js";
+import { FIELD_BY_KEY, TITLE_ALIGNS } from "../theme/themeModel.js";
+import { MIN_HEADER_WIDTH } from "./dragResize.js";
+import { toggle } from "../ui/toggle.js";
 
 const resetBtn = document.getElementById("reset-layout");
 const applySelectionBtn = document.getElementById("apply-selection");
@@ -190,9 +193,79 @@ function applyHeightValue(info, val) {
   renderLayout();
 }
 
+// --- the header (HD-2) -------------------------------------------------------
+// Every header edit is one ops.setHeader() through tryEdit, so a header that
+// would break the page is refused (D1) and each edit is one undo step.
+
+// Applies `patch` to the page's header; a refusal says `key` and flashes
+// the locked cards in the way. True if the page changed.
+function editHeader(patch, key = "warnings.header.noFit") {
+  const page = state.getPage();
+  const r = state.tryEdit(p => ops.setHeader(p, patch));
+  if (!r.ok) {
+    refuse(t(key), blockersOf(r.diagnostics, page));
+    refreshSelection(true);
+    return false;
+  }
+  // The render re-reads the header selection (renderLayout's selection follow).
+  renderLayout();
+  return true;
+}
+
+// The typed header sizes: width snapped, at least MIN_HEADER_WIDTH, the full
+// usable width (or more) stored as none; height snapped, in the theme field's
+// bounds. Both go in one edit.
+function applyHeaderSize(info, widthDirty, heightDirty) {
+  const patch = {};
+  if (widthDirty) {
+    const w = snapToStep(getPendingWidth());
+    if (isNaN(w) || w < MIN_HEADER_WIDTH) {
+      warn2("warnings.size.minWidth", { min: MIN_HEADER_WIDTH });
+      return;
+    }
+    patch.width = w >= state.USABLE_WIDTH ? null : w;
+  }
+  if (heightDirty) {
+    const { min, max } = FIELD_BY_KEY.titleHeight;
+    const h = snapToStep(getPendingHeight());
+    if (isNaN(h) || h < min || h > max) {
+      warn2("warnings.header.heightRange", { min, max });
+      return;
+    }
+    patch.height = h;
+  }
+  editHeader(patch, heightDirty ? "warnings.size.heightNoFit" : "warnings.size.widthNoFit");
+}
+
+// The Element card's header rows (index.html #sel-header): the align toggle
+// is built here, the position select and Follow layout are static markup.
+// ui/selection.js fills them on every selection refresh.
+function initHeaderControls() {
+  const row = document.getElementById("sel-row-header-align");
+  if (row) {
+    const group = toggle("header-align", TITLE_ALIGNS.map(v => [v, t("header.align." + v)]), v => { if (v !== headerAlignOf()) editHeader({ align: v }); });
+    // Labels follow a language switch (i18n.js fills data-i18n).
+    group.querySelectorAll(".theme-toggle__option").forEach(b => { b.dataset.i18n = "header.align." + b.dataset.value; });
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", t("header.align"));
+    group.dataset.i18nAriaLabel = "header.align";
+    row.appendChild(group);
+  }
+  document.getElementById("input-header-position")?.addEventListener("change", e => {
+    editHeader({ before: e.target.value });
+  });
+  document.getElementById("btn-header-reset")?.addEventListener("click", () => editHeader(null));
+}
+
 // Apply: one button that applies whichever of width/height changed.
 function handleApplySelection() {
   const info = state.selectedElement;
+  if (info?.kind === "title") {
+    const widthDirty = getPendingWidth() !== info.width;
+    const heightDirty = getPendingHeight() !== info.height;
+    if (widthDirty || heightDirty) applyHeaderSize(info, widthDirty, heightDirty);
+    return;
+  }
   if (!info || !info.id) return;
 
   const widthDirty = isAxisEditable(info, "w") && getPendingWidth() !== info.width;
@@ -222,4 +295,5 @@ function handleResetLayout() {
 export function initResizeEvents() {
   applySelectionBtn.addEventListener("click", handleApplySelection);
   resetBtn.addEventListener("click", handleResetLayout);
+  initHeaderControls();
 }

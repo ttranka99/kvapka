@@ -7,6 +7,8 @@ import { chartKindOf, kindNumbers } from "../model/ops.js";
 import { cardEl } from "./motion.js";
 import { sizeTarget } from "../events/edit.js";
 import { seededSample } from "../visuals/sampleData.js";
+import { bandName } from "../layout/engine/diagnostics.js";
+import { setToggleValue } from "./toggle.js";
 
 // The Element card's "Sample data" fields (visual mode): which sample key each
 // edits, and for which element type. The Shuffle button shows for every type.
@@ -105,6 +107,88 @@ export function selectionFor(id) {
   };
 }
 
+/**
+ * The header's selection record (kind "title", no id) from the solved layout
+ * as it is now: its rect, both sizes typed (HD-2), and no lock.
+ */
+export function headerSelection() {
+  const h = state.getLayout().layout.header;
+  return {
+    kind: "title",
+    labelType: t("selection.kind.header"),
+    x: Math.round(h.x),
+    y: Math.round(h.y),
+    width: Math.round(h.w),
+    height: Math.round(h.h),
+    id: null,
+    editable: { w: !!sizeTarget({ kind: "title" }, "w"), h: !!sizeTarget({ kind: "title" }, "h") }
+  };
+}
+
+/** The header's align on `page`: its override, else the theme's. */
+export function headerAlignOf(page = state.getPage()) {
+  return page?.settings?.header?.align ?? state.activeTheme.titleAlign ?? "left";
+}
+
+// The bands a header may sit above (HD2), in the walked order.
+const PLACEABLE = new Set(["slicers", "kpi", "charts"]);
+
+/**
+ * The header's Position choices from `sectionOrder` (the walked order, with
+ * the page's header move applied): Top, "Above <band>" for each band after
+ * the first, Bottom. Each value is what settings.header.before takes: Top is
+ * the first band's id, Bottom is "end". [{ value, label }].
+ */
+export function headerPositions(sectionOrder, theme = state.activeTheme) {
+  const bands = (sectionOrder || []).filter(s => PLACEABLE.has(s.type) && s.id);
+  if (!bands.length) return [];
+  return [
+    { value: bands[0].id, label: t("header.position.top") },
+    ...bands.slice(1).map(s => ({ value: s.id, label: t("header.position.before", { name: bandName(theme, s.id) }) })),
+    { value: "end", label: t("header.position.bottom") }
+  ];
+}
+
+/** Where the header sits in `sectionOrder`, as a headerPositions() value. */
+export function headerPositionOf(sectionOrder) {
+  const order = sectionOrder || [];
+  const ti = order.findIndex(s => s.type === "title");
+  const next = order.slice(ti + 1).find(s => PLACEABLE.has(s.type) && s.id);
+  return next ? next.id : "end";
+}
+
+// The header's group (align, position, Follow layout) shows for the header
+// only, easing the card's height like the Title row. A select being used is
+// left alone.
+function fillHeaderFields(info) {
+  const group = document.getElementById("sel-header");
+  if (!group) return;
+  const isHeader = info?.kind === "title";
+  if (group.classList.contains("hidden") === isHeader) animateChange(() => group.classList.toggle("hidden", !isHeader));
+  if (!isHeader) return;
+  const page = state.getPage();
+  const order = state.getLayout().layout.sectionOrder;
+  const align = group.querySelector(".header-align");
+  if (align) setToggleValue(align, headerAlignOf(page));
+  const select = document.getElementById("input-header-position");
+  if (select && document.activeElement !== select) {
+    const options = headerPositions(order);
+    const key = options.map(o => o.value + "=" + o.label).join("|");
+    if (select.dataset.options !== key) {
+      select.replaceChildren(...options.map(o => {
+        const opt = document.createElement("option");
+        opt.value = o.value;
+        opt.textContent = o.label;
+        return opt;
+      }));
+      select.dataset.options = key;
+    }
+    select.value = headerPositionOf(order);
+  }
+  const reset = document.getElementById("btn-header-reset");
+  if (reset) reset.disabled = !page.settings?.header;
+}
+
 /** Selects element `id` as a click on its card does. */
 export function selectElement(id, opts) {
   const info = selectionFor(id);
@@ -116,6 +200,10 @@ export function selectElement(id, opts) {
  * preservePending keeps what is typed in the fields.
  */
 export function refreshSelection(preservePending = false) {
+  if (state.selectedElement?.kind === "title") {
+    setSelected(headerSelection(), { preservePending });
+    return;
+  }
   const id = state.selectedElement?.id;
   if (!id) return;
   const info = selectionFor(id);
@@ -258,6 +346,8 @@ export function initSelectionInlineEditing() {
       if (!info || !isEditable(info)) return;
 
       input.value = pending[key];
+      // The header's width: an empty field is the full width (HD-2).
+      input.placeholder = info.kind === "title" && key === "width" ? t("header.fullWidth") : "";
       // .editable-value sets `display` with a specificity/order that beats
       // .hidden, so hide it with an inline style. The pencil uses visibility,
       // not display, to keep its box and .push-right margin, or the copy
@@ -278,7 +368,10 @@ export function initSelectionInlineEditing() {
       const raw = input.value.trim();
       const val = parseInt(raw, 10);
 
-      if (raw === "" || isNaN(val)) {
+      if (raw === "" && key === "width" && state.selectedElement?.kind === "title") {
+        // No width: the header takes the full usable width again.
+        pending[key] = state.USABLE_WIDTH;
+      } else if (raw === "" || isNaN(val)) {
         addWarning(t("warnings.size.invalidNumber"), "error");
         renderWarnings();
         // Revert only this field to the last-applied size, not the other
@@ -348,6 +441,7 @@ export function setSelected(info, opts = {}) {
 
   if (!info) {
     pending = { width: null, height: null };
+    fillHeaderFields(null);
     document.querySelectorAll(".canvas-element").forEach(el => el.classList.remove("selected"));
     updateApplyButtonState();
     announceSelection(null);
@@ -367,6 +461,7 @@ export function setSelected(info, opts = {}) {
     inputTitleEl.placeholder = selectedCard(info)?._parts?.auto || t("selection.titlePlaceholder");
   }
   fillSampleFields(info);
+  fillHeaderFields(info);
   selTypeEl.textContent = info.labelType;
   selIndexEl.textContent = info.labelIndex ?? "-";
   selXEl.textContent = info.x;
@@ -420,12 +515,14 @@ onLocaleChange(convert => {
   info.labelType = convert(info.labelType);
   document.getElementById("sel-type").textContent = info.labelType;
   fillSampleFields(info);
+  fillHeaderFields(info);
 });
 
 /* Marks the inspector's width/height rows with the selected card's lock. The
    card is the source of truth (renderLayout's markLocked writes data-lock),
    so this also runs after every render: a lock toggled from the card's own
-   button doesn't re-select. */
+   button doesn't re-select. The header has no lock (its bar carries no
+   data-lock), so its rows never show one. */
 export function syncSelectionLockState() {
   const info = state.selectedElement;
   const lock = selectedCard(info)?.dataset.lock;

@@ -12,6 +12,8 @@
 //            a group scales everything in it on that axis (decision F6).
 //   band     a band's bottom edge: the zone's shared rowHeight.
 //   column   the vertical slicer column's inner edge: settings.slicerColumnWidth.
+//   header   the selected header's bottom edge and free side edges:
+//            settings.header height / width (HD-2). Both are settingDrag()s, as is column.
 //   item     a column item's bottom edge: that item's height, locked.
 //   bandSeam a band row's seam between two neighbouring cards: both get a locked
 //            width, the pair's total stays fixed (G3, bandSeamDrag).
@@ -33,7 +35,7 @@ import * as ops from "../model/ops.js";
 import { minSize, typeMinWidth } from "../layout/engine/solve.js";
 import { snapToStep, STEP } from "../layout/sizeStep.js";
 import { addWarning } from "../ui/warnings.js";
-import { refreshSelection } from "../ui/selection.js";
+import { refreshSelection, headerAlignOf } from "../ui/selection.js";
 import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
 import { rectOf, withZoneRowHeight, refuse } from "./edit.js";
@@ -45,6 +47,7 @@ import * as feedback from "../dnd/feedback.js";
 import { visualScale } from "../dnd/scale.js";
 import { rowHeightOfCard } from "../layout/engine/bands.js";
 import { cardEl } from "../ui/motion.js";
+import { FIELD_BY_KEY } from "../theme/themeModel.js";
 
 // The strong-snap catch radius, in screen px: divided by visualScale() at
 // drag time so it feels the same at any preview scale.
@@ -633,34 +636,108 @@ export function bandRowSeamDrag(zoneKey, i) {
   };
 }
 
+/**
+ * A drag on one edge of something a page setting sizes (the slicer column's
+ * width, the header's height or width). The edge sits at
+ * `anchor + dir * value / factor`: `dir` -1 when a drag toward lower
+ * coordinates grows the value (an edge on the far side of its anchor), and
+ * `factor` 2 for a centred box, whose edge moves half as far as its size
+ * changes. `project(value)` builds the candidate page. No snap targets:
+ * everything beside the edge moves with it.
+ */
+export function settingDrag({ axis, startValue, anchor, dir, factor = 1, min, max, baseline, blockedMessage, project }) {
+  const edgeOf = value => anchor + dir * value / factor;
+  return {
+    axis,
+    startValue,
+    // dragValue(): a pointer delta of 1 changes the value by dir * factor.
+    sign: dir,
+    divisor: 1 / factor,
+    min,
+    max,
+    baseline,
+    targets: [],
+    edgeOf,
+    valueAt: edge => (edge - anchor) * dir * factor,
+    guideAt: edgeOf,
+    blockedMessage,
+    project
+  };
+}
+
 /** The vertical slicer column's inner edge: the column width. */
 export function columnDrag() {
   const page = state.getPage();
   const layout = state.getLayout();
   const v = layout.layout;
   const right = state.SLICER_SIDE === "right";
-  const outer = right ? v.slicerColumnLeft + v.slicerColumnWidth : v.slicerColumnLeft;
-  return {
+  // The handle is on the column's inner edge, so on the right side a
+  // rightward drag narrows it.
+  return settingDrag({
     axis: "x",
     startValue: v.slicerColumnWidth,
-    // The handle is on the column's inner edge, so on the right side a
-    // rightward drag narrows it.
-    sign: right ? -1 : 1,
+    anchor: right ? v.slicerColumnLeft + v.slicerColumnWidth : v.slicerColumnLeft,
+    dir: right ? -1 : 1,
     min: state.MIN_SLICER_COLUMN_WIDTH,
     max: state.MAX_SLICER_COLUMN_WIDTH,
     baseline: layout,
-    // Everything beside the column moves with its edge.
-    targets: [],
-    edgeOf: w => (right ? outer - w : outer + w),
-    valueAt: edge => (right ? outer - edge : edge - outer),
-    guideAt: w => (right ? outer - w : outer + w),
     blockedMessage: "warnings.slicer.columnWidthMax",
     project: w => {
       const out = clone(page);
       out.settings.slicerColumnWidth = w;
       return out;
     }
-  };
+  });
+}
+
+// The narrowest header the canvas lets you drag or type (decision HD1).
+export const MIN_HEADER_WIDTH = 100;
+
+/** The header's bottom edge: its height (page.settings.header.height). */
+export function headerHeightDrag() {
+  const page = state.getPage();
+  const layout = state.getLayout();
+  const header = layout.layout.header;
+  const field = FIELD_BY_KEY.titleHeight;
+  return settingDrag({
+    axis: "y",
+    startValue: Math.round(header.h),
+    anchor: header.y,
+    dir: 1,
+    min: field.min,
+    max: field.max,
+    baseline: layout,
+    blockedMessage: "warnings.header.sizeNoFit",
+    project: h => ops.setHeader(page, { height: h }).page
+  });
+}
+
+/**
+ * The header's free edge `edge` ("left" | "right"): its width. A left-aligned
+ * header grows from its right edge, a right-aligned one from its left edge, a
+ * centred one from both (each edge moves half the width change). The full
+ * usable width is stored as no width (null: full).
+ */
+export function headerWidthDrag(edge) {
+  const page = state.getPage();
+  const layout = state.getLayout();
+  const header = layout.layout.header;
+  const align = headerAlignOf(page);
+  const full = state.USABLE_WIDTH;
+  const centred = align === "center";
+  const fromLeft = centred ? edge === "left" : align === "right";
+  return settingDrag({
+    axis: "x",
+    startValue: Math.round(header.w),
+    anchor: centred ? header.x + header.w / 2 : fromLeft ? header.x + header.w : header.x,
+    dir: fromLeft ? -1 : 1,
+    factor: centred ? 2 : 1,
+    min: MIN_HEADER_WIDTH,
+    max: full,
+    baseline: layout,
+    blockedMessage: "warnings.header.sizeNoFit",
+    project: w => ops.setHeader(page, { width: w >= full ? null : w }).page
+  });
 }
 
 /** A column item's bottom edge: its own height; the others share the rest. */

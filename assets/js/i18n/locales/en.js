@@ -698,6 +698,12 @@ export default {
   "header.position.bottom": "Bottom",
   "header.reset": "Follow layout",
   "header.fullWidth": "Full width",
+  // --- HD-2: header controls on the canvas ---------------------------------
+  "band.name.charts": "charts",
+  "band.name.chartsN": "charts {n}",
+  "warnings.header.sizeNoFit": "The header can't get any bigger; the rest of the page needs the space.",
+  "warnings.header.heightRange": "Header height must be between {min} and {max}px.",
+  "warnings.header.noFit": "The header can't go there; the rest of the page wouldn't fit.",
   "themeField.slicerHeight.label": "Slicer Height",
   "themeField.slicerHeight.hint": "Minimum (and default) height of slicers in a horizontal band. A page can make the band taller.",
   "themeField.slicerHeight.verticalLabel": "Min. Slicer Height",
