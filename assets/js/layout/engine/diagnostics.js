@@ -78,14 +78,19 @@ export function kpiBandTag(theme, zoneKey) {
 
 /**
  * A band's name for people: "Slicer band", "KPI band" or "KPI band 2" (the
- * ordinal counts KPI bands in theme order). Zone ids like kpi-2 are internal
- * and must not reach a message.
+ * ordinal counts KPI bands in theme order). A charts section reads "charts"
+ * or "charts 2" the same way (the header's Position list names it). Zone ids
+ * like kpi-2 are internal and must not reach a message.
  */
 export function bandName(theme, zoneKey) {
   const sections = (theme && theme.sections) || [];
   const section = sections.find(s => s.id === zoneKey);
   if (!section) return String(zoneKey ?? "");
   if (section.type === "slicers") return t("band.name.slicers");
+  if (section.type === "charts") {
+    const charts = sections.filter(s => s.type === "charts");
+    return charts.length > 1 ? t("band.name.chartsN", { n: charts.indexOf(section) + 1 }) : t("band.name.charts");
+  }
   if (section.type !== "kpi") return String(zoneKey);
   const kpis = sections.filter(s => s.type === "kpi");
   return kpis.length > 1 ? t("band.name.kpiN", { n: kpis.indexOf(section) + 1 }) : t("band.name.kpi");
