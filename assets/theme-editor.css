@@ -514,23 +514,6 @@ body.theme-editor-open .main {
   flex-shrink: 0;
 }
 
-/* Three options don't fit beside their label in a 200px column. So the row
-   stacks: label above, toggle full width below. */
-.theme-kpi-band__row--stack {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-  padding: 4px 0 2px;
-}
-
-.theme-kpi-band__row--stack .theme-toggle {
-  display: grid;
-}
-
-.theme-kpi-band__row--stack .theme-toggle__option {
-  flex: 1;
-}
-
 .theme-kpi-band__remove {
   --icon-size: 24px;
   --icon-glyph: 12px;

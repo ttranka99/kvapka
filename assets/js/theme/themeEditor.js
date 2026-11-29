@@ -331,8 +331,6 @@ function buildControlsPane() {
 
     fields.forEach(field => section.appendChild(buildField(field)));
 
-    // The header's align sits under its height and width (HD1).
-    if (group.id === "header") section.appendChild(buildHeaderAlignControl());
     // The KPI band list sits in its own group, not a separate "advanced" pane.
     if (group.id === "kpis") section.appendChild(buildKpiBandsControl());
 
@@ -554,9 +552,8 @@ function removeSection(sectionId) {
   render({ motion: "move" });
 }
 
-function bandRow(label, control, title, stack) {
+function bandRow(label, control, title) {
   const row = el("div", "theme-kpi-band__row");
-  if (stack) row.classList.add("theme-kpi-band__row--stack");
   if (title) row.title = title;
   row.appendChild(el("span", null, label));
   row.appendChild(control);
@@ -641,22 +638,6 @@ function renderKpiBandsList(g, motion) {
   });
 }
 
-// The header's align (HD1). A flat key, not a FIELD, so a toggle in a band
-// row like a KPI band's gap; renderControls() refreshes it. A change glides
-// the header and its partner band to their new boxes.
-function buildHeaderAlignControl() {
-  const align = toggle("theme-header-align",
-    TITLE_ALIGNS.map(value => [value, t(`header.align.${value}`)]),
-    value => setDraftKey("titleAlign", value));
-  setToggleValue(align, draft.titleAlign);
-  // Stacked: three options don't fit beside the label in the pane.
-  const row = bandRow(t("header.align"), align, null, true);
-  row.dataset.region = "title";
-  row.addEventListener("mouseenter", () => setHighlight("title", "controls"));
-  row.addEventListener("mouseleave", () => setHighlight(null));
-  return row;
-}
-
 function buildKpiBandsControl() {
   const wrap = el("div", "theme-kpi-bands");
 
@@ -739,13 +720,15 @@ function setFieldValue(field, rawValue) {
   draft = resolveDependencies({ ...draft, [field.key]: value });
 }
 
-// A flat, non-FIELD key (titleAlign). Through normalizeTheme(), which knows
-// its allowed values; render() then runs resolveDependencies() as for a
+// Non-FIELD keys (sections, titleAlign), several at once: a header drop moves
+// the title and sets its side in one change. One normalizeTheme() pass, which
+// knows the allowed values; render() then runs resolveDependencies() as for a
 // FIELD. A discrete choice, so the preview glides. The name being typed is
 // kept as is (normalizeTheme() would fill an empty one).
-function setDraftKey(key, value) {
-  if (draft[key] === value) return;
-  draft = { ...normalizeTheme({ ...draft, [key]: value }), label: draft.label };
+const patchedTheme = (theme, patch) => ({ ...normalizeTheme({ ...theme, ...patch }), label: theme.label });
+
+function setDraftKey(patch) {
+  draft = patchedTheme(draft, patch);
   render({ motion: "move" });
 }
 
@@ -771,7 +754,7 @@ function titleBefore(theme) {
 }
 
 // What `theme` changes against `base`: every FIELD the placement shows,
-// the header's align and the header's place ("titlePosition"). The reset
+// the header's side ("titleAlign") and place ("titlePosition"). The reset
 // halo reads it.
 function changedKeys(theme, base) {
   const keys = fieldsFor(base.placement).filter(f => theme[f.key] !== base[f.key]).map(f => f.key);
@@ -782,8 +765,8 @@ function changedKeys(theme, base) {
 
 // The control a changed key is edited with, for the reset halo.
 function changedControl(key) {
-  if (key === "titleAlign") return root.querySelector(".theme-header-align");
-  if (key === "titlePosition") return root.querySelector(gripSelector("title", null));
+  // Both are set by the title's grip (a drag or Ctrl+Arrow).
+  if (key === "titleAlign" || key === "titlePosition") return root.querySelector(gripSelector("title", null));
   return root.querySelector(`.theme-field[data-field="${key}"]`);
 }
 
@@ -892,9 +875,6 @@ function renderControls(g, motion) {
     // Never move the caret while someone is typing.
     if (document.activeElement !== number) number.value = shownValue(field);
   });
-
-  const align = root.querySelector(".theme-header-align");
-  if (align) setToggleValue(align, draft.titleAlign);
 
   root.querySelectorAll("[data-placement]").forEach(b => {
     const on = b.dataset.placement === draft.placement;
@@ -1026,7 +1006,14 @@ function moveSectionToRawIndex(sections, fromRaw, beforeRaw) {
 // to. Deterministic, so the pointer drag's mutations are tested against it.
 // The pure part: `theme`'s next sections, or null when nothing moves (the
 // first or last slot, or a section not on screen).
-function sectionsMovedOneSlot(theme, g, sectionType, sectionId, direction) {
+// Ctrl+ArrowLeft/Right on the title's grip steps its side instead (the drag's
+// thirds, HD5): `axis` "x" returns the next titleAlign, or null at an end.
+function sectionsMovedOneSlot(theme, g, sectionType, sectionId, direction, axis = "y") {
+  if (axis === "x") {
+    if (sectionType !== "title") return null;
+    const next = TITLE_ALIGNS[TITLE_ALIGNS.indexOf(theme.titleAlign) + direction];
+    return next ?? null;
+  }
   const sections = theme.sections;
   const rawIndex = mapPlacedToRaw(sections, g.sections);
   const gi = g.sections.findIndex(s => isSection(s, sectionType, sectionId));
@@ -1043,15 +1030,14 @@ function sectionsMovedOneSlot(theme, g, sectionType, sectionId, direction) {
   return sectionsSignature(nextSections) === sectionsSignature(sections) ? null : nextSections;
 }
 
-function moveSectionOneSlot(sectionType, sectionId, direction) {
-  const nextSections = sectionsMovedOneSlot(draft, previewLayout(), sectionType, sectionId, direction);
-  if (!nextSections) return;
+function moveSectionOneSlot(sectionType, sectionId, direction, axis = "y") {
+  const next = sectionsMovedOneSlot(draft, previewLayout(), sectionType, sectionId, direction, axis);
+  if (!next) return;
 
-  draft = normalizeTheme({ ...draft, sections: nextSections });
-  render({ motion: "move" });
+  setDraftKey(axis === "x" ? { titleAlign: next } : { sections: next });
 
   // render() rebuilt every node, including the focused grip. Refocus the same
-  // grip in its new spot so another Ctrl+ArrowUp/Down works without tabbing.
+  // grip in its new spot so another Ctrl+Arrow works without tabbing.
   const node = root.querySelector(gripSelector(sectionType, sectionId));
   if (node) node.focus();
 }
@@ -1086,6 +1072,8 @@ function grip(sectionType, sectionId, text, extra) {
     if (!e.ctrlKey) return;
     if (e.key === "ArrowUp") { e.preventDefault(); moveSectionOneSlot(sectionType, sectionId, -1); }
     else if (e.key === "ArrowDown") { e.preventDefault(); moveSectionOneSlot(sectionType, sectionId, 1); }
+    else if (sectionType === "title" && e.key === "ArrowLeft") { e.preventDefault(); moveSectionOneSlot(sectionType, sectionId, -1, "x"); }
+    else if (sectionType === "title" && e.key === "ArrowRight") { e.preventDefault(); moveSectionOneSlot(sectionType, sectionId, 1, "x"); }
   });
 
   handle.addEventListener("pointerdown", e => startSectionDrag(e, sectionType, sectionId));
@@ -1111,8 +1099,25 @@ function grip(sectionType, sectionId, text, extra) {
 // turned the slicers band into a column). It is gone: docking by drag changed
 // the layout's *identity* and every page using it. Placement is now chosen
 // once, when a template is created. Reordering only reorders.
+//
+// The title (HD5) also has a side: while it is dragged, every slot is split
+// into three thirds of the usable width (left, center, right). Each carries
+// its `align` and x range, and applies the move and titleAlign together.
+// The current slot on the current side is the no-op.
 function buildDropSlots(theme, g, rawIndex, sections, draggedType, draggedRaw) {
   const slots = [];
+  const withSides = slots => {
+    if (draggedType !== "title") return slots;
+    const usable = theme.canvasWidth - 2 * theme.margin;
+    return slots.flatMap(slot => TITLE_ALIGNS.map((align, i) => ({
+      ...slot,
+      align,
+      x0: theme.margin + usable * i / 3,
+      x1: theme.margin + usable * (i + 1) / 3,
+      invalid: slot.invalid && align === theme.titleAlign,
+      apply: () => ({ ...slot.apply(), titleAlign: align })
+    })));
+  };
   const originalSignature = sectionsSignature(sections);
 
   const boundaryY = k => {
@@ -1161,17 +1166,20 @@ function buildDropSlots(theme, g, rawIndex, sections, draggedType, draggedRaw) {
     }
   });
 
-  return slots;
+  return withSides(slots);
 }
 
-// Nearest slot by |cursorY - slot.y|. Every slot is a boundary in the
-// vertical stack, so the cursor's x is ignored.
-function pickSlot(slots, cursorY) {
+// Nearest slot by |cursorY - slot.y|: every slot is a boundary in the
+// vertical stack. A title's thirds share one y, so among them the cursor's x
+// decides, by its distance to each third's range (0 inside it).
+function pickSlot(slots, cursorY, cursorX = 0) {
   let best = null;
   let bestDist = Infinity;
+  let bestSide = Infinity;
   slots.forEach(s => {
     const d = Math.abs(cursorY - s.y);
-    if (d < bestDist) { bestDist = d; best = s; }
+    const side = s.align ? Math.max(s.x0 - cursorX, 0, cursorX - s.x1) : 0;
+    if (d < bestDist || (d === bestDist && side < bestSide)) { bestDist = d; bestSide = side; best = s; }
   });
   return best;
 }
@@ -1263,9 +1271,9 @@ function startSectionDrag(event, sectionType, sectionId) {
       return;
     }
 
-    const patch = slot.apply();
-    const projectedTheme = { ...theme, sections: patch.sections || theme.sections };
-    applyProjectedLayout(stage, previewLayout(projectedTheme), scale, regionEl);
+    // The move and (for the title) its side, so a partner band glides
+    // beside the header's new box.
+    applyProjectedLayout(stage, previewLayout({ ...theme, ...slot.apply() }), scale, regionEl);
   };
 
   const processFrame = () => {
@@ -1280,17 +1288,23 @@ function startSectionDrag(event, sectionType, sectionId) {
 
     // The lifted band moves up and down the stack only. Every band spans the
     // full content width, so sideways travel would just look detached.
+    // The header is the exception (HD5): its side is picked by the pointer's
+    // x, so it travels sideways too, inside the usable width. Held there it
+    // shows the third it will take. A full-width header has no room to move.
     //
     // Vertically the band stays on the canvas; off in the backdrop it would
     // look like a rendering glitch, not something being held.
     const liftY = clamp(dy, stageRect.top - regionRect.top, stageRect.bottom - regionRect.bottom);
+    const liftX = sectionType !== "title" ? 0
+      : clamp(dx, (theme.margin - g.header.x) * scale, (theme.canvasWidth - theme.margin - g.header.x - g.header.w) * scale);
 
     // No transition: it must track the pointer 1:1 every frame, or the band
     // stops feeling held.
-    regionEl.style.transform = `translate(0px, ${liftY}px) scale(1.03)`;
+    regionEl.style.transform = `translate(${liftX}px, ${liftY}px) scale(1.03)`;
 
     const cursorThemeY = (e.clientY - stageRect.top) / scale;
-    chosenSlot = pickSlot(slots, cursorThemeY);
+    const cursorThemeX = (e.clientX - stageRect.left) / scale;
+    chosenSlot = pickSlot(slots, cursorThemeY, cursorThemeX);
 
     applyProjectionFor(chosenSlot);
   };
@@ -1323,11 +1337,10 @@ function startSectionDrag(event, sectionType, sectionId) {
   const drop = () => {
     cleanup();
     if (!chosenSlot || chosenSlot.invalid) { revertVisualState(); return; }   // no-op: nothing to mutate
-    const patch = chosenSlot.apply();
-    draft = normalizeTheme({ ...draft, ...patch });
     // The other bands already stand where the live shuffle put them, so they
     // stay put; the lifted band glides from where it was held into its slot.
-    render({ motion: "move" });
+    // A title drop writes its sections and side in this one change.
+    setDraftKey(chosenSlot.apply());
   };
 
   const cancel = () => { cleanup(); revertVisualState(); };   // aborts with zero mutation
@@ -1721,7 +1734,7 @@ function dragHandle(fieldKey, axis, sign, scale, side, factor = 1, startOf = nul
 }
 
 // The pure parts, for the headless harness (.specs/harness/hd3-editor).
-export const editorInternals = { previewLayout, mapPlacedToRaw, sectionsMovedOneSlot, buildDropSlots, dragValue, changedKeys, spanOf };
+export const editorInternals = { previewLayout, mapPlacedToRaw, sectionsMovedOneSlot, buildDropSlots, pickSlot, patchedTheme, dragValue, changedKeys, spanOf };
 
 function renderReadout(g) {
   const t = draft;
