@@ -27,13 +27,13 @@
 import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
 import { buildTargets, hitTest, rejectedZones, outsideCanvas, HOLD_PAD } from "./targets.js";
-import { project, newElement } from "./project.js";
+import { project, run } from "./project.js";
 import * as feedback from "./feedback.js";
 import { renderLayout } from "../ui/renderLayout.js";
 import { setSelected } from "../ui/selection.js";
 import { visualScale } from "./scale.js";
 import { elementsUnder } from "../model/util.js";
-import { noteLineage, reducedMotion } from "../ui/motion.js";
+import { noteLineage, reducedMotion, cardEl } from "../ui/motion.js";
 import { bandIds } from "../model/reflow.js";
 import { t } from "../i18n/i18n.js";
 
@@ -157,9 +157,8 @@ function lockedSize(dragged, layout) {
   return { w: box.w * s, h: box.h * s };
 }
 
-function cardOf(id) {
-  return document.querySelector('#canvas > .canvas-element[data-id="' + CSS.escape(id) + '"]');
-}
+// A drag's card: the element's, or the title bar (motion.js owns the lookup).
+const cardOf = cardEl;
 
 function onMove(e) {
   if (!drag || (e.pointerId !== undefined && e.pointerId !== drag.pointerId)) return;
@@ -395,10 +394,7 @@ function ghostBox(d, p) {
 function commit(d, target, v, e) {
   const op = target.op;
   // Strict depth, as project() judged it: a 4th level is refused, not redirected.
-  const opts = { theme: state.activeTheme };
-  const result = state.tryEdit(page => (op.fn === "insert"
-    ? ops.insert(page, newElement(d.dragged), op.target, opts)
-    : ops.move(page, d.dragged.id, op.target, opts)));
+  const result = state.tryEdit(page => run(page, d.dragged, op, state.activeTheme));
   if (!result.ok) {
     // The live page is the drag-start page, so this shouldn't happen.
     feedback.endGhost({ to: null, fromPalette: d.fromPalette });

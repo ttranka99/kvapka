@@ -134,16 +134,22 @@ export function newElement(dragged) {
   return dragged.props ? { type: dragged.type, props: clone(dragged.props) } : { type: dragged.type };
 }
 
-function run(page, theme, dragged, op, stripLocks) {
-  let src = page;
-  if (stripLocks && dragged.id) {
-    src = clone(page);
-    const el = src.elements[dragged.id];
-    delete el.lock;
-    delete el.size;
-  }
+/**
+ * The one op chooser: what a drop of 'dragged' with target op 'op' does to
+ * page 'src' ({ page, lineage, created? }, model/ops.js). A verdict, the
+ * drop's commit, the no-op pass and keyboard moves all run it.
+ */
+export function run(src, dragged, op, theme) {
   if (op.fn === "insert") return ops.insert(src, newElement(dragged), op.target, OPTS(theme));
   return ops.move(src, dragged.id, op.target, OPTS(theme));
+}
+
+// 'page' with element 'id' stripped of its locks and sizes (lock travel).
+function withoutLocks(page, id) {
+  const out = clone(page);
+  delete out.elements[id].lock;
+  delete out.elements[id].size;
+  return out;
 }
 
 // The band zone whose drawn rows 'next' has more of than 'before' (a drop or
@@ -189,7 +195,7 @@ function projectOnce(page, theme, dragged, target, baselinePage) {
 
   let result;
   try {
-    result = run(page, theme, dragged, op, false);
+    result = run(page, dragged, op, theme);
   } catch (error) {
     if (!error || error.name !== "OpError") throw error;
     const why = opErrorReason(error);
@@ -218,7 +224,7 @@ function projectOnce(page, theme, dragged, target, baselinePage) {
   const own = dragged.id && page.elements[dragged.id];
   if (own && anyLock(own)) {
     try {
-      const bare = reflow(run(page, theme, dragged, op, true).page, theme).page;
+      const bare = reflow(run(withoutLocks(page, dragged.id), dragged, op, theme).page, theme).page;
       if (fresh(solve(bare, theme), baseLayout).length === 0) {
         return deny("dnd.deny.locked", { name: elementName(page, theme, dragged.id) }, [dragged.id], { page: next, layout });
       }

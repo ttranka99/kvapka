@@ -34,7 +34,7 @@ import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
 import { reflow } from "../model/reflow.js";
 import { zoneAccepts } from "../model/page.js";
-import { project } from "./project.js";
+import { project, run } from "./project.js";
 import * as feedback from "./feedback.js";
 import { cardEl } from "../ui/motion.js";
 import { boxOf, topLevelRows } from "../model/util.js";
@@ -370,7 +370,7 @@ export async function moveSelectedBy(dir) {
   if (!verdict.ok) return refuse(verdict);
 
   // project() fits the span (writes it into the target's op).
-  const result = state.tryEdit(p => ops.move(p, id, target.op.target, { theme: state.activeTheme }));
+  const result = state.tryEdit(p => run(p, { id }, target.op, state.activeTheme));
   if (!result.ok) return refuse({ reason: { key: "dnd.deny.noFit", params: {} }, blockers: [] });
   renderLayout();
   return true;

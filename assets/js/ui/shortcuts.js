@@ -23,7 +23,7 @@
 
 import * as state from "../state/state.js";
 import { isGestureActive } from "../state/history.js";
-import { setSelected } from "./selection.js";
+import { setSelected, selectedCard } from "./selection.js";
 import { saveProject } from "./projectMenu.js";
 import { exportPowerBILayout } from "../export/exportPowerBI.js";
 import { removeElement, setVisualMode, isVisualMode } from "./renderLayout.js";
@@ -191,7 +191,7 @@ function removeSelected() {
 function selectNeighbour({ axis, sign }) {
   const cards = [...document.querySelectorAll(CARDS)];
   const info = state.selectedElement;
-  const current = info?.kind === "title" ? document.getElementById("title-bar") : cardEl(info?.id);
+  const current = selectedCard(info);
   if (!current || !cards.includes(current)) return false;
 
   const TOLERANCE = 2;

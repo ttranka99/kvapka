@@ -501,11 +501,13 @@ export function setSelected(info, opts = {}) {
   syncSelectionLockState();
 }
 
-// The canvas node of a selection: the element's card, or the title bar
-// (which isn't an element and has no id).
+/** A selection's canvas key: the element id, or "title" for the header
+ *  (which isn't an element and has no id). cardEl() takes either. */
+export const selectedKey = info => (info?.kind === "title" ? "title" : info?.id);
+
+// The canvas node of a selection: the element's card, or the title bar.
 export function selectedCard(info = state.selectedElement) {
-  if (!info) return null;
-  return info.kind === "title" ? document.getElementById("title-bar") : cardEl(info.id);
+  return info ? cardEl(selectedKey(info)) : null;
 }
 
 // A language switch keeps the selection. Only its type label (stored as
