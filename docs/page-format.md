@@ -29,6 +29,7 @@ The machine-readable part is [`schema/page-2.json`](schema/page-2.json) (JSON Sc
 | `settings.maxPerRow.slicers`, `.kpis` | whole numbers from 1 to 12: how many fit in a band row |
 | `settings.slicerColumnWidth` | a number ≥ 0, or `null` for the theme default |
 | `settings.slicerColumnFill` | `true` or `false` |
+| `settings.header` | optional: the page's header overrides `{ height, width, align, before }`, each `null` or missing for the theme's value. `height`, `width`: a number ≥ 0 (snapped to the theme's grid and clamped to its field bounds; `width` 0 = full width, otherwise at least 100). `align`: `"left"`, `"center"` or `"right"`. `before`: a section id (the header moves just before that section), `"end"` (last), an unknown id leaves the theme's position. A theme switch removes it. |
 | `groups` | always `[]` (reserved) |
 | `meta` | any JSON object. The **only** place where unknown keys are allowed (plus inside an element's `props`). |
 
@@ -174,6 +175,7 @@ These come from the theme and the page settings. They are not checked by `valida
 | `bad-max-per-row` | A `maxPerRow` value is not an integer from 1 to 12. |
 | `bad-column-width` | `slicerColumnWidth` is not a number ≥ 0 or `null`. |
 | `bad-column-fill` | `slicerColumnFill` is not a boolean. |
+| `bad-header` | `header` is not an object, or one of its values is wrong (`height`/`width` not a number ≥ 0, `align` not left/center/right, `before` not a section id or `"end"`). An unknown key in it is `unknown-key`. |
 | `bad-groups` | `groups` is not `[]`. |
 | `bad-meta` | `meta` is not an object. |
 | `bad-elements` | `elements` is not an object. |
@@ -218,7 +220,7 @@ These come from the theme and the page settings. They are not checked by `valida
 |---|---|
 | `unknown-key-dropped` | An unknown key was removed. |
 | `header-repaired` | `format`, `version`, `theme` or `groups` was reset. |
-| `settings-repaired` | `settings` was filled in or clamped (theme defaults for the caps). |
+| `settings-repaired` | `settings` was filled in or clamped (theme defaults for the caps); a `header` keeps only its valid non-null keys and is dropped when none is left. |
 | `meta-repaired` | `meta` was not an object and became `{}`. |
 | `id-replaced` | An invalid or clashing id was replaced with a generated one. |
 | `element-dropped` | An element with no valid type, or with no zone that takes it, was removed. |

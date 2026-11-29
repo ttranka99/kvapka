@@ -54,6 +54,9 @@ import { icon } from "../ui/icon.js";
 import { iconButton } from "../ui/iconButton.js";
 import { el } from "../visuals/previewDom.js";
 import { initThumb, syncThumb } from "../ui/thumb.js";
+// toggle(): a small two- or three-way choice; render() refreshes the active
+// option via setToggleValue.
+import { toggle, setToggleValue } from "../ui/toggle.js";
 import { leave, durationMs, flashEl, snapshotBoxes, playBoxes, settleBoxes } from "../ui/motion.js";
 import { confirmDialog } from "../ui/dialog.js";
 import { themeIdsInUse } from "../state/tabs.js";
@@ -545,33 +548,6 @@ function updateSection(sectionId, patch, opts) {
 function removeSection(sectionId) {
   draft = normalizeTheme({ ...draft, sections: draft.sections.filter(s => s.id !== sectionId) });
   render({ motion: "move" });
-}
-
-// A two- or three-way choice as a small toggle. `onPick` gets the option's
-// value; render() refreshes the active one via setToggleValue.
-function toggle(className, options, onPick) {
-  const group = el("div", `theme-toggle ${className}`);
-  options.forEach(([value, label]) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "theme-toggle__option";
-    b.dataset.value = value;
-    b.textContent = label;
-    b.addEventListener("click", () => onPick(value));
-    group.appendChild(b);
-  });
-  // The slate pill slides to the chosen option (ui/thumb.js).
-  initThumb(group);
-  return group;
-}
-
-function setToggleValue(group, value) {
-  group.querySelectorAll(".theme-toggle__option").forEach(b => {
-    const on = b.dataset.value === String(value);
-    b.classList.toggle("is-active", on);
-    b.setAttribute("aria-pressed", String(on));
-  });
-  syncThumb(group);
 }
 
 function bandRow(label, control, title, stack) {

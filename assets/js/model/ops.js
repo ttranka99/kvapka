@@ -39,7 +39,7 @@
 //     (column), as soft sizes hold only until the next addition (decision H2).
 
 import { collectIds, bandLimits } from "./reflow.js";
-import { cleanTitle, cleanShares, CHART_TYPE_VALUES, elementIdsInReadingOrder } from "./page.js";
+import { cleanTitle, cleanShares, CHART_TYPE_VALUES, elementIdsInReadingOrder, cleanHeader } from "./page.js";
 import { ID_PATTERN, clone, freshId, isPos, own } from "./util.js";
 
 export class OpError extends Error {
@@ -743,6 +743,25 @@ export function setProps(page, id, patch) {
     if (v === "" || v === null || v === undefined) delete props[key]; else props[key] = v;
   }
   out.elements[id].props = props;
+  return { page: out, lineage: {} };
+}
+
+/**
+ * Merges `patch` into the page's header overrides, `settings.header`
+ * (decision HD5). A key set to null or undefined is deleted (back to the
+ * theme's value), a header left empty is removed, and `patch === null`
+ * clears it all. Invalid values are dropped as normalize() drops them. The
+ * one writer for every header edit. Returns { page, lineage: {} }.
+ */
+export function setHeader(page, patch) {
+  const out = clone(page);
+  const settings = out.settings || (out.settings = {});
+  const merged = patch === null ? {} : { ...(settings.header || {}) };
+  for (const [key, value] of Object.entries(patch || {})) {
+    if (value === null || value === undefined) delete merged[key]; else merged[key] = value;
+  }
+  const header = cleanHeader(merged);
+  if (header) settings.header = header; else delete settings.header;
   return { page: out, lineage: {} };
 }
 

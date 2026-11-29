@@ -6,34 +6,109 @@
 // normalized theme, live or draft) and `content` (what is being placed:
 // slicer count, KPI cards, chart rows).
 
+import { snapToStepOf } from "./sizeStep.js";
+
+/**
+ * What is left of the span [baseLeft, baseLeft + baseWidth] beside a taken
+ * span, on the side away from it, minus `gap`. The free side is the one with
+ * more room (right on a tie). A taken span that doesn't overlap the base
+ * leaves it whole. The content box beside the slicer column and the band
+ * beside a narrow header are both this. Returns { left, width }.
+ */
+export function freeSpan(baseLeft, baseWidth, takenLeft, takenWidth, gap) {
+  const baseEnd = baseLeft + baseWidth;
+  const takenEnd = takenLeft + takenWidth;
+  if (takenEnd <= baseLeft || takenLeft >= baseEnd) return { left: baseLeft, width: baseWidth };
+  if (takenLeft - baseLeft <= baseEnd - takenEnd) {
+    const left = takenEnd + gap;
+    return { left, width: baseEnd - left };
+  }
+  return { left: baseLeft, width: takenLeft - gap - baseLeft };
+}
+
 // The KPI/chart content box left beside a vertical slicer column of the given
 // width and side. Used by the walk below (the live width).
 export function contentBoxFor(theme, columnWidth, side) {
-  const right = side === "right";
-  const contentLeft = right ? theme.margin : theme.margin + columnWidth + theme.gapKpiToCharts;
-  const contentWidth = theme.canvasWidth - theme.margin - contentLeft
-    - (right ? columnWidth + theme.gapKpiToCharts : 0);
-  return { contentLeft, contentWidth };
+  const usable = theme.canvasWidth - 2 * theme.margin;
+  const columnLeft = side === "right" ? theme.canvasWidth - theme.margin - columnWidth : theme.margin;
+  const { left, width } = freeSpan(theme.margin, usable, columnLeft, columnWidth, theme.gapKpiToCharts);
+  return { contentLeft: left, contentWidth: width };
 }
+
+/**
+ * The header's horizontal span (decision HD1) and whether it shares its slot
+ * (HD3): `titleWidth` 0 is the full usable width, anything else at least
+ * 100 px and at most the usable width; aligned left, right or centred
+ * (snapped). Only a narrower header aligned to a side leaves room for a
+ * partner band. Returns { x, w, shares }.
+ */
+export function headerSpan(theme) {
+  const usable = theme.canvasWidth - 2 * theme.margin;
+  const w = theme.titleWidth > 0 ? Math.min(Math.max(theme.titleWidth, 100), usable) : usable;
+  const align = theme.titleAlign === "right" || theme.titleAlign === "center" ? theme.titleAlign : "left";
+  const x = align === "right" ? theme.margin + usable - w
+    : align === "center" ? theme.margin + snapToStepOf(theme.step, (usable - w) / 2)
+      : theme.margin;
+  return { x, w, shares: w < usable && align !== "center" };
+}
+
+/**
+ * The band a shared header sits beside (HD3), as an index into `stack`, or
+ * -1. `stack` is one slice of an effective stack (zero-space sections
+ * dropped); `titleIndex` is the title's index in it. The next entry if it is
+ * a slicers or KPI band, else the previous one if it is, else none. Charts
+ * never share, and a vertical theme's slicers are never in the stack.
+ */
+export function headerPartner(stack, titleIndex) {
+  const band = i => i >= 0 && i < stack.length && (stack[i].type === "slicers" || stack[i].type === "kpi");
+  if (titleIndex < 0) return -1;
+  if (band(titleIndex + 1)) return titleIndex + 1;
+  if (band(titleIndex - 1)) return titleIndex - 1;
+  return -1;
+}
+
+// Folds a shared header's partner band into the title entry as
+// `entry.partner`, so the stack walks the slot once (as tall as the taller of
+// the two). Returns a new stack; unchanged when the header doesn't share.
+function foldPartner(theme, stack, shares) {
+  if (!shares) return stack;
+  const ti = stack.findIndex(s => s.type === "title");
+  const p = headerPartner(stack, ti);
+  if (p < 0) return stack;
+  const title = stack[ti];
+  const partner = stack[p];
+  const composite = { ...title, height: Math.max(title.height, partner.height), partner, partnerAfter: p > ti };
+  return stack.map((s, i) => (i === ti ? composite : s)).filter((s, i) => i !== p);
+}
+
+// The entry boundaryGap() reads its rules from: a shared header slot takes
+// its partner band's type and gapBefore, so the gaps around it follow the
+// band's rules.
+const gapEntry = s => s.partner || s;
 
 // The gap above stack index `i` (i >= 1) of an *effective* stack, i.e. one
 // with all zero-space sections already dropped.
 //
 //   1. a charts section above the boundary: the wide block gap;
-//   2. vertical slicer column: only the first boundary (title to content)
-//      gets the block gap, the rest stay tight;
+//   2. vertical slicer column: only the boundary right after the title gets
+//      the block gap, the rest stay tight. A slice without the title (the
+//      chart region below a title in the prefix) keeps the rule it always
+//      had: its second entry;
 //   3. otherwise tight, unless the section here IS a charts group (the
 //      KPI-to-charts gap).
 //
 // An explicit gapBefore ("small"/"block") on the section overrides all this.
 function boundaryGap(theme, stack, i, vertical) {
-  const entry = stack[i];
+  const entry = gapEntry(stack[i]);
   if (entry.gapBefore === "small") return theme.gapSmall;
   if (entry.gapBefore === "block") return theme.gapKpiToCharts;
 
   const chartsAbove = stack.slice(0, i).some(s => s.type === "charts");
   if (chartsAbove) return theme.gapKpiToCharts;
-  if (vertical) return i === 1 ? theme.gapKpiToCharts : theme.gapSmall;
+  if (vertical) {
+    const ti = stack.findIndex(s => s.type === "title");
+    return i === (ti < 0 ? 1 : ti + 1) ? theme.gapKpiToCharts : theme.gapSmall;
+  }
   return entry.type === "charts" ? theme.gapKpiToCharts : theme.gapSmall;
 }
 
@@ -92,7 +167,12 @@ function buildEffectiveStack(theme, sectionsSlice, ctx) {
 // theme editor's gap rulers) don't re-derive it. `startGap` is the gap above
 // the first entry: already included in `startY`, so recorded but not added
 // again. null when nothing is above it.
-function placeStack(theme, effectiveStack, startY, vertical, rowHeights, rowTops, startGap = null) {
+//
+// A shared header slot (foldPartner()) places two boxes at one top: the
+// title at the header's span and its partner band in the room left beside
+// it (freeSpan() of the band's own span, `header.bases`), each with
+// `left`/`width`. The stack moves on by the taller of the two.
+function placeStack(theme, effectiveStack, startY, vertical, rowHeights, rowTops, startGap = null, header = null) {
   let y = startY;
   const placed = [];
   effectiveStack.forEach((entry, i) => {
@@ -113,6 +193,18 @@ function placeStack(theme, effectiveStack, startY, vertical, rowHeights, rowTops
       height = entry.height;
     }
     y = top + height;
+    if (entry.partner) {
+      const { partner, partnerAfter, ...title } = entry;
+      const base = header.bases[partner.type];
+      const span = freeSpan(base.left, base.width, header.x, header.w, theme.gapSmall);
+      const h = theme.titleHeight;
+      const pair = [
+        { ...title, top, bottom: top + h, height: h, gapAbove, left: header.x, width: header.w },
+        { ...partner, top, bottom: top + partner.height, height: partner.height, gapAbove, left: span.left, width: span.width }
+      ];
+      placed.push(...(partnerAfter ? pair : pair.reverse()));
+      return;
+    }
     placed.push({ ...entry, top, bottom: y, height, gapAbove });
   });
   return { placed, endY: y };
@@ -162,44 +254,38 @@ export function walkSections(theme, content) {
   const vertical = orientation === "vertical";
   const sections = theme.sections;
 
-  // TITLE
-  const TITLE_Y = theme.margin;
-
-  // SLICERS
+  // HEADER
   //
-  // Horizontal: a full-width band that pushes the KPI/chart content down.
-  // Vertical: a column at the side that takes width, not height, so the
-  // bands below are laid out as if there were no slicers.
-  // This is the *nominal* position, right below the title. It is used as-is
-  // for the vertical column (never in the stack walk) and as the fallback
-  // for an empty horizontal band. A rendered band is placed by the walk in
-  // theme order, and the returned slicersTop uses that (see placedSlicers
-  // near the end).
-  const slicersTop = vertical
-    // 30px (20px on HD) below the title, not the tighter gapSmall of the
-    // horizontal band.
-    ? TITLE_Y + theme.titleHeight + theme.gapKpiToCharts
-    : TITLE_Y + theme.titleHeight + theme.gapSmall;
+  // Its span is known up front (headerSpan()); its top comes from where the
+  // walk places the title, since it may sit anywhere in the stack (HD2).
+  const usable = theme.canvasWidth - 2 * theme.margin;
+  const span = headerSpan(theme);
 
   const slicerRowHeight = content.slicerRowHeight ?? theme.slicerHeight;
 
   // The column reserves width only while slicers exist, so an empty page
   // doesn't lose ~320px to nothing.
   const hasColumn = vertical && slicerCount > 0;
-  const slicerColumnTop = slicersTop;
-  const slicerColumnHeight = theme.canvasHeight - theme.margin - slicerColumnTop;
 
   // The box KPIs and charts lay out in: the full usable width, or, in
   // vertical mode, the space beside the slicer column.
   const { contentLeft, contentWidth } = hasColumn
     ? contentBoxFor(theme, columnWidth, slicerSide)
-    : { contentLeft: theme.margin, contentWidth: theme.canvasWidth - 2 * theme.margin };
+    : { contentLeft: theme.margin, contentWidth: usable };
 
   // Where the column starts, whether or not it's showing. The renderer and
   // the resize handle read it instead of deriving it from slicerSide.
   const slicerColumnLeft = slicerSide === "right"
     ? theme.canvasWidth - theme.margin - columnWidth
     : theme.margin;
+
+  // A shared header's partner takes the rest of its own band's span: the
+  // slicer band spans the usable width, a KPI band the content box.
+  const header = {
+    x: span.x,
+    w: span.w,
+    bases: { slicers: { left: theme.margin, width: usable }, kpi: { left: contentLeft, width: contentWidth } }
+  };
 
   // --- shared bookkeeping ---------------------------------------------
   //
@@ -213,32 +299,32 @@ export function walkSections(theme, content) {
   // The stack splits at the first charts section (normalizeSections()
   // guarantees one). Above it is the prefix (title, slicers, header KPI),
   // unaffected by the chart region. From it on is the chart region, shared by
-  // the row solver and any KPI bands inside it (the "second" band).
+  // the row solver and any KPI bands inside it (the "second" band). The title
+  // may sit in either.
   const firstChartsIndex = sections.findIndex(s => s.type === "charts");
   const prefixSections = sections.slice(0, firstChartsIndex);
   const interiorSections = sections.slice(firstChartsIndex);
 
-  const prefixEffective = buildEffectiveStack(theme, prefixSections, ctx);
+  const prefixEffective = foldPartner(theme, buildEffectiveStack(theme, prefixSections, ctx), span.shares);
   const { placed: placedPrefix, endY: prefixEnd } = placeStack(
-    theme, prefixEffective, theme.margin, vertical, [], []
+    theme, prefixEffective, theme.margin, vertical, [], [], null, header
   );
 
   // The prefix-to-charts gap uses the usual rule, as if the first charts
   // section (even one with zero rows) sat right after the prefix. So chartsTop
   // stays meaningful when nothing renders (chartRowCount === 0): it is where
-  // a chart row would start.
+  // a chart row would start. An empty prefix (the title moved below) starts
+  // the chart region at the margin.
   const firstInteriorSection = interiorSections[0];
-  const gapToInterior = boundaryGap(
-    theme,
-    [...prefixEffective, { ...firstInteriorSection, type: "charts" }],
-    prefixEffective.length,
-    vertical
-  );
-  const chartsTop = prefixEnd + gapToInterior;
+  const gapToInterior = prefixEffective.length
+    ? boundaryGap(theme, [...prefixEffective, { ...firstInteriorSection, type: "charts" }], prefixEffective.length, vertical)
+    : null;
+  const chartsTop = prefixEnd + (gapToInterior ?? 0);
   const chartsBottom = theme.canvasHeight - theme.margin;
 
-  const interiorEffective = buildEffectiveStack(theme, interiorSections, ctx);
+  const interiorEffective = foldPartner(theme, buildEffectiveStack(theme, interiorSections, ctx), span.shares);
 
+  // A shared slot counts once, as tall as the taller of the two.
   let interiorFixed = 0;
   let interiorGaps = 0;
   let activeChartGroupCount = 0;
@@ -263,25 +349,47 @@ export function walkSections(theme, content) {
 
   const rowTops = new Array(chartRowCount).fill(0);
   const { placed: placedInterior } = placeStack(
-    theme, interiorEffective, chartsTop, vertical, rowHeights, rowTops, gapToInterior
+    theme, interiorEffective, chartsTop, vertical, rowHeights, rowTops, gapToInterior, header
   );
 
   const placed = placedPrefix.concat(placedInterior);
   const sectionById = Object.fromEntries(placed.filter(s => s.id).map(s => [s.id, s]));
 
-  // `slicersTop` above is *nominal*: where the band sits in the default
-  // title, slicers, kpi, charts order. A band can be dragged elsewhere, so it
-  // can differ from where the walk placed it. The slicer band solver reads
-  // slicersTop, so this is the one place that reconciles the two.
+  // The title is always in the stack (even 0 px tall), so it is always placed.
+  const placedTitle = placed.find(s => s.type === "title");
+  const headerRect = { x: span.x, y: placedTitle ? placedTitle.top : theme.margin, w: span.w, h: theme.titleHeight };
+
+  // SLICERS
+  //
+  // Horizontal: a band that pushes the KPI/chart content down.
+  // Vertical: a column at the side that takes width, not height, so the
+  // bands below are laid out as if there were no slicers.
+  //
+  // The nominal band top, right below the header, is only the fallback for
+  // an empty horizontal band. A rendered band is placed by the walk in theme
+  // order, and the returned slicersTop uses that (placedSlicers below).
+  const slicersTop = headerRect.y + headerRect.h + theme.gapSmall;
+
+  // The column (HD4) clears the header only when their x ranges overlap: below
+  // it (30px, 20px on HD) when the header is first in the stack, above it when
+  // the header sits lower down, and the full height when they don't overlap.
+  const overlaps = span.x < slicerColumnLeft + columnWidth && slicerColumnLeft < span.x + span.w;
+  // A shared slot is one entry, so a header beside the first band is first.
+  const titleFirst = [...prefixEffective, ...interiorEffective][0]?.type === "title";
+  const slicerColumnTop = overlaps && titleFirst ? headerRect.y + headerRect.h + theme.gapKpiToCharts : theme.margin;
+  const slicerColumnBottom = overlaps && !titleFirst ? headerRect.y - theme.gapKpiToCharts : theme.canvasHeight - theme.margin;
+  const slicerColumnHeight = slicerColumnBottom - slicerColumnTop;
+
   // A horizontal slicers section with slicers is always in `sectionById`.
   // The vertical column has no placed box (buildEffectiveStack() drops it,
-  // since it sits beside the stack), so the nominal value, the column's own
-  // top, is what we want.
+  // since it sits beside the stack).
   const slicersSectionDef = sections.find(s => s.type === "slicers");
   const placedSlicers = !vertical && slicersSectionDef ? sectionById[slicersSectionDef.id] : undefined;
 
   return {
-    TITLE_Y,
+    // The header's rect (HD1-HD3). TITLE_Y is its top, kept for the renderer.
+    header: headerRect,
+    TITLE_Y: headerRect.y,
     slicersTop: placedSlicers ? placedSlicers.top : slicersTop,
     slicerColumnTop,
     slicerColumnHeight,
@@ -293,6 +401,10 @@ export function walkSections(theme, content) {
     chartsTop,
     chartsHeight: chartsHeightBudget,
 
+    // The section order walked (the theme's, with a page's header moved).
+    sectionOrder: sections,
+    // Placed boxes; a shared header slot's title and partner carry
+    // `left`/`width`, every other section spans its default width.
     sections: placed,
     sectionById,
     rowTops,
@@ -300,3 +412,4 @@ export function walkSections(theme, content) {
     chartRowGapCount
   };
 }
+

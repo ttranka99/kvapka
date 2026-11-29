@@ -686,6 +686,7 @@ export default {
   "themeField.gapKpiToCharts.label": "Gap Between Blocks",
   "themeField.gapKpiToCharts.hint": "Wider gap separating logical blocks: slicers from content, KPI from charts.",
   "themeField.titleHeight.label": "Header Height",
+  "themeField.titleWidth.label": "Header Width",
   "themeField.slicerHeight.label": "Slicer Height",
   "themeField.slicerHeight.hint": "Minimum (and default) height of slicers in a horizontal band. A page can make the band taller.",
   "themeField.slicerHeight.verticalLabel": "Min. Slicer Height",
