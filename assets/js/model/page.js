@@ -62,7 +62,7 @@ export const VALIDATION_CODES = codes([
   "bad-format", "bad-version", "bad-theme", "bad-settings", "bad-max-per-row",
   "bad-column-width", "bad-column-fill", "bad-groups", "bad-meta",
   "bad-elements", "bad-id", "duplicate-id", "bad-element", "bad-type", "bad-size", "bad-lock",
-  "lock-without-size", "bad-props", "bad-title", "bad-sample", "bad-slicer-mode", "bad-style-overrides",
+  "lock-without-size", "bad-props", "bad-title", "bad-sample", "bad-slicer-mode", "bad-chart-type", "bad-style-overrides",
   "bad-zones", "bad-zone-key", "bad-zone", "bad-zone-kind", "bad-row-height", "bad-row-shares", "bad-rows", "bad-items",
   "empty-row", "bad-ref", "unknown-element", "duplicate-placement", "unplaced-element",
   "span-gap", "span-cross", "bad-container", "bad-dir", "dir-not-alternating", "bad-children",
@@ -87,6 +87,13 @@ const TOP_KEYS = ["format", "version", "theme", "settings", "elements", "zones",
 // A slicer's kind (props.slicerMode, decision V-D7). Missing means "from its
 // rows" (model/ops.js slicerModeOf), so it is optional.
 const SLICER_MODE_VALUES = ["dropdown", "list"];
+// A chart's kind (props.chartType, v10). Missing means a line chart (model/ops.js
+// chartKindOf), so it is optional. ops.js re-exports it as CHART_KINDS, in the
+// library's order (Power BI's).
+export const CHART_TYPE_VALUES = [
+  "barStacked", "columnStacked", "barClustered", "columnClustered",
+  "line", "area", "areaStacked", "pie", "donut", "table", "treemap"
+];
 
 /** The longest visual title, in characters. */
 export const MAX_TITLE_LENGTH = 120;
@@ -359,6 +366,9 @@ function run(page, err) {
     if (isObj(el.props) && "slicerMode" in el.props && !SLICER_MODE_VALUES.includes(el.props.slicerMode)) {
       err(p + "/props/slicerMode", "bad-slicer-mode", 'props.slicerMode must be "dropdown" or "list".');
     }
+    if (isObj(el.props) && "chartType" in el.props && !CHART_TYPE_VALUES.includes(el.props.chartType)) {
+      err(p + "/props/chartType", "bad-chart-type", "props.chartType must be one of: " + CHART_TYPE_VALUES.join(", ") + ".");
+    }
     if ("styleOverrides" in el && !(isObj(el.styleOverrides) && Object.keys(el.styleOverrides).length === 0)) {
       err(p + "/styleOverrides", "bad-style-overrides", "styleOverrides must be {} in version 2.");
     }
@@ -571,6 +581,10 @@ export function normalize(input, theme) {
         if ("slicerMode" in el.props && !SLICER_MODE_VALUES.includes(el.props.slicerMode)) {
           delete out.props.slicerMode;
           fix(p + "/props/slicerMode", "element-repaired", 'props.slicerMode must be "dropdown" or "list"; dropped (the slicer\'s rows decide).');
+        }
+        if ("chartType" in el.props && !CHART_TYPE_VALUES.includes(el.props.chartType)) {
+          delete out.props.chartType;
+          fix(p + "/props/chartType", "element-repaired", "props.chartType is not a known chart kind; dropped (a line chart).");
         }
       } else { out.props = {}; fix(p + "/props", "element-repaired", "props must be an object; reset to {}."); }
     }

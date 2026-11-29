@@ -17,14 +17,14 @@
 import * as state from "../state/state.js";
 import { getTabs, getActiveTabIndex, captureSnapshot } from "../state/tabs.js";
 import { collectPageBoxes } from "../layout/pageBoxes.js";
-import { VISUAL_SCHEMA, PAGE_SCHEMA, PAGES_SCHEMA } from "./visualTemplates.js";
+import { VISUAL_SCHEMA, PAGE_SCHEMA, PAGES_SCHEMA, CHART_KIND_PBIR } from "./visualTemplates.js";
 import { buildVisual, buildPageObjects, literal } from "./styleToPbir.js";
 import { visualTypes } from "../visuals/registry.js";
 import { getElementStyles } from "../elements/elementStyles.js";
 import { createZip } from "./zip.js";
 import { downloadBlob } from "./download.js";
 import { fileTimestamp } from "../model/util.js";
-import { slicerModeOf } from "../model/ops.js";
+import { slicerModeOf, chartKindOf } from "../model/ops.js";
 import { addWarning, renderWarnings } from "../ui/warnings.js";
 import { t, isFrom } from "../i18n/i18n.js";
 
@@ -69,7 +69,18 @@ function applySlicerMode(visual, mode) {
   (data[0].properties ??= {}).mode = literal(want);
 }
 
-/** One visual.json. `mode`: a slicer's "dropdown" | "list" (slicerModeOf), else null. */
+// A chart's kind (v10) picks its visualType and adds that kind's own objects
+// (the table's grid) over the styled chart's. The visual is already a copy,
+// so the shared template is never touched. An unknown kind stays a line chart.
+function applyChartKind(visual, kind) {
+  const pbir = CHART_KIND_PBIR[kind];
+  if (!pbir) return;
+  visual.visualType = pbir.visualType;
+  if (pbir.objects) Object.assign(visual.objects ??= {}, structuredClone(pbir.objects));
+}
+
+/** One visual.json. `mode`: a slicer's "dropdown" | "list" (slicerModeOf), a
+ *  chart's kind (chartKindOf), else null. */
 export function buildVisualJson(box, visuals, title, mode = null) {
   const json = {
     $schema: VISUAL_SCHEMA,
@@ -86,6 +97,7 @@ export function buildVisualJson(box, visuals, title, mode = null) {
   };
   if (title) applyTitle(json.visual, box.kind, title);
   if (box.kind === "slicer") applySlicerMode(json.visual, mode);
+  if (box.kind === "chart") applyChartKind(json.visual, mode);
   return json;
 }
 
@@ -164,7 +176,7 @@ function buildExport(liveSnap) {
     visuals.forEach((box, n) => {
       if (!styledVisuals[box.kind]) return;     // a type this build has no descriptor for
       const title = snap.page.elements?.[ids[n]]?.props?.title;
-      const mode = box.kind === "slicer" ? slicerModeOf(snap.page, ids[n]) : null;
+      const mode = box.kind === "slicer" ? slicerModeOf(snap.page, ids[n]) : box.kind === "chart" ? chartKindOf(snap.page, ids[n]) : null;
       const visualJson = buildVisualJson(box, styledVisuals, typeof title === "string" ? title : "", mode);
       files.push({
         path: `${PAGES_ROOT}/${pageName}/visuals/${visualJson.name}/visual.json`,

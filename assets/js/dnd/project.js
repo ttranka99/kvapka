@@ -39,7 +39,8 @@
 
 import * as ops from "../model/ops.js";
 import { reflow, bandIds, bandLimits } from "../model/reflow.js";
-import { containersOf, elementIdsInReadingOrder } from "../model/page.js";
+import { containersOf } from "../model/page.js";
+import { kindNumbers, chartKindOf } from "../model/ops.js";
 import { solve } from "../layout/engine/solve.js";
 import { bandName } from "../layout/engine/diagnostics.js";
 import { t } from "../i18n/i18n.js";
@@ -60,15 +61,13 @@ const anyLock = holder => isLocked(holder, "w") || isLocked(holder, "h");
 const baseCode = code => String(code).split(":")[0];
 const deny = (key, params = {}, blockers = [], extra = {}) => ({ ok: false, page: null, layout: null, landing: null, reason: { key, params }, blockers, ...extra });
 
-/** An element's canvas name ("Chart 3"), numbered in reading order on page. */
+/** An element's canvas name ("Pie chart 2"), numbered in reading order on
+ *  page: among its type, a chart among the charts of its kind. */
 function elementName(page, theme, id) {
   const type = page.elements[id]?.type;
-  let n = 0;
-  for (const x of elementIdsInReadingOrder(page, theme)) {
-    if (page.elements[x]?.type === type) n++;
-    if (x === id) break;
-  }
-  if (type === "slicer" || type === "kpi" || type === "chart") return t("canvas." + type, { n });
+  const n = kindNumbers(page, theme).get(id) ?? 0;
+  if (type === "chart") return t("canvas.chart." + chartKindOf(page, id), { n });
+  if (type === "slicer" || type === "kpi") return t("canvas." + type, { n });
   return t("canvas.unknown", { type, n });
 }
 

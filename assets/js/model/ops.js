@@ -39,7 +39,7 @@
 //     (column), as soft sizes hold only until the next addition (decision H2).
 
 import { collectIds, bandLimits } from "./reflow.js";
-import { cleanTitle, cleanShares } from "./page.js";
+import { cleanTitle, cleanShares, CHART_TYPE_VALUES, elementIdsInReadingOrder } from "./page.js";
 import { ID_PATTERN, clone, freshId, isPos, own } from "./util.js";
 
 export class OpError extends Error {
@@ -584,9 +584,47 @@ export function slicerModeOf(page, id) {
   return spanOf(page, id) > 1 ? "list" : "dropdown";
 }
 
-/** The props a library variant stores on a new element ({ slicerMode } for a slicer), or null. */
+/**
+ * The chart kinds (v10): one chart type, its Power BI kind in props.chartType,
+ * in the library's order (Power BI's). Their visualType is in
+ * export/visualTemplates.js CHART_KIND_PBIR.
+ */
+export const CHART_KINDS = CHART_TYPE_VALUES;
+
+/**
+ * A chart's kind: props.chartType when it holds one, else "line", which is
+ * what every chart exported as before v10 (no migration). null for an
+ * element that isn't a chart.
+ */
+export function chartKindOf(page, id) {
+  const el = page?.elements?.[id];
+  if (!el || el.type !== "chart") return null;
+  const kind = el.props?.chartType;
+  return CHART_KINDS.includes(kind) ? kind : "line";
+}
+
+/**
+ * Every element's canvas number ("Pie chart 2"), in reading order: among its
+ * type, and a chart among the charts of its kind. Never stored.
+ */
+export function kindNumbers(page, theme) {
+  const counts = new Map();
+  const out = new Map();
+  elementIdsInReadingOrder(page, theme).forEach(id => {
+    const type = page.elements[id]?.type;
+    const key = type === "chart" ? "chart:" + chartKindOf(page, id) : type;
+    const n = (counts.get(key) || 0) + 1;
+    counts.set(key, n);
+    out.set(id, n);
+  });
+  return out;
+}
+
+/** The props a library variant stores on a new element ({ slicerMode } for a slicer, { chartType } for a chart), or null. */
 export function variantProps(type, variant) {
-  return type === "slicer" && SLICER_MODES.includes(variant) ? { slicerMode: variant } : null;
+  if (type === "slicer" && SLICER_MODES.includes(variant)) return { slicerMode: variant };
+  if (type === "chart" && CHART_KINDS.includes(variant)) return { chartType: variant };
+  return null;
 }
 
 /**

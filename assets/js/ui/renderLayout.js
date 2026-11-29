@@ -22,7 +22,7 @@ import { getPrefs, updatePrefs } from "./uiPrefs.js";
 import { renderWarnings, syncLayoutDiagnostics } from "../ui/warnings.js";
 import { isEngineOnly } from "../layout/engine/diagnostics.js";
 import { elementIdsInReadingOrder, cleanTitle, cleanSample, MAX_TITLE_LENGTH, MAX_SAMPLE_SEED } from "../model/page.js";
-import { setProps, slicerModeOf } from "../model/ops.js";
+import { setProps, slicerModeOf, chartKindOf, kindNumbers } from "../model/ops.js";
 import { isTextField } from "./keys.js";
 import { syncSlicerFill } from "./slicerFill.js";
 import { icon } from "../ui/icon.js";
@@ -33,7 +33,7 @@ import { labelSize } from "./cameraMath.js";
 import { t, getLocale } from "../i18n/i18n.js";
 import { scheduleSave } from "../state/persist.js";
 import { noteChange } from "../state/history.js";
-import { ensureIds, locate, readingNumbers } from "../state/ids.js";
+import { ensureIds, locate } from "../state/ids.js";
 import { getElementStyles, onStylesChange } from "../elements/elementStyles.js";
 import { armCardDrag } from "../dnd/controller.js";
 import { resolveColor, rgba, shadowCss } from "../elements/elementStyleModel.js";
@@ -231,11 +231,28 @@ function lockState(page, at) {
   };
 }
 
+// A chart card's glyph is its kind's sprite icon (#i-chart-<kind> in
+// index.html), handed to style.css as the mask --glyph. The data URL is built
+// once per kind from the sprite, so each icon is drawn in one place only.
+// currentColor in the copy resolves to black: a mask reads only alpha.
+const glyphUrls = new Map();
+function glyphUrl(name) {
+  if (!glyphUrls.has(name)) {
+    const sym = document.getElementById("i-" + name);
+    const svg = sym && `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${sym.getAttribute("viewBox")}" color="black">${sym.innerHTML}</svg>`;
+    glyphUrls.set(name, svg ? `url("data:image/svg+xml,${encodeURIComponent(svg)}")` : null);
+  }
+  return glyphUrls.get(name);
+}
+// A card that isn't a chart keeps its type's glyph from style.css.
+const setKindGlyph = (el, kind) => setVar(el, "--glyph", kind ? glyphUrl("chart-" + kind) : null);
+
 // The card's name: its type and reading-order number ("Chart 3").
-function labelOf(type, n) {
+// `kind`: a chart's kind (chartKindOf), which names it ("Pie chart 2").
+function labelOf(type, n, kind) {
   if (type === "slicer") return t("canvas.slicer", { n });
   if (type === "kpi") return t("canvas.kpi", { n });
-  if (type === "chart") return t("canvas.chart", { n });
+  if (type === "chart") return t("canvas.chart." + (kind || "line"), { n });
   return t("canvas.unknown", { type, n });
 }
 
@@ -670,7 +687,7 @@ export function renderLayout(opts) {
   const layout = preview ? preview.layout : state.getLayout();
   const hideId = preview ? preview.hideId : null;
   const v = layout.layout;
-  const numbers = readingNumbers(page);
+  const numbers = kindNumbers(page, state.activeTheme);
 
   // The cards there now, by id, and everything else except fading ghosts and
   // the title bar: the chrome, rebuilt below.
@@ -832,7 +849,9 @@ export function renderLayout(opts) {
     if (!box || !at) return;
     const type = cardType(at.type);
     const el = card(id, type);
-    const auto = labelOf(at.type, numbers.get(id));
+    const kind = chartKindOf(page, id);
+    const auto = labelOf(at.type, numbers.get(id), kind);
+    setKindGlyph(el, kind);
     const custom = page.elements[id]?.props?.title;
     patch(el, type, box, custom || auto, lockState(page, at), removeTitle(type), !custom, auto);
     // The drag's style hook: [data-drag-source] marks the card being moved

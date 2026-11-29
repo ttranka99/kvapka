@@ -42,11 +42,11 @@ applyStaticText();
 initPalette(document.getElementById("visual-library"), {
   slicer: variant => handleAppendSlicer(variant),
   kpi: () => handleAppendKpi(state.kpiBandIds()[0]),
-  chart: () => {
-    // A click adds a row with one chart at the end of the content zones.
+  chart: variant => {
+    // A click adds a row with one chart (of the clicked kind) at the end of the content zones.
     const rows = topLevelRows();
     const last = rows[rows.length - 1];
-    if (last) handleAddChartRow(typeof last === "string" ? last : last.id);
+    if (last) handleAddChartRow(typeof last === "string" ? last : last.id, variant);
   }
 });
 applyStaticText();
