@@ -359,6 +359,8 @@ export default {
   "visual.sample.kpiLabel": "Celkové tržby",
   "visual.sample.header": "Region",
   "visual.sample.items": "Sever,Jih,Východ,Západ",
+  // chart-draw: the pie, donut and treemap slices
+  "visual.sample.slices": "Sever,Jih,Východ,Západ,Střed",
   "selection.sample.title": "Ukázková data",
   "selection.sample.hint": "Kreslí se jen v režimu vizuálů, nikdy se neexportují. Zamíchání vybere nová čísla.",
   "selection.sample.xTitle": "Název osy X",
