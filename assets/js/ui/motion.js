@@ -57,9 +57,11 @@ export function leave(el, done) {
 }
 
 /* The canvas card of element `id` (state/ids.js), or null. Cards carry
-   their element id as data-id; the title bar isn't an element. */
+   their element id as data-id; the title bar isn't an element, so it keeps
+   its DOM id and answers to the key "title" (a drag's or selection's key). */
 export function cardEl(id) {
   if (typeof id !== "string" || !id) return null;
+  if (id === "title") return document.getElementById("title-bar");
   return document.querySelector(`#canvas > .canvas-element[data-id="${CSS.escape(id)}"]`);
 }
 

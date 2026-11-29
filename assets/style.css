@@ -5207,28 +5207,9 @@ body:not(.visual-mode) #sel-sample {
 .el-theme__slot { flex: 1; max-width: 28px; height: 16px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, 0.12); }
 
 /* ----------------------------------------------------
-   HEADER CONTROLS (HD-2): the Element card's header rows
-   (align toggle, position select, Follow layout)
+   HEADER CONTROLS (HD-2): the Element card's header group
+   (Follow layout; place and side are dragged, HD-4)
 -----------------------------------------------------*/
-.sel-row-header strong {
-  width: 84px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sel-row-header .theme-toggle,
-.sel-row-header .sel-header-select {
-  flex: 1;
-  min-width: 0;
-}
-
-/* Three equal columns in the card's narrow row: tighter padding so the
-   longest label (CS "Na střed") fits. */
-.sel-row-header .theme-toggle__option {
-  padding: 0 4px;
-}
-
 .sel-header-reset {
   margin-top: 6px;
 }

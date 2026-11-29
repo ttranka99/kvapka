@@ -692,10 +692,6 @@ export default {
   "header.align.left": "Left",
   "header.align.center": "Center",
   "header.align.right": "Right",
-  "header.position": "Position",
-  "header.position.top": "Top",
-  "header.position.before": "Above {name}",
-  "header.position.bottom": "Bottom",
   "header.reset": "Follow layout",
   "header.fullWidth": "Full width",
   // --- HD-2: header controls on the canvas ---------------------------------

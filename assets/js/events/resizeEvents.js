@@ -13,7 +13,7 @@ import { renderLayout } from "../ui/renderLayout.js";
 import { flash } from "../ui/motion.js";
 import { renderWarnings, addWarning } from "../ui/warnings.js";
 import { snapToStep } from "../layout/sizeStep.js";
-import { setSelected, getPendingWidth, getPendingHeight, refreshSelection, isAxisEditable, headerAlignOf } from "../ui/selection.js";
+import { setSelected, getPendingWidth, getPendingHeight, refreshSelection, isAxisEditable } from "../ui/selection.js";
 import { initState } from "../state/initState.js";
 import { t } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
@@ -22,9 +22,8 @@ import {
 } from "./edit.js";
 import { isLocked, MIN_KPI_WIDTH } from "../model/util.js";
 import { rowHeightOfCard } from "../layout/engine/bands.js";
-import { FIELD_BY_KEY, TITLE_ALIGNS } from "../theme/themeModel.js";
+import { FIELD_BY_KEY } from "../theme/themeModel.js";
 import { MIN_HEADER_WIDTH } from "./dragResize.js";
-import { toggle } from "../ui/toggle.js";
 
 const resetBtn = document.getElementById("reset-layout");
 const applySelectionBtn = document.getElementById("apply-selection");
@@ -237,23 +236,9 @@ function applyHeaderSize(info, widthDirty, heightDirty) {
   editHeader(patch, heightDirty ? "warnings.size.heightNoFit" : "warnings.size.widthNoFit");
 }
 
-// The Element card's header rows (index.html #sel-header): the align toggle
-// is built here, the position select and Follow layout are static markup.
-// ui/selection.js fills them on every selection refresh.
+// The Element card's header group (index.html #sel-header): Follow layout.
+// ui/selection.js shows it and sets its state on every selection refresh.
 function initHeaderControls() {
-  const row = document.getElementById("sel-row-header-align");
-  if (row) {
-    const group = toggle("header-align", TITLE_ALIGNS.map(v => [v, t("header.align." + v)]), v => { if (v !== headerAlignOf()) editHeader({ align: v }); });
-    // Labels follow a language switch (i18n.js fills data-i18n).
-    group.querySelectorAll(".theme-toggle__option").forEach(b => { b.dataset.i18n = "header.align." + b.dataset.value; });
-    group.setAttribute("role", "group");
-    group.setAttribute("aria-label", t("header.align"));
-    group.dataset.i18nAriaLabel = "header.align";
-    row.appendChild(group);
-  }
-  document.getElementById("input-header-position")?.addEventListener("change", e => {
-    editHeader({ before: e.target.value });
-  });
   document.getElementById("btn-header-reset")?.addEventListener("click", () => editHeader(null));
 }
 

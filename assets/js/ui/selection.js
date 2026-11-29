@@ -7,8 +7,6 @@ import { chartKindOf, kindNumbers } from "../model/ops.js";
 import { cardEl } from "./motion.js";
 import { sizeTarget } from "../events/edit.js";
 import { seededSample } from "../visuals/sampleData.js";
-import { bandName } from "../layout/engine/diagnostics.js";
-import { setToggleValue } from "./toggle.js";
 
 // The Element card's "Sample data" fields (visual mode): which sample key each
 // edits, and for which element type. The Shuffle button shows for every type.
@@ -130,36 +128,9 @@ export function headerAlignOf(page = state.getPage()) {
   return page?.settings?.header?.align ?? state.activeTheme.titleAlign ?? "left";
 }
 
-// The bands a header may sit above (HD2), in the walked order.
-const PLACEABLE = new Set(["slicers", "kpi", "charts"]);
-
-/**
- * The header's Position choices from `sectionOrder` (the walked order, with
- * the page's header move applied): Top, "Above <band>" for each band after
- * the first, Bottom. Each value is what settings.header.before takes: Top is
- * the first band's id, Bottom is "end". [{ value, label }].
- */
-export function headerPositions(sectionOrder, theme = state.activeTheme) {
-  const bands = (sectionOrder || []).filter(s => PLACEABLE.has(s.type) && s.id);
-  if (!bands.length) return [];
-  return [
-    { value: bands[0].id, label: t("header.position.top") },
-    ...bands.slice(1).map(s => ({ value: s.id, label: t("header.position.before", { name: bandName(theme, s.id) }) })),
-    { value: "end", label: t("header.position.bottom") }
-  ];
-}
-
-/** Where the header sits in `sectionOrder`, as a headerPositions() value. */
-export function headerPositionOf(sectionOrder) {
-  const order = sectionOrder || [];
-  const ti = order.findIndex(s => s.type === "title");
-  const next = order.slice(ti + 1).find(s => PLACEABLE.has(s.type) && s.id);
-  return next ? next.id : "end";
-}
-
-// The header's group (align, position, Follow layout) shows for the header
-// only, easing the card's height like the Title row. A select being used is
-// left alone.
+// The header's group (Follow layout) shows for the header only, easing the
+// card's height like the Title row. Its place and side are dragged on the
+// canvas (dnd/, HD-4), not chosen here.
 function fillHeaderFields(info) {
   const group = document.getElementById("sel-header");
   if (!group) return;
@@ -167,24 +138,6 @@ function fillHeaderFields(info) {
   if (group.classList.contains("hidden") === isHeader) animateChange(() => group.classList.toggle("hidden", !isHeader));
   if (!isHeader) return;
   const page = state.getPage();
-  const order = state.getLayout().layout.sectionOrder;
-  const align = group.querySelector(".header-align");
-  if (align) setToggleValue(align, headerAlignOf(page));
-  const select = document.getElementById("input-header-position");
-  if (select && document.activeElement !== select) {
-    const options = headerPositions(order);
-    const key = options.map(o => o.value + "=" + o.label).join("|");
-    if (select.dataset.options !== key) {
-      select.replaceChildren(...options.map(o => {
-        const opt = document.createElement("option");
-        opt.value = o.value;
-        opt.textContent = o.label;
-        return opt;
-      }));
-      select.dataset.options = key;
-    }
-    select.value = headerPositionOf(order);
-  }
   const reset = document.getElementById("btn-header-reset");
   if (reset) reset.disabled = !page.settings?.header;
 }
@@ -501,11 +454,13 @@ export function setSelected(info, opts = {}) {
   syncSelectionLockState();
 }
 
-// The canvas node of a selection: the element's card, or the title bar
-// (which isn't an element and has no id).
+/** A selection's canvas key: the element id, or "title" for the header
+ *  (which isn't an element and has no id). cardEl() takes either. */
+export const selectedKey = info => (info?.kind === "title" ? "title" : info?.id);
+
+// The canvas node of a selection: the element's card, or the title bar.
 export function selectedCard(info = state.selectedElement) {
-  if (!info) return null;
-  return info.kind === "title" ? document.getElementById("title-bar") : cardEl(info.id);
+  return info ? cardEl(selectedKey(info)) : null;
 }
 
 // A language switch keeps the selection. Only its type label (stored as

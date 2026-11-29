@@ -54,6 +54,8 @@ import * as ops from "../model/ops.js";
 import { reflow, bandIds } from "../model/reflow.js";
 import { zoneAccepts } from "../model/page.js";
 import { boxOf, DEFAULT_SCALE } from "../model/util.js";
+import { run } from "./project.js";
+import { withHeader, normalizedTheme } from "../layout/engine/context.js";
 
 // Screen px (phase-C.md).
 const GAP_PAD = 12;        // a sibling gap's hit area, each side
@@ -80,7 +82,9 @@ const idOf = node => (typeof node === "string" ? node : node.id);
 // --- no-op detection --------------------------------------------------------
 
 // The placement shape of a page, without container ids or sizes: two pages
-// with the same shape show every element in the same slot.
+// with the same shape show every element in the same slot, and the header in
+// the same place (its side, and where it sits among the sections that hold
+// cards: an empty band has no rect, so before it or after it is one place).
 function shapeOf(page, theme) {
   const zones = reflow(page, theme).page.zones;
   const tree = n => (typeof n === "string" ? n : { d: n.dir, c: n.children.map(tree) });
@@ -89,6 +93,9 @@ function shapeOf(page, theme) {
     const z = zones[k];
     out[k] = z.kind === "band" ? z.rows : z.kind === "column" ? z.items : (z.rows || []).map(tree);
   });
+  const t = withHeader(normalizedTheme(theme), page.settings?.header);
+  const held = s => s.type === "title" || [].concat(out[s.id] || []).flat(Infinity).length > 0;
+  out["#header"] = [t.titleAlign, t.sections.filter(held).map(s => s.id ?? s.type)];
   return JSON.stringify(out);
 }
 
@@ -381,10 +388,26 @@ function contentTargets(out, layout, key, zone, fn, draggedId, gap) {
 // `scale` is screen px per canvas px, so the strip is EMPTY_MIN on screen.
 function emptyBandRect(layout, theme, key, scale) {
   const v = layout.layout;
+  const sections = v.sectionOrder || theme.sections || [];
+  const { y, h } = boundaryStrip(layout, theme, sections.findIndex(s => s.id === key), scale);
+  const own = (v.sectionById || {})[key];
+  return { x: own?.left ?? v.contentLeft, y, w: own?.width ?? v.contentWidth, h };
+}
+
+/**
+ * The gap before section `index` of the walked order (layout.sectionOrder;
+ * index = its length: after the last one), as { y, h } in canvas px: from
+ * the bottom of the nearest placed section above (or the header's slot) to
+ * the top of the nearest placed one at or below it. On a full page it has no
+ * height, so it is kept EMPTY_MIN screen px tall on the boundary, inside the
+ * canvas. An empty band's strip and the header's drop slots are this.
+ */
+export function boundaryStrip(layout, theme, index, scale) {
+  const v = layout.layout;
   const placed = v.sectionById || {};
   // The walked order (a page's header may be moved), not the theme's own.
   const sections = v.sectionOrder || theme.sections || [];
-  const i = sections.findIndex(s => s.id === key);
+  const i = index;
   // The header's slot ends below the header, or below a taller band beside it.
   const hd = v.header;
   const headerBottom = Math.max(hd.y + hd.h, ...v.sections.filter(s => s.top === hd.y && s.left !== undefined).map(s => s.bottom));
@@ -395,7 +418,7 @@ function emptyBandRect(layout, theme, key, scale) {
     if (p && p.height > 0) { top = p.top + p.height; break; }
   }
   let bottom = null;
-  for (let k = i + 1; k < sections.length; k++) {
+  for (let k = Math.max(i, 0); k < sections.length; k++) {
     if (sections[k].type === "title") { bottom = hd.y; break; }
     const p = placed[sections[k].id];
     if (p && p.height > 0) { bottom = p.top; break; }
@@ -407,8 +430,37 @@ function emptyBandRect(layout, theme, key, scale) {
   let h = Math.max(0, bottom - top), y = top;
   if (h < min) { y = top + h / 2 - min / 2; h = min; }
   y = Math.max(0, Math.min(y, (theme.canvasHeight || Infinity) - h));
-  const own = placed[key];
-  return { x: own?.left ?? v.contentLeft, y, w: own?.width ?? v.contentWidth, h };
+  return { y, h };
+}
+
+// The header's sides, left to right: the thirds of a drop slot.
+const HEADER_SIDES = ["left", "center", "right"];
+
+/**
+ * The header's drop slots (a drag of { header: true }): the gap above each
+ * placed section of the walked order, then the one after the last
+ * (before "end"); each split across the usable width into three thirds,
+ * one per side. op.target is what ops.setHeader takes: { before, align }.
+ */
+export function headerTargets(layout, theme, scale) {
+  const v = layout.layout;
+  const placed = v.sectionById || {};
+  const sections = v.sectionOrder || theme.sections || [];
+  const margin = theme.margin || 0;
+  const third = ((theme.canvasWidth || 0) - 2 * margin) / 3;
+  const out = [];
+  const slot = (index, before) => {
+    const { y, h } = boundaryStrip(layout, theme, index, scale);
+    HEADER_SIDES.forEach((align, k) => {
+      const rect = { x: margin + k * third, y, w: third, h };
+      make(out, { key: "header:" + before + ":" + align, kind: "seam", zone: null, refId: before, op: { fn: "header", target: { before, align } }, rect, area: rect });
+    });
+  };
+  sections.forEach((s, i) => {
+    if (s.type !== "title" && placed[s.id]?.height > 0) slot(i, s.id);
+  });
+  slot(sections.length, "end");
+  return out;
 }
 
 // --- public ---------------------------------------------------------------------
@@ -431,6 +483,8 @@ export function rejectedZones(page, theme, dragged) {
  */
 export function buildTargets(page, layout, theme, dragged, opts = {}) {
   const scale = opts.scale > 0 ? opts.scale : DEFAULT_SCALE;
+  // The header lands in no zone: its slots are the section boundaries.
+  if (dragged.header) return markNoops(page, theme, dragged, headerTargets(layout, theme, scale));
   const draggedId = dragged.id || null;
   const type = draggedType(page, dragged);
   const fn = draggedId ? "move" : "insert";
@@ -445,18 +499,21 @@ export function buildTargets(page, layout, theme, dragged, opts = {}) {
   });
 
   splitStripSeams(out);
+  return draggedId ? markNoops(page, theme, dragged, out) : out;
+}
 
-  if (draggedId) {
-    const here = shapeOf(page, theme);
-    out.forEach(t => {
-      if (t.noop || !t.op) return;
-      try {
-        t.noop = shapeOf(ops.move(page, draggedId, t.op.target, { theme }).page, theme) === here;
-      } catch (error) {
-        if (!error || error.name !== "OpError") throw error;   // project() denies it
-      }
-    });
-  }
+// A move (or a header drag) onto the place it holds is a noop: its op, run
+// through the drop's own chooser, leaves the page's shape as it is.
+function markNoops(page, theme, dragged, out) {
+  const here = shapeOf(page, theme);
+  out.forEach(t => {
+    if (t.noop || !t.op) return;
+    try {
+      t.noop = shapeOf(run(page, dragged, t.op, theme).page, theme) === here;
+    } catch (error) {
+      if (!error || error.name !== "OpError") throw error;   // project() denies it
+    }
+  });
   return out;
 }
 

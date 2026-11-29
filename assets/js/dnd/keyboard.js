@@ -34,7 +34,8 @@ import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
 import { reflow } from "../model/reflow.js";
 import { zoneAccepts } from "../model/page.js";
-import { project } from "./project.js";
+import { project, run } from "./project.js";
+import { buildTargets } from "./targets.js";
 import * as feedback from "./feedback.js";
 import { cardEl } from "../ui/motion.js";
 import { boxOf, topLevelRows } from "../model/util.js";
@@ -337,6 +338,25 @@ export function adjacentTarget(page, layout, theme, id, dir) {
   return null;
 }
 
+/**
+ * The header's slot one step in `dir` from where it is, from the drag's own
+ * slots (targets.js headerTargets(), its noop one is where it is now):
+ * up / down the same side above the previous / next placed section, left /
+ * right the same boundary, the next side. Null past an edge.
+ */
+export function adjacentHeaderTarget(page, layout, theme, dir) {
+  const d = DIRS[dir];
+  if (!d) return null;
+  const slots = buildTargets(page, layout, theme, { header: true });
+  const here = slots.find(t => t.noop);
+  if (!here) return null;
+  const { before, align } = here.op.target;
+  const line = d.axis === "y"
+    ? slots.filter(t => t.op.target.align === align && (t === here || !t.noop))
+    : slots.filter(t => t.op.target.before === before);
+  return line[line.indexOf(here) + d.sign] ?? null;
+}
+
 // `target` with its op asking for `n` rows (a copy; n 1 asks for no span).
 function withSpan(target, n) {
   const { span, ...rest } = target.op.target;
@@ -345,22 +365,26 @@ function withSpan(target, n) {
 }
 
 /**
- * Ctrl+Arrow on the selected card: moves it one step. One tryEdit (one undo
+ * Ctrl+Arrow on the selected card (or the header): moves it one step. One tryEdit (one undo
  * step); the selection stays on the element and keyed motion glides it. A
  * refusal is shown through dnd/feedback.js on the card itself (no ghost).
  * Resolves true if something moved or was refused, false if there was nowhere to go.
  */
 export async function moveSelectedBy(dir) {
+  const header = state.selectedElement?.kind === "title";
   const id = state.selectedElement?.id;
   const page = state.getPage();
-  if (!id || !page.elements[id]) return false;
-  const target = adjacentTarget(page, state.getLayout(), state.activeTheme, id, dir);
+  if (!header && (!id || !page.elements[id])) return false;
+  const dragged = header ? { header: true } : { id };
+  const target = header
+    ? adjacentHeaderTarget(page, state.getLayout(), state.activeTheme, dir)
+    : adjacentTarget(page, state.getLayout(), state.activeTheme, id, dir);
   if (!target) return false;
   // renderLayout.js wires the canvas when it loads, so it is loaded on first
   // use: adjacentTarget (and this module) stay importable without a DOM.
   const { renderLayout } = await import("../ui/renderLayout.js");
-  const verdict = project(page, state.activeTheme, { id }, target, page);
-  const card = cardEl(id);
+  const verdict = project(page, state.activeTheme, dragged, target, page);
+  const card = cardEl(header ? "title" : id);
   const box = card?.getBoundingClientRect();
   const pointer = box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : { x: 0, y: 0 };
   const refuse = v => {
@@ -370,7 +394,7 @@ export async function moveSelectedBy(dir) {
   if (!verdict.ok) return refuse(verdict);
 
   // project() fits the span (writes it into the target's op).
-  const result = state.tryEdit(p => ops.move(p, id, target.op.target, { theme: state.activeTheme }));
+  const result = state.tryEdit(p => run(p, dragged, target.op, state.activeTheme));
   if (!result.ok) return refuse({ reason: { key: "dnd.deny.noFit", params: {} }, blockers: [] });
   renderLayout();
   return true;

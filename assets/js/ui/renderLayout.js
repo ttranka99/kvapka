@@ -321,7 +321,7 @@ function buildCard(id, type) {
   makeSelectable(el, () => selectElement(id));
   // A press on the body arms a move (dnd/controller.js); under 4 px it stays
   // the click above. The lock and × buttons never arm one.
-  el.addEventListener("pointerdown", (e) => armCardDrag(e, id, el));
+  el.addEventListener("pointerdown", (e) => armCardDrag(e, { id }, el));
   // A double-click on the label (the pointer-events of the label are off, so
   // the point is tested against its box) renames the visual. In visual mode the
   // title is the one drawn inside the visual, so its box is the target.
@@ -696,6 +696,9 @@ export function renderLayout(opts) {
   const page = preview ? preview.page : state.getPage();
   const layout = preview ? preview.layout : state.getLayout();
   const hideId = preview ? preview.hideId : null;
+  // The drag's style hook: a projection hides the dragged card (an element
+  // id, or "title" for the title bar) where it would land.
+  const hiddenAs = key => (key === hideId ? "hidden" : "");
   const v = layout.layout;
   const numbers = kindNumbers(page, state.activeTheme);
 
@@ -829,6 +832,8 @@ export function renderLayout(opts) {
       selectTitle();
     });
     makeSelectable(title, selectTitle);
+    // A press on it arms a header drag, as on a card (dnd/controller.js).
+    title.addEventListener("pointerdown", (e) => armCardDrag(e, { header: true }, title));
     canvas.prepend(title);
   }
   // Placed from the solved header rect (HD-1: the page's height, width, align
@@ -846,6 +851,7 @@ export function renderLayout(opts) {
   // text can't outgrow the box. The cap is in drawn px, like the box, and
   // the label size is the variable, so the camera's per-frame size reaches it.
   titleLabel.style.fontSize = "min(var(--label-font-size, 10px), " + Math.max(6, scale(hd.h) * 0.45) + "px)";
+  title.style.visibility = hiddenAs("title");
 
   // --- cards, in reading order ---------------------------------------------
   elementIdsInReadingOrder(page, state.activeTheme).forEach(id => {
@@ -859,9 +865,8 @@ export function renderLayout(opts) {
     setKindGlyph(el, kind);
     const custom = page.elements[id]?.props?.title;
     patch(el, type, box, custom || auto, lockState(page, at), removeTitle(type), !custom, auto);
-    // The drag's style hook: [data-drag-source] marks the card being moved
-    // (set by the controller); a projection hides it where it would land.
-    el.style.visibility = id === hideId ? "hidden" : "";
+    // [data-drag-source] marks the card being moved (set by the controller).
+    el.style.visibility = hiddenAs(id);
   });
 
   if (fresh.length) {

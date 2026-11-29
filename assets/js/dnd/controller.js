@@ -27,13 +27,13 @@
 import * as state from "../state/state.js";
 import * as ops from "../model/ops.js";
 import { buildTargets, hitTest, rejectedZones, outsideCanvas, HOLD_PAD } from "./targets.js";
-import { project, newElement } from "./project.js";
+import { project, run } from "./project.js";
 import * as feedback from "./feedback.js";
 import { renderLayout } from "../ui/renderLayout.js";
 import { setSelected } from "../ui/selection.js";
 import { visualScale } from "./scale.js";
 import { elementsUnder } from "../model/util.js";
-import { noteLineage, reducedMotion } from "../ui/motion.js";
+import { noteLineage, reducedMotion, cardEl } from "../ui/motion.js";
 import { bandIds } from "../model/reflow.js";
 import { t } from "../i18n/i18n.js";
 
@@ -58,11 +58,13 @@ export function isDragging() {
 // --- arming a card press -------------------------------------------------------
 
 /**
- * A pointerdown on the card el of element id: arms a move. Below 4 px it
- * stays a click (the card's own click selects). Controls never arm one, and
- * neither does anything while a resize drag runs.
+ * A pointerdown on card el arms a move of `dragged`: { id } for an element's
+ * card, { header: true } for the title bar. Below 4 px it stays a click (the
+ * card's own click selects). Controls never arm one (the header's resize
+ * handles are canvas children, not the bar's), and neither does anything
+ * while a resize drag runs.
  */
-export function armCardDrag(event, id, el) {
+export function armCardDrag(event, dragged, el) {
   if (drag || event.button !== 0 || event.isPrimary === false) return;
   if (event.target.closest(".element-controls, button, input, select, textarea")) return;
   if (document.body.classList.contains("is-resizing-chart")) return;
@@ -73,7 +75,7 @@ export function armCardDrag(event, id, el) {
     if (Math.hypot(e.clientX - x0, e.clientY - y0) < START_PX) return;
     off();
     if (document.body.classList.contains("is-resizing-chart")) return;
-    begin({ id }, el, e, { x: x0, y: y0 }, false);
+    begin(dragged, el, e, { x: x0, y: y0 }, false);
   };
   const off = () => {
     window.removeEventListener("pointermove", move);
@@ -121,10 +123,8 @@ function begin(dragged, sourceEl, event, startPointer, fromPalette) {
 
   try { sourceEl.setPointerCapture(event.pointerId); } catch { /* not every node can capture */ }
   document.body.classList.add("is-dnd-dragging");
-  if (dragged.id) {
-    const card = cardOf(dragged.id);
-    if (card) card.dataset.dragSource = "";
-  }
+  const card = cardOf(keyOf(dragged));
+  if (card) card.dataset.dragSource = "";
   feedback.startGhost(sourceEl, { x: event.clientX, y: event.clientY }, { fromPalette, realSize: lockedSize(dragged, layout) });
   feedback.dimZones(dimList(page, layout, theme, dragged));
 
@@ -139,6 +139,8 @@ function begin(dragged, sourceEl, event, startPointer, fromPalette) {
 // The zones that can't take the type: their cards, or the zone box if empty.
 function dimList(page, layout, theme, dragged) {
   const out = [];
+  // The header goes between sections, not into a zone: nothing is refused.
+  if (dragged.header) return out;
   rejectedZones(page, theme, dragged).forEach(key => {
     const zone = page.zones[key];
     const ids = zone.kind === "band" ? bandIds(zone) : zone.kind === "column" ? zone.items : zone.rows.flatMap(elementsUnder);
@@ -157,9 +159,11 @@ function lockedSize(dragged, layout) {
   return { w: box.w * s, h: box.h * s };
 }
 
-function cardOf(id) {
-  return document.querySelector('#canvas > .canvas-element[data-id="' + CSS.escape(id) + '"]');
-}
+// A drag's card: the element's, or the title bar (motion.js owns the lookup).
+const cardOf = cardEl;
+// The canvas key of what is dragged: an element id, "title" for the header,
+// undefined for a palette create.
+const keyOf = dragged => (dragged.header ? "title" : dragged.id);
 
 function onMove(e) {
   if (!drag || (e.pointerId !== undefined && e.pointerId !== drag.pointerId)) return;
@@ -290,7 +294,7 @@ function projectNow() {
 function showProjection(d, v) {
   d.projected = true;
   d.landing = v.landing || null;
-  renderLayout({ preview: { page: v.page, layout: v.layout, hideId: d.dragged.id || v.created } });
+  renderLayout({ preview: { page: v.page, layout: v.layout, hideId: keyOf(d.dragged) || v.created } });
   if (v.landing) {
     feedback.hideIndicator();
     feedback.showPlaceholder(v.landing, placeholderLabel(d.target, v.landing));
@@ -299,6 +303,7 @@ function showProjection(d, v) {
 
 // "420 × 260", led by what is special about the slot: a new band row.
 function placeholderLabel(target, box) {
+  if (target.op?.fn === "header") return t("canvas.header", { width: Math.round(box.w), height: Math.round(box.h) });
   const size = Math.round(box.w) + " × " + Math.round(box.h);
   if (target.kind === "newRow") return t("dnd.label.newRow") + " · " + size;
   return size;
@@ -395,10 +400,7 @@ function ghostBox(d, p) {
 function commit(d, target, v, e) {
   const op = target.op;
   // Strict depth, as project() judged it: a 4th level is refused, not redirected.
-  const opts = { theme: state.activeTheme };
-  const result = state.tryEdit(page => (op.fn === "insert"
-    ? ops.insert(page, newElement(d.dragged), op.target, opts)
-    : ops.move(page, d.dragged.id, op.target, opts)));
+  const result = state.tryEdit(page => run(page, d.dragged, op, state.activeTheme));
   if (!result.ok) {
     // The live page is the drag-start page, so this shouldn't happen.
     feedback.endGhost({ to: null, fromPalette: d.fromPalette });
@@ -406,13 +408,14 @@ function commit(d, target, v, e) {
     return;
   }
   const id = d.dragged.id || result.result.created;
-  const landing = state.getLayout().boxes.get(id) || v.landing;
+  // The header's landing is the verdict's (its solved rect); it has no box.
+  const landing = (id && state.getLayout().boxes.get(id)) || v.landing;
 
   // The dropped card glides out of the ghost's box: the source card (a move)
   // or a hidden stand-in (a create) is put there before the render's snapshot.
   if (!reducedMotion()) {
     const box = ghostBox(d, { x: e.clientX, y: e.clientY });
-    let from = d.dragged.id ? cardOf(d.dragged.id) : null;
+    let from = cardOf(keyOf(d.dragged));
     if (!from) {
       from = document.createElement("div");
       from.className = "canvas-element dnd-proxy";
