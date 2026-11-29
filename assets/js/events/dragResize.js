@@ -633,34 +633,58 @@ export function bandRowSeamDrag(zoneKey, i) {
   };
 }
 
+/**
+ * A drag on one edge of something a page setting sizes (the slicer column's
+ * width, the header's height or width). The edge sits at
+ * `anchor + dir * value / factor`: `dir` -1 when a drag toward lower
+ * coordinates grows the value (an edge on the far side of its anchor), and
+ * `factor` 2 for a centred box, whose edge moves half as far as its size
+ * changes. `project(value)` builds the candidate page. No snap targets:
+ * everything beside the edge moves with it.
+ */
+export function settingDrag({ axis, startValue, anchor, dir, factor = 1, min, max, baseline, blockedMessage, project }) {
+  const edgeOf = value => anchor + dir * value / factor;
+  return {
+    axis,
+    startValue,
+    // dragValue(): a pointer delta of 1 changes the value by dir * factor.
+    sign: dir,
+    divisor: 1 / factor,
+    min,
+    max,
+    baseline,
+    targets: [],
+    edgeOf,
+    valueAt: edge => (edge - anchor) * dir * factor,
+    guideAt: edgeOf,
+    blockedMessage,
+    project
+  };
+}
+
 /** The vertical slicer column's inner edge: the column width. */
 export function columnDrag() {
   const page = state.getPage();
   const layout = state.getLayout();
   const v = layout.layout;
   const right = state.SLICER_SIDE === "right";
-  const outer = right ? v.slicerColumnLeft + v.slicerColumnWidth : v.slicerColumnLeft;
-  return {
+  // The handle is on the column's inner edge, so on the right side a
+  // rightward drag narrows it.
+  return settingDrag({
     axis: "x",
     startValue: v.slicerColumnWidth,
-    // The handle is on the column's inner edge, so on the right side a
-    // rightward drag narrows it.
-    sign: right ? -1 : 1,
+    anchor: right ? v.slicerColumnLeft + v.slicerColumnWidth : v.slicerColumnLeft,
+    dir: right ? -1 : 1,
     min: state.MIN_SLICER_COLUMN_WIDTH,
     max: state.MAX_SLICER_COLUMN_WIDTH,
     baseline: layout,
-    // Everything beside the column moves with its edge.
-    targets: [],
-    edgeOf: w => (right ? outer - w : outer + w),
-    valueAt: edge => (right ? outer - edge : edge - outer),
-    guideAt: w => (right ? outer - w : outer + w),
     blockedMessage: "warnings.slicer.columnWidthMax",
     project: w => {
       const out = clone(page);
       out.settings.slicerColumnWidth = w;
       return out;
     }
-  };
+  });
 }
 
 /** A column item's bottom edge: its own height; the others share the rest. */
