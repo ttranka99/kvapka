@@ -11,6 +11,10 @@
 // caches verdicts by target.key for the whole drag; dnd/keyboard.js calls it
 // for each Ctrl+Arrow move.
 //
+// The header ({ header: true }) runs the same way: its op is ops.setHeader,
+// its landing the solved header rect, and the band codes of a partner that no
+// longer fits (decision HD3) give its reasons.
+//
 // Reasons (dnd.deny.*), from the first rule that fails:
 //   an op that can't be done (OpError)    rowCap {max} (append), else noFit
 //   (content has no depth cap, decision F1: a split is refused only by fit)
@@ -64,6 +68,7 @@ const deny = (key, params = {}, blockers = [], extra = {}) => ({ ok: false, page
 /** An element's canvas name ("Pie chart 2"), numbered in reading order on
  *  page: among its type, a chart among the charts of its kind. */
 function elementName(page, theme, id) {
+  if (id === "title") return t("selection.kind.header");
   const type = page.elements[id]?.type;
   const n = kindNumbers(page, theme).get(id) ?? 0;
   if (type === "chart") return t("canvas.chart." + chartKindOf(page, id), { n });
@@ -140,6 +145,7 @@ export function newElement(dragged) {
  * drop's commit, the no-op pass and keyboard moves all run it.
  */
 export function run(src, dragged, op, theme) {
+  if (op.fn === "header") return ops.setHeader(src, op.target);
   if (op.fn === "insert") return ops.insert(src, newElement(dragged), op.target, OPTS(theme));
   return ops.move(src, dragged.id, op.target, OPTS(theme));
 }
@@ -170,7 +176,7 @@ function fresh(layout, baseLayout) {
 }
 
 /**
- * The Verdict of dropping 'dragged' ({ id } or { type }) on 'target'.
+ * The Verdict of dropping 'dragged' ({ id }, { type } or { header: true }) on 'target'.
  * 'page' is the page the op runs on and 'baselinePage' the one the fit is
  * measured against (both the drag-start page in a drag).
  */
@@ -216,7 +222,8 @@ function projectOnce(page, theme, dragged, target, baselinePage) {
   const layout = solve(next, theme);
   const problems = fresh(layout, baseLayout);
   if (problems.length === 0) {
-    return { ok: true, page: next, layout, landing: layout.boxes.get(id) ?? null, reason: null, blockers: [], created: dragged.id ? undefined : id, lineage: result.lineage };
+    const landing = dragged.header ? layout.layout.header : layout.boxes.get(id) ?? null;
+    return { ok: true, page: next, layout, landing, reason: null, blockers: [], created: dragged.id ? undefined : id, lineage: result.lineage };
   }
 
   // Lock travel (decision 7): the dragged element's locks don't fit here,
@@ -248,7 +255,10 @@ function explain(page, theme, problems, zoneKey, extra, onScreen, grown = null) 
   // The engine's own band cap (one for every row, decision F3).
   const rowCap = problems.find(d => baseCode(d.code) === "band.rowCap");
   if (rowCap) return deny("dnd.deny.rowCap", { max: rowCap.params?.max ?? 0 }, blockers, extra);
-  const band = problems.find(d => /^(kpi\.row1Overflow|band\.|slicer\.(columnOverflow|manualWidthSum|tightFit)|kpi\.row[12]ManualWidthSum)/.test(d.code));
+  const bands = problems.filter(d => /^(kpi\.row1Overflow|band\.|slicer\.(columnOverflow|manualWidthSum|tightFit)|kpi\.row[12]ManualWidthSum)/.test(d.code));
+  // The one that names its band, when another doesn't (a header drag has no
+  // zone of its own to fall back on).
+  const band = bands.find(d => d.params?.band || String(d.code).includes(":")) || bands[0];
   if (band) {
     const name = band.params?.band || String(band.code).split(":")[1] || zoneKey || "";
     return deny("dnd.deny.bandFull", { name: bandName(theme, name) }, [...new Set([...blockers, ...zoneLocks])], extra);

@@ -27,7 +27,6 @@ import { setSelected, selectedCard } from "./selection.js";
 import { saveProject } from "./projectMenu.js";
 import { exportPowerBILayout } from "../export/exportPowerBI.js";
 import { removeElement, setVisualMode, isVisualMode } from "./renderLayout.js";
-import { cardEl } from "./motion.js";
 import { locate } from "../state/ids.js";
 import { moveSelectedBy } from "../dnd/keyboard.js";
 import { isTextField, letterOf, MOD_LABEL } from "./keys.js";
@@ -152,22 +151,22 @@ function onModifiedKey(e) {
   else exportPowerBILayout();
 }
 
-// Ctrl/Cmd+Arrow: moves the selected card one step. Ignored while typing, on
+// Ctrl/Cmd+Arrow: moves the selected card (or the header) one step. Ignored while typing, on
 // a hidden canvas, in a page tab, or with another control focused (as the
 // plain arrows are); with no selection the keys keep their browser meaning.
 function moveByKey(e) {
   const active = document.activeElement;
-  if (isTextField(e.target) || isTextField(active) || !canvasShown() || !state.selectedElement?.id) return;
+  const info = state.selectedElement;
+  if (isTextField(e.target) || isTextField(active) || !canvasShown() || !info || (!info.id && info.kind !== "title")) return;
   if (active && active.closest?.('[role="tablist"]')) return;
   const canvas = document.getElementById("canvas");
   if (active && active !== document.body && active !== document.documentElement && !canvas?.contains(active)) return;
-  if (!locate(state.selectedElement.id)) return;
+  if (info.kind !== "title" && !locate(info.id)) return;
   e.preventDefault();
-  const id = state.selectedElement.id;
   moveSelectedBy(DIRECTIONS[e.key]).then(async moved => {
     // Nowhere to go (the page edge): a shake of the card, no tooltip.
     if (moved) return;
-    const card = cardEl(id);
+    const card = selectedCard(info);
     if (card) (await import("../dnd/feedback.js")).nudge(card);
   }).catch(() => {});   // a failed nudge import must not surface as an unhandled rejection
 }
