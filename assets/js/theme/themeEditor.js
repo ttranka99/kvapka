@@ -36,7 +36,8 @@ import {
   fieldLabel,
   fieldHint,
   fieldRegion,
-  groupNote
+  groupNote,
+  TITLE_ALIGNS
 } from "./themeModel.js";
 import {
   getAllThemes,
@@ -315,7 +316,7 @@ function buildControlsPane() {
 
   GROUPS.forEach(group => {
     const fields = visible.filter(f => f.group === group.id);
-    const extras = group.id === "kpis";
+    const extras = group.id === "kpis" || group.id === "header";
 
     // A group whose fields are all out of scope would be just a heading, so
     // skip it. None is empty today; this keeps it so as fields are added.
@@ -330,20 +331,20 @@ function buildControlsPane() {
 
     fields.forEach(field => section.appendChild(buildField(field)));
 
+    // The header's align sits under its height and width (HD1).
+    if (group.id === "header") section.appendChild(buildHeaderAlignControl());
     // The KPI band list sits in its own group, not a separate "advanced" pane.
-    if (extras) section.appendChild(buildKpiBandsControl());
+    if (group.id === "kpis") section.appendChild(buildKpiBandsControl());
 
     pane.appendChild(section);
   });
 
   const reset = button(t("editor.resetToBase"), "ghost", () => {
-    const before = new Map(fieldsFor(draft.placement).map(f => [f.key, displayValue(f)]));
+    const before = draft;
     draft = { ...cloneTheme(baseTheme), id: draft.id, label: draft.label, builtin: false };
     render({ motion: "move" });
     // R7: each value the reset restored gets a halo so it can be found.
-    fieldsFor(draft.placement).forEach(f => {
-      if (before.get(f.key) !== displayValue(f)) flashEl(root.querySelector(`.theme-field[data-field="${f.key}"]`));
-    });
+    changedKeys(before, draft).forEach(key => flashEl(changedControl(key)));
   });
   reset.classList.add("theme-editor__reset");
   pane.appendChild(reset);
@@ -390,6 +391,9 @@ function buildField(field) {
 
   if (field.unit) controls.appendChild(el("span", "theme-field__unit", field.unit));
 
+  // A full-width header stores 0; the empty input reads "Full width" (HD1).
+  if (field.key === "titleWidth") number.placeholder = t("header.fullWidth");
+
   const commit = value => {
     setFieldValue(field, value);
     render();
@@ -401,7 +405,7 @@ function buildField(field) {
   number.addEventListener("change", () => {
     if (!Number.isFinite(Number(number.value))) { number.value = String(displayValue(field)); return; }
     commit(number.value);
-    number.value = String(displayValue(field));
+    number.value = shownValue(field);
   });
 
   row.appendChild(controls);
@@ -637,6 +641,21 @@ function renderKpiBandsList(g, motion) {
   });
 }
 
+// The header's align (HD1). A flat key, not a FIELD, so a toggle in a band
+// row like a KPI band's gap; renderControls() refreshes it. A change glides
+// the header and its partner band to their new boxes.
+function buildHeaderAlignControl() {
+  const align = toggle("theme-header-align",
+    TITLE_ALIGNS.map(value => [value, t(`header.align.${value}`)]),
+    value => setDraftKey("titleAlign", value));
+  setToggleValue(align, draft.titleAlign);
+  const row = bandRow(t("header.align"), align);
+  row.dataset.region = "title";
+  row.addEventListener("mouseenter", () => setHighlight("title", "controls"));
+  row.addEventListener("mouseleave", () => setHighlight(null));
+  return row;
+}
+
 function buildKpiBandsControl() {
   const wrap = el("div", "theme-kpi-bands");
 
@@ -719,10 +738,52 @@ function setFieldValue(field, rawValue) {
   draft = resolveDependencies({ ...draft, [field.key]: value });
 }
 
+// A flat, non-FIELD key (titleAlign). Through normalizeTheme(), which knows
+// its allowed values; render() then runs resolveDependencies() as for a
+// FIELD. A discrete choice, so the preview glides. The name being typed is
+// kept as is (normalizeTheme() would fill an empty one).
+function setDraftKey(key, value) {
+  if (draft[key] === value) return;
+  draft = { ...normalizeTheme({ ...draft, [key]: value }), label: draft.label };
+  render({ motion: "move" });
+}
+
 function displayValue(field) {
   return field.percent
     ? Math.round(draft[field.key] * 100)
     : draft[field.key];
+}
+
+// What a number input shows: a full-width header (titleWidth 0) shows empty,
+// so the "Full width" placeholder reads instead of a bare 0.
+function shownValue(field) {
+  const value = displayValue(field);
+  return field.key === "titleWidth" && value === 0 ? "" : String(value);
+}
+
+// The header's place in the stack, as a page's header.before names it: the
+// section right after the title, or "end".
+function titleBefore(theme) {
+  const i = theme.sections.findIndex(s => s.type === "title");
+  const next = theme.sections[i + 1];
+  return next ? `${next.type}:${next.id ?? ""}` : "end";
+}
+
+// What `theme` changes against `base`: every FIELD the placement shows,
+// the header's align and the header's place ("titlePosition"). The reset
+// halo reads it.
+function changedKeys(theme, base) {
+  const keys = fieldsFor(base.placement).filter(f => theme[f.key] !== base[f.key]).map(f => f.key);
+  if (theme.titleAlign !== base.titleAlign) keys.push("titleAlign");
+  if (titleBefore(theme) !== titleBefore(base)) keys.push("titlePosition");
+  return keys;
+}
+
+// The control a changed key is edited with, for the reset halo.
+function changedControl(key) {
+  if (key === "titleAlign") return root.querySelector(".theme-header-align");
+  if (key === "titlePosition") return root.querySelector(gripSelector("title", null));
+  return root.querySelector(`.theme-field[data-field="${key}"]`);
 }
 
 function setHighlight(region, from = "preview") {
@@ -828,8 +889,11 @@ function renderControls(g, motion) {
     const number = row.querySelector(".theme-field__number");
     range.value = String(value);
     // Never move the caret while someone is typing.
-    if (document.activeElement !== number) number.value = String(value);
+    if (document.activeElement !== number) number.value = shownValue(field);
   });
+
+  const align = root.querySelector(".theme-header-align");
+  if (align) setToggleValue(align, draft.titleAlign);
 
   root.querySelectorAll("[data-placement]").forEach(b => {
     const on = b.dataset.placement === draft.placement;
@@ -901,9 +965,20 @@ function previewLayout(themeOverride) {
 // mapPlacedToRaw() maps a position in the *rendered* stack (what the user
 // grabs) to an index in the *raw* sections array (which may hold sections the
 // sample content dropped, e.g. an empty KPI band), and
-// moveSectionToRawIndex() does the splice. Only "kpi" and "slicers" sections
-// get a grip(); "title" and "charts" are the base everything else is placed
-// against.
+// moveSectionToRawIndex() does the splice. "title", "kpi" and "slicers"
+// sections get a grip() (the header moves like a band, HD2); "charts" is the
+// base everything else is placed against. Sections are matched by type + id
+// (isSection()), since the title has no id.
+
+// A section's identity. The title has no id, so a missing id and null are one
+// value (its grip passes null).
+const isSection = (s, type, id) => s.type === type && (s.id ?? null) === (id ?? null);
+
+// The grip of one section, for refocus and the reset halo.
+function gripSelector(type, id) {
+  return `.theme-grip[data-section-type="${type}"]`
+    + (id == null ? ":not([data-section-id])" : `[data-section-id="${id}"]`);
+}
 
 // There is always exactly one `slicers` section (normalizeSections()
 // guarantees it). This finds its id, which is the author's own, not
@@ -929,7 +1004,7 @@ function mapPlacedToRaw(sections, placed) {
   sections.forEach((s, i) => {
     if (pi >= placed.length) return;
     const p = placed[pi];
-    if (p.type === s.type && p.id === s.id) { rawIndex.push(i); pi++; }
+    if (isSection(s, p.type, p.id)) { rawIndex.push(i); pi++; }
   });
   return rawIndex;
 }
@@ -948,31 +1023,35 @@ function moveSectionToRawIndex(sections, fromRaw, beforeRaw) {
 // The keyboard path: Ctrl+ArrowUp/Down on a grip moves its section past the
 // rendered neighbour on that side, the same "one slot" a pointer drag snaps
 // to. Deterministic, so the pointer drag's mutations are tested against it.
-function moveSectionOneSlot(sectionType, sectionId, direction) {
-  const g = previewLayout();
-  const sections = draft.sections;
+// The pure part: `theme`'s next sections, or null when nothing moves (the
+// first or last slot, or a section not on screen).
+function sectionsMovedOneSlot(theme, g, sectionType, sectionId, direction) {
+  const sections = theme.sections;
   const rawIndex = mapPlacedToRaw(sections, g.sections);
-  const gi = g.sections.findIndex(s => s.type === sectionType && s.id === sectionId);
-  if (gi === -1) return;
+  const gi = g.sections.findIndex(s => isSection(s, sectionType, sectionId));
+  if (gi === -1) return null;
 
   const neighborGi = gi + direction;
-  if (neighborGi < 0 || neighborGi >= g.sections.length) return;
+  if (neighborGi < 0 || neighborGi >= g.sections.length) return null;
 
   const fromRaw = rawIndex[gi];
   const neighborRaw = rawIndex[neighborGi];
   const beforeRaw = direction < 0 ? neighborRaw : neighborRaw + 1;
 
   const nextSections = moveSectionToRawIndex(sections, fromRaw, beforeRaw);
-  if (sectionsSignature(nextSections) === sectionsSignature(sections)) return;
+  return sectionsSignature(nextSections) === sectionsSignature(sections) ? null : nextSections;
+}
+
+function moveSectionOneSlot(sectionType, sectionId, direction) {
+  const nextSections = sectionsMovedOneSlot(draft, previewLayout(), sectionType, sectionId, direction);
+  if (!nextSections) return;
 
   draft = normalizeTheme({ ...draft, sections: nextSections });
   render({ motion: "move" });
 
   // render() rebuilt every node, including the focused grip. Refocus the same
   // grip in its new spot so another Ctrl+ArrowUp/Down works without tabbing.
-  const node = root.querySelector(
-    `.theme-grip[data-section-type="${sectionType}"][data-section-id="${sectionId}"]`
-  );
+  const node = root.querySelector(gripSelector(sectionType, sectionId));
   if (node) node.focus();
 }
 
@@ -983,12 +1062,14 @@ function moveSectionOneSlot(sectionType, sectionId, direction) {
 // glyph, so you grab the label of the band you want to move. (Separate
 // elements overlapped in the top-left corner, the only spot where a short
 // label reads cleanly, and the dots looked hidden under the text.)
-// Non-movable regions (header, chart rows, gap rulers) keep a plain tag()
-// chip with no dots, so "has dots" means "this one moves".
+// Non-movable regions (chart rows, gap rulers, a slicer column) keep a plain
+// tag() chip with no dots, so "has dots" means "this one moves".
+// `sectionId` is null for the title, which has no id; no attribute is
+// written then.
 function grip(sectionType, sectionId, text, extra) {
   const handle = el("span", `theme-tag theme-grip${extra ? " " + extra : ""}`);
   handle.dataset.sectionType = sectionType;
-  handle.dataset.sectionId = sectionId;
+  if (sectionId != null) handle.dataset.sectionId = sectionId;
   handle.tabIndex = 0;
   handle.setAttribute("role", "button");
   handle.setAttribute("aria-label", t("editor.preview.moveBand", { label: text }));
@@ -1099,24 +1180,25 @@ function pickSlot(slots, cursorY) {
 // animates the other bands sliding into place. `excludeNode` is the dragged
 // region; it follows the pointer via its own transform (see startSectionDrag),
 // and repositioning it here would fight that.
+// Left and width are written too: a move can put a band beside the header
+// or take it away (HD3).
 function applyProjectedLayout(stage, g, scale, excludeNode) {
   const px = v => `${v * scale}px`;
 
-  g.sections.filter(s => s.type === "kpi").forEach(entry => {
-    const node = stage.querySelector(`.theme-region--kpi[data-section-id="${entry.id}"]`);
+  const place = (node, entry) => {
     if (!node || node === excludeNode) return;
+    const { left, width } = spanOf(entry, g, draft);
+    node.style.left = px(left);
+    node.style.width = px(width);
     node.style.top = px(entry.top);
     node.style.height = px(entry.height);
-  });
+  };
 
-  const slicerNode = stage.querySelector('[data-region="slicer"]');
-  if (slicerNode && slicerNode !== excludeNode) {
-    const slicerEntry = g.sections.find(s => s.type === "slicers");
-    if (slicerEntry) {
-      slicerNode.style.top = px(slicerEntry.top);
-      slicerNode.style.height = px(slicerEntry.height);
-    }
-  }
+  g.sections.forEach(entry => {
+    if (entry.type === "kpi") place(stage.querySelector(`.theme-region--kpi[data-section-id="${entry.id}"]`), entry);
+    else if (entry.type === "slicers") place(stage.querySelector('[data-region="slicer"]'), entry);
+    else if (entry.type === "title") place(stage.querySelector('[data-region="title"]'), entry);
+  });
 
   const chartNodes = [...stage.querySelectorAll('[data-region="charts"]')];
   chartNodes.forEach((node, i) => {
@@ -1147,7 +1229,7 @@ function startSectionDrag(event, sectionType, sectionId) {
   // sectionWalker.js's buildEffectiveStack() skips it, so it isn't in
   // g.sections. Take its raw index straight from `sections`, or its grip
   // would find nothing to drag.
-  const draggedRaw = sections.findIndex(s => s.type === sectionType && s.id === sectionId);
+  const draggedRaw = sections.findIndex(s => isSection(s, sectionType, sectionId));
   if (draggedRaw === -1) return;
 
   const slots = buildDropSlots(theme, g, rawIndex, sections, sectionType, draggedRaw);
@@ -1334,12 +1416,18 @@ function renderPreview(g, motion) {
     stage.appendChild(node);
   });
 
-  // Header
+  // Header, at its real rect (HD1-HD3). It moves like a band (grip), and its
+  // free edge sets the width: the right edge when left-aligned, the left one
+  // when right-aligned, both (at twice the travel) when centred. A drag from
+  // full width (0) starts at the drawn width.
   const title = region("title", "theme-region theme-region--title", {
-    left: t.margin, top: g.TITLE_Y, width: usableWidth(t), height: t.titleHeight
+    left: g.header.x, top: g.header.y, width: g.header.w, height: g.header.h
   }, px);
-  title.appendChild(tag(tr("editor.preview.header", { height: t.titleHeight })));
+  title.appendChild(grip("title", null, tr("editor.preview.header", { height: t.titleHeight })));
   title.appendChild(dragHandle("titleHeight", "y", 1, scale));
+  const headerWidth = () => g.header.w;
+  if (t.titleAlign !== "right") title.appendChild(dragHandle("titleWidth", "x", 1, scale, undefined, t.titleAlign === "center" ? 2 : 1, headerWidth));
+  if (t.titleAlign !== "left") title.appendChild(dragHandle("titleWidth", "x", -1, scale, "left", t.titleAlign === "center" ? 2 : 1, headerWidth));
   stage.appendChild(title);
 
   // Slicers — a whole stripe, not one card.
@@ -1360,15 +1448,18 @@ function renderPreview(g, motion) {
       "theme-tag--wrap"));
     stage.appendChild(column);
   } else {
+    // Beside a shared header the band takes the rest of the width (HD3).
+    const slicerEntry = g.sections.find(s => s.type === "slicers");
+    const slicerSpan = slicerEntry ? spanOf(slicerEntry, g, t) : { left: t.margin, width: usableWidth(t) };
     const stripe = region("slicer", "theme-region theme-region--slicer", {
-      left: t.margin, top: g.slicersTop, width: usableWidth(t), height: t.slicerHeight
+      left: slicerSpan.left, top: g.slicersTop, width: slicerSpan.width, height: t.slicerHeight
     }, px);
     stackCells(stripe, t.defaultSlicersPerRow, t.gapSmall * scale, "row");
     stripe.appendChild(dragHandle("slicerHeight", "y", 1, scale));
     stripe.appendChild(grip("slicers", slicersSectionId(t),
       tr("editor.preview.slicers", {
         count: t.defaultSlicersPerRow,
-        width: cellWidth(usableWidth(t), t.defaultSlicersPerRow, t.gapSmall),
+        width: cellWidth(slicerSpan.width, t.defaultSlicersPerRow, t.gapSmall),
         min: t.minSlicerWidth,
         height: t.slicerHeight
       })));
@@ -1385,8 +1476,9 @@ function renderPreview(g, motion) {
   const extraKpis = kpiEntries.slice(1);
 
   if (headerKpi) {
+    const span = spanOf(headerKpi, g, t);
     const kpi = region("kpi", "theme-region theme-region--kpi", {
-      left: g.contentLeft, top: headerKpi.top, width: g.contentWidth, height: headerKpi.height
+      left: span.left, top: headerKpi.top, width: span.width, height: headerKpi.height
     }, px, `kpi:${headerKpi.id}`);
     kpi.dataset.sectionId = headerKpi.id;
     stackCells(kpi, t.defaultKpisPerRow, t.gapSmall * scale, "row");
@@ -1394,7 +1486,7 @@ function renderPreview(g, motion) {
     kpi.appendChild(grip("kpi", headerKpi.id,
       tr("editor.preview.kpi", {
         count: t.defaultKpisPerRow,
-        width: cellWidth(g.contentWidth, t.defaultKpisPerRow, t.gapSmall),
+        width: cellWidth(span.width, t.defaultKpisPerRow, t.gapSmall),
         height: t.kpiMinHeight
       })));
     stage.appendChild(kpi);
@@ -1421,15 +1513,16 @@ function renderPreview(g, motion) {
   extraKpis.forEach(entry => {
     const section = t.sections.find(s => s.type === "kpi" && s.id === entry.id);
     const rowLabel = afterRowLabel(t, section, g.chartGroups);
+    const span = spanOf(entry, g, t);
     const band = region("kpi-band2", "theme-region theme-region--kpi", {
-      left: g.contentLeft, top: entry.top, width: g.contentWidth, height: entry.height
+      left: span.left, top: entry.top, width: span.width, height: entry.height
     }, px, `kpi:${entry.id}`);
     band.dataset.sectionId = entry.id;
     stackCells(band, entry.defaultCount, t.gapSmall * scale, "row");
     band.appendChild(grip("kpi", entry.id,
       tr("editor.preview.band", {
         count: entry.defaultCount,
-        width: cellWidth(g.contentWidth, entry.defaultCount, t.gapSmall),
+        width: cellWidth(span.width, entry.defaultCount, t.gapSmall),
         row: rowLabel
       })));
     stage.appendChild(band);
@@ -1465,12 +1558,16 @@ function renderPreview(g, motion) {
     // In a vertical layout it also does for the block gap under the title,
     // where the slicer column starts at the same boundary. It must cover the
     // column too, or the space above the column reads as nothing.
+    // An entry of a shared header slot carries its own span (HD3).
     const spansUsable = entry.type === "title" || entry.type === "slicers"
       || (g.vertical && entry.top === g.slicerColumnTop && value === t.gapKpiToCharts);
+    const span = entry.left !== undefined ? { left: entry.left, width: entry.width }
+      : spansUsable ? { left: t.margin, width: usableWidth(t) }
+        : { left: g.contentLeft, width: g.contentWidth };
     stage.appendChild(gapRuler(regionName, fieldKey, value, {
-      left: spansUsable ? t.margin : g.contentLeft,
+      left: span.left,
       top: entry.top - value,
-      width: spansUsable ? usableWidth(t) : g.contentWidth,
+      width: span.width,
       height: value
     }, px, scale));
   });
@@ -1490,6 +1587,17 @@ function renderPreview(g, motion) {
   }
 
   playBoxes(stage, snap, { selector: REGION, keyOf: regionKey, motion, clean: cleanRegion });
+}
+
+// A placed entry's horizontal span. The title takes the header rect; an
+// entry of a shared header slot carries its own left/width (HD3); otherwise
+// slicers span the usable width, and KPI bands and charts the content box.
+function spanOf(entry, g, theme) {
+  if (entry.type === "title") return { left: g.header.x, width: g.header.w };
+  if (entry.left !== undefined) return { left: entry.left, width: entry.width };
+  return entry.type === "slicers"
+    ? { left: theme.margin, width: usableWidth(theme) }
+    : { left: g.contentLeft, width: g.contentWidth };
 }
 
 function cellWidth(total, count, gap) {
@@ -1542,10 +1650,19 @@ function gapRuler(regionName, fieldKey, value, box, px, scale, handle = { axis: 
   return node;
 }
 
+// The value a handle drag lands on: the pointer's travel in theme px, signed,
+// times `factor`.
+function dragValue(startValue, start, now, scale, sign, factor = 1) {
+  return startValue + ((now - start) / scale) * sign * factor;
+}
+
 // A grab strip on a region edge that edits one field directly. `sign` is +1
 // when dragging away from the origin grows the value, -1 when it shrinks it
 // (the margin's top edge moves down as the margin grows, so it is inverted).
-function dragHandle(fieldKey, axis, sign, scale, side) {
+// `factor` scales the travel: 2 for an edge of a centred box, which grows on
+// both sides. `startOf()`, when given, is the value a drag starts from, for
+// a field whose stored value isn't its drawn size (titleWidth 0 = full).
+function dragHandle(fieldKey, axis, sign, scale, side, factor = 1, startOf = null) {
   const field = FIELD_BY_KEY[fieldKey];
   const handle = el("div", `theme-handle theme-handle--${axis}${side ? " theme-handle--" + side : ""}`);
   handle.title = t("editor.dragToAdjust", { field: field.label });
@@ -1556,7 +1673,7 @@ function dragHandle(fieldKey, axis, sign, scale, side) {
     event.stopPropagation();
 
     const start = axis === "x" ? event.clientX : event.clientY;
-    const startValue = draft[fieldKey];
+    const startValue = startOf ? startOf() : draft[fieldKey];
     setHighlight(field.region);
 
     // render() rebuilds every control and the whole preview, so one per
@@ -1568,8 +1685,7 @@ function dragHandle(fieldKey, axis, sign, scale, side) {
     const processFrame = () => {
       rafId = null;
       const now = axis === "x" ? latest.clientX : latest.clientY;
-      const delta = ((now - start) / scale) * sign;
-      setFieldValue(field, startValue + delta);
+      setFieldValue(field, dragValue(startValue, start, now, scale, sign, factor));
       render();
     };
 
@@ -1595,6 +1711,9 @@ function dragHandle(fieldKey, axis, sign, scale, side) {
 
   return handle;
 }
+
+// The pure parts, for the headless harness (.specs/harness/hd3-editor).
+export const editorInternals = { previewLayout, mapPlacedToRaw, sectionsMovedOneSlot, buildDropSlots, dragValue, changedKeys, spanOf };
 
 function renderReadout(g) {
   const t = draft;

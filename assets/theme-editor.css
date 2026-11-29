@@ -611,6 +611,15 @@ body.theme-editor-open .main {
     top var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
 }
 
+/* HEADER (HD-3): a reorder drag can put a band beside a narrower header or
+   take it away, so left/width glide too (applyProjectedLayout). Placed right
+   after .theme-region so .is-moving, --dragging and --returning still win. */
+.theme-region {
+  transition: box-shadow var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade),
+    left var(--base) var(--ease-in-out), top var(--base) var(--ease-in-out),
+    width var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
+}
+
 /* The preview is rebuilt on every render, so a discrete change is replayed
    per region by data-key (motion.js playBoxes), as the Studio canvas does
    with its cards. A survivor glides from its old box, a newcomer fades in,
