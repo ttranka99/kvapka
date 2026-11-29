@@ -699,10 +699,6 @@ export default {
   "header.align.left": "Vlevo",
   "header.align.center": "Na střed",
   "header.align.right": "Vpravo",
-  "header.position": "Umístění",
-  "header.position.top": "Nahoře",
-  "header.position.before": "Nad: {name}",
-  "header.position.bottom": "Dole",
   "header.reset": "Podle rozvržení",
   "header.fullWidth": "Plná šířka",
   // --- HD-2: header controls on the canvas ---------------------------------
