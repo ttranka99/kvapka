@@ -382,15 +382,21 @@ function contentTargets(out, layout, key, zone, fn, draggedId, gap) {
 function emptyBandRect(layout, theme, key, scale) {
   const v = layout.layout;
   const placed = v.sectionById || {};
-  const sections = theme.sections || [];
+  // The walked order (a page's header may be moved), not the theme's own.
+  const sections = v.sectionOrder || theme.sections || [];
   const i = sections.findIndex(s => s.id === key);
-  let top = v.TITLE_Y + (theme.titleHeight || 0);
+  // The header's slot ends below the header, or below a taller band beside it.
+  const hd = v.header;
+  const headerBottom = Math.max(hd.y + hd.h, ...v.sections.filter(s => s.top === hd.y && s.left !== undefined).map(s => s.bottom));
+  let top = theme.margin || 0;
   for (let k = i - 1; k >= 0; k--) {
+    if (sections[k].type === "title") { top = headerBottom; break; }
     const p = placed[sections[k].id];
     if (p && p.height > 0) { top = p.top + p.height; break; }
   }
   let bottom = null;
   for (let k = i + 1; k < sections.length; k++) {
+    if (sections[k].type === "title") { bottom = hd.y; break; }
     const p = placed[sections[k].id];
     if (p && p.height > 0) { bottom = p.top; break; }
   }
@@ -401,7 +407,8 @@ function emptyBandRect(layout, theme, key, scale) {
   let h = Math.max(0, bottom - top), y = top;
   if (h < min) { y = top + h / 2 - min / 2; h = min; }
   y = Math.max(0, Math.min(y, (theme.canvasHeight || Infinity) - h));
-  return { x: v.contentLeft, y, w: v.contentWidth, h };
+  const own = placed[key];
+  return { x: own?.left ?? v.contentLeft, y, w: own?.width ?? v.contentWidth, h };
 }
 
 // --- public ---------------------------------------------------------------------

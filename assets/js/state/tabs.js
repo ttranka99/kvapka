@@ -385,6 +385,11 @@ function sanitizePage(raw, theme) {
   if (isObj(page.settings) && !(Number.isFinite(page.settings.slicerColumnWidth) && page.settings.slicerColumnWidth <= MAX_SIZE)) {
     page.settings.slicerColumnWidth = null;
   }
+  // The header overrides' sizes get the same cap (null = the theme's).
+  const header = isObj(page.settings) ? page.settings.header : null;
+  if (isObj(header)) {
+    for (const k of ["height", "width"]) if (Number.isFinite(header[k]) && header[k] > MAX_SIZE) header[k] = null;
+  }
   if (validate(page).ok) return page;
   const repaired = normalize(page, theme).page;
   if (!validate(repaired).ok) throw new Error("unrepairable page");

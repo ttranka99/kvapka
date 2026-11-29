@@ -68,6 +68,37 @@
         },
         "slicerColumnFill": {
           "type": "boolean"
+        },
+        "header": {
+          "description": "Optional per-page header overrides; null or missing = the theme's value. before: a section id (the header moves just before it) or \"end\" (last); an unknown id leaves the theme's position.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "height": {
+              "oneOf": [
+                { "type": "null" },
+                { "type": "number", "minimum": 0 }
+              ]
+            },
+            "width": {
+              "oneOf": [
+                { "type": "null" },
+                { "type": "number", "minimum": 0 }
+              ]
+            },
+            "align": {
+              "oneOf": [
+                { "type": "null" },
+                { "enum": ["left", "center", "right"] }
+              ]
+            },
+            "before": {
+              "oneOf": [
+                { "type": "null" },
+                { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,39}$" }
+              ]
+            }
+          }
         }
       }
     },

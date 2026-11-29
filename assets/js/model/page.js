@@ -60,7 +60,7 @@ const codes = list => Object.freeze(Object.fromEntries(list.map(c => [c.toUpperC
 export const VALIDATION_CODES = codes([
   "not-object", "unknown-key", "missing-key",
   "bad-format", "bad-version", "bad-theme", "bad-settings", "bad-max-per-row",
-  "bad-column-width", "bad-column-fill", "bad-groups", "bad-meta",
+  "bad-column-width", "bad-column-fill", "bad-header", "bad-groups", "bad-meta",
   "bad-elements", "bad-id", "duplicate-id", "bad-element", "bad-type", "bad-size", "bad-lock",
   "lock-without-size", "bad-props", "bad-title", "bad-sample", "bad-slicer-mode", "bad-chart-type", "bad-style-overrides",
   "bad-zones", "bad-zone-key", "bad-zone", "bad-zone-kind", "bad-row-height", "bad-row-shares", "bad-rows", "bad-items",
@@ -82,6 +82,29 @@ export const NORMALIZE_CODES = codes([
 const opp = dir => (dir === "row" ? "col" : "row");
 const esc = s => String(s).replace(/~/g, "~0").replace(/\//g, "~1");
 const ptr = (...parts) => parts.map(p => "/" + esc(p)).join("");
+
+// A page's header overrides (settings.header, decision HD5): each key null or
+// missing for "the theme's". One check serves validate() and repairSettings().
+export const HEADER_KEYS = ["height", "width", "align", "before"];
+const HEADER_ALIGNS = ["left", "center", "right"];
+export function headerValueOk(key, v) {
+  if (v === null) return true;
+  if (key === "height" || key === "width") return isNum(v) && v >= 0;
+  if (key === "align") return HEADER_ALIGNS.includes(v);
+  if (key === "before") return v === "end" || (typeof v === "string" && ID_PATTERN.test(v));
+  return false;
+}
+
+/** settings.header with only its valid non-null keys, or null when none is left. */
+export function cleanHeader(h) {
+  if (!isObj(h)) return null;
+  const out = {};
+  HEADER_KEYS.forEach(k => {
+    const v = own(h, k);
+    if (v !== undefined && v !== null && headerValueOk(k, v)) out[k] = v;
+  });
+  return Object.keys(out).length ? out : null;
+}
 
 const TOP_KEYS = ["format", "version", "theme", "settings", "elements", "zones", "groups", "meta"];
 // A slicer's kind (props.slicerMode, decision V-D7). Missing means "from its
@@ -323,7 +346,7 @@ function run(page, err) {
     const s = page.settings;
     if (!isObj(s)) err("/settings", "bad-settings", "settings must be an object.");
     else {
-      for (const k of Object.keys(s)) if (!["maxPerRow", "slicerColumnWidth", "slicerColumnFill"].includes(k)) err("/settings/" + esc(k), "unknown-key", 'Unknown key "' + k + '".');
+      for (const k of Object.keys(s)) if (!["maxPerRow", "slicerColumnWidth", "slicerColumnFill", "header"].includes(k)) err("/settings/" + esc(k), "unknown-key", 'Unknown key "' + k + '".');
       for (const k of ["maxPerRow", "slicerColumnWidth", "slicerColumnFill"]) if (!(k in s)) err("/settings/" + k, "missing-key", 'Missing key "' + k + '".');
       if ("maxPerRow" in s) {
         const m = s.maxPerRow;
@@ -340,6 +363,18 @@ function run(page, err) {
         err("/settings/slicerColumnWidth", "bad-column-width", "slicerColumnWidth must be a number of 0 or more, or null.");
       }
       if ("slicerColumnFill" in s && typeof s.slicerColumnFill !== "boolean") err("/settings/slicerColumnFill", "bad-column-fill", "slicerColumnFill must be true or false.");
+      if ("header" in s) {
+        const h = s.header;
+        if (!isObj(h)) err("/settings/header", "bad-header", "header must be an object.");
+        else {
+          for (const k of Object.keys(h)) {
+            if (!HEADER_KEYS.includes(k)) err("/settings/header/" + esc(k), "unknown-key", 'Unknown key "' + k + '".');
+            else if (!headerValueOk(k, h[k])) err("/settings/header/" + k, "bad-header", k === "align"
+              ? 'header.align must be "left", "center", "right" or null.'
+              : k === "before" ? 'header.before must be a section id, "end" or null.' : "header." + k + " must be a number of 0 or more, or null.");
+          }
+        }
+      }
     }
   }
   if ("groups" in page && !(Array.isArray(page.groups) && page.groups.length === 0)) err("/groups", "bad-groups", "groups must be [] in version 2.");
@@ -830,9 +865,13 @@ function repairSettings(s, theme, fix) {
     slicerColumnWidth: src.slicerColumnWidth === null || (isNum(src.slicerColumnWidth) && src.slicerColumnWidth >= 0) ? src.slicerColumnWidth : null,
     slicerColumnFill: typeof src.slicerColumnFill === "boolean" ? src.slicerColumnFill : false
   };
-  const same = isObj(s) && isObj(s.maxPerRow) && Object.keys(s).length === 3 && Object.keys(s.maxPerRow).length === 2
+  const header = cleanHeader(src.header);
+  if (header) out.header = header;
+  const sameHeader = !header || (isObj(s.header) && Object.keys(s.header).length === Object.keys(header).length
+    && Object.keys(header).every(k => s.header[k] === header[k]));
+  const same = isObj(s) && isObj(s.maxPerRow) && Object.keys(s).length === (header ? 4 : 3) && Object.keys(s.maxPerRow).length === 2
     && s.maxPerRow.slicers === out.maxPerRow.slicers && s.maxPerRow.kpis === out.maxPerRow.kpis
-    && s.slicerColumnWidth === out.slicerColumnWidth && s.slicerColumnFill === out.slicerColumnFill;
+    && s.slicerColumnWidth === out.slicerColumnWidth && s.slicerColumnFill === out.slicerColumnFill && sameHeader;
   if (!same) fix("/settings", "settings-repaired", "Repaired settings to valid values.");
   return out;
 }

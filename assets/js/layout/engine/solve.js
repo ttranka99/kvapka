@@ -13,7 +13,7 @@
 import { walkSections } from "../sectionWalker.js";
 import { settleDiagnostics } from "../diagnostics.js";
 import { getVisual, visualTypes } from "../../visuals/registry.js";
-import { makeContext, normalizedTheme, sizeOf, typeMin } from "./context.js";
+import { makeContext, sizeOf, typeMin } from "./context.js";
 import { isLocked } from "../../model/util.js";
 import { report, MSG, isBlocking, isEngineOnly } from "./diagnostics.js";
 import { solveBand, measureBand, bandRowIds } from "./bands.js";
@@ -122,29 +122,34 @@ export function solve(page, theme) {
       slicerOrder.push(...b);
       if (b.length) zoneRects.set(slicerKey, { x: v.slicerColumnLeft, y: v.slicerColumnTop, w: v.slicerColumnWidth, h: v.slicerColumnHeight });
     } else {
+      // Beside a shared header (HD3) the band takes the walker's narrower span.
       const placed = v.sectionById[slicerKey];
+      const left = placed?.left ?? c.margin;
+      const available = placed?.width ?? c.usableWidth;
       const r = solveBand(c, {
         zoneKey: slicerKey, section: slicerSection, zone: slicerZone, rule: "slicers",
-        left: c.margin, available: c.usableWidth, top: v.slicersTop
+        left, available, top: v.slicersTop
       }, diag);
       slicerOrder.push(...r.boxes);
       bandRows.set(slicerKey, { tops: r.rowTops, heights: r.rowHeights });
       if (r.invalid) invalid = true;
-      if (placed) zoneRects.set(slicerKey, { x: c.margin, y: placed.top, w: c.usableWidth, h: placed.height });
+      if (placed) zoneRects.set(slicerKey, { x: left, y: placed.top, w: available, h: placed.height });
     }
   }
 
   const kpiOrder = [];
   kpiSections.forEach(s => {
     const placed = v.sectionById[s.id];
+    const left = placed?.left ?? v.contentLeft;
+    const available = placed?.width ?? v.contentWidth;
     const r = solveBand(c, {
       zoneKey: s.id, section: s, zone: zones[s.id], rule: "kpi",
-      left: v.contentLeft, available: v.contentWidth, top: placed ? placed.top : 0
+      left, available, top: placed ? placed.top : 0
     }, diag);
     r.boxes.forEach(b => kpiOrder.push({ ...b, zone: s.id }));
     bandRows.set(s.id, { tops: r.rowTops, heights: r.rowHeights });
     if (r.invalid) invalid = true;
-    if (placed) zoneRects.set(s.id, { x: v.contentLeft, y: placed.top, w: v.contentWidth, h: placed.height });
+    if (placed) zoneRects.set(s.id, { x: left, y: placed.top, w: available, h: placed.height });
   });
 
   chartsSections.forEach(s => {
@@ -219,7 +224,8 @@ export function pageBoxes(page, theme) {
   if (s.invalid) return { boxes: null, diagnostics, canvas: s.canvas };
 
   const elements = (page && page.elements) || {};
-  const sectionIndex = new Map(normalizedTheme(theme).sections.map((sec, i) => [sec.id, i]));
+  // The walked order: the theme's, with a page's header override applied.
+  const sectionIndex = new Map(s.layout.sectionOrder.map((sec, i) => [sec.id, i]));
   const rank = zone => (sectionIndex.has(zone) ? sectionIndex.get(zone) : Infinity);
   // A stable sort keeps each zone's own order.
   const reading = s.order.map((o, i) => ({ ...o, i })).sort((a, b) => rank(a.zone) - rank(b.zone) || a.i - b.i);

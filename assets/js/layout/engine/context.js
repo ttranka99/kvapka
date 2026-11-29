@@ -4,7 +4,7 @@
 // once per solve. This replaces the constants state.applyTheme() and
 // loadSnapshot() project onto state.js, so the engine never reads `state`.
 
-import { normalizeTheme, isVerticalPlacement, sideOfPlacement } from "../../theme/themeModel.js";
+import { normalizeTheme, isVerticalPlacement, sideOfPlacement, FIELD_BY_KEY } from "../../theme/themeModel.js";
 import { snapToStepOf, distributeInStepsOf } from "../sizeStep.js";
 import { MIN_KPI_WIDTH, clampCount } from "../../model/util.js";
 
@@ -21,13 +21,59 @@ export function normalizedTheme(theme) {
   return normalizeTheme(theme ?? {});
 }
 
+// A page's header overrides (decision HD5): `settings.header` { height, width,
+// align, before }, each null or missing for "the theme's". The result is the
+// theme the whole solve reads, so nothing downstream knows about overrides.
+// No override returns `t` itself (identity, and so the goldens, unchanged);
+// otherwise one derived theme per normalized theme and override set, kept
+// like `normalized` above, since a drag solves every frame.
+const HEADER_KEYS = ["height", "width", "align", "before"];
+const withHeaderMemo = new WeakMap();
+export function withHeader(t, header) {
+  const given = v => v !== null && v !== undefined;
+  if (!header || typeof header !== "object" || !HEADER_KEYS.some(k => given(header[k]))) return t;
+  const key = JSON.stringify(HEADER_KEYS.map(k => (given(header[k]) ? header[k] : null)));
+  let byKey = withHeaderMemo.get(t);
+  if (!byKey) withHeaderMemo.set(t, (byKey = new Map()));
+  let out = byKey.get(key);
+  if (!out) byKey.set(key, (out = deriveHeader(t, header, given)));
+  return out;
+}
+
+// A size from an override: on the theme's grid, within the field's bounds.
+function headerSize(t, fieldKey, v) {
+  const f = FIELD_BY_KEY[fieldKey];
+  return Math.min(f.max, Math.max(f.min, snapToStepOf(t.step, v)));
+}
+
+function deriveHeader(t, header, given) {
+  const sections = t.sections.slice();
+  const { before } = header;
+  if (given(before)) {
+    const ti = sections.findIndex(s => s.type === "title");
+    const target = before === "end" ? sections.length : sections.findIndex(s => s.id === before);
+    // An unknown id leaves the title where the theme has it.
+    if (ti >= 0 && target >= 0) {
+      const [title] = sections.splice(ti, 1);
+      sections.splice(target > ti ? target - 1 : target, 0, title);
+    }
+  }
+  return normalizeTheme({
+    ...t,
+    titleHeight: Number.isFinite(header.height) ? headerSize(t, "titleHeight", header.height) : t.titleHeight,
+    titleWidth: Number.isFinite(header.width) ? headerSize(t, "titleWidth", header.width) : t.titleWidth,
+    titleAlign: given(header.align) ? header.align : t.titleAlign,
+    sections
+  });
+}
+
 // The theme's per-row cap (model/util.js clampCount, as state.js uses it).
 const perRow = (t, v) => clampCount(v, t.minPerRow, t.maxPerRow);
 
 /** The solve context for `page` under `theme`. */
 export function makeContext(page, theme) {
-  const t = normalizedTheme(theme);
   const settings = page.settings || {};
+  const t = withHeader(normalizedTheme(theme), settings.header);
   const maxPerRow = settings.maxPerRow || {};
   const step = t.step;
   const colWidth = Number.isFinite(settings.slicerColumnWidth) ? settings.slicerColumnWidth : t.slicerColumnWidth;

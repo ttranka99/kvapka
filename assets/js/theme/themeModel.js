@@ -19,6 +19,7 @@
 
 import { t } from "../i18n/i18n.js";
 import { ID_PATTERN, MAX_PER_ROW } from "../model/util.js";
+import { headerSpan, headerPartner } from "../layout/sectionWalker.js";
 
 export const THEME_SCHEMA = "kvapka-theme@3";
 
@@ -72,6 +73,8 @@ export const FIELDS = [
 
   // --- Hlavička ---
   { key: "titleHeight", group: "header", get label() { return t("themeField.titleHeight.label"); }, unit: "px", min: 0, max: 400, step: 1, region: "title" },
+  // 0 = the full usable width (decision HD1).
+  { key: "titleWidth", group: "header", get label() { return t("themeField.titleWidth.label"); }, unit: "px", min: 0, max: 4000, step: 1, region: "title" },
 
   // --- Slicery ---
   //
@@ -186,6 +189,8 @@ const DEFAULT_SECTIONS = () => [
 ];
 
 const SECTION_TYPES = ["title", "slicers", "kpi", "charts"];
+// Where a narrower header sits (decision HD1). Not a FIELD: FIELDS are numeric.
+export const TITLE_ALIGNS = ["left", "center", "right"];
 const GAP_BEFORE_VALUES = ["auto", "small", "block"];
 
 const BASE = {
@@ -203,6 +208,8 @@ const BASE = {
   gapSmall: 10,
   gapKpiToCharts: 30,
   titleHeight: 50,
+  titleWidth: 0,
+  titleAlign: "left",
   slicerHeight: 80,
   minSlicerWidth: 50,
   slicerColumnWidth: 290,
@@ -316,10 +323,12 @@ function normalizeSections(rawSections) {
     .filter(s => s && typeof s === "object" && SECTION_TYPES.includes(s.type))
     .map(s => ({ ...s }));
 
-  // 2. Exactly one title, pinned to index 0.
-  const titles = list.filter(s => s.type === "title");
-  list = list.filter(s => s.type !== "title");
-  list.unshift(titles[0] || { type: "title" });
+  // 2. Exactly one title, kept where the first one sits (decision HD2: the
+  // header may stand anywhere in the stack); extra ones are dropped. A list
+  // with none gets one at the top, where new themes put it.
+  const firstTitle = list.findIndex(s => s.type === "title");
+  if (firstTitle < 0) list.unshift({ type: "title" });
+  else list = list.filter((s, i) => s.type !== "title" || i === firstTitle);
 
   // 3. At most one slicers band, kept where it sits. The drag reorder
   // (themeEditor.js) relies on this: moving it past a KPI band must not be
@@ -327,7 +336,7 @@ function normalizeSections(rawSections) {
   // after the title, since every layout needs a home for the slicer controls.
   const slicerSections = list.filter(s => s.type === "slicers");
   if (slicerSections.length === 0) {
-    list.splice(1, 0, { type: "slicers", id: "slicers" });
+    list.splice(list.findIndex(s => s.type === "title") + 1, 0, { type: "slicers", id: "slicers" });
   } else if (slicerSections.length > 1) {
     let kept = false;
     list = list.filter(s => {
@@ -441,6 +450,7 @@ export function normalizeTheme(raw) {
       : "horizontal";
 
   out.derivedFrom = baselineIdFor(out.placement, src.derivedFrom);
+  out.titleAlign = TITLE_ALIGNS.includes(src.titleAlign) ? src.titleAlign : BASE.titleAlign;
 
   FIELDS.forEach(field => {
     let value = src[field.key];
@@ -539,11 +549,19 @@ export function validateTheme(theme) {
   const kpiSections = theme.sections.filter(s => s.type === "kpi");
   const bandCount = kpiSections.length || 1;
   const slicerBand = vertical ? 0 : theme.slicerHeight + theme.gapSmall;
+  // A header sharing its slot with a band (decision HD3) costs the taller of
+  // the two instead of both plus a gap. The partner is found as the walker
+  // finds it; with every band counted, the charts sections between prefix
+  // and chart region keep it from crossing over, as slicing would.
+  const stack = theme.sections.filter(s => !(vertical && s.type === "slicers"));
+  const partner = headerSpan(theme).shares ? stack[headerPartner(stack, stack.findIndex(s => s.type === "title"))] : null;
+  const partnerMin = !partner ? 0 : partner.type === "slicers" ? theme.slicerHeight : theme.kpiMinHeight;
+  const shared = partner ? theme.titleHeight + theme.gapSmall + partnerMin - Math.max(theme.titleHeight, partnerMin) : 0;
   const need =
     theme.titleHeight + theme.gapSmall +
     slicerBand +
     bandCount * (theme.kpiMinHeight + theme.gapKpiToCharts) +
-    theme.minChartRowHeight;
+    theme.minChartRowHeight - shared;
   if (need > uh) {
     issues.push(issue("warning", "height", { need, available: uh }));
   }

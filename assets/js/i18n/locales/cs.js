@@ -693,6 +693,7 @@ export default {
   "themeField.gapKpiToCharts.label": "Mezera mezi bloky",
   "themeField.gapKpiToCharts.hint": "Širší mezera oddělující logické bloky: slicery od obsahu, KPI od grafů.",
   "themeField.titleHeight.label": "Výška hlavičky",
+  "themeField.titleWidth.label": "Šířka hlavičky",
   "themeField.slicerHeight.label": "Výška sliceru",
   "themeField.slicerHeight.hint": "Minimální (a výchozí) výška slicerů ve vodorovném pásu. Stránka může pás zvýšit.",
   "themeField.slicerHeight.verticalLabel": "Min. výška sliceru",
