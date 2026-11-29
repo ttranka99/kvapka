@@ -5223,6 +5223,12 @@ body:not(.visual-mode) #sel-sample {
   min-width: 0;
 }
 
+/* Three equal columns in the card's narrow row: tighter padding so the
+   longest label (CS "Na střed") fits. */
+.sel-row-header .theme-toggle__option {
+  padding: 0 4px;
+}
+
 .sel-header-reset {
   margin-top: 6px;
 }

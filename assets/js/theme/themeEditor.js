@@ -649,7 +649,8 @@ function buildHeaderAlignControl() {
     TITLE_ALIGNS.map(value => [value, t(`header.align.${value}`)]),
     value => setDraftKey("titleAlign", value));
   setToggleValue(align, draft.titleAlign);
-  const row = bandRow(t("header.align"), align);
+  // Stacked: three options don't fit beside the label in the pane.
+  const row = bandRow(t("header.align"), align, null, true);
   row.dataset.region = "title";
   row.addEventListener("mouseenter", () => setHighlight("title", "controls"));
   row.addEventListener("mouseleave", () => setHighlight(null));

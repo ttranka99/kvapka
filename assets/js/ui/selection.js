@@ -463,7 +463,8 @@ export function setSelected(info, opts = {}) {
   fillSampleFields(info);
   fillHeaderFields(info);
   selTypeEl.textContent = info.labelType;
-  selIndexEl.textContent = info.labelIndex ?? "-";
+  // The header has no reading number, so it shows none (not a "-").
+  selIndexEl.textContent = info.labelIndex ?? (info.kind === "title" ? "" : "-");
   selXEl.textContent = info.x;
   selYEl.textContent = info.y;
 
