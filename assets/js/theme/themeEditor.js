@@ -1426,8 +1426,15 @@ function renderPreview(g, motion) {
   title.appendChild(grip("title", null, tr("editor.preview.header", { height: t.titleHeight })));
   title.appendChild(dragHandle("titleHeight", "y", 1, scale));
   const headerWidth = () => g.header.w;
-  if (t.titleAlign !== "right") title.appendChild(dragHandle("titleWidth", "x", 1, scale, undefined, t.titleAlign === "center" ? 2 : 1, headerWidth));
-  if (t.titleAlign !== "left") title.appendChild(dragHandle("titleWidth", "x", -1, scale, "left", t.titleAlign === "center" ? 2 : 1, headerWidth));
+  const factor = t.titleAlign === "center" ? 2 : 1;
+  // A full-width header's edges lie on the side margins' handles, so its
+  // width handles step inside by their own width and leave those grabbable.
+  const inset = handle => {
+    if (g.header.w >= usableWidth(t)) handle.classList.add("theme-handle--inset");
+    return handle;
+  };
+  if (t.titleAlign !== "right") title.appendChild(inset(dragHandle("titleWidth", "x", 1, scale, undefined, factor, headerWidth)));
+  if (t.titleAlign !== "left") title.appendChild(inset(dragHandle("titleWidth", "x", -1, scale, "left", factor, headerWidth)));
   stage.appendChild(title);
 
   // Slicers — a whole stripe, not one card.
