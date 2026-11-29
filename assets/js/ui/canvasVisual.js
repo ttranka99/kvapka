@@ -45,7 +45,7 @@ export function buildVisualLayer(type) {
   visual.sample.build(mock);
   frame.appendChild(mock);
   root.appendChild(frame);
-  root._vz = { type, frame, mock, key: null, scale: null, leaving: false, seed: undefined };
+  root._vz = { type, frame, mock, key: null, scale: null, leaving: false, seed: undefined, kind: undefined };
   // One listener per layer: the fill-in is done when the layer's own span animation ends.
   root.addEventListener("animationend", e => {
     if (e.target === root) root.classList.remove("is-entering");
@@ -66,6 +66,7 @@ export const visualTitleNode = layer => layer?._vz?.mock.querySelector(layer._vz
  *   minHeight   the type's minimum height (not read: a slicer is drawn by its
  *               mode, slicerModeOf(), not by how tall its card is)
  *   epoch       bumped when styles or theme colors change, so the layer redraws
+ * A chart's kind (props.chartType) reaches its fill() as ctx.kind.
  * Does nothing if nothing it shows changed, except the scale, which is one
  * variable. Returns true if it redrew.
  */
@@ -85,7 +86,10 @@ export function syncVisualLayer(layer, spec) {
   const h = Math.round(spec.h);
   // A slicer draws as its own kind, a dropdown box or a header + list (V-D7).
   const mode = vz.type === "slicer" ? slicerModeOf(getPage(), spec.id) : null;
-  const key = [spec.epoch, spec.locale, w, h, mode, spec.title, spec.placeholder, JSON.stringify(sample)].join("\x01");
+  // A chart draws as its own kind (bars, pie, table…); a missing one is a line.
+  // TODO(merge): chartKindOf()
+  const kind = vz.type === "chart" ? (getPage()?.elements?.[spec.id]?.props?.chartType || "line") : null;
+  const key = [spec.epoch, spec.locale, w, h, mode, kind, spec.title, spec.placeholder, JSON.stringify(sample)].join("\x01");
   if (vz.key === key) return false;
   vz.key = key;
 
@@ -106,7 +110,7 @@ export function syncVisualLayer(layer, spec) {
   }
 
   visual.sample.fill(vz.mock, sample, styles, {
-    w, h, mode, scale: spec.scale, title: vz.type === "slicer" && !spec.placeholder ? spec.title : ""
+    w, h, mode, kind, scale: spec.scale, title: vz.type === "slicer" && !spec.placeholder ? spec.title : ""
   });
 
   // Shuffle data changed this card's seed: its data fills in again. The first
@@ -114,7 +118,10 @@ export function syncVisualLayer(layer, spec) {
   const seed = spec.userSample?.seed || 0;
   const reseeded = vz.seed !== undefined && vz.seed !== seed;
   vz.seed = seed;
-  if (reseeded && layer.classList.contains("is-shown") && !vz.leaving) enterVisualLayer(layer, 0);
+  // A new kind is new nodes: they fill in rather than jump (rule 21).
+  const rekinded = vz.kind !== undefined && vz.kind !== kind;
+  vz.kind = kind;
+  if ((reseeded || rekinded) && layer.classList.contains("is-shown") && !vz.leaving) enterVisualLayer(layer, 0);
   return true;
 }
 

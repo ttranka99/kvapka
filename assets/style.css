@@ -4857,6 +4857,183 @@ body.visual-mode .canvas-element.has-visual .canvas-element-label {
   white-space: nowrap;
 }
 
+/* The chart kinds (visuals/chart.js; the frame's data-kind names one). The same
+   sizes and greys as the line: 9pt labels, 8pt titles and legend. Every plot is
+   SVG geometry; the texts are HTML laid over it. */
+.vz-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  max-height: 2.6em;
+  padding-bottom: 6px;
+  overflow: hidden;
+  font-size: 8pt;
+  line-height: 1.2;
+}
+
+.vz-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.vz-legend__dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c, #118dff);
+}
+
+.vz-legend__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A bar chart lies on its side: categories down the left, values along the bottom. */
+.vz-chart__y--cats {
+  justify-content: stretch;
+  max-width: 8em;
+}
+
+.vz-chart__y--cats .vz-chart__tick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 0;
+  padding-top: 0;
+}
+
+.vz-chart__x--vals {
+  justify-content: space-between;
+  padding-top: 6px;
+  line-height: 1;
+}
+
+.vz-band-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Pie and donut keep their aspect (meet), so they stay round in any card. */
+.vz-pie {
+  flex: 1;
+  min-height: 0;
+}
+
+.vz-pie svg,
+.vz-treemap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.vz-slice,
+.vz-tile {
+  stroke: #fff;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Treemap: stretched tiles, each with its name and value in an HTML box over it. */
+.vz-treemap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.vz-treemap svg,
+.vz-treemap__labels {
+  position: absolute;
+  inset: 0;
+}
+
+.vz-tile-label {
+  position: absolute;
+  left: calc(var(--x, 0) * 1%);
+  top: calc(var(--y, 0) * 1%);
+  width: calc(var(--tw, 0) * 1%);
+  height: calc(var(--th, 0) * 1%);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px;
+  overflow: hidden;
+  font-size: 8pt;
+  line-height: 1.25;
+  color: #fff;
+}
+
+.vz-tile-label.is-dark {
+  color: #252423;
+}
+
+.vz-tile-label__name,
+.vz-tile-label__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vz-tile-label__value {
+  font-weight: 600;
+}
+
+/* Table: a header and rows of one height; the grid's lines fall between them. */
+.vz-table {
+  --row-h: 20px;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.vz-table__grid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(var(--rows, 1) * var(--row-h));
+  overflow: visible;
+}
+
+.vz-table__grid line {
+  stroke: var(--grid, #cccccc);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.vz-table__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--row-h);
+}
+
+.vz-table__head {
+  font-weight: 600;
+  color: #252423;
+}
+
+.vz-table__cell {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vz-table__num {
+  text-align: right;
+}
+
 /* The Element card's Sample data group (visual mode only). */
 body:not(.visual-mode) #sel-sample {
   display: none;
@@ -4967,6 +5144,15 @@ body:not(.visual-mode) #sel-sample {
 
 .canvas-visual.is-entering .sv-row {
   animation: vz-fade 220ms var(--ease-out) calc(var(--enter-delay, 0ms) + var(--i, 0) * 30ms) both;
+}
+
+/* The chart kinds' marks fill in one after another, as the slicer's rows do. */
+.canvas-visual.is-entering :is(.vz-bar, .vz-band, .vz-slice, .vz-tile, .vz-tile-label, .vz-table__row, .vz-legend__item) {
+  animation: vz-fade 220ms var(--ease-out) calc(var(--enter-delay, 0ms) + var(--i, 0) * 30ms) both;
+}
+
+.canvas-visual.is-entering .vz-table__grid {
+  animation: vz-fade 240ms var(--ease-out) var(--enter-delay, 0ms) both;
 }
 
 @keyframes vz-span {

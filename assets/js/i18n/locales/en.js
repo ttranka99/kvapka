@@ -360,6 +360,8 @@ export default {
   "visual.sample.kpiLabel": "Total sales",
   "visual.sample.header": "Region",
   "visual.sample.items": "North,South,East,West",
+  // chart-draw: the pie, donut and treemap slices
+  "visual.sample.slices": "North,South,East,West,Central",
   "selection.sample.title": "Sample data",
   "selection.sample.hint": "Only drawn in visual mode, never exported. Shuffle picks new numbers.",
   "selection.sample.xTitle": "X axis title",
