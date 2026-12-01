@@ -11,6 +11,8 @@
   --pink: #fb49a3;
   --pink-hover: #e93a93;
   --pink-soft: #ffe9f3;
+  /* The far end of visual mode's gradient: pink into violet reads as "magic". */
+  --violet: #8b5cf6;
   --pink-ring: rgba(251, 73, 163, 0.25);
   /* Pink as text on --pink-soft (hover fills, pressed tools): 4.6:1 there. --pink itself
      is 2.8:1 on it and stays for fills, rings and icons. */
@@ -4803,10 +4805,64 @@ body.is-dnd-dragging .canvas-add-scope {
    undoes the zoom and takes its real size itself. It never takes a click. No
    permanent compositing hint here: only the running fill-in may composite. */
 
-/* The stage-head toggle. */
-.visual-mode-btn[aria-pressed="true"] {
+/* The stage-head toggle: a pink-to-violet ring that invites a click, its
+   sparkle twinkling on hover. On, it fills with the gradient and glows; the
+   switch pops once (press scale, then a pulse to confirm). */
+.visual-mode-btn,
+.visual-mode-btn:hover:not(:disabled) {
   color: var(--pink-text);
-  background: var(--pink-soft);
+  background: linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(135deg, var(--pink), var(--violet)) border-box;
+}
+
+.visual-mode-btn {
+  border: 1.5px solid transparent;
+  transition: color var(--base) var(--ease-fade), box-shadow var(--base) var(--ease-out),
+    transform var(--fast) var(--ease-out);
+}
+
+.visual-mode-btn:hover {
+  box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--violet) 70%, transparent);
+}
+
+.visual-mode-btn:active {
+  transform: scale(var(--motion-scale));
+}
+
+.visual-mode-btn[aria-pressed="true"],
+.visual-mode-btn[aria-pressed="true"]:hover:not(:disabled) {
+  color: var(--on-accent);
+  background: linear-gradient(135deg, var(--pink), var(--violet)) border-box;
+  box-shadow: 0 4px 16px -6px color-mix(in srgb, var(--pink) 80%, transparent);
+  animation: m-pulse var(--slower) var(--ease-out);
+}
+
+/* The sparkle lives in the sprite's <symbol>; the hover reaches it through an
+   inherited custom property, as Studio's blocks do. */
+#i-visual-mode .spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(var(--spark-scale, 1)) rotate(var(--spark-turn, 0deg));
+  transition: transform var(--slower) var(--ease-out);
+}
+
+.visual-mode-btn:hover {
+  --spark-scale: 1.35;
+  --spark-turn: 90deg;
+}
+
+@keyframes m-pulse {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--pink) 18%, transparent), 0 4px 16px -6px var(--pink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .visual-mode-btn,
+  #i-visual-mode .spark {
+    transition: none;
+    animation: none;
+  }
 }
 
 .canvas-visual {

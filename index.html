@@ -128,7 +128,7 @@
             <symbol id="i-minus" viewBox="0 0 24 24"><g fill="none"><path d="M6 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g></symbol>
             <symbol id="i-zoom-in" viewBox="0 0 24 24"><g fill="none"><path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g></symbol>
             <symbol id="i-fit" viewBox="0 0 24 24"><g fill="none"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
-            <symbol id="i-sample" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7 15l3.2-4 3 2.6L17 8.5"/></g></symbol>
+            <symbol id="i-visual-mode" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6.5" width="15" height="14" rx="2.5"/><path d="M6.5 16.5l2.7-3.2 2.4 2 3-4"/></g><path class="spark" d="M19.5 1.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" fill="currentColor"/></symbol>
             <symbol id="i-link" viewBox="0 0 24 24"><g fill="none"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g></symbol>
         </defs>
     </svg>
@@ -393,10 +393,6 @@
                     <div class="stage-more-group" id="stage-more-group">
                         <!-- Undo / redo for the current page (also Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z).
                              Enabled by state/history.js. -->
-                        <!-- Visual mode (V2): draw each visual with dummy data (key V). Wired in ui/renderLayout.js. -->
-                        <button type="button" id="visual-mode-btn" class="btn btn-ghost history-btn visual-mode-btn" aria-pressed="false" data-i18n-aria-label="stage.visualMode" data-i18n-title="stage.visualMode">
-                            <svg aria-hidden="true"><use href="#i-sample"/></svg>
-                        </button>
                         <div class="history-buttons" role="group" data-i18n-aria-label="history.group">
                             <button type="button" id="undo-btn" class="btn btn-ghost history-btn" data-history="undo" data-i18n-aria-label="history.undo" data-i18n-title="history.undo" disabled>
                                 <svg aria-hidden="true"><use href="#i-undo"/></svg>
@@ -405,6 +401,12 @@
                                 <svg aria-hidden="true"><use href="#i-redo"/></svg>
                             </button>
                         </div>
+
+                        <!-- Visual mode (V2): draw each visual with dummy data (key V). Beside
+                             Project, the other "whole page" switch. Wired in ui/renderLayout.js. -->
+                        <button type="button" id="visual-mode-btn" class="btn btn-ghost history-btn visual-mode-btn" aria-pressed="false" data-i18n-aria-label="stage.visualMode" data-i18n-title="stage.visualMode">
+                            <svg aria-hidden="true"><use href="#i-visual-mode"/></svg>
+                        </button>
 
                         <!-- New project, or save / open pages as a .kvapka.json file.
                              The menu is positioned against .project-wrap, like the bell's panel.
