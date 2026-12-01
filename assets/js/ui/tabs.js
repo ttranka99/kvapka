@@ -67,6 +67,10 @@ export function initTabsUI(options) {
   // Catches window resizes and sidebar/rail width changes at the
   // breakpoints. Both change what fits.
   new ResizeObserver(updateScrollAffordances).observe(viewportEl);
+  // A render while the stage is hidden (another section on screen) finds no
+  // pill to measure and hides the highlight; the bar coming back, or any
+  // change of its size, puts it under the active pill again.
+  new ResizeObserver(() => placeIndicator()).observe(tabBarEl);
 
   placeStrip();
 
