@@ -4248,7 +4248,8 @@ html.legal-page body {
     background: var(--line);
   }
 
-  .lp-card-head {
+  /* Studio's sheet only: its grip sits above the head. Section cards have none. */
+  .lp-card .lp-card-head {
     padding-top: 0;
     cursor: grab;
     touch-action: none;
@@ -4276,7 +4277,9 @@ html.legal-page body {
     overflow: hidden;
   }
 
-  .lp-card .lp-pane {
+  /* No scrollbar gutter here: the right inset matches the left one. */
+  .lp-card .lp-pane,
+  .section-pane {
     padding-right: 20px;
   }
 

@@ -1140,6 +1140,11 @@ body.section-prvky .main {
    NARROW — the card goes under the board.
 -----------------------------------------------------*/
 @media (width <= 900px) {
+  /* The section ends above the bottom bar, as Studio's stage does (.main). */
+  .elements,
+  .theme-editor {
+    padding-bottom: calc(var(--bar-h, 72px) + 8px);
+  }
   /* The frame scrolls: the board on top, the card below it, in flow. */
   .section-frame {
     display: flex;
@@ -1158,7 +1163,10 @@ body.section-prvky .main {
     left: 0;
   }
 
+  /* In flow it keeps its full height (no flex shrink), so the frame scrolls
+     to its last row instead of the card clipping it. */
   .section-card {
+    flex: none;
     position: static;
     width: auto;
     max-height: none;
