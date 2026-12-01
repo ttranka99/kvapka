@@ -39,7 +39,7 @@
 //     (column), as soft sizes hold only until the next addition (decision H2).
 
 import { collectIds, bandLimits } from "./reflow.js";
-import { cleanTitle, cleanShares, CHART_TYPE_VALUES, elementIdsInReadingOrder, cleanHeader } from "./page.js";
+import { cleanTitle, cleanShares, CHART_TYPE_VALUES, elementIdsInReadingOrder, cleanHeader, cleanHeaderText } from "./page.js";
 import { ID_PATTERN, clone, freshId, isPos, own } from "./util.js";
 
 export class OpError extends Error {
@@ -762,6 +762,20 @@ export function setHeader(page, patch) {
   }
   const header = cleanHeader(merged);
   if (header) settings.header = header; else delete settings.header;
+  return { page: out, lineage: {} };
+}
+
+/**
+ * Sets the page header's own text, `settings.headerText`. Cleaned like
+ * normalize() does (trimmed, 1 to 120 chars); null, empty or invalid text
+ * removes it, so the header shows the page's name again. Returns
+ * { page, lineage: {} }.
+ */
+export function setHeaderText(page, text) {
+  const out = clone(page);
+  const settings = out.settings || (out.settings = {});
+  const clean = cleanHeaderText(text);
+  if (clean === null) delete settings.headerText; else settings.headerText = clean;
   return { page: out, lineage: {} };
 }
 

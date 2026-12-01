@@ -60,7 +60,7 @@ const codes = list => Object.freeze(Object.fromEntries(list.map(c => [c.toUpperC
 export const VALIDATION_CODES = codes([
   "not-object", "unknown-key", "missing-key",
   "bad-format", "bad-version", "bad-theme", "bad-settings", "bad-max-per-row",
-  "bad-column-width", "bad-column-fill", "bad-header", "bad-groups", "bad-meta",
+  "bad-column-width", "bad-column-fill", "bad-header", "bad-header-text", "bad-groups", "bad-meta",
   "bad-elements", "bad-id", "duplicate-id", "bad-element", "bad-type", "bad-size", "bad-lock",
   "lock-without-size", "bad-props", "bad-title", "bad-sample", "bad-slicer-mode", "bad-chart-type", "bad-style-overrides",
   "bad-zones", "bad-zone-key", "bad-zone", "bad-zone-kind", "bad-row-height", "bad-row-shares", "bad-rows", "bad-items",
@@ -104,6 +104,18 @@ export function cleanHeader(h) {
     if (v !== undefined && v !== null && headerValueOk(k, v)) out[k] = v;
   });
   return Object.keys(out).length ? out : null;
+}
+
+// The header's own text (settings.headerText). Missing means the page's
+// name, so renaming the page renames an unset header. Content, not a
+// layout input: it is not one of HEADER_KEYS and survives a theme switch.
+export const HEADER_TEXT_MAX = 120;
+
+/** settings.headerText trimmed, or null when it isn't a text of 1 to HEADER_TEXT_MAX chars. */
+export function cleanHeaderText(v) {
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  return s.length >= 1 && s.length <= HEADER_TEXT_MAX ? s : null;
 }
 
 const TOP_KEYS = ["format", "version", "theme", "settings", "elements", "zones", "groups", "meta"];
@@ -346,7 +358,7 @@ function run(page, err) {
     const s = page.settings;
     if (!isObj(s)) err("/settings", "bad-settings", "settings must be an object.");
     else {
-      for (const k of Object.keys(s)) if (!["maxPerRow", "slicerColumnWidth", "slicerColumnFill", "header"].includes(k)) err("/settings/" + esc(k), "unknown-key", 'Unknown key "' + k + '".');
+      for (const k of Object.keys(s)) if (!["maxPerRow", "slicerColumnWidth", "slicerColumnFill", "header", "headerText"].includes(k)) err("/settings/" + esc(k), "unknown-key", 'Unknown key "' + k + '".');
       for (const k of ["maxPerRow", "slicerColumnWidth", "slicerColumnFill"]) if (!(k in s)) err("/settings/" + k, "missing-key", 'Missing key "' + k + '".');
       if ("maxPerRow" in s) {
         const m = s.maxPerRow;
@@ -362,6 +374,7 @@ function run(page, err) {
       if ("slicerColumnWidth" in s && s.slicerColumnWidth !== null && !(isNum(s.slicerColumnWidth) && s.slicerColumnWidth >= 0)) {
         err("/settings/slicerColumnWidth", "bad-column-width", "slicerColumnWidth must be a number of 0 or more, or null.");
       }
+      if ("headerText" in s && cleanHeaderText(s.headerText) === null) err("/settings/headerText", "bad-header-text", "headerText must be a text of 1 to 120 characters.");
       if ("slicerColumnFill" in s && typeof s.slicerColumnFill !== "boolean") err("/settings/slicerColumnFill", "bad-column-fill", "slicerColumnFill must be true or false.");
       if ("header" in s) {
         const h = s.header;
@@ -867,9 +880,11 @@ function repairSettings(s, theme, fix) {
   };
   const header = cleanHeader(src.header);
   if (header) out.header = header;
+  const headerText = cleanHeaderText(src.headerText);
+  if (headerText !== null) out.headerText = headerText;
   const sameHeader = !header || (isObj(s.header) && Object.keys(s.header).length === Object.keys(header).length
     && Object.keys(header).every(k => s.header[k] === header[k]));
-  const same = isObj(s) && isObj(s.maxPerRow) && Object.keys(s).length === (header ? 4 : 3) && Object.keys(s.maxPerRow).length === 2
+  const same = isObj(s) && isObj(s.maxPerRow) && Object.keys(s).length === Object.keys(out).length && s.headerText === out.headerText && Object.keys(s.maxPerRow).length === 2
     && s.maxPerRow.slicers === out.maxPerRow.slicers && s.maxPerRow.kpis === out.maxPerRow.kpis
     && s.slicerColumnWidth === out.slicerColumnWidth && s.slicerColumnFill === out.slicerColumnFill && sameHeader;
   if (!same) fix("/settings", "settings-repaired", "Repaired settings to valid values.");
