@@ -138,12 +138,14 @@ setHistoryDelegate({
   canRedo: () => history.canRedo()
 });
 
-// Esc goes back to the page, as in Customize Elements. Not while typing, nor
-// when something else took the key (a menu, a dialog, a drag).
+// Esc goes back to the page, as in Customize Elements; Delete / Backspace
+// remove the selected KPI band, as its Remove button does. Not while typing,
+// nor when something else took the key (a menu, a dialog, a drag).
 document.addEventListener("keydown", e => {
-  if (e.key !== "Escape" || e.defaultPrevented || !isOpen() || e.target.closest?.("input, select, textarea, dialog")) return;
+  if (e.defaultPrevented || !isOpen() || e.target.closest?.("input, select, textarea, dialog")) return;
+  if (e.key === "Escape") select(PAGE);
+  else if (!((e.key === "Delete" || e.key === "Backspace") && removeSelectedBand())) return;
   e.preventDefault();
-  select(PAGE);
 });
 
 onLocaleChange(() => {
@@ -311,13 +313,22 @@ function bandActions() {
   remove.type = "button";
   remove.innerHTML = icon("close");
   remove.appendChild(el("span", null, t("editor.band.remove")));
-  remove.disabled = draft.sections.filter(s => s.type === "kpi").length < 2;
-  remove.addEventListener("click", () => {
-    setDraft({ ...draft, sections: draft.sections.filter(s => `${s.type}:${s.id}` !== selected) }, { motion: "move" });
-    select(PAGE);
-  });
+  remove.disabled = !canRemoveBand();
+  remove.addEventListener("click", removeSelectedBand);
   row.append(add, remove);
   return row;
+}
+
+// A KPI band can go while another one stays; the slicers and the header are
+// the page's structure.
+const canRemoveBand = () => selected.startsWith("kpi:") && draft.sections.filter(s => s.type === "kpi").length > 1;
+
+/** Removes the selected KPI band (one undo step); false when it can't. */
+function removeSelectedBand() {
+  if (!canRemoveBand()) return false;
+  setDraft({ ...draft, sections: draft.sections.filter(s => `${s.type}:${s.id}` !== selected) }, { motion: "move" });
+  select(PAGE);
+  return true;
 }
 
 // --- Editing ------------------------------------------------------------------
