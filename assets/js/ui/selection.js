@@ -5,6 +5,7 @@ import { t, onLocaleChange } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
 import { chartKindOf, kindNumbers } from "../model/ops.js";
 import { cardEl } from "./motion.js";
+import { getTabs, getActiveTabIndex } from "../state/tabs.js";
 import { sizeTarget } from "../events/edit.js";
 import { seededSample } from "../visuals/sampleData.js";
 
@@ -128,8 +129,8 @@ export function headerAlignOf(page = state.getPage()) {
   return page?.settings?.header?.align ?? state.activeTheme.titleAlign ?? "left";
 }
 
-// The header's group (Follow layout) shows for the header only, easing the
-// card's height like the Title row. Its place and side are dragged on the
+// The header's group (its Text, Follow layout) shows for the header only,
+// easing the card's height like the Title row. Its place and side are dragged on the
 // canvas (dnd/, HD-4), not chosen here.
 function fillHeaderFields(info) {
   const group = document.getElementById("sel-header");
@@ -140,6 +141,13 @@ function fillHeaderFields(info) {
   const page = state.getPage();
   const reset = document.getElementById("btn-header-reset");
   if (reset) reset.disabled = !page.settings?.header;
+  // Its own text; empty shows the page's name, which the header then follows.
+  // Not while typed in: a re-read must not drop the caret.
+  const text = document.getElementById("input-header-text");
+  if (text && document.activeElement !== text) {
+    text.value = page.settings?.headerText || "";
+    text.placeholder = getTabs()[getActiveTabIndex()]?.name ?? "";
+  }
 }
 
 /** Selects element `id` as a click on its card does. */

@@ -21,7 +21,7 @@
 
 import { t } from "../i18n/i18n.js";
 import { allVisuals, visualTypes, getVisual } from "../visuals/registry.js";
-import { color, num, hex } from "../visuals/styleFields.js";
+import { color, num, hex, bool, font, theme } from "../visuals/styleFields.js";
 
 // The visual types only. The palette, the layout engine, DnD and the visual
 // export iterate these, so the page never shows up there.
@@ -36,9 +36,24 @@ export const PAGE_FIELDS = [
   num("background.transparency", "background", "page", 0, 100, 1, "%", 0)
 ];
 
-// Everything Customize Elements edits and normalize repairs: the page first,
-// then the visuals.
-export const STYLE_TARGETS = [PAGE_TYPE, ...ELEMENT_TYPES];
+// The page header (W-HDR-2): a text, not a visual. Its keys are the visuals'
+// (so their labels), but the export writes them as the text box's run style
+// (export/exportPowerBI.js buildHeaderJson). The background shows in Studio
+// only: visual mode and the export keep the header a bare text.
+export const HEADER_TYPE = "header";
+export const HEADER_FIELDS = [
+  font("title.fontFamily", "title", "title", "Segoe UI"),
+  num("title.fontSize", "title", "title", 8, 60, 1, "pt", 18),
+  bool("title.bold", "title", "title", true),
+  color("title.fontColor", "title", "title", theme(1)),
+  bool("background.show", "background", "container", false),
+  color("background.color", "background", "container", theme(0)),
+  num("background.transparency", "background", "container", 0, 100, 1, "%", 0)
+];
+
+// Everything Customize Elements edits and normalize repairs: the page and its
+// header first, then the visuals.
+export const STYLE_TARGETS = [PAGE_TYPE, HEADER_TYPE, ...ELEMENT_TYPES];
 
 // A variant with settings of its own (a chart kind: pie, table…) is styled
 // apart as the target "<type>.<variant>". It is stored sparse, only what was
@@ -75,6 +90,7 @@ import { FONTS, THEME_COLORS, resolveColor, rgba } from "../visuals/palette.js";
 // order they are listed there.
 export const FIELDS = {
   [PAGE_TYPE]: PAGE_FIELDS,
+  [HEADER_TYPE]: HEADER_FIELDS,
   ...Object.fromEntries(allVisuals().map(v => [v.id, v.styleFields])),
   ...Object.fromEntries(KIND_TARGETS.map(target => [target, [...getVisual(baseOf(target)).styleFields, ...variantOf(target).styleFields]]))
 };
@@ -107,6 +123,7 @@ export const groupLabel = id => t(`elements.group.${id}`);
 export const fieldLabel = key => t(`elements.field.${key}`);
 export const typeLabel = type => {
   if (type === PAGE_TYPE) return t("elements.page.label");
+  if (type === HEADER_TYPE) return t("selection.kind.header");
   if (isKindTarget(type)) return t(variantOf(type).labelKey);
   const visual = getVisual(type);
   return visual ? t(visual.labelKey) : String(type);
@@ -356,3 +373,38 @@ export function shadowCss(values, scale = 1) {
 }
 
 export const shadowDirection = preset => SHADOW_DIRECTIONS[preset] || [0, 0];
+
+/** A style set's background as a CSS colour, or null while it is off. */
+export const backgroundCss = values => (values["background.show"]
+  ? rgba(resolveColor(values["background.color"]), 1 - values["background.transparency"] / 100)
+  : null);
+
+/**
+ * The header text's style, as the export's text box takes it. A font or colour
+ * left at its default is null: Power BI's own in the export, the app's on the
+ * canvas.
+ */
+export function headerTextStyle(styles) {
+  const values = styles[HEADER_TYPE];
+  const changed = new Set(changedKeys(styles, HEADER_TYPE));
+  return {
+    bold: values["title.bold"],
+    fontSize: values["title.fontSize"],
+    fontFamily: changed.has("title.fontFamily") ? values["title.fontFamily"] : null,
+    color: changed.has("title.fontColor") ? resolveColor(values["title.fontColor"]) : null
+  };
+}
+
+/** The header's look as CSS at `scale` (screen px per Power BI px): Studio's canvas and the board. */
+export function headerCss(styles, scale) {
+  const look = headerTextStyle(styles);
+  return {
+    text: {
+      fontFamily: look.fontFamily ? FONTS[look.fontFamily] : "",
+      fontWeight: look.bold ? "700" : "400",
+      color: look.color || "",
+      fontSize: `${(look.fontSize * 4) / 3 * scale}px`       // pt to px
+    },
+    background: backgroundCss(styles[HEADER_TYPE])
+  };
+}

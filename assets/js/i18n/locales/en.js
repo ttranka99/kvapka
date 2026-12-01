@@ -364,6 +364,7 @@ export default {
   "selection.width": "Width",
   "selection.height": "Height",
   "selection.title": "Title",
+  "selection.headerText": "Header text",
   "selection.titlePlaceholder": "Automatic name",
   "canvas.editTitle": "Edit the visual's title",
 

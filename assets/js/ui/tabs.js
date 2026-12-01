@@ -13,12 +13,14 @@ let viewportEl;
 let addBtnEl;
 let scrollBtnEls;
 let refreshUI;
+let onRename;               // the canvas header follows the page name (app.js)
 let indicatorEl;             // the one sliding highlight behind the active pill (rule 20)
 
 const scrollBehavior = () => (reducedMotion() ? "auto" : "smooth");
 
 export function initTabsUI(options) {
   refreshUI = options.refreshUI;
+  onRename = options.onRename;
   tabBarEl = document.getElementById("tab-bar");
   viewportEl = document.querySelector(".tab-viewport");
   addBtnEl = document.getElementById("tab-add");
@@ -646,6 +648,8 @@ function startRename(tabEl, label, index) {
     if (changed) {
       tabEl.classList.add("m-flash");
       tabEl.addEventListener("animationend", () => tabEl.classList.remove("m-flash"), { once: true });
+      // A header with no text of its own reads the page's name.
+      if (index === getActiveTabIndex()) onRename?.();
     }
     updateScrollAffordances();
     placeIndicator(true);

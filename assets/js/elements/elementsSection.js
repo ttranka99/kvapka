@@ -32,6 +32,7 @@
 import {
   ELEMENT_TYPES,
   PAGE_TYPE,
+  HEADER_TYPE,
   typeLabel,
   selectionValues,
   changedKeysFor,
@@ -252,9 +253,9 @@ function buildActions() {
 // --- Selection ------------------------------------------------------------------
 
 // A click on the board picks one visual (a chart keeps its picked kinds);
-// Shift/Ctrl+click adds or removes one (one stays).
+// Shift/Ctrl+click adds or removes one (one stays). The header is styled alone.
 function pick(type, additive) {
-  if (!additive || isPage()) {
+  if (!additive || isPage() || type === HEADER_TYPE || selection[0] === HEADER_TYPE) {
     // The same visual again: nothing changes (a chart keeps its picked kinds).
     if (selection.every(x => baseOf(x) === type)) return;
     select([type]);

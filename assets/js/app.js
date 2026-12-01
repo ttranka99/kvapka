@@ -4,7 +4,7 @@ import { addWarning, renderWarnings } from "./ui/warnings.js";
 import { initResizeEvents } from "./events/resizeEvents.js";
 import { initExportEvents } from "./export/exportPowerBI.js";
 import { initProjectMenu } from "./ui/projectMenu.js";
-import { renderLayout } from "./ui/renderLayout.js";
+import { renderLayout, refreshHeaderText } from "./ui/renderLayout.js";
 import { stageMoving } from "./ui/camera.js";
 import { initTabs } from "./state/tabs.js";
 import { restoreSession, initSessionPersistence, storageAvailable, scheduleSave } from "./state/persist.js";
@@ -150,7 +150,7 @@ function start() {
   const restored = restoreSession();
   if (!restored) initTabs();
   initSessionPersistence();
-  initTabsUI({ refreshUI: refreshUIFromState });
+  initTabsUI({ refreshUI: refreshUIFromState, onRename: refreshHeaderText });
   initThemePicker({ refreshUI: refreshUIFromState });
   initElementsSection();
   // Element styles are project data, autosaved like pages once saved (not
