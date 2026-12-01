@@ -40,8 +40,8 @@
 }
 
 .theme-chip.active {
-  background: var(--slate);
-  box-shadow: none;
+  background: var(--glass-spot), var(--glass-dark);
+  box-shadow: var(--glass-edge);
 }
 
 .theme-chip.active .theme-chip__label {
