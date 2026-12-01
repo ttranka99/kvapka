@@ -79,12 +79,14 @@ function cameraEase() {
  *   occlusion(r, shift)  what covers the stage, in the viewport's own px
  *               (r: its client rect, as measured for a push), or null;
  *   strip(r, shift)      what always floats over it (Studio's strip), or null;
+ *   alone       frame the selected box by itself, filling the free width,
+ *               centred vertically (cameraMath frameSelection);
  *   sceneKey()  beyond the stage's and the sheet's size, what makes another
  *               scene (Studio: the page and the template); a change shows the
  *               whole sheet;
  *   settled()   called once per rest.
  */
-export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlusion, strip = () => null, sceneKey = () => "", settled: onSettled = () => {} }) {
+export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlusion, strip = () => null, alone = false, sceneKey = () => "", settled: onSettled = () => {} }) {
   let rerender = () => {};     // draws one camera frame (setRenderer)
   let selectedId = null;       // what select() last said
   let wantOverview = true;     // the whole sheet, whatever is selected (deselect, chip, Ctrl+0)
@@ -167,8 +169,8 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
     const box = boxes ? boxes.get(id) : null;
     if (!box) return { view: M.overview(g.sheet, g.free), region: null, box: null };
     const neighbours = [];
-    boxes.forEach((b, other) => { if (other !== id) neighbours.push(b); });
-    const { view: next, region } = M.frameSelection({ sheet: g.sheet, free: g.free, viewport: g.content, box, neighbours, current: view });
+    if (!alone) boxes.forEach((b, other) => { if (other !== id) neighbours.push(b); });
+    const { view: next, region } = M.frameSelection({ sheet: g.sheet, free: g.free, viewport: g.content, box, neighbours, current: view, alone });
     return { view: next, region, box };
   }
 
