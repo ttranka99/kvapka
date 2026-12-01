@@ -151,7 +151,10 @@ export function createLayoutBoard({ onPick, onHandle, onGrip, onGripKey, occlusi
     sheet: () => sheet,
     sizeOf: () => ({ w: theme.canvasWidth, h: theme.canvasHeight }),
     boxesOf: () => new Map(partsOf(theme, solved).map(p => [p.key, p.rect])),
-    occlusion
+    occlusion,
+    // Every part is a band as wide as the sheet: framed with its neighbours
+    // (or with context across) it would never zoom.
+    alone: true
   });
   camera.setRenderer(() => draw(null));
 

@@ -92,10 +92,10 @@ export function scaleRange(sheet, free) {
 }
 
 // The scale that shows region (canvas px) in free with PAD of context on
-// every side, clamped to the selection's range. A large region gets little
-// zoom on its own: it already fills most of the free rect at the fit.
-function regionScale(region, free, range) {
-  const fill = Math.min(width(free) * (1 - 2 * PAD) / region.w, height(free) * (1 - 2 * PAD) / region.h);
+// every side (padX across), clamped to the selection's range. A large region
+// gets little zoom on its own: it already fills most of the free rect at the fit.
+function regionScale(region, free, range, padX = PAD) {
+  const fill = Math.min(width(free) * (1 - 2 * padX) / region.w, height(free) * (1 - 2 * PAD) / region.h);
   return Math.max(range.min, Math.min(range.max, fill));
 }
 
@@ -164,10 +164,14 @@ function panAxis({ still, regionLo, regionHi, freeLo, freeHi, vpLo, vpHi, sheetS
  * `viewport`. An element on the right half of the sheet never moves it
  * right. The free rect's top (below the page tabs) bounds the region, not
  * the sheet: a zoomed sheet may slide under the tabs, which float over it.
- * Returns { view, region }.
+ * `alone` (Custom Layout's parts, bands as wide as the sheet) frames the box
+ * with no neighbours and no context across, so it fills the free width, and
+ * centres it vertically. Returns { view, region }.
  */
-export function frameSelection({ sheet, free, viewport, box, neighbours, current }) {
-  const { region, scale } = frameRegion(box, neighbours, sheet, free);
+export function frameSelection({ sheet, free, viewport, box, neighbours, current, alone = false }) {
+  const { region, scale } = alone
+    ? { region: box, scale: regionScale(box, free, scaleRange(sheet, free), 0) }
+    : frameRegion(box, neighbours, sheet, free);
   const cur = current || overview(sheet, free);
   const cx = region.x + region.w / 2, cy = region.y + region.h / 2;
   // The region's centre stays where it is on screen while the zoom changes.
@@ -178,7 +182,7 @@ export function frameSelection({ sheet, free, viewport, box, neighbours, current
     freeLo: free.left, freeHi: free.right, vpLo: viewport.left, vpHi: viewport.right,
     sheetSize: sheet.w, scale, current: cur.x, noForward: cx > sheet.w / 2
   });
-  const y = panAxis({
+  const y = alone ? (free.top + free.bottom) / 2 - cy * scale : panAxis({
     still: stillY, regionLo: region.y, regionHi: region.y + region.h,
     freeLo: free.top, freeHi: free.bottom, vpLo: viewport.top, vpHi: viewport.bottom,
     sheetSize: sheet.h, scale, current: cur.y, noForward: false
