@@ -31,7 +31,6 @@ import { openPopupMenu } from "../ui/popupMenu.js";
 import { createDraftHistory } from "../state/draftHistory.js";
 import { setHistoryDelegate, syncHistoryButtons } from "../state/history.js";
 import { setRailDot } from "../ui/rail.js";
-import { tokenMs, easeToken } from "../ui/cardMorph.js";
 import { icon } from "../ui/icon.js";
 import { iconButton } from "../ui/iconButton.js";
 import { el } from "../visuals/previewDom.js";
@@ -159,16 +158,15 @@ function build() {
   document.querySelector(".app").appendChild(root);
   buildFrame();
 
-  // The strip's push (style.css R5-b): the sheet glides on its own length and
-  // curve, as Customize Elements' board and Studio's camera do.
+  // The strip's push (style.css R5-b): the board's camera refits the sheet
+  // in one move of the push's length and curve, as Studio's does.
   const isPush = e => e.target === root && e.propertyName === "margin-left";
   root.addEventListener("transitionrun", e => {
     if (!isPush(e)) return;
     const from = parseFloat(getComputedStyle(root).marginLeft) || 0;
-    const to = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--lp-dock-w")) || from;
-    board.push(board.node.clientWidth - (to - from), { duration: tokenMs("--camera"), easing: easeToken("--ease-camera", "ease") });
+    board.camera.push(root, parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--lp-dock-w")) || from);
   });
-  const pushEnd = e => { if (isPush(e)) board.push(null); };
+  const pushEnd = e => { if (isPush(e)) board.camera.push(null); };
   root.addEventListener("transitionend", pushEnd);
   root.addEventListener("transitioncancel", pushEnd);
 }
@@ -179,11 +177,20 @@ function buildFrame() {
   frame.card.setAttribute("aria-label", t("editor.controls"));
   frame.cardSub.textContent = t("editor.boardHint");
   frame.titles.appendChild(buildName());
-  board = createLayoutBoard({ onPick: select, onHandle: startHandle, onGrip: startGrip, onGripKey: moveOneSlot });
+  board = createLayoutBoard({ onPick: select, onHandle: startHandle, onGrip: startGrip, onGripKey: moveOneSlot, occlusion: () => cardRect(frame.card) });
   frame.preview.appendChild(board.node);
   frame.preview.appendChild(el("span", "elements__badge", t("editor.compareBadge")));
   root.appendChild(frame.root);
   parts = frame;
+}
+
+// The card in the board's own px. On the desktop it floats over the board's
+// left, so the camera frames beside it; stacked (≤900px) it is under the
+// board and covers nothing. Both live, so the push moves them together.
+function cardRect(card) {
+  const c = card.getBoundingClientRect();
+  const b = board.node.getBoundingClientRect();
+  return { left: c.left - b.left, top: c.top - b.top, right: c.right - b.left, bottom: c.bottom - b.top };
 }
 
 // The layout's name, edited in place beside the section's title.
@@ -357,27 +364,37 @@ function startHandle(handle, event) {
 }
 
 function startGrip(part, event) {
-  const sheet = board.sheet;
   const lift = el("div", "lb-lift");
   lift.textContent = partLabel(draft, part.key);
-  const k = board.scale();
-  Object.assign(lift.style, { left: `${part.rect.x * k}px`, top: `${part.rect.y * k}px`, width: `${part.rect.w * k}px`, height: `${part.rect.h * k}px` });
   const theme = draft;
+  let lifted = false;
   dragSection(part, event, {
     theme,
     g: board.solved().layout,
-    sheetRect: sheet.getBoundingClientRect(),
-    scale: k,
-    lift,
+    sheetRect: () => board.sheet.getBoundingClientRect(),
+    scale: board.scale,
+    // The first move lifts the part, and the board shows the whole sheet, as
+    // Studio's drag does (R-D15).
+    follow: box => {
+      if (!lifted) {
+        lifted = true;
+        board.sheet.appendChild(lift);
+        board.camera.drag(true);
+      }
+      board.place(lift, box);
+    },
     // The stack shows where it would land as the pointer moves (decision 6).
     preview: patch => board.draw(patch ? patched(theme, patch) : theme, { motion: "move" }),
+    // A drop never zooms: the sheet stays whole. A cancel frames the part again.
     drop: patch => {
       lift.remove();
       if (patch) setDraft(patched(theme, patch), { motion: "move" });
       else board.draw(theme, { motion: "move" });
+      if (!lifted) return;
+      if (patch) board.camera.showWholeSheet();
+      board.camera.drag(false);
     }
   });
-  sheet.appendChild(lift);
 }
 
 function moveOneSlot(part, direction, axis) {

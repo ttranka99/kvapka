@@ -16,6 +16,12 @@
 // dragging and editing are the caller's: onPick(key) for a click, onHandle(
 // handle, event) and onGrip(part, event) for a press, onGripKey(part, dir,
 // axis) for Ctrl+arrows on a grip.
+//
+// The board has its own instance of Studio's camera (ui/camera.js), which
+// moves the sheet. It frames the selected part in the area the caller's card
+// leaves free (up to ZOOM_MAX), shows the whole sheet for the page and during
+// a section drag, and has the sheet drawn once per move, at the scale the move
+// ends on.
 
 import { solve } from "../layout/engine/solve.js";
 import { freshPage } from "../state/initState.js";
@@ -25,10 +31,10 @@ import { typeLabel, resolveStyles } from "../elements/elementStyleModel.js";
 import { buildVisualLayer, syncVisualLayer, showVisualLayer } from "../ui/canvasVisual.js";
 import { el } from "../visuals/previewDom.js";
 import { snapshotBoxes, playBoxes, settleBoxes, flashEl } from "../ui/motion.js";
+import { createCamera } from "../ui/camera.js";
 import { bindRoving, syncRoving } from "../ui/roving.js";
 import { t, getLocale } from "../i18n/i18n.js";
 
-const PAD = 32;             // screen px kept clear around the sheet
 // Every box that glides: a card, a part, the header (motion.js takes one simple selector).
 const BOX = ".lb-box";
 const keyOf = node => node.dataset.key;
@@ -118,7 +124,11 @@ export function partLabel(theme, key) {
   return t("editor.part.charts");
 }
 
-export function createLayoutBoard({ onPick, onHandle, onGrip, onGripKey }) {
+/**
+ * `occlusion(r)`: what covers the board (the floating card), in the board's
+ * own px, or null; the camera frames beside it.
+ */
+export function createLayoutBoard({ onPick, onHandle, onGrip, onGripKey, occlusion }) {
   const node = el("div", "lb-board");
   node.setAttribute("role", "listbox");
   node.setAttribute("aria-label", t("editor.boardLabel"));
@@ -132,14 +142,18 @@ export function createLayoutBoard({ onPick, onHandle, onGrip, onGripKey }) {
   let theme = null;
   let solved = null;
   let selected = PAGE;
-  let k = 1;
+  let k = 1;                 // the scale the sheet is drawn at (the camera's)
   let epoch = 0;
-  let pushing = null;        // { width }: the room the strip's push ends in
 
-  function fit(width, height) {
-    k = Math.min((width - 2 * PAD) / theme.canvasWidth, (height - 2 * PAD) / theme.canvasHeight);
-    if (!(k > 0)) k = 0.1;
-  }
+  const camera = createCamera({
+    viewport: () => node,
+    wrapper: () => sheet,
+    sheet: () => sheet,
+    sizeOf: () => ({ w: theme.canvasWidth, h: theme.canvasHeight }),
+    boxesOf: () => new Map(partsOf(theme, solved).map(p => [p.key, p.rect])),
+    occlusion
+  });
+  camera.setRenderer(() => draw(null));
 
   const px = v => `${v * k}px`;
   const place = (n, { x, y, w, h }) => Object.assign(n.style, { left: px(x), top: px(y), width: px(w), height: px(h) });
@@ -251,58 +265,58 @@ export function createLayoutBoard({ onPick, onHandle, onGrip, onGripKey }) {
     return chip;
   }
 
-  function draw(motion, width = node.clientWidth, timing) {
-    if (!theme || width === 0) return;
-    // The sheet glides in the board (another canvas size, the push), the
-    // parts and cards in the sheet.
+  function draw(motion) {
+    if (!theme || node.clientWidth === 0) return;
+    // The parts and cards glide in the sheet; where the sheet sits is the
+    // camera's, so it only fades in (a swap). Never under a camera move: its
+    // transform scales what the snapshots measure (a move's render lands a
+    // glide that runs).
+    if (Math.abs(camera.cameraK() - 1) > 1e-4) motion = null;
     const snaps = motion ? [snapshotBoxes(node, SHEET, sheetKey), snapshotBoxes(sheet, BOX, keyOf)] : null;
     settleBoxes(node, SHEET);
     settleBoxes(sheet, BOX);
     const page = samplePage(theme);
     solved = solve(page, theme);
-    fit(width, node.clientHeight);
+    k = camera.cameraScale(k);
     epoch += 1;
-    Object.assign(sheet.style, {
-      width: px(theme.canvasWidth), height: px(theme.canvasHeight),
-      left: `${(width - theme.canvasWidth * k) / 2}px`, top: `${(node.clientHeight - theme.canvasHeight * k) / 2}px`
-    });
-    sheet.style.setProperty("--label-font-size", `${Math.max(9, Math.min(12, 22 * k))}px`);
+    Object.assign(sheet.style, { width: px(theme.canvasWidth), height: px(theme.canvasHeight) });
     drawTitle();
     drawCards(page);
     drawParts();
+    camera.placeCamera();
     if (!snaps) return;
-    playBoxes(node, snaps[0], { selector: SHEET, keyOf: sheetKey, motion, timing });
-    playBoxes(sheet, snaps[1], { selector: BOX, keyOf, motion, timing, clean: ghost => ghost.replaceChildren() });
+    if (motion === "swap") playBoxes(node, snaps[0], { selector: SHEET, keyOf: sheetKey, motion });
+    playBoxes(sheet, snaps[1], { selector: BOX, keyOf, motion, clean: ghost => ghost.replaceChildren() });
   }
 
   bindRoving(node, ".lb-part");
-  // A resize re-fits at once (R5); a push re-fits once, when it ends.
-  new ResizeObserver(() => { if (!pushing) draw(null); }).observe(node);
+  // A resize cuts to the shot (camera.js); a push refits by the camera's move.
+  new ResizeObserver(() => { if (!camera.stageMoving()) draw(null); }).observe(node);
 
   return {
     node,
     /** The solved sample page of the last draw. */
     solved: () => solved,
-    /** Canvas px → screen px. */
-    scale: () => k,
+    /** Canvas px → screen px, as on screen now (the camera's k included). */
+    scale: () => k * camera.cameraK(),
     sheet,
+    /** The board's camera: the editor drives its drag and push. */
+    camera,
     /** Draws `next`: "move" glides what changed, "swap" fades it in, null redraws in place (a drag, R5). */
     draw(next, { motion = "move" } = {}) {
       theme = next;
-      draw(motion, pushing?.width);
+      draw(motion);
     },
+    /** Selects `key`; the camera frames it (the page: the whole sheet). */
     select(key) {
       selected = key;
-      draw(null, pushing?.width);
+      draw(null);
+      camera.select(key === PAGE ? null : key);
     },
+    /** Places `node` in the sheet at a canvas-px box. */
+    place,
     /** The node of a part ("title", "kpi:kpi-1"), for a drag or a flash. */
     part: key => sheet.querySelector(`.lb-part[data-key="${CSS.escape(key)}"]`),
-    /** The strip pushes the section: the sheet glides to the room it ends in. */
-    push(width, timing) {
-      if (width === null) { pushing = null; draw(null); return; }
-      pushing = { width };
-      draw("move", width, timing);
-    },
     /** R7: the layout is now the project's. */
     flash() { flashEl(sheet); }
   };
