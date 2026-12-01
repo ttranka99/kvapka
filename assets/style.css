@@ -2482,10 +2482,15 @@ select {
   padding-left: calc(var(--label-font-size, 10px) * 0.8);
   overflow: hidden;
   border-radius: var(--el-radius, 6px);
+  background: var(--el-bg, transparent);
+}
+
+/* Visual mode: the text only, as exported (no background even when Customize
+   Elements sets one); hover and selection still ring it. */
+body.visual-mode .canvas-element.title {
   background: transparent;
 }
 
-/* Visual mode: the text only; hover and selection still ring it. */
 body.visual-mode .canvas-element.title:not(:hover, .selected) {
   box-shadow: none;
 }

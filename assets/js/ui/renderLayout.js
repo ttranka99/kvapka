@@ -37,7 +37,7 @@ import { noteChange } from "../state/history.js";
 import { ensureIds, locate } from "../state/ids.js";
 import { getElementStyles, onStylesChange } from "../elements/elementStyles.js";
 import { armCardDrag } from "../dnd/controller.js";
-import { resolveColor, rgba, shadowCss, resolveStyles, kindTarget } from "../elements/elementStyleModel.js";
+import { resolveColor, shadowCss, resolveStyles, kindTarget, backgroundCss, headerCss } from "../elements/elementStyleModel.js";
 
 const canvas = document.getElementById("canvas");
 
@@ -84,9 +84,7 @@ function styleCard(el, type) {
   }
   const s = state.EFFECTIVE_SCALE;
   setVar(el, "--el-radius", `${Math.max(2, v["border.radius"] * s)}px`);
-  setVar(el, "--el-bg", v["background.show"]
-    ? rgba(resolveColor(v["background.color"]), 1 - v["background.transparency"] / 100)
-    : null);
+  setVar(el, "--el-bg", backgroundCss(v));
   let ring = null;
   if (v["border.show"]) {
     // A border matching the sheet (the default white) would vanish, so the
@@ -887,11 +885,12 @@ export function renderLayout(opts) {
   const titleLabel = title.firstChild;
   if (!title.classList.contains("is-title-editing")) titleLabel.textContent = headerTextOf(page);
   title.setAttribute("aria-label", t("canvas.header", { width: Math.round(hd.w), height: Math.round(hd.h) }));
-  // Scales like other labels, but is also capped by the title box's height
-  // (which shrinks with the template, e.g. HD), so at extreme zoom-out the
-  // text can't outgrow the box. The cap is in drawn px, like the box, and
-  // the label size is the variable, so the camera's per-frame size reaches it.
-  titleLabel.style.fontSize = "min(var(--label-font-size, 10px), " + Math.max(6, scale(hd.h) * 0.45) + "px)";
+  // Its look from Customize Elements (Header): font, size, bold and colour at
+  // canvas scale, as the visuals are drawn; the background is Studio's only
+  // (style.css drops it in visual mode, as the export does).
+  const look = headerCss(getElementStyles(), state.EFFECTIVE_SCALE);
+  Object.assign(titleLabel.style, look.text);
+  setVar(title, "--el-bg", look.background);
   title.style.visibility = hiddenAs("title");
 
   // --- cards, in reading order ---------------------------------------------

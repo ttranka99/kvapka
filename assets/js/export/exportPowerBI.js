@@ -21,7 +21,7 @@ import { collectPageBoxes } from "../layout/pageBoxes.js";
 import { VISUAL_SCHEMA, PAGE_SCHEMA, PAGES_SCHEMA, CHART_KIND_PBIR, textboxVisual } from "./visualTemplates.js";
 import { buildVisual, buildPageObjects, literal } from "./styleToPbir.js";
 import { getVisual } from "../visuals/registry.js";
-import { kindTarget } from "../elements/elementStyleModel.js";
+import { kindTarget, headerTextStyle } from "../elements/elementStyleModel.js";
 import { getElementStyles } from "../elements/elementStyles.js";
 import { createZip } from "./zip.js";
 import { downloadBlob } from "./download.js";
@@ -153,13 +153,14 @@ export function exportPowerBILayout() {
 }
 
 /** The header's text box visual.json: on top of the cards (z 9000), last in
- *  tab order. `header`: { x, y, width, height, tabOrder }. */
-export function buildHeaderJson(header, text) {
+ *  tab order. `header`: { x, y, width, height, tabOrder }; `style`: the
+ *  Customize Elements Header look (headerTextStyle()), never a background. */
+export function buildHeaderJson(header, text, style) {
   return {
     $schema: VISUAL_SCHEMA,
     name: genHash(),
     position: { x: header.x, y: header.y, z: 9000, height: header.height, width: header.width, tabOrder: header.tabOrder },
-    visual: textboxVisual(text)
+    visual: textboxVisual(text, style)
   };
 }
 
@@ -178,6 +179,7 @@ export function buildExport(liveSnap) {
     return built.get(target);
   };
   const pageObjects = buildPageObjects(styles);
+  const headerStyle = headerTextStyle(styles);
 
   const pageOrder = [];
   const files = [];
@@ -212,7 +214,7 @@ export function buildExport(liveSnap) {
     if (header) {
       const text = snap.page.settings?.headerText ?? tabs[i].name;
       const tabOrder = visuals.length ? visuals[visuals.length - 1].tabOrder + 1000 : 0;
-      const headerJson = buildHeaderJson({ ...header, tabOrder }, text);
+      const headerJson = buildHeaderJson({ ...header, tabOrder }, text, headerStyle);
       files.push({
         path: `${PAGES_ROOT}/${pageName}/visuals/${headerJson.name}/visual.json`,
         data: JSON.stringify(headerJson, null, 2)

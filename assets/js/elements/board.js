@@ -1,7 +1,7 @@
 // assets/js/elements/board.js
 //
-// The Customize Elements preview: one item per visual type (ELEMENT_TYPES),
-// drawn by the same layers as the Studio canvas in visual mode
+// The Customize Elements preview: the page header's text (W-HDR-2), then one
+// item per visual type (ELEMENT_TYPES), drawn by the same layers as the Studio canvas in visual mode
 // (ui/canvasVisual.js), standing on the page itself: the section's viewport
 // is painted with the draft page colour (elementsSection.js). Items are
 // selected the way cards are in Studio: what is selected is what the controls
@@ -19,7 +19,7 @@
 //
 // The board only draws and reports: onPick(type, additive) for an item.
 
-import { ELEMENT_TYPES, isKindTarget, baseOf, typeLabel, resolveStyles } from "./elementStyleModel.js";
+import { ELEMENT_TYPES, HEADER_TYPE, isKindTarget, baseOf, typeLabel, resolveStyles, headerCss } from "./elementStyleModel.js";
 import { getVisual } from "../visuals/registry.js";
 import { buildVisualLayer, syncVisualLayer, showVisualLayer, enterVisualLayer } from "../ui/canvasVisual.js";
 import { el, chrome } from "../visuals/previewDom.js";
@@ -75,6 +75,7 @@ export function packBoard(sizes, availW, availH) {
 }
 
 const ITEM = ".el-board__item";
+const HEADER_SIZE = [560, 60];   // the header's sample box, Power BI px
 const keyOf = node => node.dataset.target;
 
 export function createBoard({ onPick }) {
@@ -88,18 +89,16 @@ export function createBoard({ onPick }) {
   let pushing = null;        // { width }: the room the strip's push ends in
   let epoch = 0;
 
-  ELEMENT_TYPES.forEach(type => {
-    const layer = buildVisualLayer(type);
-    // The visual header's icons, as Power BI shows them on hover.
-    layer.querySelector(".el-mock").appendChild(chrome());
-    // An option of the listbox (a <button> may not hold the layer's divs);
-    // roving tabindex makes one item the tab stop.
+  // An option of the listbox (a <button> may not hold the layer's divs);
+  // roving tabindex makes one item the tab stop. `content` is a visual's
+  // layer, or the header's text (layer null).
+  function addItem(type, content, layer) {
     const item = el("div", "el-board__item");
     item.dataset.target = type;
     item.setAttribute("role", "option");
     item.setAttribute("aria-selected", "false");
     item.setAttribute("aria-label", typeLabel(type));
-    item.append(layer, el("span", "el-board__dot"));
+    item.append(content, el("span", "el-board__dot"));
     item.addEventListener("click", e => onPick(type, e.shiftKey || e.ctrlKey || e.metaKey));
     item.addEventListener("keydown", e => {
       if (e.key !== " " && e.key !== "Enter") return;
@@ -107,7 +106,15 @@ export function createBoard({ onPick }) {
       onPick(type, e.shiftKey);
     });
     node.appendChild(item);
-    items.set(type, { item, layer, size: null, shown: type, fresh: true });
+    items.set(type, { item, layer, size: null, shown: type, fresh: !!layer });
+  }
+  // The page header first (W-HDR-2): a sample text in its own look, as Studio draws it.
+  addItem(HEADER_TYPE, el("span", "el-board__header", t("editor.part.header")), null);
+  ELEMENT_TYPES.forEach(type => {
+    const layer = buildVisualLayer(type);
+    // The visual header's icons, as Power BI shows them on hover.
+    layer.querySelector(".el-mock").appendChild(chrome());
+    addItem(type, layer, layer);
   });
   bindRoving(node, ITEM);
   syncRoving(node, ITEM);
@@ -116,7 +123,7 @@ export function createBoard({ onPick }) {
   function place(motion, width = node.clientWidth, timing) {
     if (!styles || width === 0) return;
     const sizes = [...items].map(([type, entry]) => {
-      const [w, h] = getVisual(type).preview.size(resolveStyles(styles, entry.shown));
+      const [w, h] = entry.layer ? getVisual(type).preview.size(resolveStyles(styles, entry.shown)) : HEADER_SIZE;
       return { type, w, h, resized: !!entry.size && (entry.size[0] !== w || entry.size[1] !== h) };
     });
     const resized = sizes.filter(s => s.resized).map(s => s.type);
@@ -130,6 +137,11 @@ export function createBoard({ onPick }) {
       Object.assign(entry.item.style, {
         left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`
       });
+      if (!entry.layer) {
+        const look = headerCss(styles, packed.k);
+        Object.assign(entry.item.firstChild.style, look.text, { background: look.background || "" });
+        return;
+      }
       syncVisualLayer(entry.layer, {
         id: `board-${type}`, userSample: null, title: typeLabel(entry.shown), placeholder: true,
         styles: resolveStyles(styles, entry.shown), w, h, scale: packed.k, epoch, locale: getLocale(),
@@ -176,6 +188,7 @@ export function createBoard({ onPick }) {
     /** A control points at `part` of the selected visuals (null: none). */
     hover(part, targets) {
       items.forEach(({ layer }, type) => {
+        if (!layer) return;
         const on = !!part && targets.some(x => baseOf(x) === type);
         const mock = layer.querySelector(".el-mock");
         const box = part === "container" || part === "border" || part === "shadow" || part === "padding";
@@ -197,7 +210,8 @@ export function createBoard({ onPick }) {
     /** A discrete change eases the visuals' look (a drag never does, R5). */
     tween() {
       items.forEach(({ layer }) => {
-        const frame = layer.querySelector(".el-frame");
+        const frame = layer?.querySelector(".el-frame");
+        if (!frame) return;
         frame.classList.add("is-tweening");
         clearTimeout(frame._tween);
         frame._tween = setTimeout(() => frame.classList.remove("is-tweening"), durationMs("--slow") + 60);
