@@ -262,15 +262,17 @@ export function snapshotBoxes(container, selector, keyOf = el => el.id) {
    and ghosts removed boxes; "swap" fades everything in. A container that
    changed size (another canvas size or scale) swaps too, since every box
    moved. `clean` strips the caller's chrome from a ghost. Drags pass no
-   motion (R5). */
-export function playBoxes(container, snap, { selector, keyOf = el => el.id, motion, clean } = {}) {
+   motion (R5). `timing` ({ duration, easing }) glides on another move's
+   length and curve: the container is itself being resized by it (the strip's
+   push), so a size change glides instead of swapping. */
+export function playBoxes(container, snap, { selector, keyOf = el => el.id, motion, clean, timing } = {}) {
   if (!motion || !snap || reducedMotion()) return;
   const rect = container.getBoundingClientRect();
   if (snap.rect.width === 0 || rect.width === 0) return;
 
   const boxes = Array.from(container.querySelectorAll(selector));
   const resized = Math.abs(rect.width - snap.rect.width) > 0.5 || Math.abs(rect.height - snap.rect.height) > 0.5;
-  if (motion === "swap" || resized) {
+  if (motion === "swap" || (resized && !timing)) {
     boxes.forEach(el => fadeIn(el));
     return;
   }
@@ -283,7 +285,7 @@ export function playBoxes(container, snap, { selector, keyOf = el => el.id, moti
     if (!was) { fadeIn(el); return; }
     const r = el.getBoundingClientRect();
     const now = { left: r.left - rect.left, top: r.top - rect.top, width: r.width, height: r.height };
-    if (!same(was, now)) glide(el, was);
+    if (!same(was, now)) glide(el, was, timing);
   });
 
   snap.items.forEach((was, key) => {
@@ -319,13 +321,15 @@ function setBox(el, box) {
 // with transitions off, or a box that always eases some geometry (the
 // preview's regions ease top/height for the reorder drag) would slide toward
 // the start box and never leave from it.
-function glide(el, was) {
+function glide(el, was, timing) {
   const final = { left: el.style.left, top: el.style.top, width: el.style.width, height: el.style.height };
   el._motionFinal = final;
   el.style.transition = "none";
   setBox(el, was);
   void el.offsetWidth;
   el.style.transition = "";
+  // Another move's length and curve, over the .is-moving rule's.
+  if (timing) Object.assign(el.style, { transitionDuration: `${timing.duration}ms`, transitionTimingFunction: timing.easing });
   el.classList.add("is-moving");
   Object.assign(el.style, final);
 
@@ -334,6 +338,7 @@ function glide(el, was) {
     if (finished) return;
     finished = true;
     el.classList.remove("is-moving");
+    el.style.transitionDuration = el.style.transitionTimingFunction = "";
     el._motionFinal = null;
   };
   // Only the card's own geometry counts; box-shadow (hover ring) and bubbled
@@ -341,7 +346,7 @@ function glide(el, was) {
   el.addEventListener("transitionend", e => {
     if (e.target === el && /^(left|top|width|height)$/.test(e.propertyName)) finish();
   });
-  setTimeout(finish, durationMs("--base"));
+  setTimeout(finish, timing ? timing.duration + 60 : durationMs("--base"));
 }
 
 function fadeIn(el) {

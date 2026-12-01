@@ -23,8 +23,6 @@ const histories = new WeakMap();   // tab → { undo: string[], redo: string[], 
 let commitQueued = false;
 let gestureActive = false;         // a pointer is down: a drag is one step, not one per frame
 let refreshUI = () => {};
-let undoBtn = null;
-let redoBtn = null;
 
 const activeTab = () => getTabs()[getActiveTabIndex()];
 
@@ -124,15 +122,17 @@ export function redo() {
   step("redo", "undo");
 }
 
+// Every undo / redo button carries data-history="undo" | "redo": Studio's
+// stage head and a section's head (ui/sectionFrame.js) alike.
 function syncButtons() {
-  if (delegated()) {
-    if (undoBtn) undoBtn.disabled = !delegate.canUndo();
-    if (redoBtn) redoBtn.disabled = !delegate.canRedo();
-    return;
-  }
-  const h = histories.get(activeTab());
-  if (undoBtn) undoBtn.disabled = !h || h.undo.length === 0;
-  if (redoBtn) redoBtn.disabled = !h || h.redo.length === 0;
+  const h = delegated() ? null : histories.get(activeTab());
+  const can = {
+    undo: delegated() ? delegate.canUndo() : !!h && h.undo.length > 0,
+    redo: delegated() ? delegate.canRedo() : !!h && h.redo.length > 0
+  };
+  document.querySelectorAll("[data-history]").forEach(button => {
+    button.disabled = !can[button.dataset.history];
+  });
 }
 
 /**
@@ -175,10 +175,10 @@ function onKeydown(e) {
 
 export function initHistory(options) {
   refreshUI = options.refreshUI;
-  undoBtn = document.getElementById("undo-btn");
-  redoBtn = document.getElementById("redo-btn");
-  undoBtn?.addEventListener("click", undo);
-  redoBtn?.addEventListener("click", redo);
+  document.addEventListener("click", e => {
+    const button = e.target.closest?.("[data-history]");
+    if (button && !button.disabled) (button.dataset.history === "undo" ? undo : redo)();
+  });
 
   // Capture phase, so a drag handler stopping propagation can't hide the
   // gesture's start or end from here.

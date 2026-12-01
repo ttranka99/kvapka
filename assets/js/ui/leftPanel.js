@@ -86,8 +86,8 @@ import { categories, itemCount } from "../visuals/registry.js";
 import * as state from "../state/state.js";
 import { getPrefs, updatePrefs, PANEL_MODES } from "./uiPrefs.js";
 import { onLibraryEvent, focusLibrarySearch, setLibraryGroup } from "./palette.js";
-import { reducedMotion, leave } from "./motion.js";
-import { exitRows } from "./rowExit.js";
+import { reducedMotion } from "./motion.js";
+import { createCardMorph, staggerDelay, tokenMs, easeToken, motionTiming } from "./cardMorph.js";
 import { stackedQuery, isStacked } from "./layoutMode.js";
 import { handleMenuKey } from "./menuController.js";
 import { isTextField } from "./keys.js";
@@ -100,8 +100,6 @@ const TIP_MS = 400;         // hover before a strip icon's tooltip shows
 const NARROW_PX = 1280;     // narrower windows start with the card closed
 const TIP_GAP = 8;          // px between the strip and a tooltip
 const ICON_PX = 40;         // a strip icon cell: stands in for a missing one
-const ROW_STEP_MS = 30;     // stagger between rows entering and children folding
-const ROW_CAP = 8;          // rows past this one enter together
 const ENTER_SCALE = 0.95;   // a card opens from this, and closes back to it
 const SLIDE_MS = 240;       // the indicator's slide to another item
 const SLIDE_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";   // out-quint-ish: fast start, soft landing, no bounce
@@ -257,8 +255,8 @@ export function dragVelocity(samples) {
   return (last.y - first.y) / (last.t - first.t);
 }
 
-/** The delay of row `index` in a staggered entrance (rows past the cap enter together). */
-export const staggerDelay = (index, step = ROW_STEP_MS, cap = ROW_CAP) => Math.min(Math.max(index, 0), cap) * step;
+// The stagger of rows entering and children folding (ui/cardMorph.js).
+export { staggerDelay };
 
 // --- State -----------------------------------------------------------------------
 
@@ -313,19 +311,6 @@ const pane = kind => card.querySelector(`.lp-pane[data-pane="${kind}"]`);
 const activePane = () => card.querySelector(".lp-pane.is-active");
 
 // --- Content --------------------------------------------------------------------
-
-function tokenMs(token) {
-  const raw = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
-  const ms = raw.endsWith("ms") ? parseFloat(raw) : parseFloat(raw) * 1000;
-  return Number.isFinite(ms) ? ms : 0;
-}
-
-const easeToken = (token, fallback) => getComputedStyle(document.documentElement).getPropertyValue(token).trim() || fallback;
-
-/** The card's own size move: a large surface, so the panel curve. */
-function motionTiming() {
-  return { duration: tokenMs("--slow") || 240, easing: easeToken("--ease-panel", "ease-out") };
-}
 
 /** The Element card's subtitle: the size the fields show. */
 function elementSub() {
@@ -615,30 +600,27 @@ function syncDock() {
 }
 
 // --- The morph -------------------------------------------------------------------
+// The card's size and rows move through ui/cardMorph.js (shared with the
+// sections' cards); the camera follows the card while its size moves.
 
-let anims = [];
-
-function cleanupMorph() {
-  card.classList.remove("is-morphing", "is-folding");
-  card.style.transformOrigin = "";
-  card.querySelectorAll(".lp-pane.is-leaving").forEach(p => { p.classList.remove("is-leaving"); p.style.width = ""; });
-}
-
-// The exit of rows an Element card change hid (animateCardChange): ended cleanly by stopAnims().
-let endExit = null;
-
-function stopAnims() {
-  endExit?.();
-  endExit = null;
-  // A morph cut short stops following the card; whoever cut it publishes.
-  tracking = false;
-  cancelAnimationFrame(trackRaf);
-  anims.forEach(a => { try { a.cancel(); } catch { /* already gone */ } });
-  anims = [];
-  cleanupMorph();
-}
+let morph = null;           // createCardMorph(card), once the card exists
 
 const canAnimate = () => !reducedMotion() && inStudio() && typeof card.animate === "function";
+
+function stopAnims() { morph?.stop(); }
+
+function settle(list, done, extras = []) { morph.settle(list, done, extras); }
+
+/** The pane's rows, as a staggered entrance sees them: the search and the
+ *  visuals of a group, the direct blocks of the other panes. */
+function rowsOf(el) {
+  if (!el) return [];
+  return el.dataset.pane === "group"
+    ? [el.querySelector(".lib-search"), ...el.querySelectorAll(".lib-item")]
+    : [...el.children];
+}
+
+const enterRows = (el, baseDelay) => morph.enterRows(el, baseDelay);
 
 /** The strip icon's cell, or a stand-in at the strip's top. */
 function iconBox(id) {
@@ -649,52 +631,6 @@ function iconBox(id) {
   if (isStacked() && moreBtn) return moreBtn.getBoundingClientRect();
   const s = strip.getBoundingClientRect();
   return { left: s.left + (s.width - ICON_PX) / 2, top: s.top + 12, width: ICON_PX, height: ICON_PX };
-}
-
-/**
- * Runs the card's own animations (`list`: its size or scale, which the camera
- * follows) and the content's (`extras`: rows, fades). `done` runs when all
- * have ended, then the fills (a close holds its last frame) are dropped.
- */
-function settle(list, done, extras = []) {
-  const all = [...list, ...extras];
-  anims = all;
-  card.classList.add("is-morphing");
-  if (list.length) trackMorph();
-  const ended = group => Promise.allSettled(group.map(a => a.finished));
-  if (list.length) ended(list).then(() => { if (anims === all) stopTracking(); });
-  ended(all).then(() => {
-    // A newer morph took over: it owns the cleanup.
-    if (anims !== all) return;
-    anims = [];
-    done?.();
-    all.forEach(a => { try { a.cancel(); } catch { /* already gone */ } });
-    cleanupMorph();
-    stopTracking();
-  });
-}
-
-/** The pane's rows, as a staggered entrance sees them: the search and the
- *  visuals of a group, the direct blocks of the other panes. */
-function rowsOf(el) {
-  if (!el) return [];
-  const rows = el.dataset.pane === "group"
-    ? [el.querySelector(".lib-search"), ...el.querySelectorAll(".lib-item")]
-    : [...el.children];
-  return rows.filter(row => row && row.getClientRects().length > 0);
-}
-
-/** Rows fade in and rise 8px, 30ms apart, from `baseDelay` (ease-out). */
-function enterRows(el, baseDelay) {
-  return enterEls(rowsOf(el), baseDelay);
-}
-
-function enterEls(rows, baseDelay) {
-  const easing = easeToken("--ease-out", "ease-out");
-  return rows.map((row, i) => row.animate(
-    [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
-    { duration: tokenMs("--slow") || 240, delay: baseDelay + staggerDelay(i), easing, fill: "backwards" },
-  ));
 }
 
 /** The card pose it enters from and leaves to: nudged toward its icon (the sheet:
@@ -783,29 +719,7 @@ function show(next, { instant = false } = {}) {
     publishOcclusion();
     return;
   }
-  const swapped = outgoing && outgoing !== incoming;
-  if (swapped) {
-    outgoing.style.width = `${outgoingWidth}px`;
-    outgoing.classList.add("is-leaving");
-  }
-  card.classList.add("is-morphing");
-  const to = card.getBoundingClientRect();
-  const timing = motionTiming();
-  const size = [];
-  const extras = [];
-  if (Math.abs(to.width - from.width) >= 1 || Math.abs(to.height - from.height) >= 1) {
-    size.push(card.animate([
-      { width: `${from.width}px`, height: `${from.height}px` },
-      { width: `${to.width}px`, height: `${to.height}px` },
-    ], timing));
-  }
-  if (swapped) {
-    extras.push(outgoing.animate([{ opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(4px)" }],
-      { duration: 120, easing: "ease-in", fill: "forwards" }));
-  }
-  extras.push(card.querySelector(".lp-card-head").animate([{ opacity: 0 }, { opacity: 1 }], { duration: timing.duration * 0.6, fill: "backwards" }));
-  extras.push(...enterRows(incoming, 60));
-  settle(size, null, extras);
+  morph.swapFrom({ from, outgoing, outgoingWidth, incoming, head: card.querySelector(".lp-card-head") });
 }
 
 /**
@@ -818,30 +732,7 @@ function show(next, { instant = false } = {}) {
  */
 export function animateCardChange(mutate) {
   if (!card || !card.classList.contains("is-open") || !canAnimate()) { mutate(); return; }
-  stopAnims();
-  const probe = () => [...card.querySelectorAll(".sel-group, .sel-row, .field-note, .lp-pane button")];
-  const visible = els => new Set(els.filter(el => el.getClientRects().length > 0));
-  const all = probe();
-  const before = visible(all);
-  const shown = new Map([...before].map(el => [el, getComputedStyle(el).display]));
-  const from = card.getBoundingClientRect();
-  mutate();
-  const to = card.getBoundingClientRect();
-  const appeared = all.filter(el => !before.has(el) && el.getClientRects().length > 0);
-  // Rows the change hid: only the outermost (a hidden group takes its rows along).
-  const gone = all.filter(el => before.has(el) && el.getClientRects().length === 0);
-  const leaving = gone.filter(el => !gone.some(o => o !== el && o.contains(el)))
-    .map(el => ({ el, display: shown.get(el), hadHidden: el.classList.contains("hidden") }));
-  // The exit (--fast, shorter than the entrance) runs first; the height eases from halfway through it.
-  const exitMs = leaving.length ? (tokenMs("--fast") || 120) : 0;
-  const size = [];
-  if (!isStacked() && Math.abs(to.height - from.height) >= 1) {
-    const frames = [{ height: `${from.height}px` }, { height: `${to.height}px` }];
-    size.push(card.animate(frames, { ...motionTiming(), delay: exitMs / 2, fill: "backwards" }));
-  }
-  const extras = enterEls(appeared, exitMs);
-  if (leaving.length) endExit = exitRows(leaving, leave, () => { endExit = null; });
-  if (size.length || extras.length) settle(size, null, extras);
+  morph.change(mutate);
 }
 
 // --- Committing ------------------------------------------------------------------
@@ -1265,7 +1156,7 @@ function syncBar() {
   if (!inBar) return;
   layoutBar();
   syncBarMetrics();
-  if (!drag && !anims.length && card.classList.contains("is-open")) applySheet();
+  if (!drag && !morph?.busy && card.classList.contains("is-open")) applySheet();
   syncStrip(false);
 }
 
@@ -1441,6 +1332,19 @@ export function initLeftPanel(options = {}) {
   children = panel?.querySelector("#lp-children");
   card = document.getElementById("lp-card");
   if (!panel || !strip || !track || !children || !card) return;
+  morph = createCardMorph(card, {
+    rows: rowsOf,
+    canAnimate,
+    // The sheet (≤900px) keeps its snap height: only its rows animate.
+    easeHeight: () => !isStacked(),
+    onStart: trackMorph,
+    // Cut short, the card stops being followed; whoever cut it publishes.
+    onEnd: settled => {
+      if (settled) { stopTracking(); return; }
+      tracking = false;
+      cancelAnimationFrame(trackRaf);
+    }
+  });
   indicator = track.querySelector(".lp-indicator");
   indicatorInner = indicator?.firstElementChild ?? null;
   more = panel.querySelector("#lp-more");

@@ -63,6 +63,7 @@ import { confirmDialog } from "../ui/dialog.js";
 import { themeIdsInUse } from "../state/tabs.js";
 import { t, onLocaleChange } from "../i18n/i18n.js";
 import { MAX_FILE_BYTES } from "../model/util.js";
+import { rangeField } from "../ui/rangeField.js";
 
 // renderPreview() and renderReadout() call the draft theme `t`, so they use
 // this second name for the translator.
@@ -366,28 +367,8 @@ function buildField(field) {
   if (hint) label.title = hint;
   row.appendChild(label);
 
-  const controls = el("div", "theme-field__controls");
-
-  const range = document.createElement("input");
-  range.type = "range";
-  range.className = "theme-field__range";
-  range.min = String(field.min);
-  range.max = String(field.max);
-  range.step = String(field.step);
-  range.tabIndex = -1;               // the number input is the keyboard path
-  range.setAttribute("aria-hidden", "true");
-  controls.appendChild(range);
-
-  const number = document.createElement("input");
-  number.type = "number";
-  number.id = `theme-input-${field.key}`;
-  number.className = "theme-field__number";
-  number.min = String(field.min);
-  number.max = String(field.max);
-  number.step = String(field.step);
-  controls.appendChild(number);
-
-  if (field.unit) controls.appendChild(el("span", "theme-field__unit", field.unit));
+  const { node: controls, range, number, set } = rangeField({ ...field, id: `theme-input-${field.key}` });
+  row._set = set;
 
   // A full-width header stores 0; the empty input reads "Full width" (HD1).
   if (field.key === "titleWidth") number.placeholder = t("header.fullWidth");
@@ -868,12 +849,8 @@ function renderControls(g, motion) {
   fieldsFor(draft.placement).forEach(field => {
     const row = root.querySelector(`.theme-field[data-field="${field.key}"]`);
     if (!row) return;
-    const value = displayValue(field);
-    const range = row.querySelector(".theme-field__range");
-    const number = row.querySelector(".theme-field__number");
-    range.value = String(value);
-    // Never move the caret while someone is typing.
-    if (document.activeElement !== number) number.value = shownValue(field);
+    // Never moves the caret while someone is typing (rangeField).
+    row._set(displayValue(field), shownValue(field));
   });
 
   root.querySelectorAll("[data-placement]").forEach(b => {
