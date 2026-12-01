@@ -4272,8 +4272,9 @@ html.legal-page body {
     user-select: none;
   }
 
-  /* Only the full sheet scrolls; the half one shows the top of its card. */
-  .lp-card-body {
+  /* Only the full sheet scrolls; the half one shows the top of its card.
+     Studio's sheet only: a section's card body always scrolls. */
+  .lp-card .lp-card-body {
     overflow-y: hidden;
     overscroll-behavior: contain;
     scrollbar-gutter: auto;
@@ -4287,9 +4288,7 @@ html.legal-page body {
     overflow: hidden;
   }
 
-  /* No scrollbar gutter here: the right inset matches the left one. */
-  .lp-card .lp-pane,
-  .section-pane {
+  .lp-card .lp-pane {
     padding-right: 20px;
   }
 

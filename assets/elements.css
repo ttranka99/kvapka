@@ -1145,17 +1145,18 @@ body.section-prvky .main {
   .theme-editor {
     padding-bottom: calc(var(--bar-h, 72px) + 8px);
   }
-  /* The frame scrolls: the board on top, the card below it, in flow. */
+  /* The board on top, the card below it, in flow. They share the height and
+     only the card's body scrolls, so the board stays in view while a setting
+     changes it. */
   .section-frame {
     display: flex;
     flex-direction: column;
-    overflow-y: auto;
   }
 
-  /* Tall enough for a type's kinds, and it clips like the stage does. */
+  /* It clips like the stage does. */
   .section-preview {
-    flex: none;
-    height: min(55vh, 440px);
+    flex: 1 1 0;
+    min-height: 0;
     overflow: hidden;
   }
 
@@ -1163,10 +1164,9 @@ body.section-prvky .main {
     left: 0;
   }
 
-  /* In flow it keeps its full height (no flex shrink), so the frame scrolls
-     to its last row instead of the card clipping it. */
   .section-card {
-    flex: none;
+    flex: 1 1 0;
+    min-height: 0;
     position: static;
     width: auto;
     max-height: none;
