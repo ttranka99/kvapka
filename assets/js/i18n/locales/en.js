@@ -359,7 +359,7 @@ export default {
   // Shown when no default template can be found.
 
   // --- Sidebar: selected element panel ----------------------------------
-  "selection.title": "Selected Element",
+  "selection.card": "Element",
   "selection.width": "Width",
   "selection.height": "Height",
   "selection.title": "Title",

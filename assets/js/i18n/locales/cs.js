@@ -358,7 +358,7 @@ export default {
   // Shown when no default template can be found.
 
   // --- Sidebar: selected element panel ----------------------------------
-  "selection.title": "Označený element",
+  "selection.card": "Prvek",
   "selection.width": "Šířka",
   "selection.height": "Výška",
   "selection.title": "Název",
