@@ -262,7 +262,8 @@ body.theme-editor-open .main {
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--on-accent);
-  background: var(--pink);
+  background: var(--glass-spot), var(--glass-pink);
+  box-shadow: var(--glass-pink-edge);
   cursor: grab;
   box-shadow: var(--shadow-float);
 }

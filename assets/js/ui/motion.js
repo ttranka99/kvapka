@@ -390,7 +390,7 @@ function cleanCard(el) {
    dark surface follows the pointer, in that surface's own px. One delegated
    listener, written once a frame; the spot rests at the top when the
    pointer is elsewhere. Reduced motion keeps it resting. */
-const GLASS_LIT = ".theme-chip.active, .action-bar, .element-controls .is-on";
+const GLASS_LIT = ".theme-chip.active, .action-bar, .element-controls .is-on, .btn-primary, .canvas-add-btn, .lb-grip";
 let glassEl = null;
 let glassAt = null;
 let glassX = 0;

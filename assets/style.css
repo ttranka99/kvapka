@@ -19,6 +19,13 @@
     linear-gradient(160deg, #3a4357 0%, #232a3a 55%, #161b2a 100%);
   --glass-edge: inset 0 1px 0 rgb(255 255 255 / .2), inset 0 0 0 1px rgb(255 255 255 / .06),
     0 6px 16px -8px rgb(18 26 70 / .6);
+  /* The same glass in pink, for the pink buttons (Export, +, switches…). */
+  --glass-pink: linear-gradient(180deg, rgb(255 255 255 / .22), rgb(255 255 255 / 0) 50%),
+    linear-gradient(160deg, #ff6bb8 0%, var(--pink-strong) 60%, #b92f76 100%);
+  --glass-pink-hover: linear-gradient(180deg, rgb(255 255 255 / .28), rgb(255 255 255 / 0) 50%),
+    linear-gradient(160deg, #ff7dc1 0%, #dc4893 60%, #c4357f 100%);
+  --glass-pink-edge: inset 0 1px 0 rgb(255 255 255 / .3), inset 0 0 0 1px rgb(255 255 255 / .1),
+    0 6px 16px -8px rgb(207 60 134 / .65);
   /* The far end of visual mode's gradient: pink into violet reads as "magic". */
   --violet: #8b5cf6;
   --pink-ring: rgba(251, 73, 163, 0.25);
@@ -370,12 +377,12 @@ button:active:not(:disabled),
 .btn-primary {
   color: var(--on-accent);
   font-weight: 600;
-  background: var(--pink-strong);
-  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--pink) 70%, transparent);
+  background: var(--glass-spot), var(--glass-pink);
+  box-shadow: var(--glass-pink-edge);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--pink-strong-hover);
+  background: var(--glass-spot), var(--glass-pink-hover);
 }
 
 .btn-primary:disabled {
@@ -1837,11 +1844,12 @@ body .lp-card.is-folding {
 }
 
 .switch[aria-checked="true"] {
-  background: var(--pink);
+  background: var(--glass-pink);
+  box-shadow: var(--glass-pink-edge);
 }
 
 .switch[aria-checked="true"]:hover {
-  background: var(--pink-hover);
+  background: var(--glass-pink-hover);
 }
 
 .switch[aria-checked="true"] .switch__thumb {
@@ -2717,8 +2725,8 @@ body.is-dnd-dragging .span-handle {
   position: absolute;
   z-index: 45;
   color: var(--on-accent);
-  background: var(--pink);
-  box-shadow: 0 0 0 2px var(--surface), 0 4px 10px -2px color-mix(in srgb, var(--pink) 50%, transparent);
+  background: var(--glass-spot), var(--glass-pink);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 0 0 2px var(--surface), 0 4px 10px -2px color-mix(in srgb, var(--pink) 50%, transparent);
   transform: translate(-50%, -50%);
 }
 
@@ -2742,7 +2750,7 @@ html:not(.has-action-bar) .canvas-add-btn:hover {
 }
 
 .canvas-add-btn:hover {
-  background: var(--pink-hover);
+  background: var(--glass-spot), var(--glass-pink-hover);
 }
 
 /* Outranks the generic button:active press rule, which would drop the
@@ -2919,7 +2927,8 @@ body.is-resizing-chart .element-controls {
 
 .element-controls button:hover {
   color: var(--on-accent);
-  background: var(--pink);
+  background: var(--glass-pink);
+  box-shadow: var(--glass-pink-edge);
 }
 
 .element-controls button:active {
@@ -3003,12 +3012,13 @@ body.is-resizing-chart .element-controls {
 }
 
 .action-bar-btn:active {
-  background: var(--pink);
+  background: var(--glass-pink);
 }
 
 @media (hover: hover) {
   .action-bar-btn:hover {
-    background: var(--pink);
+    background: var(--glass-pink);
+    box-shadow: var(--glass-pink-edge);
   }
 }
 
@@ -4836,7 +4846,10 @@ body.is-dnd-dragging .canvas-add-scope {
    declared on them, not on :root, so it reads their own --mx/--my. */
 .theme-chip.active,
 .action-bar,
-.element-controls .is-on {
+.element-controls .is-on,
+.btn-primary,
+.canvas-add-btn,
+.lb-grip {
   --glass-spot: radial-gradient(60px circle at var(--mx, 50%) var(--my, -30%), rgb(255 255 255 / .24), rgb(255 255 255 / 0) 70%);
 }
 
