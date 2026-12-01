@@ -2682,8 +2682,8 @@ body.is-dnd-dragging .span-handle {
   z-index: 39;
 }
 .canvas-add-btn {
-  --icon-size: 22px;
-  --icon-glyph: 12px;
+  --icon-size: 26px;
+  --icon-glyph: 14px;
   position: absolute;
   z-index: 45;
   color: var(--on-accent);
@@ -2694,9 +2694,11 @@ body.is-dnd-dragging .span-handle {
 
 /* Hover mode: hidden, and deaf to clicks, until its trigger is hovered.
    Un-revealing is instant so the "×" cluster can take over the same pixels;
-   only the reveal fades. */
+   only the reveal moves: it grows out of its spot on the hover zone (scale,
+   separate from the centring transform), ease-out. */
 html:not(.has-action-bar) .canvas-add-btn {
   opacity: 0;
+  scale: .6;
   pointer-events: none;
   transition: none;
 }
@@ -2704,8 +2706,9 @@ html:not(.has-action-bar) .canvas-add-btn {
 html:not(.has-action-bar) :is(.canvas-add-zone, .chart-resize-handle, .row-resize-handle, .stack-resize-handle):hover + .canvas-add-btn,
 html:not(.has-action-bar) .canvas-add-btn:hover {
   opacity: 1;
+  scale: 1;
   pointer-events: auto;
-  transition: opacity var(--fast) var(--ease-out);
+  transition: opacity var(--fast) var(--ease-out), scale var(--base) var(--ease-out);
 }
 
 .canvas-add-btn:hover {
@@ -2789,9 +2792,13 @@ body.is-resizing-chart .element-controls {
    only selects it. Slate at rest, pink under the pointer.
 -----------------------------------------------------*/
 .element-controls {
+  /* Clear of the card's own corner: past its rounding (about 0.3 of the
+     radius) and its border, and the same on screen mid camera move (the
+     inset is in canvas px, so it undoes k too). */
+  --controls-inset: calc((var(--el-radius, 6px) * .3 + 5px) * var(--camera-inv, 1));
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: var(--controls-inset);
+  right: var(--controls-inset);
   z-index: 46;
   display: flex;
   /* The cluster is a fixed size on screen: mid camera move it undoes the
@@ -2822,20 +2829,21 @@ body.is-resizing-chart .element-controls {
   pointer-events: none;
 }
 
-/* The square sibling of .icon-circle: same tokens and centring, but a corner
-   radius, so the cluster reads as a toolbar. */
+/* Small floating pills, like the redesign's other floating controls (a
+   floating layer: exempt from the concentric radii): surface, ink glyph, a
+   soft lift; pink on hover. */
 .element-controls button {
-  --icon-size: 22px;
+  --icon-size: 24px;
   --icon-glyph: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: var(--icon-size);
   height: var(--icon-size);
-  border-radius: var(--r-xs);
-  color: var(--on-accent);
-  background: var(--slate);
-  box-shadow: 0 2px 6px -1px rgba(28, 33, 40, 0.35);
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line), 0 3px 8px -2px rgba(28, 33, 40, 0.28);
   opacity: 0;
   pointer-events: none;
   /* Spacing is a margin, not the cluster's gap, so it can fold with the ×. */
@@ -2844,7 +2852,7 @@ body.is-resizing-chart .element-controls {
 }
 
 .element-controls button + button {
-  margin-left: 3px;
+  margin-left: 4px;
 }
 
 /* Shown, and live, on the hovered or selected card (with a mouse beside the
@@ -2865,6 +2873,8 @@ body.is-resizing-chart .element-controls {
    like any button and previews the unlock. */
 .element-controls .icon-btn.is-on {
   opacity: 1;
+  color: var(--on-accent);
+  background: var(--slate);
 }
 
 /* At rest the × folds away so the lock sits alone in the corner. Hovering or
@@ -2877,7 +2887,12 @@ body.is-resizing-chart .element-controls {
 }
 
 .element-controls button:hover {
+  color: var(--on-accent);
   background: var(--pink);
+}
+
+.element-controls button:active {
+  transform: scale(var(--motion-scale));
 }
 
 .element-controls button svg {
