@@ -213,6 +213,8 @@ export const exportKinds = () => [...FIRST_KINDS, ...visualTypes().filter(k => !
  * The page's export boxes, as collectPageBoxes() (layout/pageBoxes.js):
  * { kind, x, y, width, height, z, tabOrder } in export order, rounded, or
  * null when today renders nothing (a slicer row or KPI band overflows).
+ * `header` is the header's rect { x, y, width, height }, rounded, or null
+ * when the page has none (0 px tall); the export draws it as a text box.
  * `diagnostics` are the active conditions without the engine-only fit codes,
  * so they equal today's warnings.
  */
@@ -221,7 +223,11 @@ export function pageBoxes(page, theme) {
   const diagnostics = s.diagnostics
     .filter(d => d.active && !isEngineOnly(d.code))
     .map(({ code, severity, message }) => ({ code, severity, message }));
-  if (s.invalid) return { boxes: null, diagnostics, canvas: s.canvas };
+  const hd = s.layout.header;
+  const header = hd && hd.w > 0 && hd.h > 0
+    ? { x: Math.round(hd.x), y: Math.round(hd.y), width: Math.round(hd.w), height: Math.round(hd.h) }
+    : null;
+  if (s.invalid) return { boxes: null, header, diagnostics, canvas: s.canvas };
 
   const elements = (page && page.elements) || {};
   // The walked order: the theme's, with a page's header override applied.
@@ -244,7 +250,7 @@ export function pageBoxes(page, theme) {
   }));
   // `ids` runs parallel to `boxes` (the goldens compare boxes only), so the
   // export can find each box's element (its title).
-  return { boxes, ids: entries.map(e => e.id), diagnostics, canvas: s.canvas };
+  return { boxes, ids: entries.map(e => e.id), header, diagnostics, canvas: s.canvas };
 }
 
 /** Whether the page fits: no active blocking diagnostic. */

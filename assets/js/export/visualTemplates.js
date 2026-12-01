@@ -272,3 +272,26 @@ export const CHART_KIND_PBIR = {
   },
   treemap: { visualType: "treemap" }
 };
+
+// The page header's text box: bold, Power BI's default font and colour
+// (null), no background. The header has no card, so no shadow either.
+export const HEADER_TEXT_STYLE = { bold: true, fontSize: 18, fontFamily: null, color: null };
+
+/** A textbox visual holding one run of `text` in `style`. */
+export function textboxVisual(text, style = HEADER_TEXT_STYLE) {
+  const textStyle = {};
+  if (style.bold) textStyle.fontWeight = "bold";
+  textStyle.fontSize = style.fontSize + "pt";
+  if (style.fontFamily !== null) textStyle.fontFamily = style.fontFamily;
+  if (style.color !== null) textStyle.color = style.color;
+  return {
+    visualType: "textbox",
+    objects: {
+      general: [{ properties: { paragraphs: [{ textRuns: [{ value: text, textStyle }] }] } }]
+    },
+    visualContainerObjects: {
+      background: [{ properties: { show: { expr: { Literal: { Value: "false" } } } } }]
+    },
+    drawVisualHeader: false
+  };
+}
