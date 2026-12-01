@@ -26,56 +26,37 @@ body.section-prvky .main {
   display: none;
 }
 
-/* .elements__card shares .theme-editor__dialog's rule in theme-editor.css. */
-/* --- Head ------------------------------------------------------------ */
-.elements__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 20px;
-  padding: 18px 20px 10px;
-}
-
-.elements__heading {
-  flex: 1 1 220px;
+/* The frame is ui/sectionFrame.js: Studio's head row, card and viewport by
+   shared rules in style.css (.section-head, .section-card, .section-preview);
+   its surface is shared with .theme-editor__dialog in theme-editor.css. Only
+   the placement that Studio does in JS is written here. */
+.section-frame {
+  position: relative;
+  flex: 1;
   min-width: 0;
 }
 
-.elements__title {
-  font-size: var(--fs-xl);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+.section-title {
+  font-size: var(--fs-lg);
 }
 
-.elements__lead {
-  margin-top: 2px;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
+/* The card floats where Studio's does: a gutter inside the stage, under the
+   head row, a gutter kept free below it. */
+.section-card {
+  position: absolute;
+  top: calc(var(--stage-head) + var(--gutter));
+  left: var(--gutter);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: var(--lp-card-w);
+  max-height: calc(100% - var(--stage-head) - 2 * var(--gutter) - 8px);
+  overflow: hidden;
 }
 
-/* One slate pill slides to the chosen type (.has-thumb, ui/thumb.js). */
-.elements__types {
-  flex: 0 1 460px;
-  min-width: 320px;
-}
-
-/* Page, then the visual types. */
-.elements__types.segmented--4 {
-  grid-template-columns: repeat(4, 1fr);
-}
-
-.elements__type {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  position: relative;
-}
-
-/* A customized type says so on its tab. */
-.elements__type-dot,
-.el-group__dot {
+/* A group, or a visual on the board, with edits says so with a dot. */
+.el-group__dot,
+.el-board__dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -85,18 +66,10 @@ body.section-prvky .main {
   transition: opacity var(--base) var(--ease-fade), transform var(--base) var(--ease-out);
 }
 
-.elements__type.has-changes .elements__type-dot,
-.el-group.has-changes .el-group__dot {
+.el-group.has-changes .el-group__dot,
+.el-board__item.has-changes .el-board__dot {
   opacity: 1;
   transform: none;
-}
-
-/* Discard and Save & Apply at the right end, as in the layout editor. */
-.elements__head-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
 }
 
 /* Unsaved edits: a dot on the save button, popping in and out. */
@@ -121,15 +94,6 @@ body.section-prvky .main {
 .elements__save.is-dirty .elements__save-dot {
   opacity: 1;
   scale: 1;
-}
-
-/* --- Body: controls | stage ------------------------------------------- */
-/* .elements__body shares .theme-editor__body's rule in theme-editor.css. */
-.elements__controls {
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-strong) transparent;
-  padding: 8px 20px 20px;
 }
 
 /* ----------------------------------------------------
@@ -330,13 +294,20 @@ body.section-prvky .main {
   margin-top: 8px;
 }
 
+/* One row, always (more options than fit are a dropdown, styleControls.js
+   SEGMENT_MAX): the options share it, a long label ends in an ellipsis. */
 .el-toggle {
   display: flex;
-  flex-wrap: wrap;
 }
 
 .el-toggle .theme-toggle__option {
   flex: 1;
+  min-width: 0;
+  /* Shared room: a slim side padding, so four labels fit the card. */
+  padding: 0 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* An on/off field: the switch sits on the label's line. */
@@ -364,7 +335,7 @@ body.section-prvky .main {
   position: relative;
   width: 30px;
   height: 30px;
-  border-radius: var(--r-xs);
+  border-radius: calc(var(--r-sm) - 4px);   /* concentric with .el-preset */
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line);
 }
@@ -409,11 +380,22 @@ body.section-prvky .main {
   box-shadow: inset 0 0 0 1px var(--pink);
 }
 
+/* Mixed: the visuals differ until a value is set for all of them. */
+.el-field.is-mixed .theme-field__range {
+  opacity: 0.4;
+}
+
+.el-field.is-mixed .el-color__chip {
+  background: repeating-linear-gradient(135deg, var(--surface-2) 0 4px, var(--line-strong) 4px 5px);
+}
+
 .el-color__chip {
   width: 22px;
   height: 22px;
   flex-shrink: 0;
-  border-radius: 5px;
+  /* Concentric, eased (css.md): 5px into an 8px field, past half its radius,
+     so it stays at half: 4px. */
+  border-radius: 4px;
   box-shadow: inset 0 0 0 1px var(--line-strong);
   transition: background var(--fast) var(--ease-fade);
 }
@@ -452,8 +434,7 @@ body.section-prvky .main {
   box-shadow: 0 0 0 1px var(--line), var(--shadow-card);
 }
 
-.el-color-panel__label,
-.elements__strip-label {
+.el-color-panel__label {
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--ink-3);
@@ -569,55 +550,29 @@ body.section-prvky .main {
 }
 
 /* ----------------------------------------------------
-   STAGE
+   PREVIEW — the board in the section's stage room.
 -----------------------------------------------------*/
-.elements__stage {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-
-/* Like the layout editor's stage toolbar (.theme-stage__toolbar): label left,
-   tools right. */
-.elements__toolbar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 20px;
-}
-
-.elements__toolbar-label {
-  font-size: var(--fs-md);
+/* Holding Compare: the defaults are on screen, and it says so. */
+.elements__badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
   font-weight: 600;
+  color: var(--on-accent);
+  background: var(--slate);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity var(--base) var(--ease-fade), transform var(--base) var(--ease-out);
+  pointer-events: none;
 }
 
-.elements__tools {
-  display: flex;
-  gap: 2px;
-  margin-left: auto;
-}
-
-/* Icon-only, like the top bar's undo / redo (.history-btn). */
-.elements__tool {
-  width: 36px;
-  padding: 0;
-}
-
-.elements__tool svg {
-  width: 18px;
-  height: 18px;
-}
-
-.elements__tool:disabled {
-  color: var(--ink-4);
-  cursor: default;
-}
-
-/* A pressed tool reads like the open project menu (.project-menu-btn). */
-.elements__tool[aria-pressed="true"] {
-  color: var(--pink-text);
-  background: var(--pink-soft);
+.section-preview.is-comparing .elements__badge {
+  opacity: 1;
+  transform: none;
 }
 
 /* Compare is held, not clicked: the press is the state. */
@@ -631,156 +586,35 @@ body.section-prvky .main {
   background: var(--slate);
 }
 
-.elements__viewport {
-  position: relative;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 240px;
-  margin: 0 20px;
-  overflow: auto;
-  border-radius: var(--r-md);
-  /* The main stage's tinted look around the page mock. No dots. */
-  background: var(--stage-bg);
+/* --- Board (elements/board.js) ------------------------------------------------ */
+/* The viewport is the draft page (Studio's stage viewport, painted with the
+   page colour); the visuals stand on it right of the card, as Studio's camera
+   keeps the sheet clear of its card. A click beside them selects the page.
+   Rings, glide and fade-in are shared with the Studio canvas (style.css) and
+   the layout editor (theme-editor.css). */
+.section-preview {
+  background: var(--board-page, var(--page-bg-default));
+  cursor: pointer;
+  transition: background-color var(--slow) var(--ease-fade);
 }
 
-/* Zoom pill floats bottom right over the preview. */
-.elements__zoom {
+.el-board {
   position: absolute;
-  right: 12px;
-  bottom: 12px;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-card);
+  inset: 0;
+  left: calc(var(--lp-card-w) + var(--gutter));
 }
 
-.elements__zoom .elements__tool {
-  width: 30px;
-  height: 30px;
-}
-
-.elements__zoom .elements__tool svg {
-  width: 16px;
-  height: 16px;
-}
-
-.elements__zoom-value {
-  min-width: 52px;
-  height: 30px;
-  padding: 0 6px;
-  border-radius: var(--r-pill);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
-}
-
-.elements__zoom-value:hover {
-  color: var(--pink-text);
-  background: var(--pink-soft);
-}
-
-/* Holding Compare: the defaults are on screen, and it says so. */
-.elements__badge {
+.el-board__item {
   position: absolute;
-  top: 12px;
-  left: 12px;
-  padding: 4px 10px;
-  border-radius: var(--r-pill);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--on-accent);
-  background: var(--slate);
-  opacity: 0;
-  transform: translateY(-4px);
-  transition: opacity var(--base) var(--ease-fade), transform var(--base) var(--ease-out);
-  pointer-events: none;
+  border-radius: var(--r-xs);
+  cursor: pointer;
+  transition: box-shadow var(--fast) var(--ease-fade);
 }
 
-.elements__viewport.is-comparing .elements__badge {
-  opacity: 1;
-  transform: none;
-}
-
-/* The zoom box has the mock's zoomed size, so the viewport centres and
-   scrolls it by its real footprint. The frame inside keeps Power BI's px. */
-.elements__zoom-box {
-  position: relative;
-  flex-shrink: 0;
-  margin: 48px 48px 64px;
-  transition: width var(--slow) var(--ease-in-out), height var(--slow) var(--ease-in-out);
-}
-
-.elements__zoom-box > .el-frame {
+.el-board__dot {
   position: absolute;
-  top: 0;
-  left: 0;
-  transform: scale(var(--zoom, 1));
-  transform-origin: 0 0;
-  transition: width var(--slow) var(--ease-in-out), height var(--slow) var(--ease-in-out),
-    transform var(--slow) var(--ease-in-out);
-}
-
-/* Drag-driven size changes (the handles resize the box's contents) never ease. */
-.elements__zoom-box > .el-frame.is-dragging {
-  transition: none;
-}
-
-.elements__strip {
-  padding: 12px 20px 16px;
-}
-
-.elements__strip-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  margin-top: 8px;
-}
-
-/* Every mock at the same small scale, so their sizes compare truly. */
-.elements__strip-item {
-  --mini: 0.42;
-  position: relative;
-  padding: 10px;
-  border-radius: var(--r-md);
-  /* The draft page background (elementsSection.js syncStripPage). */
-  background: var(--strip-page, var(--page-bg, var(--page-bg-default)));
-  box-shadow: var(--shadow-float);
-  transition: box-shadow var(--fast) var(--ease-fade), background-color var(--slow) var(--ease-fade);
-}
-
-.elements__strip-item:hover {
-  box-shadow: inset 0 0 0 1px var(--pink);
-}
-
-.elements__strip-item.is-active {
-  box-shadow: inset 0 0 0 2px var(--pink);
-}
-
-.elements__strip-item .el-frame {
-  zoom: var(--mini);
-  pointer-events: none;
-}
-
-/* The mocks are spans inside the button; they were divs. */
-.elements__strip-item .el-frame,
-.elements__strip-item .el-title,
-.elements__strip-item .el-kpi__category {
-  display: block;
-}
-
-.elements__note {
-  margin-top: 10px;
-  font-size: var(--fs-xs);
-  color: var(--ink-3);
+  top: -10px;
+  right: -10px;
 }
 
 /* ----------------------------------------------------
@@ -837,31 +671,6 @@ body.section-prvky .main {
   outline-offset: 6px;
 }
 
-/* The page mock (elementPreview.js buildPageFrame): an empty page in its
-   background colour, with ghost visuals so the contrast shows. */
-.el-page {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  grid-template-rows: 11% 18% 1fr;
-  gap: 3%;
-  padding: 4%;
-  border: 0;
-  border-radius: 2px;
-  background: var(--page-bg, var(--page-bg-default));
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 10px 30px rgba(15, 23, 42, 0.08);
-}
-
-.el-page__ghost {
-  grid-column: span 2;
-  border-radius: 4px;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgba(37, 36, 35, 0.06), 0 1px 3px rgba(37, 36, 35, 0.06);
-}
-
-.el-page__ghost--chart {
-  grid-column: span 3;
-}
-
 /* A switched-off part eases shut and the rest slides into its place. */
 .el-fold {
   display: grid;
@@ -890,14 +699,6 @@ body.section-prvky .main {
 
 @keyframes el-frame-out {
   to { opacity: 0; translate: 0 -4px; scale: 0.98; }
-}
-
-.el-frame.m-enter {
-  animation: el-frame-in var(--slow) var(--ease-out);
-}
-
-.el-frame.m-leave {
-  animation: el-frame-out var(--fast) var(--ease-out) forwards;
 }
 
 /* The visual header's icons: shown over a Power BI visual on hover. */
@@ -1043,48 +844,9 @@ body.section-prvky .main {
   vector-effect: non-scaling-stroke;
 }
 
-.el-chart__dot {
-  fill: #fff;
-  stroke: #118dff;
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-
 .el-chart__axis text {
   font-size: var(--fs-xs);
   fill: #605e5c;
-}
-
-/* Power BI's tooltip, over the highlighted point while the plot is hovered
-   (or its switch is pointed at). */
-.el-tooltip {
-  position: absolute;
-  left: 64%;
-  top: 44%;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 6px 10px;
-  border-radius: 2px;
-  font-size: var(--fs-xs);
-  color: var(--on-accent);
-  background: #252423;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-  opacity: 0;
-  transform: translateY(4px);
-  transition: opacity var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out);
-  pointer-events: none;
-}
-
-.el-tooltip__label {
-  opacity: 0.75;
-}
-
-.el-frame[data-tooltip="on"] .el-chart__plot:hover ~ .el-tooltip,
-.el-frame[data-tooltip="on"] .el-tooltip.is-linked,
-.el-frame[data-tooltip="on"] .el-tooltip.el-pulse {
-  opacity: 1;
-  transform: none;
 }
 
 /* ----------------------------------------------------
@@ -1101,361 +863,316 @@ body.section-prvky .main {
   box-shadow: var(--shadow, 0 0 transparent), inset 0 0 0 999px color-mix(in srgb, var(--pink) 6%, transparent);
 }
 
-.el-frame.lit-border .el-guide--border,
-.el-frame.lit-shadow .el-guide--shadow,
-.el-frame.lit-padding .el-guide--padding {
-  opacity: 1;
+/* ----------------------------------------------------
+   KINDS — the chart's kinds at the top of the card
+   (elements/kindPicker.js): the segmented control's
+   track and slate thumb, as a grid of library icons.
+-----------------------------------------------------*/
+.el-kinds {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px;
+  margin-bottom: 20px;
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.el-kinds__all,
+.el-kinds__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* Concentric with the track (css.md): its radius minus its padding. */
+  border-radius: calc(var(--r-md) - 4px);
+  color: var(--ink-2);
+  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
+}
+
+.el-kinds__all {
+  grid-column: 1 / -1;
+  height: 30px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.el-kinds__item {
+  aspect-ratio: 1;
+}
+
+.el-kinds__item svg {
+  width: 18px;
+  height: 18px;
+}
+
+.el-kinds__all:hover,
+.el-kinds__item:hover {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.el-kinds .is-active,
+.el-kinds .is-active:hover {
+  color: var(--on-accent);
+  background: var(--slate);
+}
+
+.el-kinds__all:focus-visible,
+.el-kinds__item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--pink-ring), inset 0 0 0 1px var(--pink);
 }
 
 /* ----------------------------------------------------
-   GUIDES — what a value is, drawn where it acts while
-   it is being set; they linger a moment, then fade.
+   THEME — the company theme in the Page settings
+   (elements/themeBlock.js): theme cards in one radio
+   group, the active one with the selected ring and a
+   check; a drop zone for a theme file under them.
 -----------------------------------------------------*/
-.el-guide {
-  position: absolute;
-  pointer-events: none;
+.el-theme {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.el-theme__title {
+  margin: 0;
+}
+
+.el-theme__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.el-theme__item {
+  position: relative;
+}
+
+.el-theme__card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  text-align: left;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  transition: box-shadow var(--fast) var(--ease-fade);
+}
+
+.el-theme__card:hover {
+  box-shadow: inset 0 0 0 1px var(--ink-4);
+}
+
+/* Active: the ring a selected visual wears on the canvas. */
+.el-theme__card[aria-checked="true"],
+.el-theme__card:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--pink), 0 0 0 6px var(--pink-ring);
+}
+
+.el-theme__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* An uploaded theme keeps room for its ×. */
+.el-theme__item .el-theme__top {
+  padding-right: 26px;
+}
+
+.el-theme__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.el-theme__check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--pink);
   opacity: 0;
-  transition: opacity var(--slow) var(--ease-fade);
+  transform: scale(0.6);
+  transition: opacity var(--base) var(--ease-fade), transform var(--base) var(--ease-out);
 }
 
-/* Corner radius: a dashed arc on each corner, the size of the radius. */
-.el-guide--radius {
-  inset: 0;
-}
-
-.el-guide__corner {
-  position: absolute;
-  width: var(--r, 0px);
-  height: var(--r, 0px);
-  border: 0 dashed var(--pink);
-}
-
-.el-guide__corner--tl { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: var(--r, 0px); }
-.el-guide__corner--tr { top: 0; right: 0; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: var(--r, 0px); }
-.el-guide__corner--bl { bottom: 0; left: 0; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: var(--r, 0px); }
-.el-guide__corner--br { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: var(--r, 0px); }
-
-/* The arc's centre, so the radius reads as a length. */
-.el-guide__corner--br::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 5px;
-  height: 5px;
-  margin: -2.5px 0 0 -2.5px;
-  border-radius: 50%;
-  background: var(--pink);
-}
-
-/* Padding: hatched bands between the border and the content. */
-.el-guide--padding {
-  inset: var(--bw, 0px);
-}
-
-.el-guide__band {
-  position: absolute;
-  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--pink) 35%, transparent) 0 2px, color-mix(in srgb, var(--pink) 10%, transparent) 2px 6px);
-}
-
-.el-guide__band--top { top: 0; left: 0; right: 0; height: var(--pt, 0px); }
-.el-guide__band--bottom { bottom: 0; left: 0; right: 0; height: var(--pb, 0px); }
-.el-guide__band--left { top: var(--pt, 0px); bottom: var(--pb, 0px); left: 0; width: var(--pl, 0px); }
-.el-guide__band--right { top: var(--pt, 0px); bottom: var(--pb, 0px); right: 0; width: var(--pr, 0px); }
-
-/* Shadow: where the shadow's box lands, and which way it falls. */
-.el-guide--shadow {
-  inset: 0;
-  border: 1.5px dashed var(--pink);
-  border-radius: var(--r, 0px);
-  transform: translate(var(--sdx, 0px), var(--sdy, 0px)) scale(1.02);
-}
-
-.el-frame[data-shadow="off"] .el-guide--shadow {
-  border-color: var(--ink-4);
+.el-theme__card[aria-checked="true"] .el-theme__check {
+  opacity: 1;
   transform: none;
 }
 
-.el-frame[data-shadow="inner"] .el-guide--shadow {
-  transform: translate(var(--sdx, 0px), var(--sdy, 0px)) scale(0.96);
-}
-
-/* Border: a halo tracing the edge. */
-.el-guide--border {
-  inset: -5px;
-  border: 2px solid var(--pink);
-  border-radius: calc(var(--r, 0px) + 5px);
-  box-shadow: 0 0 0 4px var(--pink-ring);
-}
-
-/* Text size: rulers at the top and bottom of the text being sized. */
-.el-guide--ruler {
-  left: -14px;
-  right: -14px;
-}
-
-.el-guide__rule {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border-top: 1.5px dashed var(--pink);
-}
-
-.el-guide__rule--top { top: 0; }
-.el-guide__rule--bottom { bottom: 0; }
-
-.el-frame.show-radius .el-guide--radius,
-.el-frame.show-padding .el-guide--padding,
-.el-frame.show-shadow .el-guide--shadow,
-.el-frame.show-border .el-guide--border,
-.el-frame.show-ruler .el-guide--ruler {
-  opacity: 1;
-  transition-duration: var(--fast);
-}
-
-/* The value being set, on a pill beside what it sets. */
-.el-tag {
-  position: absolute;
-  z-index: 3;
-  padding: 3px 8px;
+/* The palette, as one bar (a pill: it keeps its shape). */
+.el-theme__bar {
+  display: flex;
+  height: 10px;
+  overflow: hidden;
   border-radius: var(--r-pill);
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.el-theme__swatch {
+  flex: 1;
+}
+
+.el-theme__remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--ink-3);
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
+}
+
+.el-theme__item:hover .el-theme__remove,
+.el-theme__item:focus-within .el-theme__remove {
+  opacity: 1;
+}
+
+.el-theme__remove:hover,
+.el-theme__remove:focus-visible {
+  outline: none;
+  color: var(--error);
+  background: var(--error-bg);
+}
+
+.el-theme__remove svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* The drop zone: the familiar upload area, icon and text centred. Dashed
+   until the pointer or a file is over it; then pink, and the arrow bobs. */
+.el-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 20px 16px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--r-md);
+  text-align: center;
+  color: var(--ink-2);
+  background: transparent;
+  transition: border-color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
+}
+
+.el-drop:hover,
+.el-drop.is-over,
+.el-drop:focus-visible {
+  outline: none;
+  border-color: var(--pink);
+  background: var(--pink-soft);
+}
+
+.el-drop:focus-visible {
+  box-shadow: 0 0 0 3px var(--pink-ring);
+}
+
+/* A circle: it keeps its shape (the radius rule exempts it). */
+.el-drop__badge {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
+}
+
+.el-drop:hover .el-drop__badge,
+.el-drop.is-over .el-drop__badge,
+.el-drop:focus-visible .el-drop__badge {
   color: var(--on-accent);
   background: var(--pink);
-  box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--pink) 80%, transparent);
-  transform: translate(-50%, 0) scale(calc(1 / var(--zoom, 1)));
-  transform-origin: 50% 0;
-  opacity: 0;
-  transition: opacity var(--slow) var(--ease-fade);
-  pointer-events: none;
 }
 
-.el-frame.tag-side .el-tag {
-  transform: scale(calc(1 / var(--zoom, 1)));
-  transform-origin: 0 50%;
+.el-drop__icon {
+  width: 18px;
+  height: 18px;
 }
 
-.el-frame.show-tag .el-tag {
-  opacity: 1;
-  transition-duration: var(--fast);
+.el-drop:hover .el-drop__icon,
+.el-drop.is-over .el-drop__icon {
+  animation: el-drop-bob var(--slower) var(--ease-in-out) infinite alternate;
 }
 
-/* A pulse on the part just changed (motion.js R7). */
-@keyframes el-pulse {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pink) 55%, transparent); }
-  100% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--pink) 0%, transparent); }
+@keyframes el-drop-bob {
+  from { transform: none; }
+  to { transform: translateY(-3px); }
 }
 
-.el-part.el-pulse {
-  animation: el-pulse var(--slower) var(--ease-out) 2;
+.el-drop__title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--ink);
 }
 
-.el-mock.el-pulse {
-  animation: el-pulse-box calc(var(--slower) * 2) var(--ease-out);
+.el-drop__hint {
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
 }
 
-@keyframes el-pulse-box {
-  0% { outline: 3px solid color-mix(in srgb, var(--pink) 60%, transparent); outline-offset: 0; }
-  100% { outline: 3px solid color-mix(in srgb, var(--pink) 0%, transparent); outline-offset: 10px; }
+.el-drop:hover .el-drop__title,
+.el-drop.is-over .el-drop__title {
+  color: var(--pink-text);
 }
 
 /* ----------------------------------------------------
-   HIGHLIGHT CHANGES — every part no longer at its
-   default glows pink.
------------------------------------------------------*/
-.el-frame.show-changes .el-part.is-changed {
-  outline-color: var(--pink);
-  background-color: color-mix(in srgb, var(--pink) 10%, transparent);
-}
-
-.el-part::after {
-  content: "";
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--pink);
-  box-shadow: 0 0 0 2px #fff;
-  opacity: 0;
-  scale: 0.4;
-  transition: opacity var(--base) var(--ease-fade), scale var(--base) var(--ease-out);
-  pointer-events: none;
-}
-
-.el-frame.show-changes .el-part.is-changed::after {
-  opacity: 1;
-  scale: 1;
-}
-
-.el-frame.show-changes.changed-border .el-guide--border,
-.el-frame.show-changes.changed-shadow .el-guide--shadow,
-.el-frame.show-changes.changed-padding .el-guide--padding {
-  opacity: 0.85;
-}
-
-.el-frame.show-changes .el-mock.is-changed {
-  outline-color: var(--pink);
-}
-
-/* ----------------------------------------------------
-   HANDLES — drag the corner to round it, the inner
-   left edge to pad it.
------------------------------------------------------*/
-.el-handle {
-  position: absolute;
-  z-index: 2;
-  opacity: 0;
-  transition: opacity var(--fast) var(--ease-fade);
-  touch-action: none;
-}
-
-.el-frame:hover .el-handle,
-.el-frame.is-dragging .el-handle {
-  opacity: 1;
-}
-
-/* On the arc of the bottom-right corner, 45° round. */
-.el-handle--radius {
-  right: calc(var(--r, 0px) * 0.2929 - 7px);
-  bottom: calc(var(--r, 0px) * 0.2929 - 7px);
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--pink);
-  box-shadow: 0 0 0 3px #fff, 0 2px 6px rgba(0, 0, 0, 0.3);
-  cursor: nwse-resize;
-}
-
-/* Padding: the content box, outlined while the mock is hovered, with a grip
-   mid-edge. Sizes are divided by the zoom so grips stay the same size on
-   screen. */
-.el-content {
-  --px: calc(1px / var(--zoom, 1));
-  position: absolute;
-  z-index: 2;
-  top: calc(var(--bw, 0px) + var(--pt, 0px));
-  right: calc(var(--bw, 0px) + var(--pr, 0px));
-  bottom: calc(var(--bw, 0px) + var(--pb, 0px));
-  left: calc(var(--bw, 0px) + var(--pl, 0px));
-  border: var(--px) dashed color-mix(in srgb, var(--pink) 70%, transparent);
-  border-radius: calc(3 * var(--px));
-  opacity: 0;
-  transition: opacity var(--base) var(--ease-fade);
-  pointer-events: none;
-}
-
-.el-frame:hover .el-content,
-.el-frame.is-dragging .el-content {
-  opacity: 1;
-}
-
-.el-grip {
-  position: absolute;
-  border-radius: var(--r-pill);
-  background: var(--pink);
-  box-shadow: 0 0 0 calc(2 * var(--px)) #fff, 0 calc(1 * var(--px)) calc(4 * var(--px)) rgba(0, 0, 0, 0.25);
-  pointer-events: auto;
-  touch-action: none;
-  transition: scale var(--fast) var(--ease-out), background var(--fast) var(--ease-fade);
-}
-
-/* A generous invisible hit area around the small pill. */
-.el-grip::before {
-  content: "";
-  position: absolute;
-  inset: calc(-6 * var(--px));
-}
-
-.el-grip--top,
-.el-grip--bottom {
-  left: 50%;
-  width: calc(20 * var(--px));
-  height: calc(5 * var(--px));
-  margin-left: calc(-10 * var(--px));
-  cursor: ns-resize;
-}
-
-.el-grip--top { top: calc(-3 * var(--px)); }
-.el-grip--bottom { bottom: calc(-3 * var(--px)); }
-
-.el-grip--left,
-.el-grip--right {
-  top: 50%;
-  width: calc(5 * var(--px));
-  height: calc(20 * var(--px));
-  margin-top: calc(-10 * var(--px));
-  cursor: ew-resize;
-}
-
-.el-grip--left { left: calc(-3 * var(--px)); }
-.el-grip--right { right: calc(-3 * var(--px)); }
-
-.el-grip:hover,
-.el-grip.is-active {
-  scale: 1.25;
-  background: var(--pink-hover);
-}
-
-.el-frame.is-dragging,
-.el-frame.is-dragging * {
-  cursor: grabbing;
-  user-select: none;
-}
-
-/* ----------------------------------------------------
-   NARROW — the stage goes under the controls.
+   NARROW — the card goes under the board.
 -----------------------------------------------------*/
 @media (width <= 900px) {
-  .elements__body {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto;
+  /* The frame scrolls: the board on top, the card below it, in flow. */
+  .section-frame {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
   }
 
-  /* The mock goes above the controls, which scroll in their own pane, so an
-     edit is seen as it happens. The strip gives its room to the mock. */
-  .elements__stage {
-    order: -1;
-    padding-bottom: 12px;
-  }
-
-  .elements__viewport {
+  /* Tall enough for a type's kinds, and it clips like the stage does. */
+  .section-preview {
     flex: none;
-    height: 260px;
-    min-height: 0;
+    height: min(55vh, 440px);
+    overflow: hidden;
   }
 
-  .elements__controls {
-    max-height: 55vh;
+  .el-board {
+    left: 0;
   }
 
-  .elements__strip {
-    display: none;
-  }
-
-  .elements__types {
-    flex-basis: 100%;
-    min-width: 0;
+  .section-card {
+    position: static;
+    width: auto;
+    max-height: none;
+    /* In flow it is nested, not floating: concentric with the frame, as the
+       preview above it is. */
+    margin: 0 var(--stage-inset) var(--stage-inset);
+    border-radius: calc(var(--r-panel) - var(--stage-inset));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .el-part.el-pulse,
-  .el-mock.el-pulse {
-    animation: none;
-  }
-
-  /* Fades stay; nothing travels or grows. */
-  .el-frame.m-enter {
-    animation-name: fade-in;
-  }
-
-  .el-frame.m-leave {
-    animation-name: fade-out;
+  /* The upload arrow stays still; the colours still change. */
+  .el-drop__icon {
+    animation: none !important;
   }
 
   .sv-dd,
@@ -1466,10 +1183,5 @@ body.section-prvky .main {
 
   .el-chrome {
     translate: none !important;
-  }
-
-  .el-grip:hover,
-  .el-grip.is-active {
-    scale: 1;
   }
 }

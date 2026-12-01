@@ -119,7 +119,7 @@ body.theme-editor-open .main {
 }
 
 .theme-editor__dialog,
-.elements__card {
+.section-frame {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -217,8 +217,7 @@ body.theme-editor-open .main {
   display: none;
 }
 
-.theme-editor__body,
-.elements__body {
+.theme-editor__body {
   flex: 1;
   display: grid;
   /* The controls column is as wide as the sidebar card (sidebar minus its left
@@ -630,14 +629,16 @@ body.theme-editor-open .main {
    per region by data-key (motion.js playBoxes), as the Studio canvas does
    with its cards. A survivor glides from its old box, a newcomer fades in,
    a removed region fades out as a ghost. */
-.theme-region.is-moving {
+.theme-region.is-moving,
+.el-board__item.is-moving {
   transition: box-shadow var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade),
     left var(--base) var(--ease-in-out), top var(--base) var(--ease-in-out),
     width var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
 }
 
 /* transition: none so the start state lands without itself easing. */
-.theme-region.m-enter--fade {
+.theme-region.m-enter--fade,
+.el-board__item.m-enter--fade {
   opacity: 0;
   transition: none;
 }
@@ -1088,6 +1089,7 @@ body.theme-editor-reordering .theme-grip {
 @media (prefers-reduced-motion: reduce) {
   .theme-region,
   .theme-region.is-moving,
+  .el-board__item.is-moving,
   .theme-region--returning {
     transition: box-shadow var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade);
   }

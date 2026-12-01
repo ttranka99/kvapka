@@ -71,6 +71,12 @@
   --stage-edge: 0 0 0 1px var(--line);
   --r-panel: 22px;
   --r-control: 12px;
+  /* CONCENTRIC RADII (css.md): a child's radius is its parent's minus the inset
+     (border + padding), never under half the parent's; pills and circles keep
+     their shape. The insets the app nests in: */
+  --stage-inset: 8px;       /* the viewport inside the stage card */
+  --menu-pad: 6px;          /* a menu's or list's items inside it */
+  --r-menu-item: calc(var(--r-md) - var(--menu-pad));
   --stage-pad: 32px;
 
   --fs-xs: 11px;
@@ -440,7 +446,8 @@ button:active:not(:disabled),
    at its bottom edge instead of passing under frosted pills.
    Compact (≤900px) it stays the card's top row: see RESPONSIVE: shell.
 -----------------------------------------------------*/
-.stage-head {
+.stage-head,
+.section-head {
   position: relative;
   /* Above the viewport, so the Project menu hangs over the sheet's room. */
   z-index: var(--z-head);
@@ -459,7 +466,8 @@ button:active:not(:disabled),
   flex: 0 1 auto;
 }
 
-.stage-actions {
+.stage-actions,
+.section-actions {
   flex: none;
   display: flex;
   align-items: center;
@@ -482,7 +490,8 @@ button:active:not(:disabled),
   height: 22px;
 }
 
-.stage-head .btn {
+.stage-head .btn,
+.section-head .btn {
   height: 34px;
 }
 
@@ -877,7 +886,7 @@ button:active:not(:disabled),
   display: flex;
   flex-direction: column;
   min-width: 168px;
-  padding: 6px;
+  padding: var(--menu-pad);
   border-radius: var(--r-md);
   background: var(--surface);
   box-shadow: var(--shadow-menu);
@@ -900,7 +909,7 @@ button:active:not(:disabled),
   gap: 10px;
   height: 34px;
   padding: 0 10px;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-menu-item);
   color: var(--ink);
   font-size: var(--fs-md);
   text-align: left;
@@ -1170,7 +1179,7 @@ button:active:not(:disabled),
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  transition: background var(--fast) var(--ease-fade);
+  transition: background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
 }
 
 .lp-ico svg {
@@ -1334,7 +1343,8 @@ button:active:not(:disabled),
    with their button. They can't live in the strip, which clips, so each is placed by
    the button's slot in the foot: slot 0 is the bottom one (the toggle), so the bell
    is slot 4 and the language item slot 3. */
-.left-panel {
+.left-panel,
+.section-frame {
   --lp-foot-pad: 12px;
   --lp-slot: 46px;
   /* One width for the card, the bell's panel and the toasts, so they can't drift apart. */
@@ -1399,6 +1409,11 @@ button:active:not(:disabled),
   max-height: calc(100% - var(--stage-head) - 2 * var(--gutter) - 8px);
   overflow: hidden;
   scrollbar-gutter: auto;
+}
+
+/* The floating card's surface, shared by a section's card (ui/sectionFrame.js). */
+.lp-card,
+.section-card {
   border-radius: var(--r-panel);
   background: var(--surface-float);
   -webkit-backdrop-filter: blur(16px);
@@ -1500,20 +1515,28 @@ body .lp-card.is-folding {
 }
 
 /* No bar flicker while the card's height is moving. */
-.lp-card.is-morphing .lp-card-body {
+.lp-card.is-morphing .lp-card-body,
+.section-card.is-morphing .lp-card-body {
   overflow: hidden;
 }
 
 /* One pane per card kind; only the active one is laid out. While a morph runs
    the old one lies over the new, at its own width (set by JS), and fades out
    with a little blur. */
-.lp-card .lp-pane {
+.lp-card .lp-pane,
+.section-card .lp-pane {
   display: none;
+}
+
+.lp-card .lp-pane,
+.section-pane {
   padding: 4px 10px 18px 20px;
 }
 
 .lp-card .lp-pane.is-active,
-.lp-card .lp-pane.is-leaving {
+.lp-card .lp-pane.is-leaving,
+.section-card .lp-pane.is-active,
+.section-card .lp-pane.is-leaving {
   display: block;
 }
 
@@ -1766,6 +1789,11 @@ body .lp-card.is-folding {
   transform: translateX(14px);
 }
 
+/* Mixed (several visuals that differ, Customize Elements): the thumb waits halfway. */
+.switch[aria-checked="mixed"] .switch__thumb {
+  transform: translateX(7px);
+}
+
 .switch:focus-visible {
   outline: 2px solid var(--pink);
   outline-offset: 2px;
@@ -1938,14 +1966,16 @@ select {
 /* A search names the groups its hits come from. The card's own head names the
    group it shows, so there are no heads outside a search. */
 .lib-group + .lib-group {
-  margin-top: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
 }
 
 .lib-group-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 30px;
+  height: 24px;
   padding: 0 8px;
 }
 
@@ -1960,7 +1990,11 @@ select {
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  font-size: var(--fs-xs);
   font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -2007,6 +2041,7 @@ select {
   cursor: grab;
   touch-action: none;
   user-select: none;
+  transition: background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
 }
 
 .lib-item svg {
@@ -2182,8 +2217,10 @@ select {
 
 /* The sheet's room. Hidden overflow, so edge controls poking past the sheet
    can't raise a scrollbar and change the size the fit measures, and a zoomed sheet
-   is clipped at the head row above instead of passing under it. */
-.stage-viewport {
+   is clipped at the head row above instead of passing under it. A section's
+   preview (ui/sectionFrame.js) is the same room. */
+.stage-viewport,
+.section-preview {
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -2422,13 +2459,15 @@ select {
 }
 
 .canvas-element.selected,
-.canvas-element.selected:hover {
+.canvas-element.selected:hover,
+.el-board__item[aria-selected="true"] {
   z-index: 1;
   box-shadow: 0 0 0 2px var(--pink), 0 0 0 6px var(--pink-ring);
 }
 
 /* Keyboard focus: same pink ring; the selected shadow stays as is. */
-.canvas-element:focus-visible {
+.canvas-element:focus-visible,
+.el-board__item:focus-visible {
   outline: 2px solid var(--pink);
   outline-offset: 2px;
 }
@@ -2724,8 +2763,9 @@ body.is-resizing-chart .element-controls {
 }
 
 /* Mutual exclusion with the "+" controls, which can overlap this cluster:
-   a "+" or its hover trigger under the pointer wins. */
-#canvas:has(:is(.canvas-add-zone, .chart-resize-handle, .row-resize-handle, .stack-resize-handle, .canvas-add-btn):hover) .element-controls {
+   a "+" or its hover trigger under the pointer wins. The engaged lock is a
+   state mark and stays (it never hides, see .icon-btn.is-on below). */
+#canvas:has(:is(.canvas-add-zone, .chart-resize-handle, .row-resize-handle, .stack-resize-handle, .canvas-add-btn):hover) .element-controls button:not(.is-on) {
   opacity: 0;
 }
 
@@ -2920,15 +2960,13 @@ body.is-resizing-chart .action-bar {
   color: var(--pink);
 }
 
-/* Filled while a toast is on screen, in the colour of the most serious one
-   (renderBell() in warnings.js sets data-severity). The icon cell takes the
-   colour: the row is wider than the strip when compact. */
-.notification-bell.pulse-active {
-  color: var(--on-accent);
-}
-
+/* Filled while a toast is on screen, in the toast tone of the most serious one
+   (renderBell() in warnings.js sets data-severity): slate, amber, pink for
+   errors. Only the icon cell fills and turns its glyph white; the label keeps
+   the strip's own colour, so it stays readable in the expanded strip. */
 .notification-bell.pulse-active .lp-ico,
 .notification-bell.pulse-active:hover .lp-ico {
+  color: var(--on-accent);
   background: var(--slate);
 }
 
@@ -2939,7 +2977,7 @@ body.is-resizing-chart .action-bar {
 
 .notification-bell.pulse-active[data-severity="error"] .lp-ico,
 .notification-bell.pulse-active[data-severity="error"]:hover .lp-ico {
-  background: var(--error);
+  background: var(--pink);
 }
 
 /* One swing when a toast surfaces, hinged at the top of the bell. */
@@ -2982,7 +3020,7 @@ body.is-resizing-chart .action-bar {
 }
 
 .notification-badge[data-severity="error"] {
-  background: var(--error);
+  background: var(--pink);
 }
 
 .notification-bell.has-notifications .notification-badge {
@@ -3065,7 +3103,7 @@ body.is-resizing-chart .action-bar {
   flex-direction: column;
   min-width: 220px;
   max-width: calc(100vw - 40px);
-  padding: 6px;
+  padding: var(--menu-pad);
   border-radius: var(--r-md);
   background: var(--surface);
   box-shadow: var(--shadow-menu);
@@ -3095,7 +3133,7 @@ body.is-resizing-chart .action-bar {
   gap: 10px;
   height: 36px;
   padding: 0 10px;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-menu-item);
   color: var(--ink);
   font-size: var(--fs-md);
   text-align: left;
@@ -3110,7 +3148,7 @@ body.is-resizing-chart .action-bar {
 .notification-list {
   display: flex;
   flex-direction: column;
-  padding: 0 6px 6px;
+  padding: 0 var(--menu-pad) var(--menu-pad);
 }
 
 .notification-empty {
@@ -3132,7 +3170,7 @@ body.is-resizing-chart .action-bar {
   align-items: flex-start;
   gap: 10px;
   padding: 10px;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-menu-item);
   background: var(--tint);
 }
 
@@ -3413,7 +3451,9 @@ body.is-resizing-chart .action-bar {
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: var(--r-sm);
+  /* Concentric, eased (css.md): 14px into a 12px panel, past half its radius,
+     so 6 + (8 - 6) * (14 - 6) / 18 = 7. */
+  border-radius: 7px;
   color: var(--on-accent);
   background: var(--ink);
 }
@@ -3894,7 +3934,7 @@ html.legal-page body {
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 6px;
+    padding: var(--menu-pad);
     border-radius: var(--r-md);
     background: var(--surface);
     box-shadow: var(--shadow-menu);
@@ -3927,7 +3967,8 @@ html.legal-page body {
   /* The camera places the sheet itself, as on the desktop (the R4-b block): a
      translate from the viewport's corner (camera.js placeCamera), not flex
      centring, so the viewport clips a zoomed sheet at the head. */
-  .main > .stage-viewport {
+  .main > .stage-viewport,
+  .section-preview {
     position: relative;
     display: block;
   }
@@ -4070,7 +4111,7 @@ html.legal-page body {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 6px;
+    padding: var(--menu-pad);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
@@ -4119,7 +4160,8 @@ html.legal-page body {
   .lp-more .lp-strip-btn {
     width: 100%;
     height: var(--bar-btn);
-    border-radius: var(--r-md);
+    /* Concentric with the popover (--r-lg, --menu-pad). */
+    border-radius: calc(var(--r-lg) - var(--menu-pad));
   }
 
   .lp-more .lp-strip-btn .lp-label {
@@ -4546,9 +4588,9 @@ body.is-dnd-dragging .canvas-add-scope {
     margin: 0;
   }
 
-  /* Customize Elements and the template editor sit beside the strip, a
-     gutter from it, in the stage's frame (the R5-b block below). */
-  body.section-prvky .app,
+  /* The template editor sits beside the strip, a gutter from it, in the
+     stage's frame (the R5-b block below). Customize Elements is pushed as the
+     stage is (.main's rule below). */
   body.theme-editor-open .app {
     padding-left: var(--lp-dock-w, calc(var(--gutter) + var(--strip) + 8px));
   }
@@ -4557,13 +4599,14 @@ body.is-dnd-dragging .canvas-add-scope {
      corner (camera.js placeCamera), not flex centring. The viewport is the card's
      body, under the head row: it clips a zoomed sheet at the head (R5-d). Its own
      top is where the camera's free area starts. */
-  .main > .stage-viewport {
+  .main > .stage-viewport,
+  .section-preview {
     position: relative;
     display: block;
     /* The card's body: the stage wash, inset from the card's edge like the
        concept's. */
-    margin: 0 8px 8px;
-    border-radius: calc(var(--r-panel) - 6px);
+    margin: 0 var(--stage-inset) var(--stage-inset);
+    border-radius: calc(var(--r-panel) - var(--stage-inset));
     background: var(--stage-bg);
   }
 
@@ -4581,11 +4624,17 @@ body.is-dnd-dragging .canvas-add-scope {
      --stage-edge / --stage-surface. */
   /* The push eases on the camera's own length and curve: the camera refits
      the sheet in the same move, by transform (ui/camera.js watchPush). */
-  .main {
+  /* Customize Elements rides the same push: its board glides with it
+     (elements/elementsSection.js, as the camera does for the sheet). */
+  .main,
+  body.section-prvky .elements {
     margin-left: var(--lp-dock-w, calc(var(--gutter) + var(--strip) + 8px));
+    transition: margin-left var(--camera) var(--ease-camera);
+  }
+
+  .main {
     background: var(--stage-surface);
     box-shadow: var(--stage-edge), var(--shadow-float);
-    transition: margin-left var(--camera) var(--ease-camera);
   }
 
   body.section-prvky .elements,
@@ -4726,7 +4775,8 @@ body.visual-mode .canvas-element.has-visual:not(:hover, .selected) {
   box-shadow: none;
 }
 
-body.visual-mode .canvas-element.has-visual:hover:not(.selected) {
+body.visual-mode .canvas-element.has-visual:hover:not(.selected),
+.el-board__item:hover:not([aria-selected="true"]) {
   box-shadow: 0 0 0 1px var(--pink);
 }
 
@@ -4827,6 +4877,7 @@ body.visual-mode .canvas-element.has-visual .canvas-element-label {
 }
 
 .vz-chart__plot {
+  position: relative;
   margin-top: 0;
 }
 
@@ -4836,6 +4887,7 @@ body.visual-mode .canvas-element.has-visual .canvas-element-label {
 
 .vz-chart .el-chart__line {
   stroke: var(--series, #118dff);
+  stroke-width: var(--stroke, 2.5);
 }
 
 .vz-chart .el-chart__area {
@@ -4915,7 +4967,7 @@ body.visual-mode .canvas-element.has-visual .canvas-element-label {
 
 .vz-band-line {
   fill: none;
-  stroke-width: 2;
+  stroke-width: var(--stroke, 2);
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
@@ -5018,7 +5070,13 @@ body.visual-mode .canvas-element.has-visual .canvas-element-label {
 
 .vz-table__head {
   font-weight: 600;
-  color: #252423;
+  color: var(--th-color, #252423);
+  background: var(--th-bg, transparent);
+}
+
+.vz-table__rows .vz-table__row {
+  color: var(--td-color, inherit);
+  background: var(--td-bg, transparent);
 }
 
 .vz-table__cell {
@@ -5032,6 +5090,82 @@ body.visual-mode .canvas-element.has-visual .canvas-element-label {
 
 .vz-table__num {
   text-align: right;
+}
+
+/* A chart kind's own settings (Customize Elements; chart.js applyKindStyles
+   writes them on the frame): parts switched off, the legend's side, data
+   labels and markers laid over the plot in % of it. */
+.el-frame[data-legend="off"] .vz-chart__legend,
+.el-frame[data-xaxis="off"] :is(.vz-chart__x, .vz-chart__xtitle),
+.el-frame[data-yaxis="off"] :is(.vz-chart__y, .vz-chart__ytitle),
+.el-frame[data-grid="off"] .vz-chart .el-chart__grid,
+.el-frame[data-labels="off"] :is(.vz-chart__labels, .vz-pie__labels, .vz-treemap__labels),
+.el-frame[data-markers="off"] .vz-chart__markers,
+.el-frame[data-grid-h="off"] .vz-table__grid {
+  display: none;
+}
+
+.el-frame[data-legend-pos="bottom"] .vz-chart__legend {
+  order: 1;
+  padding: 6px 0 0;
+}
+
+.el-frame:is([data-legend-pos="left"], [data-legend-pos="right"]) .vz-chart {
+  flex-direction: row;
+}
+
+.el-frame:is([data-legend-pos="left"], [data-legend-pos="right"]) .vz-chart__legend {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-self: center;
+  max-width: 30%;
+  max-height: none;
+  padding: 0 8px 0 0;
+}
+
+.el-frame[data-legend-pos="right"] .vz-chart__legend {
+  order: 1;
+  padding: 0 0 0 8px;
+}
+
+.el-frame[data-grid-v="on"] .vz-table__cell + .vz-table__cell {
+  border-left: 1px solid var(--grid, #cccccc);
+}
+
+.vz-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.vz-mark {
+  position: absolute;
+  left: calc(var(--x, 0) * 1%);
+  top: calc(var(--y, 0) * 1%);
+  transform: translate(-50%, -120%);
+  font-size: var(--label-size, 9pt);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--label-color, #605e5c);
+}
+
+/* A bar's label sits past its end. */
+.el-frame[data-kind^="bar"] .vz-chart__labels .vz-mark {
+  transform: translate(4px, -50%);
+}
+
+.vz-chart__markers .vz-mark {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--series, #118dff);
+  transform: translate(-50%, -50%);
+}
+
+.vz-pie__labels text {
+  font-size: 4.5px;
+  fill: #fff;
+  font-weight: 600;
 }
 
 /* The Element card's Sample data group (visual mode only). */
@@ -5187,25 +5321,6 @@ body:not(.visual-mode) #sel-sample {
     transition: none;
   }
 }
-
-/* ===== V3 company theme ===== */
-.el-theme { display: flex; flex-direction: column; gap: 8px; padding: 12px 0 14px; margin-bottom: 8px; border-bottom: 1px solid var(--border, rgba(0, 0, 0, 0.1)); }
-.el-theme__title { margin: 0; font-size: 13px; font-weight: 600; }
-.el-theme__lead { margin: 0; font-size: 12px; opacity: 0.75; }
-.el-theme__upload { align-self: flex-start; }
-.el-theme__chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.el-theme__item { display: inline-flex; align-items: center; gap: 2px; }
-.el-theme__chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border, rgba(0, 0, 0, 0.15)); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
-.el-theme__chip[aria-pressed="true"] { border-color: var(--pink-strong, #d6336c); box-shadow: 0 0 0 1px var(--pink-strong, #d6336c); }
-.el-theme__chip-name { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.el-theme__dots { display: inline-flex; gap: 2px; }
-.el-theme__dot { width: 8px; height: 8px; border-radius: 50%; }
-.el-theme__remove { display: inline-flex; width: 20px; height: 20px; padding: 3px; border: 0; border-radius: 50%; background: transparent; color: inherit; opacity: 0.6; cursor: pointer; }
-.el-theme__remove:hover, .el-theme__remove:focus-visible { opacity: 1; }
-.el-theme__remove svg { width: 100%; height: 100%; }
-.el-theme__slots { display: flex; gap: 3px; }
-.el-theme__slot { flex: 1; max-width: 28px; height: 16px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, 0.12); }
-
 /* ----------------------------------------------------
    HEADER CONTROLS (HD-2): the Element card's header group
    (Follow layout; place and side are dragged, HD-4)
