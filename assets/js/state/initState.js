@@ -39,15 +39,16 @@ export function initState({ keepKpis = false } = {}) {
 /**
  * A fresh page for `theme` (a normalized theme), as initState() makes it,
  * without touching live state. The blank-project check (state/tabs.js
- * serializeBlankTabs) compares against it.
+ * serializeBlankTabs) compares against it. `chartRows`: how many chart rows
+ * of two (Custom Layout's sample page shows more than the one a page starts with).
  */
-export function freshPage(theme) {
-    return normalize(seededPage(theme), theme).page;
+export function freshPage(theme, { chartRows = 1 } = {}) {
+    return normalize(seededPage(theme, chartRows), theme).page;
 }
 
 // The default page in the v1 snapshot shape, carried over by migrate(). Not
 // normalized yet.
-function seededPage(theme) {
+function seededPage(theme, chartRowCount = 1) {
     //
     // Default slicers
     //
@@ -67,10 +68,10 @@ function seededPage(theme) {
         });
 
     //
-    // Default chart rows: two charts in the first row, height computed
-    // automatically.
+    // Default chart rows: two charts per row (one row on a new page), height
+    // computed automatically.
     //
-    const chartRows = [{ height: null, locked: false, items: [{}, {}] }];
+    const chartRows = Array.from({ length: chartRowCount }, () => ({ height: null, locked: false, items: [{}, {}] }));
 
     return migrate({
         slicers,

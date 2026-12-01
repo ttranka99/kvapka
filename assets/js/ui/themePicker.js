@@ -23,7 +23,7 @@ import {
   availablePlacements
 } from "../theme/themeStore.js";
 import { openThemeEditor } from "../theme/themeEditor.js";
-import { setActiveSection } from "./rail.js";
+import { setActiveSection, activeSection } from "./rail.js";
 import { iconButton } from "./iconButton.js";
 import { initThumb, syncThumb } from "./thumb.js";
 import { applyThemeToAllTabs, retargetTabsToTheme, newPageTheme } from "../state/tabs.js";
@@ -247,13 +247,13 @@ export function openActiveThemeEditor() {
 
 function openEditorFor(theme, mode) {
   // The editor is its own section: opening it from anywhere (rail, chip
-  // pencil, "Vlastní šablona…") lights it on the rail, and any close returns
-  // to the template section.
+  // pencil, "Vlastní šablona…") lights it on the rail, and the editor's own
+  // exits return to Studio. A rail switch has already lit its section.
   setActiveSection("layout");
   openThemeEditor({
     theme,
     mode,
-    onClose: () => setActiveSection("studio"),
+    onClose: () => { if (activeSection() === "layout") setActiveSection("studio"); },
     onApply: saved => {
       if (!saved) {
         // The theme was deleted. Pages keep their settings (snapshots hold

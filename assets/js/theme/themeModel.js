@@ -19,7 +19,6 @@
 
 import { t } from "../i18n/i18n.js";
 import { ID_PATTERN, MAX_PER_ROW } from "../model/util.js";
-import { headerSpan, headerPartner } from "../layout/sectionWalker.js";
 
 export const THEME_SCHEMA = "kvapka-theme@3";
 
@@ -48,16 +47,17 @@ export const placementLabel = p => PLACEMENT_LABELS[p] || PLACEMENT_LABELS.horiz
 //   group  — editor section it belongs to
 //   label  — UI label, from the locale file (i18n/locales/)
 //   min/max/step — the input's own bounds
-//   region — the preview region this control highlights; hovering either
-//            side of the editor lights up the other
+//   region — the part of the page it shapes: Custom Layout shows the field
+//            when that part is selected (theme/layoutControls.js); null or
+//            canvas / margin / gap-* belong to the page
 //   scope  — the one placement this field governs. Omitted means both. An
 //            out-of-scope field is hidden by the editor (a control with no
 //            visible effect is worse than none) but still normalized and
 //            stored, so a round trip never loses the other placement's values.
 //   verticalLabel / verticalHint / verticalRegion — for a field that also
 //            exists in a vertical layout but means something different there.
-//            One label can't describe both. The highlighted region differs
-//            too, since the shape is drawn as another part of the preview.
+//            One label can't describe both. The part differs too (the
+//            slicer band is a column there).
 export const FIELDS = [
   // --- Plátno ---
   { key: "canvasWidth", group: "canvas", get label() { return t("themeField.canvasWidth.label"); }, unit: "px", min: 480, max: 7680, step: 10, region: "canvas" },
@@ -78,13 +78,14 @@ export const FIELDS = [
 
   // --- Slicery ---
   //
-  // slicerHeight is kept by both placements but means different things: the
-  // band's fixed height in a row, the per-slicer floor in a column.
+  // slicerHeight is kept by both placements but means different things: a
+  // band row's minimum (and default) height in a row, the per-slicer floor in
+  // a column.
   { key: "slicerHeight", group: "slicers", get label() { return t("themeField.slicerHeight.label"); }, unit: "px", min: 20, max: 400, step: 1, region: "slicer",
     get hint() { return t("themeField.slicerHeight.hint"); },
     get verticalLabel() { return t("themeField.slicerHeight.verticalLabel"); },
     get verticalHint() { return t("themeField.slicerHeight.verticalHint"); },
-    // The horizontal band is drawn as "slicer", the column as "slicer-column".
+    // The horizontal band is part "slicer", the column "slicer-column".
     verticalRegion: "slicer-column" },
   { key: "minSlicerWidth", group: "slicers", get label() { return t("themeField.minSlicerWidth.label"); }, unit: "px", min: 20, max: 600, step: 5, region: "slicer",
     scope: "horizontal" },
@@ -138,17 +139,7 @@ export const GROUPS = [
   { id: "slicers", get label() { return t("themeGroup.slicers"); } },
   { id: "kpis", get label() { return t("themeGroup.kpis"); } },
   { id: "charts", get label() { return t("themeGroup.charts"); } },
-  {
-    id: "limits",
-    get label() { return t("themeGroup.limits"); },
-    // These two settings only fill a dropdown, but read like layout
-    // constraints, so the group says what they do and what they leave alone.
-    // The vertical wording names the one dropdown that still exists there. The
-    // sidebar collapses "Slicery na řádek" for a column (see app.js), so naming
-    // it would point at a control that isn't on screen.
-    get note() { return t("themeGroup.limits.note"); },
-    get verticalNote() { return t("themeGroup.limits.verticalNote"); }
-  },
+  { id: "limits", get label() { return t("themeGroup.limits"); } },
   { id: "grid", get label() { return t("themeGroup.grid"); } }
 ];
 
@@ -156,7 +147,7 @@ export const FIELD_BY_KEY = Object.fromEntries(FIELDS.map(f => [f.key, f]));
 
 // --- Placement-aware presentation ---------------------------------------
 //
-// Three small resolvers so the editor never asks "is this vertical?". They
+// Small resolvers so the editor never asks "is this vertical?". They
 // sit next to the table because wording and scoping belong to the field; the
 // editor just renders what they return.
 
@@ -173,8 +164,6 @@ export const fieldHint = (field, placement) =>
 export const fieldRegion = (field, placement) =>
   (isVerticalPlacement(placement) && field.verticalRegion) || field.region;
 
-export const groupNote = (group, placement) =>
-  (isVerticalPlacement(placement) && group.verticalNote) || group.note;
 
 // The default title/slicer/KPI/charts stack: the ordered bands the editor lets
 // the user reorder and repeat (charts sections may repeat, which is how "a KPI
@@ -500,82 +489,6 @@ export function resolveDependencies(theme) {
 
 export const usableWidth = t => t.canvasWidth - 2 * t.margin;
 export const usableHeight = t => t.canvasHeight - 2 * t.margin;
-
-/**
- * One finding for the editor's status panel: a headline naming the problem
- * and a hint on what to change. `key` is the stem under "editor.issue."
- * whose .title and .hint hold the two texts.
- */
-export function issue(severity, key, params) {
-  return {
-    severity,
-    title: t(`editor.issue.${key}.title`, params),
-    hint: t(`editor.issue.${key}.hint`, params)
-  };
-}
-
-// Problems worth showing the user. Severity "error" blocks saving. "warning"
-// is advisory: the theme works but squeezes something.
-export function validateTheme(theme) {
-  const issues = [];
-  const uw = usableWidth(theme);
-  const uh = usableHeight(theme);
-  const vertical = isVerticalPlacement(theme.placement);
-
-  if (uw < 200) issues.push(issue("error", "usableWidth"));
-  if (uh < 200) issues.push(issue("error", "usableHeight"));
-
-  // Each of the next two concerns a field the other placement doesn't show.
-  // Reporting it there would point at a hidden control, so each is checked
-  // only for the layout it applies to.
-  if (vertical && theme.minSlicerColumnWidth > uw - theme.minChartWidth - theme.gapKpiToCharts) {
-    issues.push(issue("warning", "columnTooWide"));
-  }
-
-  const perRowMin = theme.maxPerRow * theme.minSlicerWidth + (theme.maxPerRow - 1) * theme.gapSmall;
-  if (!vertical && perRowMin > uw) {
-    issues.push(issue("warning", "slicerRow", { count: theme.maxPerRow, need: perRowMin, available: uw }));
-  }
-
-  const chartRowMin = theme.maxPerRow * theme.minChartWidth + (theme.maxPerRow - 1) * theme.gapSmall;
-  if (chartRowMin > uw) {
-    issues.push(issue("warning", "chartRow", { count: theme.maxPerRow }));
-  }
-
-  // Vertical budget: header + slicer band + KPI band(s) + one chart row.
-  // A vertical theme's slicers stand in a side column, not a band
-  // (sectionWalker.js drops it from the stack), so charging it height here
-  // would report a squeeze that can't happen.
-  const kpiSections = theme.sections.filter(s => s.type === "kpi");
-  const bandCount = kpiSections.length || 1;
-  const slicerBand = vertical ? 0 : theme.slicerHeight + theme.gapSmall;
-  // A header sharing its slot with a band (decision HD3) costs the taller of
-  // the two instead of both plus a gap. The partner is found as the walker
-  // finds it; with every band counted, the charts sections between prefix
-  // and chart region keep it from crossing over, as slicing would.
-  const stack = theme.sections.filter(s => !(vertical && s.type === "slicers"));
-  const partner = headerSpan(theme).shares ? stack[headerPartner(stack, stack.findIndex(s => s.type === "title"))] : null;
-  const partnerMin = !partner ? 0 : partner.type === "slicers" ? theme.slicerHeight : theme.kpiMinHeight;
-  const shared = partner ? theme.titleHeight + theme.gapSmall + partnerMin - Math.max(theme.titleHeight, partnerMin) : 0;
-  const need =
-    theme.titleHeight + theme.gapSmall +
-    slicerBand +
-    bandCount * (theme.kpiMinHeight + theme.gapKpiToCharts) +
-    theme.minChartRowHeight - shared;
-  if (need > uh) {
-    issues.push(issue("warning", "height", { need, available: uh }));
-  }
-
-  if (theme.gapSmall > 0 && theme.step > theme.gapSmall) {
-    issues.push(issue("warning", "step"));
-  }
-
-  if (kpiSections.length > 4) {
-    issues.push(issue("warning", "manyBands", { count: kpiSections.length }));
-  }
-
-  return issues;
-}
 
 export function cloneTheme(theme) {
   return { ...theme, sections: theme.sections.map(s => ({ ...s })) };

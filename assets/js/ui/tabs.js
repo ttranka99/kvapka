@@ -1,7 +1,7 @@
 import { getTabs, getActiveTabIndex, switchTab, addTab, removeTab, renameTab, moveTab, duplicateTab, tabElementCount, MAX_TABS, MAX_NAME_LENGTH } from "../state/tabs.js";
-import { icon } from "./icon.js";
 import { iconButton } from "./iconButton.js";
-import { handleMenuKey } from "./menuController.js";
+import { openPopupMenu, closePopupMenu, popupMenuTrigger } from "./popupMenu.js";
+import { bindHeadMore } from "./headMore.js";
 import { reducedMotion } from "./motion.js";
 import { stackedQuery } from "./layoutMode.js";
 import { confirmDialog } from "./dialog.js";
@@ -152,7 +152,7 @@ function buildPill() {
   moreBtn.addEventListener("pointerdown", e => e.stopPropagation());   // not a drag handle
   moreBtn.addEventListener("click", e => {
     e.stopPropagation();
-    if (menu && menu.tabEl === tabEl) closeMenu(true);
+    if (menuOpenFor(tabEl)) closeMenu(true);
     else openMenu(tabEl, Number(tabEl.dataset.index), e.detail === 0);
   });
   tabEl.appendChild(moreBtn);
@@ -417,24 +417,9 @@ function onDragKey(e) {
   }
 }
 
-/* --- The ⋯ menu ------------------------------------------------------------
-   Lives on <body> (the scroller clips anything that overflows it) and opens
-   from its trigger: it scales from 0.95 about the ⋯ in 200ms and leaves 20%
-   quicker, in 160ms. Rows rise in 30ms apart. */
-let menu = null;   // { el, tabEl, off }
-
-function closeMenu(returnFocus) {
-  if (!menu) return;
-  const m = menu;
-  menu = null;
-  m.off();
-  m.tabEl.classList.remove("tab--menu-open");
-  const trigger = m.tabEl.querySelector(".tab-more");
-  trigger?.setAttribute("aria-expanded", "false");
-  m.el.classList.remove("open");
-  setTimeout(() => m.el.remove(), 170);
-  if (returnFocus && trigger?.isConnected) trigger.focus({ preventScroll: true });
-}
+/* --- The ⋯ menu (ui/popupMenu.js) --------------------------------------- */
+const menuOpenFor = tabEl => popupMenuTrigger() === tabEl.querySelector(".tab-more");
+const closeMenu = returnFocus => closePopupMenu(returnFocus);
 
 async function deletePage(index) {
   const tab = getTabs()[index];
@@ -464,73 +449,13 @@ function duplicatePage(index) {
 }
 
 function openMenu(tabEl, index, viaKeyboard) {
-  closeMenu(false);
   const tabs = getTabs();
-  const el = document.createElement("div");
-  el.className = "tab-menu";
-  el.setAttribute("role", "menu");
-  el.setAttribute("aria-label", t("tabs.more"));
-
-  const items = [
+  openPopupMenu(tabEl.querySelector(".tab-more"), [
     { icon: "pencil", label: t("tabs.menu.rename"), run: () => startRename(tabEl, tabEl.querySelector(".tab-label"), index) },
     { icon: "copy", label: t("tabs.menu.duplicate"), disabled: tabs.length >= MAX_TABS, run: () => duplicatePage(index) },
     { icon: "close", label: t("tabs.menu.delete"), danger: true, disabled: tabs.length <= 1, run: () => deletePage(index) }
-  ];
-  const buttons = items.map((item, i) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "tab-menu-item" + (item.danger ? " tab-menu-item--danger" : "");
-    btn.setAttribute("role", "menuitem");
-    btn.disabled = !!item.disabled;
-    btn.style.setProperty("--i", String(i));
-    btn.innerHTML = icon(item.icon);
-    const text = document.createElement("span");
-    text.textContent = item.label;
-    btn.appendChild(text);
-    btn.addEventListener("click", () => { closeMenu(false); item.run(); });
-    el.appendChild(btn);
-    return btn;
-  });
-  document.body.appendChild(el);
-
-  const trig = tabEl.querySelector(".tab-more").getBoundingClientRect();
-  const w = el.offsetWidth;
-  const h = el.offsetHeight;
-  const left = Math.min(Math.max(trig.right - w, 8), window.innerWidth - w - 8);
-  let top = trig.bottom + 6;
-  const above = top + h > window.innerHeight - 8;
-  if (above) top = Math.max(8, trig.top - 6 - h);
-  el.style.left = left + "px";
-  el.style.top = top + "px";
-  // Opens from the ⋯: the scale's origin is the trigger's centre.
-  el.style.transformOrigin = `${trig.left + trig.width / 2 - left}px ${above ? h : 0}px`;
-
+  ], { label: t("tabs.more"), viaKeyboard, scroller: viewportEl, onClose: () => tabEl.classList.remove("tab--menu-open") });
   tabEl.classList.add("tab--menu-open");
-  tabEl.querySelector(".tab-more").setAttribute("aria-expanded", "true");
-
-  const onDown = e => { if (!el.contains(e.target) && !e.target.closest(".tab-more")) closeMenu(false); };
-  const onKey = e => { handleMenuKey(e, { items: () => buttons, close: closeMenu, stop: true }); };
-  const onAway = () => closeMenu(false);
-  document.addEventListener("pointerdown", onDown, true);
-  document.addEventListener("keydown", onKey, true);
-  window.addEventListener("resize", onAway);
-  window.addEventListener("blur", onAway);
-  viewportEl.addEventListener("scroll", onAway, { passive: true });
-  menu = {
-    el,
-    tabEl,
-    off() {
-      document.removeEventListener("pointerdown", onDown, true);
-      document.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("resize", onAway);
-      window.removeEventListener("blur", onAway);
-      viewportEl.removeEventListener("scroll", onAway);
-    }
-  };
-
-  void el.offsetWidth;   // commit the closed state so the open one transitions
-  el.classList.add("open");
-  if (viaKeyboard) buttons.find(b => !b.disabled)?.focus();
 }
 
 /* The pills live in the stage head, the header row of the stage card (index.html),
@@ -554,29 +479,14 @@ function placeStrip() {
 /* Stacked only: the ⋯ opens the head's second group (undo / redo, Project). A click
    outside or Esc closes it; picking something in it leaves it open, since Project
    opens a menu of its own. */
-let headEl = null;
-
-function setMoreOpen(open) {
-  if (!headEl) return;
-  headEl.classList.toggle("more-open", open);
-  document.getElementById("stage-more")?.setAttribute("aria-expanded", String(open));
-}
+// Set by bindMore(): opens or closes the head's ⋯ group (ui/headMore.js).
+let setMoreOpen = () => {};
 
 function bindMore(head) {
-  headEl = head;
   const button = document.getElementById("stage-more");
   if (!button) return;
-  button.addEventListener("click", () => setMoreOpen(!head.classList.contains("more-open")));
-  document.addEventListener("pointerdown", e => {
-    if (head.classList.contains("more-open") && !head.contains(e.target)) setMoreOpen(false);
-  });
-  document.addEventListener("keydown", e => {
-    if (e.key !== "Escape" || e.defaultPrevented || !head.classList.contains("more-open")) return;
-    if (document.querySelector(".project-menu.open")) return;   // that menu's own Esc goes first
-    e.preventDefault();
-    setMoreOpen(false);
-    button.focus();
-  });
+  // The Project menu's own Esc goes first.
+  setMoreOpen = bindHeadMore(head, button, { skipEsc: () => !!document.querySelector(".project-menu.open") });
 }
 
 /* Scrolls the minimum distance to reveal the active tab. scrollIntoView()

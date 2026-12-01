@@ -1621,8 +1621,7 @@ body .lp-card.is-folding {
   padding-top: 2px;
 }
 
-.panel h2,
-.theme-group__title {
+.panel h2 {
   margin: 0 0 12px;
   font-size: var(--fs-lg);
   font-weight: 600;
@@ -1963,8 +1962,9 @@ select {
   display: none;
 }
 
-/* A search names the groups its hits come from. The card's own head names the
-   group it shows, so there are no heads outside a search. */
+/* A search, or a family card (Charts), names its groups. The heads are section
+   labels, not rows: a hairline between groups (like the Element card's
+   .sel-group) and a small muted caps name, no icon. */
 .lib-group + .lib-group {
   margin-top: 8px;
   padding-top: 8px;
@@ -1977,13 +1977,6 @@ select {
   gap: 10px;
   height: 24px;
   padding: 0 8px;
-}
-
-.lib-group-icon {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  color: var(--ink-2);
 }
 
 .lib-group-name {
@@ -2059,12 +2052,22 @@ select {
   text-overflow: ellipsis;
 }
 
-.lib-item:hover {
+/* The part of a search hit's label the query matched. */
+.lib-item-label mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+}
+
+/* Hover, and the row a search has selected (Enter adds it; ↑/↓ move it). */
+.lib-item:hover,
+.lib-item.is-active {
   color: var(--pink-text);
   background: var(--pink-soft);
 }
 
-.lib-item:hover svg {
+.lib-item:hover svg,
+.lib-item.is-active svg {
   color: var(--pink);
 }
 
@@ -2274,7 +2277,8 @@ select {
   outline-offset: 2px;
 }
 
-#canvas {
+#canvas,
+.lb-sheet {
   position: relative;
   border-radius: 4px;
   /* The page's real colour (a later setting writes --page-bg), lifted off the
@@ -2460,14 +2464,16 @@ select {
 
 .canvas-element.selected,
 .canvas-element.selected:hover,
-.el-board__item[aria-selected="true"] {
+.el-board__item[aria-selected="true"],
+.lb-part[aria-selected="true"] {
   z-index: 1;
   box-shadow: 0 0 0 2px var(--pink), 0 0 0 6px var(--pink-ring);
 }
 
 /* Keyboard focus: same pink ring; the selected shadow stays as is. */
 .canvas-element:focus-visible,
-.el-board__item:focus-visible {
+.el-board__item:focus-visible,
+.lb-part:focus-visible {
   outline: 2px solid var(--pink);
   outline-offset: 2px;
 }
@@ -3893,6 +3899,7 @@ html.legal-page body {
 
   /* As on the desktop: an open menu hangs over whatever floats over the stage. */
   .stage-head.more-open,
+  .section-head.more-open,
   .stage-head:has(.project-menu.open, .tab-menu.open) {
     z-index: var(--z-head-menu);
   }
@@ -3913,6 +3920,17 @@ html.legal-page body {
     min-width: 0;
   }
 
+  /* A section's head: its title gives way (an ellipsis) to the actions and the ⋯. */
+  .section-head {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .section-titles {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
   .stage-more {
     --icon-size: 34px;
     --icon-glyph: 18px;
@@ -3921,7 +3939,8 @@ html.legal-page body {
   }
 
   .stage-more:hover,
-  .stage-head.more-open .stage-more {
+  .stage-head.more-open .stage-more,
+  .section-head.more-open .stage-more {
     color: var(--pink-text);
     background: var(--pink-soft);
   }
@@ -3946,7 +3965,8 @@ html.legal-page body {
     transition: opacity 160ms var(--ease-fade), transform 160ms var(--ease-in-out), visibility 0s linear 160ms;
   }
 
-  .stage-head.more-open .stage-more-group {
+  .stage-head.more-open .stage-more-group,
+  .section-head.more-open .stage-more-group {
     opacity: 1;
     visibility: visible;
     transform: none;
@@ -4588,13 +4608,6 @@ body.is-dnd-dragging .canvas-add-scope {
     margin: 0;
   }
 
-  /* The template editor sits beside the strip, a gutter from it, in the
-     stage's frame (the R5-b block below). Customize Elements is pushed as the
-     stage is (.main's rule below). */
-  body.theme-editor-open .app {
-    padding-left: var(--lp-dock-w, calc(var(--gutter) + var(--strip) + 8px));
-  }
-
   /* The camera places the sheet itself: a translate from the viewport's
      corner (camera.js placeCamera), not flex centring. The viewport is the card's
      body, under the head row: it clips a zoomed sheet at the head (R5-d). Its own
@@ -4624,10 +4637,12 @@ body.is-dnd-dragging .canvas-add-scope {
      --stage-edge / --stage-surface. */
   /* The push eases on the camera's own length and curve: the camera refits
      the sheet in the same move, by transform (ui/camera.js watchPush). */
-  /* Customize Elements rides the same push: its board glides with it
-     (elements/elementsSection.js, as the camera does for the sheet). */
+  /* Customize Elements and Custom Layout ride the same push: their boards
+     glide with it (elementsSection.js, themeEditor.js), as the camera does
+     for the sheet. */
   .main,
-  body.section-prvky .elements {
+  body.section-prvky .elements,
+  body.theme-editor-open .theme-editor {
     margin-left: var(--lp-dock-w, calc(var(--gutter) + var(--strip) + 8px));
     transition: margin-left var(--camera) var(--ease-camera);
   }
@@ -4648,7 +4663,8 @@ body.is-dnd-dragging .canvas-add-scope {
 -----------------------------------------------------*/
 @media (prefers-reduced-motion: reduce) {
   .stage-more-group,
-  .stage-head.more-open .stage-more-group {
+  .stage-head.more-open .stage-more-group,
+  .section-head.more-open .stage-more-group {
     transform: none;
     transition: opacity var(--fast) var(--ease-fade);
   }

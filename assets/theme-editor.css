@@ -80,45 +80,29 @@
   color: var(--pink);
 }
 
+
 /* ----------------------------------------------------
-   THEME EDITOR — a section of its own, filling the
-   space right of the rail and below the top bar. It is
-   a parallel panel, not a modal: no scrim, fade only,
-   and it sits under the bell and toasts.
+   CUSTOM LAYOUT — the rail's section (theme/themeEditor.js),
+   in Studio's frame (ui/sectionFrame.js, the shared .section-*
+   rules), built like Customize Elements.
 -----------------------------------------------------*/
-body.theme-editor-dragging,
-body.theme-editor-reordering {
-  cursor: grabbing;
-  user-select: none;
-}
-
-/* A resize edge must not hijack a reorder gesture. */
-body.theme-editor-reordering .theme-handle {
-  pointer-events: none;
-}
-
-/* A section of .app, not an overlay. Like #section-prvky it takes the
-   sidebar + canvas's place beside the rail, so it needs no top-bar / rail
-   offsets and the rail stays clickable at every width. */
 .theme-editor {
+  display: none;
   flex: 1;
   min-width: 0;
   min-height: 0;
-  display: flex;
   padding: var(--gutter);
   background: var(--bg);
 }
 
-.theme-editor[hidden] {
-  display: none;
+body.theme-editor-open .theme-editor {
+  display: flex;
 }
 
-body.theme-editor-open .sidebar,
 body.theme-editor-open .main {
   display: none;
 }
 
-.theme-editor__dialog,
 .section-frame {
   flex: 1;
   min-width: 0;
@@ -132,31 +116,24 @@ body.theme-editor-open .main {
   box-shadow: var(--stage-edge), var(--shadow-float);
 }
 
-/* Top-aligned: the name input and buttons are both 36px, so they share a
-   line. When the actions wrap, they stack below instead of centring.
-   20px sides, like every pane below. */
-.theme-editor__head {
+/* The layout's name, edited in place beside the section's title. */
+.section-titles:has(.theme-editor__name-box) {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 12px 20px;
-  padding: 18px 20px 10px;
-}
-
-/* The floor makes the head wrap instead of starving the name field. With
-   min-width: 0 the row always "fits" by shrinking this to nothing. */
-.theme-editor__identity {
-  flex: 1 1 220px;
-  min-width: 220px;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
 /* The visible field: a bordered box holding the name and the pencil.
    The border shows where the editable area starts and stops. */
 .theme-editor__name-box {
   display: flex;
+  flex: 0 1 320px;
+  min-width: 0;
   align-items: center;
   gap: 8px;
-  height: 36px;
+  height: 34px;
   padding: 0 10px;
   border: 0;
   border-radius: var(--r-pill);
@@ -204,53 +181,158 @@ body.theme-editor-open .main {
   color: var(--ink);
 }
 
-.theme-editor__head-actions {
+.theme-editor__name-box.is-invalid {
+  border-color: var(--error);
+  box-shadow: 0 0 0 3px var(--error-bg);
+}
+
+/* A KPI band's own actions, under its fields. */
+.theme-editor__band-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 8px;
-  /* May shrink and wrap; five nowrap buttons would run off a phone. */
-  min-width: 0;
-}
-
-.theme-editor__file {
-  display: none;
-}
-
-.theme-editor__body {
-  flex: 1;
-  display: grid;
-  /* The controls column is as wide as the sidebar card (sidebar minus its left
-     gutter). So switching between Studio and this section keeps the left
-     column in place. */
-  grid-template-columns: calc(var(--sidebar) - var(--gutter)) minmax(0, 1fr);
-  min-height: 0;
+  margin-top: 16px;
 }
 
 /* ----------------------------------------------------
-   THEME EDITOR — controls pane
+   THE BOARD — the sample page, drawn as Studio's sheet
+   (theme/layoutBoard.js). The cards are Studio's visual
+   layers, the header Studio's header block, the handles
+   Studio's edge grips. Only the parts are its own.
 -----------------------------------------------------*/
-.theme-editor__controls {
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-strong) transparent;
-  /* 20px sides, like .panel, so content edges line up with the sidebar's. */
-  padding: 16px 20px 20px;
+.lb-board {
+  position: absolute;
+  inset: 0;
+  left: calc(var(--lp-card-w) + var(--gutter));
 }
 
-.theme-group + .theme-group {
-  margin-top: 28px;
+.lb-sheet {
+  position: absolute;
 }
 
-/* .theme-group__title shares .panel h2's rule in style.css. */
-.theme-group__note {
-  margin: -4px 0 12px;
+.lb-card,
+.lb-title {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* A part is a selectable outline over its cards: Studio's hover and
+   selection rings (style.css, .el-board__item's rule). */
+.lb-part {
+  position: absolute;
+  border-radius: var(--r-xs);
+  cursor: pointer;
+  transition: box-shadow var(--fast) var(--ease-fade);
+}
+
+.lb-part:hover:not([aria-selected="true"]) {
+  box-shadow: 0 0 0 1px var(--pink);
+}
+
+/* The page selected: its margins show as the usable area's outline. */
+.lb-usable {
+  position: absolute;
+  border: 1px dashed var(--pink);
+  border-radius: var(--r-xs);
+  pointer-events: none;
+}
+
+/* The selected part's name, which is also its grip (drag, or Ctrl+arrows).
+   It sits on the part's top edge, so it never covers what the part shows. */
+.lb-grip {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  transform: translateY(-50%);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px 0 8px;
+  border-radius: var(--r-pill);
   font-size: var(--fs-xs);
-  letter-spacing: 0.01em;
-  line-height: 1.5;
-  color: var(--ink-3);
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--pink);
+  cursor: grab;
+  box-shadow: var(--shadow-float);
 }
 
+.lb-grip:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
+}
+
+/* Six dots, two columns: the "this moves" glyph. */
+.lb-grip__dots {
+  width: 6px;
+  height: 10px;
+  background: radial-gradient(circle, currentColor 1px, transparent 1.2px) 0 0 / 4px 4px;
+  opacity: 0.85;
+}
+
+/* The lifted part follows the pointer by an inline transform written every
+   frame: never eased (R5). */
+.lb-lift {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  padding: 6px 10px;
+  border-radius: var(--r-xs);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--pink-text);
+  background: var(--pink-soft);
+  box-shadow: 0 16px 40px -8px rgba(28, 33, 40, 0.4), 0 0 0 1.5px var(--pink);
+  pointer-events: none;
+  transition: none;
+}
+
+body.is-layout-dragging,
+body.is-layout-dragging .lb-grip {
+  cursor: grabbing;
+  user-select: none;
+}
+
+body.is-layout-dragging .lb-part,
+body.is-layout-dragging .lb-handle {
+  pointer-events: none;
+}
+
+/* A discrete change is replayed per box by data-key (motion.js playBoxes), as
+   Studio does with its cards and Customize Elements with its board. */
+.lb-sheet.is-moving,
+.lb-card.is-moving,
+.lb-part.is-moving,
+.lb-title.is-moving,
+.el-board__item.is-moving {
+  transition: box-shadow var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade),
+    left var(--base) var(--ease-in-out), top var(--base) var(--ease-in-out),
+    width var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
+}
+
+/* transition: none so the start state lands without itself easing. */
+.lb-sheet.m-enter--fade,
+.lb-card.m-enter--fade,
+.lb-part.m-enter--fade,
+.lb-title.m-enter--fade,
+.el-board__item.m-enter--fade {
+  opacity: 0;
+  transition: none;
+}
+
+.lb-card.is-ghost,
+.lb-part.is-ghost,
+.lb-title.is-ghost {
+  pointer-events: none;
+}
+
+/* ----------------------------------------------------
+   FIELD ROWS — shared by both editors
+   (elements/styleControls.js buildFieldControls).
+-----------------------------------------------------*/
 .theme-field {
   padding: 8px 10px;
   margin: 0 -10px;
@@ -268,16 +350,6 @@ body.theme-editor-open .main {
   background: var(--surface-2);
 }
 
-/* A control added by a new placement fades in (themeEditor.js
-   syncControlsPane). .m-reveal's own transition would lose to the one above. */
-.theme-field.m-reveal {
-  transition: background var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade);
-}
-
-/* A control lit from its region on the preview. */
-.theme-field.is-linked {
-  background: var(--pink-soft);
-}
 
 .theme-field__label {
   display: block;
@@ -435,668 +507,36 @@ body.theme-editor-open .main {
   background: none;
 }
 
-/* Where the slicers stand: the first row of the controls pane. Same
-   segmented control as the sidebar's "Slicery" switch. Disabled (all three
-   options) once the layout is saved. */
-.theme-editor__placement {
-  margin-bottom: 20px;
-}
 
-.theme-editor__placement .segmented {
-  margin-top: 6px;
-}
-
-/* The per-band KPI list: one card per `kpi` section. A title row, then
-   label-left / control-right rows in the sidebar's .panel-row rhythm. */
-.theme-kpi-bands {
-  margin-top: 8px;
-}
-
-.theme-kpi-bands__list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.theme-kpi-band {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 14px 12px;
-  border-radius: var(--r-md);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-  transition: background var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade);
-}
-
-.theme-kpi-band:hover {
-  background: var(--surface-2);
-}
-
-.theme-kpi-band.is-linked {
-  background: var(--pink-soft);
-  box-shadow: inset 0 0 0 1px var(--pink);
-}
-
-.theme-kpi-band__head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  margin-bottom: 4px;
-}
-
-.theme-kpi-band__title {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--fs-md);
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.theme-kpi-band__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 32px;
-}
-
-.theme-kpi-band__row > span {
-  font-weight: 500;
-  color: var(--ink-2);
-}
-
-.theme-kpi-band__row .theme-toggle {
-  flex-shrink: 0;
-}
-
-.theme-kpi-band__remove {
-  --icon-size: 24px;
-  --icon-glyph: 12px;
-  color: var(--ink-3);
-}
-
-.theme-kpi-band__remove:hover {
-  color: var(--on-accent);
-  background: var(--pink);
-}
-
-#theme-kpi-band-add {
-  width: 100%;
-  margin-top: 8px;
-}
-
-.theme-editor__reset {
-  width: 100%;
-  margin-top: 28px;
-}
-
-/* ----------------------------------------------------
-   THEME EDITOR — preview stage
------------------------------------------------------*/
-.theme-editor__stage {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 16px 20px 20px;
-}
-
-.theme-stage__toolbar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-
-.theme-stage__toolbar-label {
-  font-size: var(--fs-md);
-  font-weight: 600;
-}
-
-/* Label-left / control-right, in .panel-row's voice. */
-.theme-stage__rows {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  margin-left: auto;
-  font-weight: 500;
-  color: var(--ink-2);
-}
-
-.theme-stage__rows .theme-field__number {
-  width: 56px;
-}
-
-/* Fixed 16px padding: renderPreview() subtracts exactly 32px from this
-   frame's clientWidth/Height when sizing the preview. */
-.theme-stage__frame {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* A really short window scrolls the stage instead of crushing the preview
-     toward renderPreview()'s 120px floor. 260px of frame is about 0.21 scale
-     for a FULL HD canvas, where it stops being more than a thumbnail. */
-  min-height: 260px;
-  padding: 16px;
-  border-radius: var(--r-md);
-  /* The main stage's tinted look around the page. No dots. */
-  background: var(--stage-bg);
-}
-
-.theme-preview {
-  position: relative;
-  background: var(--page-bg, var(--page-bg-default));
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-sheet);
-  transition: box-shadow var(--fast) var(--ease-fade);
-}
-
-.theme-region {
-  position: absolute;
-  border-radius: 3px;
-  /* top/height animate during a reorder drag so the other bands glide. */
-  transition: box-shadow var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade),
-    top var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
-}
-
-/* HEADER (HD-3): a reorder drag can put a band beside a narrower header or
-   take it away, so left/width glide too (applyProjectedLayout). Placed right
-   after .theme-region so .is-moving, --dragging and --returning still win. */
-.theme-region {
-  transition: box-shadow var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade),
-    left var(--base) var(--ease-in-out), top var(--base) var(--ease-in-out),
-    width var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
-}
-
-/* A full-width header's width handles step inside by one handle width
-   (9px, see .theme-handle--x), off the side margins' handles. */
-.theme-handle--x.theme-handle--inset {
-  right: 5px;
-}
-
-.theme-handle--x.theme-handle--left.theme-handle--inset {
-  right: auto;
-  left: 5px;
-}
-
-/* The preview is rebuilt on every render, so a discrete change is replayed
-   per region by data-key (motion.js playBoxes), as the Studio canvas does
-   with its cards. A survivor glides from its old box, a newcomer fades in,
-   a removed region fades out as a ghost. */
-.theme-region.is-moving,
-.el-board__item.is-moving {
-  transition: box-shadow var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade),
-    left var(--base) var(--ease-in-out), top var(--base) var(--ease-in-out),
-    width var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
-}
-
-/* transition: none so the start state lands without itself easing. */
-.theme-region.m-enter--fade,
-.el-board__item.m-enter--fade {
-  opacity: 0;
-  transition: none;
-}
-
-.theme-region.is-ghost {
-  pointer-events: none;
-}
-
-/* The lifted band follows the cursor via an inline transform written every
-   frame. Never animate it, or it lags the pointer. */
-.theme-region--dragging {
-  z-index: 30;
-  box-shadow: 0 16px 40px -8px rgba(28, 33, 40, 0.4), 0 0 0 1.5px var(--pink);
-  cursor: grabbing;
-  transition: none;
-}
-
-/* Only after a drop/abort may the lifted band's transform animate back. */
-.theme-region--returning {
-  transition: box-shadow var(--fast) var(--ease-fade), top var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out), transform var(--base) var(--ease-out);
-}
-
-.theme-region.is-linked {
-  z-index: 6;
-  box-shadow: 0 0 0 2px var(--pink), 0 0 0 6px var(--pink-ring);
-}
-
-.theme-preview.is-linked {
-  box-shadow: 0 0 0 2px var(--pink), 0 0 0 6px var(--pink-ring), var(--shadow-sheet);
-}
-
-/* The usable area is context, not a component: a faint outline behind all. */
-.theme-region--usable {
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-  pointer-events: none;
-}
-
-/* The four margin bands: a soft neutral tint. Real elements, so any inner
-   edge can be dragged. */
-.theme-region--margin {
-  border-radius: 0;
-  z-index: 3;
-  background: var(--surface-2);
-}
-
-.theme-region--margin.is-linked {
-  background: var(--pink-soft);
-  box-shadow: none;
-}
-
-.theme-margin__value,
-.theme-gap__value {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  padding: 1px 6px;
-  border-radius: var(--r-pill);
-  font-size: 9px;
-  line-height: 1.5;
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--ink-2);
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line);
-  pointer-events: none;
-}
-
-.theme-region--margin.is-linked .theme-margin__value,
-.theme-region--gap.is-linked .theme-gap__value {
-  color: var(--pink);
-}
-
-.theme-region--title {
-  background: var(--slate);
-}
-
-.theme-region--slicer,
-.theme-region--kpi,
-.theme-region--chart {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-
-.theme-region--chart.is-too-small {
-  background: var(--error-bg);
-  box-shadow: inset 0 0 0 1px var(--error);
-}
-
-/* Gap rulers make the two spacing values visible. */
-.theme-region--gap {
-  z-index: 4;
-  background: repeating-linear-gradient(45deg, var(--line) 0 3px, transparent 3px 7px);
-}
-
-.theme-region--gap.is-linked {
-  background: var(--pink-soft);
-}
-
-/* The strip beside a slicer column is upright: its value reads along it. */
-.theme-region--gap-x .theme-gap__value {
-  transform: translate(-50%, -50%) rotate(-90deg);
-}
-
-/* Cell subdivisions: what turns a stripe into "the seven slicers". */
-.theme-cells {
-  position: absolute;
-  inset: 3px;
-  display: flex;
-  pointer-events: none;
-}
-
-.theme-cells--row { flex-direction: row; }
-.theme-cells--column { flex-direction: column; }
-
-.theme-cell {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  border-radius: 2px;
-  background: var(--surface-2);
-}
-
-.theme-region--title .theme-cell {
-  background: transparent;
-}
-
-/* Tags sit inside their region. */
-.theme-tag {
-  position: absolute;
-  left: 4px;
-  top: 4px;
-  z-index: 5;
-  padding: 1px 7px;
-  border-radius: var(--r-pill);
-  font-size: 9px;
-  line-height: 1.6;
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--ink-2);
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(28, 33, 40, 0.08);
-}
-
-.theme-tag--wrap {
-  white-space: normal;
-  max-width: calc(100% - 8px);
-}
-
-.theme-tag--usable {
-  left: auto;
-  right: 4px;
-  top: -9px;
-  color: var(--ink-3);
-  font-weight: 500;
-}
-
-/* Drag strips on region edges. */
-.theme-handle {
-  position: absolute;
-  z-index: 7;
-}
-
-.theme-handle--y {
-  left: 0;
-  right: 0;
-  bottom: -4px;
-  height: 9px;
-  cursor: ns-resize;
-}
-
-.theme-handle--x {
-  top: 0;
-  bottom: 0;
-  right: -4px;
-  width: 9px;
-  cursor: ew-resize;
-}
-
-.theme-handle--left {
-  right: auto;
-  left: -4px;
-}
-
-.theme-handle--top {
-  bottom: auto;
-  top: -4px;
-}
-
-.theme-handle::after {
-  content: "";
-  position: absolute;
-  inset: 4px 0;
-  border-radius: 2px;
-  background: var(--pink);
-  opacity: 0;
-  transition: opacity var(--fast) var(--ease-fade);
-}
-
-.theme-handle--x::after {
-  inset: 0 4px;
-}
-
-.theme-handle:hover::after {
-  opacity: 1;
-}
-
-/* The reorder grip is the region's label chip with a dots glyph. */
-.theme-grip {
-  z-index: 8;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding-left: 6px;
-  cursor: grab;
-  outline: none;
-  transition: background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade);
-}
-
-.theme-grip:hover {
-  color: var(--pink-text);
-  background: var(--pink-soft);
-  box-shadow: 0 0 0 1px var(--pink);
-}
-
-.theme-grip:focus-visible {
-  box-shadow: 0 0 0 2px var(--pink);
-}
-
-body.theme-editor-reordering .theme-grip {
-  cursor: grabbing;
-}
-
-.theme-grip__dots {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 2px;
-  flex-shrink: 0;
-}
-
-.theme-grip__dot {
-  width: 2px;
-  height: 2px;
-  border-radius: 50%;
-  background: var(--ink-3);
-}
-
-.theme-grip:hover .theme-grip__dot,
-.theme-grip:focus-visible .theme-grip__dot {
-  background: var(--pink);
-}
-
-.theme-grip.theme-tag--wrap {
-  align-items: flex-start;
-}
-
-.theme-grip.theme-tag--wrap .theme-grip__dots {
-  margin-top: 3px;
-}
-
-/* ----------------------------------------------------
-   THEME EDITOR — readout + issues
------------------------------------------------------*/
-.theme-stage__readout {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
-  margin-top: 14px;
-}
-
-.theme-stat {
-  display: flex;
-  flex-direction: column;
-}
-
-.theme-stat__label {
-  font-size: var(--fs-xs);
-  letter-spacing: 0.01em;
-  color: var(--ink-3);
-}
-
-.theme-stat__value {
-  font-size: var(--fs-lg);
-  font-weight: 600;
-}
-
-.theme-stage__status {
-  margin-top: 12px;
-}
-
-/* Summary line: "1 error · 2 warnings", or the quiet all-clear. */
-.theme-status {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  margin: 0;
-  font-size: var(--fs-sm);
-  line-height: 1.4;
-}
-
-.theme-status__count {
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.theme-status__note {
-  color: var(--error);
-}
-
-.theme-status--ok {
-  gap: 6px;
-  color: var(--ink-2);
-}
-
-.theme-status svg,
-.theme-issue svg,
-.theme-notice svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-}
-
-.theme-status--ok svg {
-  color: var(--success);
-}
-
-.theme-issues {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 8px 0 0;
-  /* Room for the cards' 1px ring, which the scroll box would clip. */
-  padding: 1px;
-  max-height: 160px;
-  overflow-y: auto;
-  list-style: none;
-}
-
-/* A finding, styled like a notification toast (.toast in style.css): tinted
-   face, ring in the severity colour, icon on a filled disc, headline in that
-   colour, the fix beneath. No shadow or width: it sits in the page, not over
-   it. Only a newly appeared finding fades in (.m-reveal, opacity only), since
-   the list is rebuilt during drags. --tone is the severity colour, --tint its
-   background. */
-.theme-issue {
-  --tone: var(--warning);
-  --tint: var(--warning-bg);
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 14px 12px;
-  border-radius: var(--r-md);
-  background: var(--tint);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tone) 35%, transparent);
-}
-
-.theme-issue--error {
-  --tone: var(--error);
-  --tint: var(--error-bg);
-}
-
-.theme-issue__badge {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--tone);
-  color: var(--on-accent);
-}
-
-.theme-issue__body {
-  flex: 1;
-  min-width: 0;
-  /* Centres a one-line headline on the 24px disc. */
-  padding-top: 1px;
-}
-
-.theme-issue__title {
-  display: block;
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  line-height: 1.3;
-  color: var(--tone);
-}
-
-.theme-issue__hint {
-  display: block;
-  margin-top: 1px;
-  font-weight: 500;
-  line-height: 1.45;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-
-/* Passing notices (imported, couldn't read): one line, then gone. */
-.theme-notice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 12px 0 0;
-  padding: 6px 10px;
-  border-radius: var(--r-sm);
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.theme-notice--ok {
-  color: var(--success);
-  background: var(--success-bg);
-}
-
-.theme-notice--error {
-  color: var(--error);
-  background: var(--error-bg);
-}
-
-.theme-editor__name-box.is-invalid {
-  border-color: var(--error);
-  box-shadow: 0 0 0 3px var(--error-bg);
-}
-
-/* One column, at the breakpoint where the sidebar stacks above the canvas
-   (style.css). fit-content(35%) means as tall as the controls need, up to 35%.
-   It goes on the track, not as a max-height on the item: a percentage
-   max-height on a grid item is cyclic while the track is sized, so it is
-   ignored and the controls get the whole height. The preview gets the rest,
-   which for a 16:9 canvas is the difference between a picture and a
-   thumbnail. */
 @media (width <= 900px) {
-  .theme-editor__body {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: fit-content(35%) minmax(0, 1fr);
+  .lb-board {
+    left: 0;
   }
 
-  .theme-editor__controls {
-    border: 0;
+  /* The name is the title here: the section's own title gives it the room. */
+  .section-titles:has(.theme-editor__name-box) .section-title {
+    display: none;
+  }
+
+  .theme-editor__name-box {
+    flex-basis: 140px;
+    min-width: 140px;
+  }
+
+  .theme-editor__name {
+    font-size: var(--fs-lg);
   }
 }
 
-/* Reduced motion: colour and opacity fades stay; the preview's bands no longer
-   glide or resize, and the range thumb doesn't grow. */
+/* Reduced motion: colour and opacity fades stay; boxes no longer glide, and
+   the range thumb doesn't grow. */
 @media (prefers-reduced-motion: reduce) {
-  .theme-region,
-  .theme-region.is-moving,
-  .el-board__item.is-moving,
-  .theme-region--returning {
+  .lb-sheet.is-moving,
+  .lb-card.is-moving,
+  .lb-part.is-moving,
+  .lb-title.is-moving,
+  .el-board__item.is-moving {
     transition: box-shadow var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade);
-  }
-
-  /* The lifted band still follows the pointer at once. */
-  .theme-region--dragging {
-    transition: none;
   }
 
   .theme-field__range::-webkit-slider-thumb {

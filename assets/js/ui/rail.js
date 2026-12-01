@@ -14,7 +14,7 @@
 // editor's own exits (Uložit, Zrušit, Escape, delete, import) report back
 // through its onClose hook (see themePicker.js), so the rail stays in sync.
 
-import { closeThemeEditor } from "../theme/themeEditor.js";
+import { closeThemeEditor, confirmLeaveLayout } from "../theme/themeEditor.js";
 import { renderLayout } from "./renderLayout.js";
 import { openElementsSection, confirmLeaveElements } from "../elements/elementsSection.js";
 import { syncHistoryButtons } from "../state/history.js";
@@ -41,19 +41,22 @@ export function onSectionChange(fn) {
   listeners.push(fn);
 }
 
-/** Switches to `section` as its button does (Customize Elements may ask
+/** Switches to `section` as its button does (a section with a draft may ask
  *  first about an unsaved draft). */
 export async function selectSection(section) {
-  // Customize Elements edits a draft; leaving with one unsaved asks first
-  // (Save / Discard / Stay).
-  const inElements = document.body.classList.contains("section-prvky");
-  if (inElements && section !== "prvky" && !(await confirmLeaveElements())) return;
+  // Customize Elements and Custom Layout edit a draft; leaving with one
+  // unsaved asks first (Save / Discard / Stay).
+  if (current === "prvky" && section !== "prvky" && !(await confirmLeaveElements())) return;
+  if (current === "layout" && section !== "layout" && !(await confirmLeaveLayout())) return;
+  if (current === "layout" && section === "layout") return;
   if (section === "layout") {
     openEditor();                 // lights the rail itself via openEditorFor
     return;
   }
-  closeThemeEditor();             // no-op when it isn't open
+  // Light the target first: the editor's close then sees it is no longer the
+  // section on screen and doesn't route through Studio (no unfold flash).
   setActiveSection(section);
+  closeThemeEditor();             // no-op when it isn't open
 }
 
 /** Lights one rail item and shows/hides the Customize Elements section. */

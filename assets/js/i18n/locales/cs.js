@@ -25,6 +25,7 @@ export default {
   // Its tooltip, and the Ctrl+0 row in Help (ui/camera.js).
   "stage.fitAll": "Zobrazit celou stránku",
   "stage.more": "Více: zpět, znovu a projekt",
+  "section.more": "Další: nástroje, zpět a znovu",
   "topbar.subtitle": "Návrhář rozložení reportu",
   "topbar.export": "Exportovat rozložení",
   "topbar.notifications": "Oznámení",
@@ -405,10 +406,11 @@ export default {
   "library.noMatch": "Hledání neodpovídá žádný vizuál.",
   "library.cat.filters": "Filtry",
   "library.cat.cards": "Karty",
-  "library.cat.barColumn": "Pruhové a sloupcové",
-  "library.cat.lineArea": "Spojnicové a plošné",
-  "library.cat.pieDonut": "Výsečové a prstencové",
-  "library.cat.tableMatrix": "Tabulka a matice",
+  "library.cat.charts": "Grafy",
+  "library.cat.barColumn": "Pruhové",
+  "library.cat.lineArea": "Spojnicové",
+  "library.cat.pieDonut": "Výsečové",
+  "library.cat.tableMatrix": "Tabulky",
   "library.cat.maps": "Mapy",
   "library.cat.other": "Ostatní",
   "library.slicer.dropdown": "Rozbalovací slicer",
@@ -573,31 +575,41 @@ export default {
   "export.done": "Exportováno: {file}. Jak pokračovat, najdete v Nápovědě › Import do Power BI.",
 
   // --- Template editor: header ------------------------------------------
-  "editor.region": "Editor vlastní šablony",
   "editor.name": "Název šablony",
   // Suffix of the name a copied template starts with.
   "editor.copyName": "{label} - kopie",
   "editor.import": "Importovat",
-  "editor.importTitle": "Načíst šablonu ze souboru JSON",
   "editor.export": "Exportovat",
-  "editor.exportTitle": "Uložit tuto šablonu ve formátu JSON",
-  "editor.cancel": "Zrušit",
   "editor.delete": "Smazat",
-  "editor.deleteTitle": "Smazat tuto šablonu",
   "editor.save": "Uložit a použít",
   // File name of an exported template; {name} is the template name.
   "editor.exportFileName": "kvapka-sablona-{name}.json",
   "editor.exportFallbackName": "sablona",
 
   // --- Template editor: controls ----------------------------------------
-  "editor.resetToBase": "Výchozí nastavení",
   "editor.placement": "Umístění slicerů",
-  "editor.placementLocked": "Umístění slicerů je součástí šablony a po uložení se již nemění. Alternativní variantu vytvoříte formou nové šablony.",
   "editor.dragToAdjust": "Tažením upravíte: {field}",
+  "editor.controls": "Nastavení rozvržení",
+  "editor.boardLabel": "Náhled rozvržení",
+  "editor.boardHint": "Klikněte na část stránky a nastavte ji.",
+  "editor.part.page": "Stránka",
+  "editor.part.header": "Hlavička",
+  "editor.part.slicers": "Slicery",
+  "editor.part.column": "Sloupec slicerů",
+  "editor.part.kpi": "Pás KPI",
+  "editor.part.kpiN": "Pás KPI {n}",
+  "editor.part.charts": "Grafy",
+  "editor.group.start": "Karty na nové stránce",
+  "editor.selectPage": "Vybrat stránku (Esc)",
+  "editor.compareTitle": "Podržením zobrazíte vestavěné rozvržení",
+  "editor.compareBadge": "Vestavěné rozvržení",
+  "editor.resetPart": "Vrátit výběr na vestavěné rozvržení",
+  "editor.resetAll": "Vrátit vše na {label}",
+  "editor.more": "Další",
+  "editor.leave.title": "Uložit změny rozvržení?",
+  "editor.leave.text": "Upravené rozvržení zatím není uložené.",
 
   // KPI bands list.
-  "editor.band.header": "Pás KPI (hlavička)",
-  "editor.band.afterRow": "Pás KPI {n} · pod {row}. řadou",
   "editor.band.remove": "Odstranit tento pás KPI",
   "editor.band.count": "Počet KPI",
   "editor.band.gapBefore": "Mezera před",
@@ -605,32 +617,11 @@ export default {
   "editor.band.gapAuto": "Auto",
   "editor.band.gapSmall": "Malá",
   "editor.band.gapBlock": "Velká",
-  "editor.band.hint": "Každý pás KPI představuje vlastní úsek v rozvržení reportu, první leží pod hlavičkou, každý další uvnitř plochy grafů.",
   "editor.band.add": "Přidat pás KPI",
 
   // --- Template editor: preview -----------------------------------------
-  "editor.preview.title": "Náhled pravidel",
-  "editor.preview.rows": "Ukázkové řady grafů",
-  "editor.preview.usable": "Použitelná plocha {width} × {height}",
-  "editor.preview.margin": "Okraj plátna · {value} px",
-  "editor.preview.header": "Hlavička · {height} px",
-  "editor.preview.slicerColumn": "Sloupec slicerů · {width} px ({min}–{max})",
-  "editor.preview.slicers": "Slicery · {count}× {width} px · min {min} px · výška {height} px",
-  "editor.preview.kpi": "KPI · {count}× {width} px · výška {height} px",
-  "editor.preview.charts": "Grafy · řada {height} px (min {min}) · min šířka {width} px",
-  "editor.preview.band": "Pás KPI · {count}× {width} px · pod {row}. řadou",
-  "editor.preview.gap": "{value} px",
   "editor.preview.moveBand": "Přesunout pás: {label}",
   "editor.preview.moveBandHint": "Tažením, nebo Ctrl + šipkou nahoru / dolů, přesunete tento pás.",
-
-  // Readout under the preview.
-  "editor.stat.canvas": "Plátno",
-  "editor.stat.usable": "Použitelná plocha",
-  "editor.stat.rowHeight": "Výška řady grafů",
-  "editor.stat.contentWidth": "Šířka obsahu",
-  "editor.stat.step": "Krok mřížky",
-  "editor.stat.size": "{width} × {height}",
-  "editor.stat.px": "{value} px",
 
   // --- Template editor: messages ----------------------------------------
   "editor.nameRequired": "Pro uložení šablonu pojmenujte.",
@@ -638,39 +629,6 @@ export default {
   "editor.confirmDelete": "Stránky, které ji používají, si ponechají její současné nastavení; nové stránky začnou na FULL HD nebo HD.",
   "editor.imported": "Načtena šablona „{label}\".",
   "editor.readFailed": "Soubor se nepodařilo přečíst. Zkuste to znovu nebo vyberte jiný.",
-
-  // Status panel under the preview: a summary line, then one headline + hint
-  // per check that fails.
-  "editor.status.ok": "Vše se vejde na plátno",
-  "editor.status.errors": { one: "{count} chyba", few: "{count} chyby", other: "{count} chyb" },
-  "editor.status.warnings": { one: "{count} upozornění", other: "{count} upozornění" },
-  "editor.status.saveBlocked": "Pro uložení opravte chyby",
-  "editor.issue.usableWidth.title": "Plátno je příliš úzké",
-  "editor.issue.usableWidth.hint": "Mezi okraji zbývá méně než 200 px. Zmenšete Okraj plátna nebo plátno rozšiřte.",
-  "editor.issue.usableHeight.title": "Plátno je příliš nízké",
-  "editor.issue.usableHeight.hint": "Mezi okraji zbývá méně než 200 px. Zmenšete Okraj plátna nebo plátno zvyšte.",
-  "editor.issue.columnTooWide.title": "Sloupec slicerů vytlačuje grafy",
-  "editor.issue.columnTooWide.hint": "Pro graf v minimální šířce nezbývá místo. Zužte sloupec nebo snižte Min. šířku grafu.",
-  "editor.issue.slicerRow.title": {
-    one: "{count} slicer se nevejde do řady",
-    few: "{count} slicery se nevejdou do jedné řady",
-    other: "{count} slicerů se nevejde do jedné řady"
-  },
-  "editor.issue.slicerRow.hint": "Potřebují {need} px, k dispozici je {available} px. Snižte Min. šířku sliceru nebo počet v řadě.",
-  "editor.issue.chartRow.title": {
-    one: "{count} graf se nevejde do řady",
-    few: "{count} grafy se nevejdou do jedné řady",
-    other: "{count} grafů se nevejde do jedné řady"
-  },
-  "editor.issue.chartRow.hint": "Snižte Min. šířku grafu nebo počet prvků v řadě.",
-  "editor.issue.height.title": "Grafy se nevejdou na výšku",
-  "editor.issue.height.hint": "Hlavička, slicery a KPI zaberou {need} z {available} px, grafy se proto zmenší pod svou minimální výšku.",
-  "editor.issue.step.title": "Krok mřížky je větší než mezery",
-  "editor.issue.step.hint": "Rozměry se budou zaokrouhlovat nerovnoměrně. Nastavte krok nejvýše na velikost nejmenší mezery.",
-  "editor.issue.manyBands.title": { one: "{count} pás KPI", few: "{count} pásy KPI", other: "{count} pásů KPI" },
-  "editor.issue.manyBands.hint": "V reportu s tolika pásy se špatně orientuje. Zvažte sloučení některých z nich.",
-  "editor.issue.rowsTooSmall.title": "Řady grafů jsou příliš nízké",
-  "editor.issue.rowsTooSmall.hint": "Při {rows} řadách klesne výška řady pod spodní hranici {min} px.",
 
   // --- Saving and importing templates -----------------------------------
   "themeStore.builtinOverwrite": "Vestavěnou šablonu nelze přepsat, uložte ji jako novou.",
@@ -691,8 +649,6 @@ export default {
   "themeGroup.kpis": "KPI",
   "themeGroup.charts": "Grafy",
   "themeGroup.limits": "Počty slicerů a KPI",
-  "themeGroup.limits.note": "První dvě hodnoty určují rozsah, které budou dostupné v polích „Slicery na řádek“ a „KPI na řádek“ v postranním panelu. Počet grafů v řadě omezen není, vychází z minimální šířky grafu.",
-  "themeGroup.limits.verticalNote": "První dvě hodnoty určují rozsah, které bude dostupné poli „KPI na řádek“ v postranním panelu. Slicerú ve sloupci se nastavení nedotýká. Počet grafů v řadě omezen není, vychází z minimální šířky grafu.",
   "themeGroup.grid": "Mřížka",
 
   // --- Template editor: settings ----------------------------------------

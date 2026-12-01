@@ -8,7 +8,9 @@
 //     .section-head           = .stage-head: 56px row, padding 8/14
 //       .section-titles       the section's title, left (where the page pills are)
 //       .section-actions      = .stage-actions: tools (34px ghost icons), undo /
-//                               redo, then the text buttons, primary last
+//                               redo, then the text buttons, primary last; at
+//                               ≤900px the tools and undo / redo fold into a ⋯
+//                               menu, as Studio's head does (ui/headMore.js)
 //     .section-preview        = the stage viewport: inset, radius, stage wash
 //     .section-card           = the floating card (Studio's lp-card surface and
 //                               head), a gutter inside the stage, under the head
@@ -27,6 +29,7 @@ import { icon } from "./icon.js";
 import { createCardMorph } from "./cardMorph.js";
 import { isStacked } from "./layoutMode.js";
 import { reducedMotion } from "./motion.js";
+import { bindHeadMore } from "./headMore.js";
 import { t } from "../i18n/i18n.js";
 
 function historyButton(kind) {
@@ -54,14 +57,25 @@ export function buildSectionFrame({ title, tools = [], actions = [], className =
   titles.appendChild(el("h2", "lp-card-title section-title", title));
   head.appendChild(titles);
   const side = el("div", "section-actions");
-  tools.forEach(tool => side.appendChild(tool));
+  // The stage head's second group: inline on the desktop, the ⋯ menu stacked.
+  const group = el("div", "stage-more-group");
+  tools.forEach(tool => group.appendChild(tool));
   const history = el("div", "history-buttons");
   history.setAttribute("role", "group");
   history.setAttribute("aria-label", t("history.group"));
   history.append(historyButton("undo"), historyButton("redo"));
-  side.appendChild(history);
+  group.appendChild(history);
+  side.appendChild(group);
   actions.forEach(action => side.appendChild(action));
+  const more = el("button", "icon-circle stage-more");
+  more.type = "button";
+  more.innerHTML = icon("more");
+  more.title = t("section.more");
+  more.setAttribute("aria-label", more.title);
+  more.setAttribute("aria-expanded", "false");
+  side.appendChild(more);
   head.appendChild(side);
+  bindHeadMore(head, more);
   root.appendChild(head);
 
   const preview = el("div", "section-preview");
