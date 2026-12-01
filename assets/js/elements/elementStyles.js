@@ -25,19 +25,19 @@ import {
   fieldFor,
   normalizeValue
 } from "./elementStyleModel.js";
-
-const MAX_ENTRIES = 100;
+import { createDraftHistory } from "../state/draftHistory.js";
 
 const clone = v => JSON.parse(JSON.stringify(v));
 
 let saved = defaultElementStyles();
 let draft = defaultElementStyles();
-const undoStack = [];
-const redoStack = [];
-let pendingBase = null;      // the draft before an uncommitted change
 const listeners = [];
 
-const serialize = () => JSON.stringify(draft);
+// The draft's own undo history (state/draftHistory.js, shared with Custom Layout).
+const history = createDraftHistory({
+  serialize: () => JSON.stringify(draft),
+  restore: json => { draft = normalizeElementStyles(JSON.parse(json)); }
+});
 
 function notify(info) {
   listeners.forEach(fn => fn(info));
@@ -91,7 +91,7 @@ export function setField(type, key, value, options) {
  */
 export function setFields(writes, { transient = false } = {}) {
   let changed = false;
-  const touch = () => { if (pendingBase === null) pendingBase = serialize(); changed = true; };
+  const touch = () => { history.begin(); changed = true; };
   writes.forEach(([type, key, value]) => {
     const field = fieldFor(type, key);
     if (!field) return;
@@ -112,21 +112,14 @@ export function setFields(writes, { transient = false } = {}) {
 
 /** Turns the draft changes made since the last step into one undo step. */
 export function commitStyles() {
-  if (pendingBase === null) return;
-  const base = pendingBase;
-  pendingBase = null;
-  if (base === serialize()) return;
-  undoStack.push(base);
-  if (undoStack.length > MAX_ENTRIES) undoStack.shift();
-  redoStack.length = 0;     // in place: step() may hold this array
-  notify({ committed: true });
+  if (history.commit()) notify({ committed: true });
 }
 
 /** Puts a type (or every type) of the draft back to the defaults, as one step. */
 export function resetStyles(type) {
   commitStyles();
   const defaults = defaultElementStyles();
-  pendingBase = serialize();
+  history.begin();
   (type ? [type] : ALL_TARGETS).forEach(ty => { draft[ty] = defaults[ty]; });
   notify({ all: true });
   commitStyles();
@@ -143,10 +136,8 @@ export function saveDraft() {
 
 /** Drops the draft: back to the project's styles, with a fresh history. */
 export function discardDraft() {
-  pendingBase = null;
+  history.clear();
   draft = clone(saved);
-  undoStack.length = 0;
-  redoStack.length = 0;
   notify({ all: true, discarded: true });
 }
 
@@ -157,9 +148,7 @@ export function discardDraft() {
 export function replaceElementStyles(raw) {
   saved = normalizeElementStyles(raw);
   draft = clone(saved);
-  undoStack.length = 0;
-  redoStack.length = 0;
-  pendingBase = null;
+  history.clear();
   notify({ all: true, replaced: true });
 }
 
@@ -186,16 +175,8 @@ export function setProjectFields(type, entries) {
   return changed;
 }
 
-export const canUndoStyles = () => undoStack.length > 0 || pendingBase !== null;
-export const canRedoStyles = () => redoStack.length > 0;
+export const canUndoStyles = () => history.canUndo();
+export const canRedoStyles = () => history.canRedo();
 
-function step(from, to) {
-  commitStyles();
-  if (from.length === 0) return;
-  to.push(serialize());
-  draft = normalizeElementStyles(JSON.parse(from.pop()));
-  notify({ all: true, history: true });
-}
-
-export function undoStyles() { step(undoStack, redoStack); }
-export function redoStyles() { step(redoStack, undoStack); }
+export function undoStyles() { if (history.undo()) notify({ all: true, history: true }); }
+export function redoStyles() { if (history.redo()) notify({ all: true, history: true }); }

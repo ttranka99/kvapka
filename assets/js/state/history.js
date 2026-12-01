@@ -26,11 +26,12 @@ let refreshUI = () => {};
 
 const activeTab = () => getTabs()[getActiveTabIndex()];
 
-// While a section with its own history is on screen (Customize Elements:
-// project-wide styles, not page state), undo / redo act on that instead.
-// See setHistoryDelegate().
+// While a section with its own history is on screen (Customize Elements'
+// styles, Custom Layout's theme: drafts, not page state), undo / redo act on
+// that instead. See setHistoryDelegate(). One per section; the active one wins.
+const delegates = [];
 let delegate = null;
-const delegated = () => delegate !== null && delegate.active();
+const delegated = () => (delegate = delegates.find(d => d.active()) || null) !== null;
 
 // A step is the v2 snapshot: { page, theme }. Warnings belong to the moment
 // they were raised, not the page. They never make a step and undo doesn't
@@ -140,7 +141,7 @@ function syncButtons() {
  * `active()` says so: { active, undo, redo, canUndo, canRedo }.
  */
 export function setHistoryDelegate(d) {
-  delegate = d;
+  delegates.push(d);
   syncButtons();
 }
 
