@@ -363,6 +363,7 @@ export default {
   "selection.width": "Šířka",
   "selection.height": "Výška",
   "selection.title": "Název",
+  "selection.headerText": "Text hlavičky",
   "selection.titlePlaceholder": "Automatický název",
   "canvas.editTitle": "Upravit název vizuálu",
 

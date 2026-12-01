@@ -2474,14 +2474,19 @@ select {
   transform: none;
 }
 
-/* The report header is the one solid block on the sheet. */
+/* The report header is a text on the sheet: a card's line and rings, but no
+   fill, so the page shows through (W-HDR-2). Its text is the label, bold. */
 .canvas-element.title {
   display: flex;
   align-items: center;
   padding-left: calc(var(--label-font-size, 10px) * 0.8);
   overflow: hidden;
-  color: var(--on-accent);
-  background: var(--slate);
+  border-radius: var(--el-radius, 6px);
+  background: transparent;
+}
+
+/* Visual mode: the text only; hover and selection still ring it. */
+body.visual-mode .canvas-element.title:not(:hover, .selected) {
   box-shadow: none;
 }
 
@@ -2490,8 +2495,9 @@ select {
 }
 
 .canvas-element.title .canvas-element-label {
-  position: static;
+  position: relative;
   transform: none;
+  font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
 }

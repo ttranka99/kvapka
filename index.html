@@ -304,11 +304,15 @@
                                 <button class="icon-swap copy-btn push-right" type="button" data-copy-target="sel-y" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyY"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
                             </div>
 
-                            <!-- The report header only: back to the theme (its place and side are
-                                 dragged on the canvas, HD-4). Wired in events/resizeEvents.js,
-                                 filled in ui/selection.js. -->
+                            <!-- The report header only: its text (ui/renderLayout.js) and back to the
+                                 theme (its place and side are dragged on the canvas, HD-4). Wired in
+                                 events/resizeEvents.js, filled in ui/selection.js. -->
                             <div class="sel-group hidden" id="sel-header" role="group" aria-labelledby="sel-header-title">
                                 <strong class="sel-group-title" id="sel-header-title" data-i18n="selection.kind.header"></strong>
+                                <div class="sel-row sel-row-title">
+                                    <label for="input-header-text"><strong data-i18n="selection.headerText"></strong></label>
+                                    <input id="input-header-text" type="text" class="sel-title-input" autocomplete="off" />
+                                </div>
                                 <button type="button" id="btn-header-reset" class="btn btn-ghost full-btn sel-header-reset" data-i18n="header.reset"></button>
                             </div>
 

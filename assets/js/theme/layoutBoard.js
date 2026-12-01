@@ -209,7 +209,8 @@ export function createLayoutBoard({ onPick, onHandle, onGrip, onGripKey, occlusi
       sheet.prepend(title);
     }
     place(title, hd);
-    title.firstChild.textContent = t("canvas.header", { width: Math.round(hd.w), height: Math.round(hd.h) });
+    // A sample text, drawn as Studio's header (a text with no fill).
+    title.firstChild.textContent = t("editor.part.header");
   }
 
   function drawParts() {

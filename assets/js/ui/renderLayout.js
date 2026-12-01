@@ -14,15 +14,16 @@ import { attachDrag, attachSpanDrag, pairDrag, bandDrag, bandRowSeamDrag, column
 import { bandLimits } from "../model/reflow.js";
 import { slicerZoneKey, rectOf } from "../events/edit.js";
 import { isLocked } from "../model/util.js";
-import { snapshotCanvas, playCanvas, cardEl } from "./motion.js";
+import { snapshotCanvas, playCanvas, cardEl, flashEl } from "./motion.js";
 import { initActionBar, syncActionBar, actionBarMode } from "./actionBar.js";
-import { setSelected, syncSelectionLockState, selectElement, selectionFor, headerSelection, headerAlignOf, animateCardRows, SAMPLE_FIELDS } from "../ui/selection.js";
+import { setSelected, syncSelectionLockState, selectElement, selectionFor, headerSelection, headerAlignOf, animateCardRows, selectedKey, SAMPLE_FIELDS } from "../ui/selection.js";
 import { hasVisualLayer, buildVisualLayer, syncVisualLayer, showVisualLayer, hideVisualLayer, visualTitleNode } from "./canvasVisual.js";
 import { getPrefs, updatePrefs } from "./uiPrefs.js";
 import { renderWarnings, syncLayoutDiagnostics } from "../ui/warnings.js";
 import { isEngineOnly } from "../layout/engine/diagnostics.js";
-import { elementIdsInReadingOrder, cleanTitle, cleanSample, MAX_TITLE_LENGTH, MAX_SAMPLE_SEED } from "../model/page.js";
-import { setProps, slicerModeOf, chartKindOf, kindNumbers } from "../model/ops.js";
+import { elementIdsInReadingOrder, cleanTitle, cleanSample, cleanHeaderText, MAX_TITLE_LENGTH, MAX_SAMPLE_SEED, HEADER_TEXT_MAX } from "../model/page.js";
+import { setProps, setHeaderText, slicerModeOf, chartKindOf, kindNumbers } from "../model/ops.js";
+import { getTabs, getActiveTabIndex } from "../state/tabs.js";
 import { isTextField } from "./keys.js";
 import { syncSlicerFill } from "./slicerFill.js";
 import { icon } from "../ui/icon.js";
@@ -337,21 +338,54 @@ export function commitTitle(id, value) {
   return true;
 }
 
+// The page header's text (W-HDR-2): its own, else the active page's name,
+// live, so a rename shows at once. The export reads the same fallback.
+const pageName = () => getTabs()[getActiveTabIndex()]?.name ?? "";
+const headerTextOf = page => page.settings?.headerText ?? pageName();
+
+/** Sets (or clears back to the page's name, with "") the header's text. True if the page changed. */
+function commitHeaderText(value) {
+  if (cleanHeaderText(value) === (state.getPage().settings?.headerText ?? null)) return false;
+  // One undo step; no layout effect, so no reflow.
+  if (!state.tryEdit(p => setHeaderText(p, value), { reflow: false }).ok) return false;
+  renderLayout();
+  flashEl(document.getElementById("title-bar"));
+  return true;
+}
+
+/** A page rename shows on a header that has no text of its own. */
+export function refreshHeaderText() {
+  const title = document.getElementById("title-bar");
+  if (!title || title.classList.contains("is-title-editing")) return;
+  const text = headerTextOf(state.getPage());
+  if (title.firstChild.textContent === text) return;
+  title.firstChild.textContent = text;
+  flashEl(title);
+}
+
+// What the inline editor edits: the header's text ("title"), or a card's title.
+function titleEditOf(key, el) {
+  if (key === "title") {
+    return { label: el.firstChild, value: state.getPage().settings?.headerText || "", auto: pageName(), max: HEADER_TEXT_MAX, commit: commitHeaderText };
+  }
+  const label = titleHost(el);
+  return { label, value: state.getPage().elements[key]?.props?.title || "", auto: el._parts.auto || label?.textContent, max: MAX_TITLE_LENGTH, commit: v => commitTitle(key, v) };
+}
+
 // Edits the title on the card itself, as a page pill is renamed (ui/tabs.js
 // startRename): the label stays as the sizer, the input sits over it, and
-// Enter or blur commits, Esc cancels.
-function startTitleEdit(id, el) {
-  const label = titleHost(el);
+// Enter or blur commits, Esc cancels. `key` is an element id, or "title".
+function startTitleEdit(key, el) {
+  const { label, value, auto, max, commit } = titleEditOf(key, el);
   if (!label || el.classList.contains("is-title-editing")) return;
   const input = document.createElement("input");
   input.type = "text";
   input.className = "canvas-title-input";
-  input.value = state.getPage().elements[id]?.props?.title || "";
-  input.maxLength = MAX_TITLE_LENGTH;
-  input.placeholder = el._parts.auto || "";
+  input.value = value;
+  input.maxLength = max;
+  input.placeholder = auto || "";
   input.setAttribute("aria-label", t("canvas.editTitle"));
   const shown = label.textContent;
-  const auto = el._parts.auto || shown;
   el.classList.add("is-title-editing");
   label.appendChild(input);
   input.focus();
@@ -367,7 +401,7 @@ function startTitleEdit(id, el) {
     input.remove();
     el.classList.remove("is-title-editing");
     label.textContent = shown;
-    if (save) commitTitle(id, value);
+    if (save) commit(value);
   };
   input.addEventListener("blur", () => finish(true));
   input.addEventListener("keydown", e => {
@@ -378,15 +412,15 @@ function startTitleEdit(id, el) {
   for (const type of ["pointerdown", "pointerup", "click", "dblclick"]) input.addEventListener(type, e => e.stopPropagation());
 }
 
-// F2 on the selected card renames it, as F2 renames a page pill.
+// F2 on the selected card (or the header) renames it, as F2 renames a page pill.
 document.addEventListener("keydown", e => {
   if (e.key !== "F2" || e.defaultPrevented || isTextField(e.target) || isTextField(document.activeElement)) return;
   if (e.target.closest?.('[role="tablist"]')) return;
-  const id = state.selectedElement?.id;
-  const card = id && cardEl(id);
+  const key = selectedKey(state.selectedElement);
+  const card = key && cardEl(key);
   if (!card || !canvas.contains(card)) return;
   e.preventDefault();
-  startTitleEdit(id, card);
+  startTitleEdit(key, card);
 });
 
 // The Element card's Title field commits at once (it has no layout effect, so
@@ -409,6 +443,21 @@ document.addEventListener("keydown", e => {
         field.value = state.getPage().elements[state.selectedElement?.id]?.props?.title || "";
         field.blur();
       }
+    });
+  }
+  // The header's Text field (in #sel-header), the same way.
+  const headerField = document.getElementById("input-header-text");
+  if (headerField) {
+    headerField.maxLength = HEADER_TEXT_MAX;
+    const shown = () => state.getPage().settings?.headerText || "";
+    headerField.addEventListener("change", () => {
+      commitHeaderText(headerField.value);
+      headerField.value = shown();
+    });
+    headerField.addEventListener("keydown", e => {
+      e.stopPropagation();
+      if (e.key === "Enter") { e.preventDefault(); headerField.blur(); }
+      else if (e.key === "Escape") { e.preventDefault(); headerField.value = shown(); headerField.blur(); }
     });
   }
 }
@@ -820,6 +869,10 @@ export function renderLayout(opts) {
     makeSelectable(title, selectTitle);
     // A press on it arms a header drag, as on a card (dnd/controller.js).
     title.addEventListener("pointerdown", (e) => armCardDrag(e, { header: true }, title));
+    title.addEventListener("dblclick", (e) => {
+      e.stopPropagation();
+      startTitleEdit("title", title);
+    });
     canvas.prepend(title);
   }
   // Placed from the solved header rect (HD-1: the page's height, width, align
@@ -829,9 +882,11 @@ export function renderLayout(opts) {
   title.style.top = scale(hd.y) + "px";
   title.style.width = scale(hd.w) + "px";
   title.style.height = scale(hd.h) + "px";
+  // Its text, as the export writes it; the size shows in the Element card's
+  // subtitle, as a card's does. An open editor owns the label.
   const titleLabel = title.firstChild;
-  titleLabel.textContent = t("canvas.header", { width: Math.round(hd.w), height: Math.round(hd.h) });
-  title.setAttribute("aria-label", titleLabel.textContent);
+  if (!title.classList.contains("is-title-editing")) titleLabel.textContent = headerTextOf(page);
+  title.setAttribute("aria-label", t("canvas.header", { width: Math.round(hd.w), height: Math.round(hd.h) }));
   // Scales like other labels, but is also capped by the title box's height
   // (which shrinks with the template, e.g. HD), so at extreme zoom-out the
   // text can't outgrow the box. The cap is in drawn px, like the box, and
