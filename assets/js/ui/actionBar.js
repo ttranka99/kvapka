@@ -13,7 +13,7 @@
 
 import { isStacked } from "./layoutMode.js";
 import { icon } from "./icon.js";
-import { setLabel } from "./iconButton.js";
+import { setLabel, syncLockButton } from "./iconButton.js";
 import { t } from "../i18n/i18n.js";
 
 export const BAR_TARGET = 36;          // each button, px
@@ -73,7 +73,7 @@ function build() {
   barEl.dataset.side = "below";
   lockBtn = document.createElement("button");
   lockBtn.type = "button";
-  lockBtn.className = "action-bar-btn";
+  lockBtn.className = "action-bar-btn icon-btn";
   removeBtn = document.createElement("button");
   removeBtn.type = "button";
   removeBtn.className = "action-bar-btn";
@@ -126,12 +126,13 @@ export function syncActionBar() {
   barEl.style.left = spot.x - hostRect.left + "px";
   barEl.style.top = spot.y - hostRect.top + "px";
   barEl.dataset.side = spot.side;
-  setLabel(lockBtn, info.lockLabel);
   setLabel(removeBtn, info.removeLabel);
   barEl.setAttribute("aria-label", t("canvas.actionBar"));
-  lockBtn.setAttribute("aria-pressed", String(info.locked));
-  lockBtn.classList.toggle("is-on", info.locked);
-  lockBtn.innerHTML = icon(info.locked ? "lock" : "unlock");
+  // Flipped by a click: the cursor is still on it, so no preview of the next one.
+  if (syncLockButton(lockBtn, info.locked, info.lockLabel) && lockBtn.matches(":hover")) {
+    lockBtn.classList.add("suppress-hover");
+    lockBtn.addEventListener("mouseleave", () => lockBtn.classList.remove("suppress-hover"), { once: true });
+  }
   shownId = id;
   barEl.classList.add("is-shown");
 }

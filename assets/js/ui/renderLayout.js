@@ -26,7 +26,7 @@ import { setProps, slicerModeOf, chartKindOf, kindNumbers } from "../model/ops.j
 import { isTextField } from "./keys.js";
 import { syncSlicerFill } from "./slicerFill.js";
 import { icon } from "../ui/icon.js";
-import { iconButton, setLabel } from "./iconButton.js";
+import { iconButton, setLabel, syncLockButton } from "./iconButton.js";
 import { updateFitChip } from "./fitChip.js";
 import { cameraScale, placeCamera, baseFit, setCameraRenderer } from "./camera.js";
 import { labelSize } from "./cameraMath.js";
@@ -143,23 +143,6 @@ function suppressHoverIfCursorOver(btn) {
       btn.classList.remove("suppress-hover");
     }, { once: true });
   }
-}
-
-// The lock button shows the current state and swaps to a preview of the
-// click on hover (unlocked shows the lock icon, locked the unlock icon).
-// Both icons are always in the DOM and toggled by CSS (.icon-btn:hover).
-// Returns whether the state flipped, which is when the cursor, still on the
-// button after the click, needs suppressHoverIfCursorOver.
-function syncLockButton(btn, locked, title) {
-  setLabel(btn, title);
-  btn.setAttribute("aria-pressed", String(locked));
-  if (btn._locked === locked) return false;
-  btn._locked = locked;
-  btn.classList.toggle("is-on", locked);
-  btn.innerHTML = locked
-    ? `<span class="icon-default">${icon("lock")}</span><span class="icon-hover">${icon("unlock")}</span>`
-    : `<span class="icon-default">${icon("unlock")}</span><span class="icon-hover">${icon("lock")}</span>`;
-  return true;
 }
 
 // --- Actions by element id -------------------------------------------------

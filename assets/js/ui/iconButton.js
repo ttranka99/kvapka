@@ -18,6 +18,26 @@ export function setLabel(button, label) {
  * @param {string} options.label       tooltip and accessible name
  * @param {string} [options.className]
  */
+/**
+ * A lock button (the card's and the action bar's, both `.icon-btn`) shows
+ * the current state and swaps to a preview of the click on hover (unlocked
+ * shows the lock icon, locked the unlock icon). Both icons are always in the
+ * DOM and toggled by CSS (.icon-btn:hover). Returns whether the state
+ * flipped, which is when a cursor still on the button after the click needs
+ * its hover preview suppressed (`.suppress-hover`).
+ */
+export function syncLockButton(btn, locked, title) {
+  setLabel(btn, title);
+  btn.setAttribute("aria-pressed", String(locked));
+  if (btn._locked === locked) return false;
+  btn._locked = locked;
+  btn.classList.toggle("is-on", locked);
+  btn.innerHTML = locked
+    ? `<span class="icon-default">${icon("lock")}</span><span class="icon-hover">${icon("unlock")}</span>`
+    : `<span class="icon-default">${icon("unlock")}</span><span class="icon-hover">${icon("lock")}</span>`;
+  return true;
+}
+
 export function iconButton({ icon: name, html, label, className }) {
   const button = document.createElement("button");
   button.type = "button";
