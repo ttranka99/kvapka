@@ -11,21 +11,18 @@
   --pink: #fb49a3;
   --pink-hover: #e93a93;
   --pink-soft: #ffe9f3;
-  /* Liquid glass: the dark surfaces (active pills, thumbs, chips, the action
-     bar, the lit strip item). A top sheen over an ink-to-navy body, a light
-     rim inside and a navy glow under it. Pointer-lit ones add a specular spot
-     at --mx/--my (ui/motion.js initGlass). */
-  --glass-dark: linear-gradient(180deg, rgb(255 255 255 / .13), rgb(255 255 255 / 0) 50%),
-    linear-gradient(160deg, #3a4357 0%, #232a3a 55%, #161b2a 100%);
-  --glass-edge: inset 0 1px 0 rgb(255 255 255 / .2), inset 0 0 0 1px rgb(255 255 255 / .06),
-    0 6px 16px -8px rgb(18 26 70 / .6);
-  /* The same glass in pink, for the pink buttons (Export, +, switches…). */
-  --glass-pink: linear-gradient(180deg, rgb(255 255 255 / .22), rgb(255 255 255 / 0) 50%),
-    linear-gradient(160deg, #ff6bb8 0%, var(--pink-strong) 60%, #b92f76 100%);
-  --glass-pink-hover: linear-gradient(180deg, rgb(255 255 255 / .28), rgb(255 255 255 / 0) 50%),
-    linear-gradient(160deg, #ff7dc1 0%, #dc4893 60%, #c4357f 100%);
-  --glass-pink-edge: inset 0 1px 0 rgb(255 255 255 / .3), inset 0 0 0 1px rgb(255 255 255 / .1),
-    0 6px 16px -8px rgb(207 60 134 / .65);
+  /* Selected and pressed states: matte, opaque ink with a soft low shadow
+     (no sheen or rim; the floating chrome is the only glass). */
+  --ink-solid: #121316;
+  --ink-shadow: 0 2px 8px -3px rgb(0 0 0 / .35);
+  /* Pink buttons: a soft aurora of blurred pinks over --pink, lit from the
+     top left, an inner glow and a pink haze under it. The light drifts on
+     hover (background-position, the shared PINK BUTTONS rule). */
+  --pink-aurora: radial-gradient(70% 55% at 22% 12%, #ffa6d4 0%, rgb(255 166 212 / 0) 100%) 0 0 / 160% 160%,
+    radial-gradient(55% 50% at 60% 62%, #d4337f 0%, rgb(212 51 127 / 0) 100%) 0 0 / 160% 160%;
+  --pink-aurora-lit: radial-gradient(70% 55% at 22% 12%, #ffa6d4 0%, rgb(255 166 212 / 0) 100%) 60% 45% / 160% 160%,
+    radial-gradient(55% 50% at 60% 62%, #d4337f 0%, rgb(212 51 127 / 0) 100%) 60% 45% / 160% 160%;
+  --pink-haze: inset 0 0 14px rgb(255 255 255 / .28), 0 8px 20px -10px rgb(251 73 163 / .55);
   /* The far end of visual mode's gradient: pink into violet reads as "magic". */
   --violet: #8b5cf6;
   --pink-ring: rgba(251, 73, 163, 0.25);
@@ -377,12 +374,12 @@ button:active:not(:disabled),
 .btn-primary {
   color: var(--on-accent);
   font-weight: 600;
-  background: var(--glass-spot), var(--glass-pink);
-  box-shadow: var(--glass-pink-edge);
+  background: var(--pink-aurora), var(--pink);
+  box-shadow: var(--pink-haze);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--glass-spot), var(--glass-pink-hover);
+  background: var(--pink-aurora-lit), var(--pink);
 }
 
 .btn-primary:disabled {
@@ -652,8 +649,8 @@ button:active:not(:disabled),
   top: 0;
   z-index: 0;
   border-radius: var(--r-pill);
-  background: var(--glass-dark);
-  box-shadow: var(--glass-edge);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
   pointer-events: none;
   opacity: 0;
   transition: transform var(--slower) var(--ease-in-out), width var(--slower) var(--ease-in-out), opacity var(--fast) var(--ease-fade);
@@ -869,8 +866,8 @@ button:active:not(:disabled),
 }
 
 .tab--dragging.tab--active {
-  background: var(--glass-dark);
-  box-shadow: var(--glass-edge);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
 }
 
 /* R6-c. A removed page's pill, frozen over its old place while it is swept away
@@ -889,8 +886,8 @@ button:active:not(:disabled),
 }
 
 .tab-bar--dragging .tab--active:not(.tab--dragging) {
-  background: var(--glass-dark);
-  box-shadow: var(--glass-edge);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
 }
 
 .tab-bar--dragging {
@@ -1363,8 +1360,8 @@ button:active:not(:disabled),
   width: 100%;
   height: 100%;
   border-radius: 20px;
-  background: var(--glass-dark);
-  box-shadow: var(--glass-edge);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
   transition: border-radius var(--lp-mode-dur) var(--ease-panel);
 }
 
@@ -1765,7 +1762,7 @@ body .lp-card.is-folding {
 .theme-toggle__option.is-active:hover {
   color: var(--on-accent);
   font-weight: 600;
-  background: var(--glass-dark);
+  background: var(--ink-solid);
 }
 
 /* SLIDING THUMB (ui/thumb.js), on every switcher: one slate pill slides to the
@@ -1788,8 +1785,8 @@ body .lp-card.is-folding {
   left: 3px;
   width: calc((100% - 6px - (var(--thumb-count, 2) - 1) * var(--thumb-gap)) / var(--thumb-count, 2));
   border-radius: var(--r-pill);
-  background: var(--glass-dark);
-  box-shadow: var(--glass-edge);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
   transform: translateX(calc(var(--thumb-step, 0) * (100% + var(--thumb-gap))));
 }
 
@@ -1844,12 +1841,12 @@ body .lp-card.is-folding {
 }
 
 .switch[aria-checked="true"] {
-  background: var(--glass-pink);
-  box-shadow: var(--glass-pink-edge);
+  background: var(--pink-aurora), var(--pink);
+  box-shadow: var(--pink-haze);
 }
 
 .switch[aria-checked="true"]:hover {
-  background: var(--glass-pink-hover);
+  background: var(--pink-aurora-lit), var(--pink);
 }
 
 .switch[aria-checked="true"] .switch__thumb {
@@ -2725,8 +2722,8 @@ body.is-dnd-dragging .span-handle {
   position: absolute;
   z-index: 45;
   color: var(--on-accent);
-  background: var(--glass-spot), var(--glass-pink);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 0 0 2px var(--surface), 0 4px 10px -2px color-mix(in srgb, var(--pink) 50%, transparent);
+  background: var(--pink-aurora), var(--pink);
+  box-shadow: inset 0 0 10px rgb(255 255 255 / .28), 0 0 0 2px var(--surface), 0 6px 14px -6px rgb(251 73 163 / .55);
   transform: translate(-50%, -50%);
 }
 
@@ -2750,7 +2747,7 @@ html:not(.has-action-bar) .canvas-add-btn:hover {
 }
 
 .canvas-add-btn:hover {
-  background: var(--glass-spot), var(--glass-pink-hover);
+  background: var(--pink-aurora-lit), var(--pink);
 }
 
 /* Outranks the generic button:active press rule, which would drop the
@@ -2912,8 +2909,8 @@ body.is-resizing-chart .element-controls {
 .element-controls .icon-btn.is-on {
   opacity: 1;
   color: var(--on-accent);
-  background: var(--glass-spot), var(--glass-dark);
-  box-shadow: var(--glass-edge);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
 }
 
 /* At rest the × folds away so the lock sits alone in the corner. Hovering or
@@ -2927,8 +2924,8 @@ body.is-resizing-chart .element-controls {
 
 .element-controls button:hover {
   color: var(--on-accent);
-  background: var(--glass-pink);
-  box-shadow: var(--glass-pink-edge);
+  background: var(--pink-aurora), var(--pink);
+  box-shadow: var(--pink-haze);
 }
 
 .element-controls button:active {
@@ -2963,8 +2960,8 @@ body.is-resizing-chart .element-controls {
   gap: 8px;
   padding: 6px;
   border-radius: var(--r-pill);
-  background: var(--glass-spot), var(--glass-dark);
-  box-shadow: var(--glass-edge), 0 6px 16px -4px rgba(28, 33, 40, 0.4);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow), 0 6px 16px -4px rgba(28, 33, 40, 0.4);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -3012,13 +3009,13 @@ body.is-resizing-chart .element-controls {
 }
 
 .action-bar-btn:active {
-  background: var(--glass-pink);
+  background: var(--pink-aurora), var(--pink);
 }
 
 @media (hover: hover) {
   .action-bar-btn:hover {
-    background: var(--glass-pink);
-    box-shadow: var(--glass-pink-edge);
+    background: var(--pink-aurora), var(--pink);
+    box-shadow: var(--pink-haze);
   }
 }
 
@@ -4840,18 +4837,6 @@ body.is-dnd-dragging .canvas-add-scope {
    lines are laid out and drawn at the real size (crisp at any zoom); a slicer's svg
    undoes the zoom and takes its real size itself. It never takes a click. No
    permanent compositing hint here: only the running fill-in may composite. */
-
-/* Liquid glass's specular spot, on the pointer-lit dark surfaces only (the
-   list is GLASS_LIT in ui/motion.js, which writes --mx/--my on them). It is
-   declared on them, not on :root, so it reads their own --mx/--my. */
-.theme-chip.active,
-.action-bar,
-.element-controls .is-on,
-.btn-primary,
-.canvas-add-btn,
-.lb-grip {
-  --glass-spot: radial-gradient(60px circle at var(--mx, 50%) var(--my, -30%), rgb(255 255 255 / .24), rgb(255 255 255 / 0) 70%);
-}
 
 /* The stage-head toggle: a pink-to-violet ring that invites a click, its
    sparkle twinkling on hover. On, it fills with the gradient and glows; the

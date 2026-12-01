@@ -385,28 +385,3 @@ function cleanCard(el) {
   el.classList.remove("selected", "split-target-highlight", "width-locked", "height-locked");
   el.querySelectorAll(".element-controls").forEach(c => c.remove());
 }
-
-/* Liquid glass (style.css --glass-spot): the specular spot of a pointer-lit
-   dark surface follows the pointer, in that surface's own px. One delegated
-   listener, written once a frame; the spot rests at the top when the
-   pointer is elsewhere. Reduced motion keeps it resting. */
-const GLASS_LIT = ".theme-chip.active, .action-bar, .element-controls .is-on, .btn-primary, .canvas-add-btn, .lb-grip";
-let glassEl = null;
-let glassAt = null;
-let glassX = 0;
-let glassY = 0;
-document.addEventListener("pointermove", e => {
-  const el = e.target.closest?.(GLASS_LIT);
-  glassX = e.clientX;
-  glassY = e.clientY;
-  if (glassEl && glassEl !== el) ["--mx", "--my"].forEach(v => glassEl.style.removeProperty(v));
-  glassEl = el && !reducedMotion() ? el : null;
-  if (!glassEl || glassAt) return;
-  glassAt = requestAnimationFrame(() => {
-    glassAt = null;
-    if (!glassEl) return;
-    const r = glassEl.getBoundingClientRect();
-    glassEl.style.setProperty("--mx", `${glassX - r.left}px`);
-    glassEl.style.setProperty("--my", `${glassY - r.top}px`);
-  });
-}, { passive: true });

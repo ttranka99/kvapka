@@ -353,8 +353,8 @@ body.section-prvky .main {
 }
 
 .el-preset__cell.is-active {
-  background: var(--glass-dark);
-  box-shadow: var(--glass-edge);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
 }
 
 .el-preset__cell.is-active .el-preset__mark {
@@ -535,8 +535,8 @@ body.section-prvky .main {
 
 .el-link[aria-pressed="true"] {
   color: var(--on-accent);
-  background: var(--glass-dark);
-  box-shadow: var(--glass-edge);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
 }
 
 .el-link:hover:not([aria-pressed="true"]) {
@@ -928,8 +928,8 @@ body.section-prvky .main {
 .el-kinds .is-active,
 .el-kinds .is-active:hover {
   color: var(--on-accent);
-  background: var(--glass-dark);
-  box-shadow: var(--glass-edge);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
 }
 
 .el-kinds__all:focus-visible,

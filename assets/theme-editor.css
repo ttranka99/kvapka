@@ -40,8 +40,8 @@
 }
 
 .theme-chip.active {
-  background: var(--glass-spot), var(--glass-dark);
-  box-shadow: var(--glass-edge);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
 }
 
 .theme-chip.active .theme-chip__label {
@@ -262,8 +262,8 @@ body.theme-editor-open .main {
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--on-accent);
-  background: var(--glass-spot), var(--glass-pink);
-  box-shadow: var(--glass-pink-edge);
+  background: var(--pink-aurora), var(--pink);
+  box-shadow: var(--pink-haze);
   cursor: grab;
   box-shadow: var(--shadow-float);
 }
