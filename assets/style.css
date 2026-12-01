@@ -1192,7 +1192,10 @@ button:active:not(:disabled),
    (staggered, ease-in-out, no bounce). The rects live in the sprite's
    <symbol>; the hover reaches them through inherited custom properties. */
 #i-sec-studio rect {
+  /* A non-scaling stroke is in screen px: 1.8 of the 24-unit box drawn at
+     20px, the weight of the other strip icons. */
   vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
   transform-box: fill-box;
   transition: transform var(--slower) var(--ease-in-out);
 }
