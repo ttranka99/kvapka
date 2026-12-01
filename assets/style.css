@@ -1187,6 +1187,38 @@ button:active:not(:disabled),
   height: 20px;
 }
 
+/* Studio's blocks rearrange on hover, as elements reflow on its canvas: the
+   tall block settles into a square, then the bottom one stretches under both
+   (staggered, ease-in-out, no bounce). The rects live in the sprite's
+   <symbol>; the hover reaches them through inherited custom properties. */
+#i-sec-studio rect {
+  vector-effect: non-scaling-stroke;
+  transform-box: fill-box;
+  transition: transform var(--slower) var(--ease-in-out);
+}
+
+#i-sec-studio rect:nth-child(1) {
+  transform: scaleY(var(--studio-tall, 1));
+  transform-origin: top;
+}
+
+#i-sec-studio rect:nth-child(3) {
+  transform: scaleX(var(--studio-wide, 1));
+  transform-origin: right;
+  transition-delay: 60ms;
+}
+
+.lp-strip-btn[data-section="studio"]:hover {
+  --studio-tall: .444;
+  --studio-wide: 2.25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #i-sec-studio rect {
+    transition: none;
+  }
+}
+
 /* Labels start at the compact strip's edge, so they are clipped away there and
    revealed as it widens: a mask, not a squish. */
 .lp-label {

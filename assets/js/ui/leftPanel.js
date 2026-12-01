@@ -158,7 +158,7 @@ export function unionRect(rects) {
  */
 export function treeChildren(groups) {
   return [
-    { id: "template", kind: "template", labelKey: "template.title", icon: "template" },
+    { id: "template", kind: "template", labelKey: "template.title", icon: "page-template" },
     { id: "element", kind: "element", labelKey: "selection.card", icon: "element" },
     ...groups.map(g => ({ id: g.id, kind: "group", labelKey: g.labelKey, icon: g.icon, count: itemCount(g) })),
   ];
