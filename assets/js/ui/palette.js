@@ -11,14 +11,19 @@
 // (dnd/controller.js beginPaletteDrag), which creates the element where it
 // is dropped. Enter and Space click them.
 //
-// Search matches the translated label, the descriptor's keywords and the
-// group's name, ignoring case and diacritics ("prurez" finds "průřez"). The
-// filtering itself is libraryView(), a pure function the tests call.
+// Search works like a SaaS picker: every typed word must start a word of the
+// translated label, the keywords or the group's name, ignoring case and
+// diacritics ("prurez" finds "Průřez", "slo" finds Sloupcový but not číslo).
+// Results are ranked (label beats keyword beats shared words), the matched
+// beginnings are marked, the best one is pre-selected, ↑/↓ moves the
+// selection and Enter adds it. The filtering and ranking are libraryView(),
+// a pure function the tests call.
 
 import { categories } from "../visuals/registry.js";
 import { getPage } from "../state/state.js";
 import { icon } from "./icon.js";
 import { getPrefs } from "./uiPrefs.js";
+import { uniqueId } from "./dialog.js";
 import { t, applyStaticText, onLocaleChange } from "../i18n/i18n.js";
 
 const DRAG_PX = 4;   // screen px of travel that turns a press into a drag
@@ -32,23 +37,44 @@ export const foldText = s => String(s ?? "").normalize("NFD").replace(/\p{M}/gu,
 /** The query as words to find; empty means no search. */
 export const queryTokens = query => foldText(query).split(/\s+/).filter(Boolean);
 
-/** Whether every query word appears in one of `words`. */
-export function matchesTokens(tokens, words) {
-  const hay = words.map(foldText).join(" ");
-  return tokens.every(token => hay.includes(token));
+/** The folded words of `texts`, split on anything that isn't a letter or digit. */
+const wordsOf = texts => texts.flatMap(s => foldText(s).split(/[^\p{L}\p{N}]+/u)).filter(Boolean);
+
+// Points for a query word that starts a word in each tier: the item's own
+// label, its own keywords, then what it shares with its type and group.
+const TIER_POINTS = [3, 2, 1];
+
+/**
+ * How well `tokens` match an item whose words come in `tiers` ([[label],
+ * [own keywords], [shared words]]): 0 unless every token starts some word
+ * ("slo" finds Sloupcový, never číslo), else each token's best tier points,
+ * plus 2 when the label starts with the whole query.
+ */
+export function matchScore(tokens, tiers) {
+  const words = tiers.map(wordsOf);
+  let score = 0;
+  for (const token of tokens) {
+    const tier = words.findIndex(list => list.some(word => word.startsWith(token)));
+    if (tier < 0) return 0;
+    score += TIER_POINTS[tier];
+  }
+  return foldText(tiers[0][0]).startsWith(tokens.join(" ")) ? score + 2 : score;
 }
 
 /**
  * What the library shows for `query`:
- *   { searching, groups: [{ id, icon, labelKey, open, items: [{ id, labelKey, icon, variant? }] }],
- *     hits: [typeId…], single: typeId | null, singleVariant }
+ *   { searching, groups: [{ id, icon, labelKey, open, items: [{ id, labelKey, icon, variant?, marks? }] }],
+ *     hits: [typeId…], single: typeId | null, singleVariant, top: { id, variant } | null }
  * A descriptor with `variants` (the slicer's dropdown and list) gives one item
  * per variant, matched by the variant's label and keywords plus the type's.
- * `hits` lists each type once; `single` is set only when one item matches.
+ * `hits` lists each type once; `single` is set only when one item matches;
+ * `top` is the best match (what Enter adds first).
  * `groups` is categories() (or a test's own), `labelOf` translates a key.
- * Searching, only groups with hits remain, all open. Without a search the
+ * Searching, only groups with hits remain, all open, ranked by matchScore():
+ * items best first, groups by their best item; each item carries `marks`
+ * (the query words its label highlights). Without a search the
  * stored open state applies (a group not listed is open), and `only` (a group
- * id) narrows the list to that group, which is what a group card shows.
+ * id, or a family's ids) narrows the list to those groups: what a group card shows.
  */
 export function libraryView({ groups, query = "", labelOf = key => key, groupsOpen = {}, only = null }) {
   const tokens = queryTokens(query);
@@ -56,27 +82,39 @@ export function libraryView({ groups, query = "", labelOf = key => key, groupsOp
   const out = groups
     .map(g => {
       const groupLabel = labelOf(g.labelKey);
+      // A variant's own words are its label and keywords; the type's label and
+      // keywords are shared by all its variants, like the group's name.
       const items = g.visuals.flatMap(v => (v.variants?.length
-        ? v.variants.map(x => ({ item: { id: v.id, labelKey: x.labelKey, icon: x.icon || v.icon || v.id, variant: x.id }, words: [labelOf(x.labelKey), ...(x.keywords || [])] }))
-        : [{ item: { id: v.id, labelKey: v.labelKey, icon: v.icon || v.id }, words: [] }])
-        .map(({ item, words }) => ({ item, words: [...words, labelOf(v.labelKey), ...(v.keywords || []), groupLabel, v.id] })));
+        ? v.variants.map(x => ({ item: { id: v.id, labelKey: x.labelKey, icon: x.icon || v.icon || v.id, variant: x.id }, tiers: [[labelOf(x.labelKey)], x.keywords || [], [labelOf(v.labelKey), ...(v.keywords || [])]] }))
+        : [{ item: { id: v.id, labelKey: v.labelKey, icon: v.icon || v.id }, tiers: [[labelOf(v.labelKey)], v.keywords || [], []] }])
+        .map(({ item, tiers }) => ({ item, tiers: [tiers[0], tiers[1], [...tiers[2], groupLabel, v.id]] })));
+      const ranked = searching
+        ? items.map(x => ({ item: { ...x.item, marks: tokens }, score: matchScore(tokens, x.tiers) }))
+          .filter(x => x.score > 0)
+          .sort((a, b) => b.score - a.score)
+        : items;
       return {
         id: g.id,
         icon: g.icon,
         labelKey: g.labelKey,
         open: searching || groupsOpen[g.id] !== false,
-        items: (searching ? items.filter(x => matchesTokens(tokens, x.words)) : items).map(x => x.item),
+        items: ranked.map(x => x.item),
+        best: ranked[0]?.score ?? 0,
       };
     })
-    .filter(g => (searching ? g.items.length > 0 : !only || g.id === only));
+    .filter(g => (searching ? g.items.length > 0 : !only || [].concat(only).includes(g.id)))
+    .sort((a, b) => b.best - a.best)
+    .map(({ best, ...g }) => g);
   const all = out.flatMap(g => g.items);
   const one = searching && all.length === 1 ? all[0] : null;
+  const top = searching && all.length ? { id: all[0].id, variant: all[0].variant ?? null } : null;
   return {
     searching,
     groups: out,
     hits: [...new Set(all.map(item => item.id))],
     single: one ? one.id : null,
     singleVariant: one ? one.variant ?? null : null,
+    top,
   };
 }
 
@@ -121,19 +159,65 @@ export function addVisual(type, variant) {
   emit({ kind: "add", type, ...(variant ? { variant } : {}) });
 }
 
+/** Fills `span` with `label`, the word beginnings a query word in `marks`
+ *  matched wrapped in <mark> (compared folded, shown with the original letters). */
+function markLabel(span, label, marks) {
+  const folded = foldText(label);
+  // Folding keeps the length for the precomposed letters labels use; if it
+  // ever doesn't, the label shows unmarked rather than marked in the wrong place.
+  if (folded.length !== label.length) { span.textContent = label; return; }
+  let at = 0;
+  for (const word of folded.matchAll(/[\p{L}\p{N}]+/gu)) {
+    const hit = marks.filter(m => word[0].startsWith(m)).sort((a, b) => b.length - a.length)[0];
+    if (!hit) continue;
+    span.append(label.slice(at, word.index));
+    const mark = document.createElement("mark");
+    mark.textContent = label.slice(word.index, word.index + hit.length);
+    span.append(mark);
+    at = word.index + hit.length;
+  }
+  span.append(label.slice(at));
+}
+
 /** A button that adds `visual` on click and drags it onto the canvas. */
 function visualButton(visual) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "lib-item lib-item--row";
+  button.id = uniqueId("lib-option");
+  button.setAttribute("role", "option");
   button.dataset.type = visual.id;
   if (visual.variant) button.dataset.variant = visual.variant;
   button.setAttribute("data-i18n-title", "palette.dragHint");
   button.title = t("palette.dragHint");
-  button.innerHTML = icon(visual.icon || visual.id) + `<span class="lib-item-label" data-i18n="${visual.labelKey}"></span>`;
-  button.querySelector(".lib-item-label").textContent = t(visual.labelKey);
+  button.innerHTML = icon(visual.icon || visual.id) + `<span class="lib-item-label"></span>`;
+  const label = button.querySelector(".lib-item-label");
+  // A marked search label has no data-i18n, so applyStaticText leaves the
+  // marks alone; a language switch re-renders the list anyway.
+  if (visual.marks) markLabel(label, t(visual.labelKey), visual.marks);
+  else { label.setAttribute("data-i18n", visual.labelKey); label.textContent = t(visual.labelKey); }
   bind(button, visual.id, visual.variant);
   return button;
+}
+
+// The row Enter adds while searching (an index into the shown rows), -1 for none.
+let active = -1;
+
+/** Selects shown row `index` (clamped), as the search field's active option. */
+function setActive(index) {
+  const rows = [...groupsEl.querySelectorAll(".lib-item")];
+  active = rows.length ? Math.max(0, Math.min(index, rows.length - 1)) : -1;
+  rows.forEach((row, i) => {
+    row.classList.toggle("is-active", i === active);
+    row.setAttribute("aria-selected", String(i === active));
+  });
+  const row = rows[active];
+  if (row) {
+    searchEl.setAttribute("aria-activedescendant", row.id);
+    row.scrollIntoView({ block: "nearest" });
+  } else {
+    searchEl.removeAttribute("aria-activedescendant");
+  }
 }
 
 function bind(tile, type, variant) {
@@ -214,13 +298,12 @@ function renderGroups() {
     wrap.className = "lib-group";
     wrap.dataset.category = group.id;
 
-    // Only a search shows group names: the card's own head names the group
-    // it is showing.
-    if (view.searching) {
+    // A search or a family card (Charts) shows group names; a one-group card's
+    // own head names the group it is showing.
+    if (view.searching || view.groups.length > 1) {
       const head = document.createElement("div");
       head.className = "lib-group-head";
-      head.innerHTML = icon(group.icon, "lib-group-icon")
-        + `<span class="lib-group-name" data-i18n="${group.labelKey}"></span>`
+      head.innerHTML = `<span class="lib-group-name" data-i18n="${group.labelKey}"></span>`
         + `<span class="lib-count">${group.items.length}</span>`;
       wrap.appendChild(head);
     }
@@ -236,6 +319,9 @@ function renderGroups() {
   applyStaticText(groupsEl);
   emptyEl.hidden = !(view.searching && view.hits.length === 0);
   root.classList.toggle("is-searching", view.searching);
+  // A search pre-selects its best match (the first row); no search, no selection.
+  if (view.searching) setActive(0);
+  else { active = -1; searchEl.removeAttribute("aria-activedescendant"); }
 }
 
 const render = renderGroups;
@@ -273,11 +359,16 @@ export function initPalette(container, onAdd = {}) {
   searchEl.addEventListener("input", render);
   searchEl.addEventListener("keydown", e => {
     if (e.key === "Enter") {
-      // One hit: Enter adds it, so "/ kpi Enter" works without the mouse.
-      if (view?.single) {
+      // Enter adds the selected row (the best match until ↑/↓ moves it), so
+      // "/ kpi Enter" works without the mouse.
+      const row = active >= 0 ? groupsEl.querySelectorAll(".lib-item")[active] : null;
+      if (row) {
         e.preventDefault();
-        addVisual(view.single, view.singleVariant ?? undefined);
+        addVisual(row.dataset.type, row.dataset.variant);
       }
+    } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && active >= 0) {
+      e.preventDefault();
+      setActive(active + (e.key === "ArrowDown" ? 1 : -1));
     } else if (e.key === "Escape") {
       // The nearest thing closes first: a query clears, an empty field lets
       // go of the focus.

@@ -66,9 +66,9 @@ export const allVisuals = () => VISUALS.slice();
 export const CATEGORIES = [
   { id: "filters", icon: "cat-filters", labelKey: "library.cat.filters" },
   { id: "cards", icon: "cat-cards", labelKey: "library.cat.cards" },
-  { id: "barColumn", icon: "cat-barColumn", labelKey: "library.cat.barColumn" },
-  { id: "lineArea", icon: "cat-lineArea", labelKey: "library.cat.lineArea" },
-  { id: "pieDonut", icon: "cat-pieDonut", labelKey: "library.cat.pieDonut" },
+  { id: "barColumn", icon: "cat-barColumn", labelKey: "library.cat.barColumn", parent: "charts" },
+  { id: "lineArea", icon: "cat-lineArea", labelKey: "library.cat.lineArea", parent: "charts" },
+  { id: "pieDonut", icon: "cat-pieDonut", labelKey: "library.cat.pieDonut", parent: "charts" },
   { id: "tableMatrix", icon: "cat-tableMatrix", labelKey: "library.cat.tableMatrix" },
   { id: "maps", icon: "cat-maps", labelKey: "library.cat.maps" },
   { id: "other", icon: "cat-other", labelKey: "library.cat.other" },
@@ -103,6 +103,27 @@ export function categories(visuals = VISUALS) {
       })
     }))
     .filter(c => c.visuals.length > 0);
+}
+
+// The strip's families: groups naming the same `parent` share one strip row
+// (and one card, which heads each group).
+const FAMILIES = { charts: { icon: "chart", labelKey: "library.cat.charts" } };
+
+/**
+ * The strip's rows: categories() with the groups of one family merged, in the
+ * place of its first group, into { id, icon, labelKey, members: [group ids],
+ * visuals }. Groups without a parent pass through.
+ */
+export function stripGroups(groups = categories()) {
+  const out = [];
+  for (const g of groups) {
+    if (!FAMILIES[g.parent]) { out.push(g); continue; }
+    let family = out.find(f => f.id === g.parent);
+    if (!family) out.push(family = { id: g.parent, ...FAMILIES[g.parent], members: [], visuals: [] });
+    family.members.push(g.id);
+    family.visuals.push(...g.visuals);
+  }
+  return out;
 }
 
 /** How many library rows a group shows: one per variant, one for a type with none. */

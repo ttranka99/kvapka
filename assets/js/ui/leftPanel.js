@@ -5,7 +5,7 @@
 //
 //   strip   the logo on top, then Studio, then Template, Element (off until
 //           something is selected) and one icon per visual group
-//           (treeChildren(), from visuals/registry.js categories()), then Custom
+//           (treeChildren(), from visuals/registry.js stripGroups()), then Custom
 //           Layout and Customize Elements. Every one of them is the same kind of
 //           row (no indent, no guide line: R-D19); a hairline divides Studio's
 //           children from the sections. At the foot: the bell, the language
@@ -82,7 +82,7 @@
 //           sheet scrolls its body. It publishes its rect as the occlusion
 //           while it is open, so the camera frames what is above it.
 
-import { categories, itemCount } from "../visuals/registry.js";
+import { stripGroups, itemCount } from "../visuals/registry.js";
 import * as state from "../state/state.js";
 import { getPrefs, updatePrefs, PANEL_MODES } from "./uiPrefs.js";
 import { onLibraryEvent, focusLibrarySearch, setLibraryGroup } from "./palette.js";
@@ -152,7 +152,7 @@ export function unionRect(rects) {
 
 /**
  * The strip rows that follow Studio, in order: Template, Element, then one per
- * group (they fold into Studio in the other sections). `groups` is categories()
+ * group (they fold into Studio in the other sections). `groups` is stripGroups()
  * (or a test's own).
  *   [{ id, kind: "template" | "element" | "group", labelKey, icon, count? }]
  */
@@ -336,11 +336,11 @@ function fill(id) {
   } else if (kind === "element") {
     $("lp-sub").textContent = elementSub();
   } else {
-    const group = categories().find(g => g.id === id);
+    const group = stripGroups().find(g => g.id === id);
     title.textContent = group ? t(group.labelKey) : "";
     count.textContent = String(itemCount(group));
     $("lp-sub").textContent = t("palette.dragHint");
-    setLibraryGroup(id);
+    setLibraryGroup(group?.members ?? id);
   }
 }
 
@@ -837,7 +837,7 @@ export function togglePanel() {
 export function searchVisuals() {
   if (!canToggle()) return false;
   if (cardKind(shown) !== "group") {
-    const group = lastGroup && categories().some(g => g.id === lastGroup) ? lastGroup : categories()[0]?.id;
+    const group = lastGroup && stripGroups().some(g => g.id === lastGroup) ? lastGroup : stripGroups()[0]?.id;
     if (!group) return false;
     commit(group);
   } else {
@@ -917,7 +917,7 @@ function childButton(child) {
 function buildChildren() {
   children.textContent = "";
   cardMeta.clear();
-  treeChildren(categories()).forEach(child => {
+  treeChildren(stripGroups()).forEach(child => {
     cardMeta.set(child.id, child);
     children.appendChild(childButton(child));
   });
@@ -1421,7 +1421,7 @@ export function initLeftPanel(options = {}) {
   const prefs = getPrefs();
   const start = startCard({
     lastCard: prefs.lastCard,
-    groupIds: categories().map(g => g.id),
+    groupIds: stripGroups().map(g => g.id),
     narrow: narrowQuery().matches,
   });
   mode = startMode({ saved: prefs.panelMode, narrow: narrowQuery().matches });

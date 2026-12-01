@@ -549,7 +549,7 @@ export const chart = {
   labelKey: "elements.type.chart",
   family: "chart",
   category: "other",
-  keywords: ["chart", "graph", "visual", "bar", "column", "line", "graf", "vizuál", "sloupcový", "spojnicový"],
+  keywords: ["chart", "graph", "visual", "graf", "vizuál"],   // generic only: every variant gets these, kind words live on the variants
   // --- chart kinds (W1) ---
   // One library row per Power BI kind (model/ops.js CHART_KINDS, in that order),
   // each in its own group. visualType is what it exports as (CHART_KIND_PBIR).

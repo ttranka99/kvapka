@@ -341,10 +341,10 @@
                     <section class="lp-pane lp-library" data-pane="group" id="visual-library">
                         <div class="lib-search">
                             <svg aria-hidden="true"><use href="#i-search"/></svg>
-                            <input type="search" id="library-search" autocomplete="off" spellcheck="false" data-i18n-placeholder="library.search" data-i18n-aria-label="library.search" />
+                            <input type="search" id="library-search" role="combobox" aria-autocomplete="list" aria-controls="library-groups" aria-expanded="true" autocomplete="off" spellcheck="false" data-i18n-placeholder="library.search" data-i18n-aria-label="library.search" />
                             <kbd class="lib-search-hint" aria-hidden="true">/</kbd>
                         </div>
-                        <div class="lib-groups" id="library-groups"></div>
+                        <div class="lib-groups" id="library-groups" role="listbox"></div>
                         <p class="lib-empty" id="library-empty" data-i18n="library.noMatch" hidden></p>
                     </section>
                 </div>
