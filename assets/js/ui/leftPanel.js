@@ -1037,9 +1037,18 @@ function showTip(button) {
   kbd.textContent = button.dataset.kbd || "";
   kbd.hidden = !button.dataset.kbd;
   const box = button.getBoundingClientRect();
-  const iconCell = button.querySelector(".lp-ico")?.getBoundingClientRect() ?? box;
-  tip.style.left = `${strip.getBoundingClientRect().right + TIP_GAP}px`;
-  tip.style.top = `${iconCell.top + iconCell.height / 2}px`;
+  const above = isStacked();     // the bottom bar: above the icon, kept on screen
+  tip.classList.toggle("is-above", above);
+  if (above) {
+    const half = tip.offsetWidth / 2;
+    const centre = Math.min(Math.max(box.left + box.width / 2, half + TIP_GAP), innerWidth - half - TIP_GAP);
+    tip.style.left = `${centre}px`;
+    tip.style.top = `${strip.getBoundingClientRect().top - TIP_GAP}px`;
+  } else {
+    const iconCell = button.querySelector(".lp-ico")?.getBoundingClientRect() ?? box;
+    tip.style.left = `${strip.getBoundingClientRect().right + TIP_GAP}px`;
+    tip.style.top = `${iconCell.top + iconCell.height / 2}px`;
+  }
   tip.classList.add("is-shown");
 }
 
@@ -1050,10 +1059,12 @@ function hideTip() {
 
 // Template, Element and the groups are named by their card's head, so only
 // the logo, the sections, the bell, the language pill, Help, About and the
-// toggle get a tooltip.
+// toggle get a tooltip. The bottom bar shows no labels, so its card slot gets
+// one too; the rows in its ⋯ popover show theirs.
 const tipTarget = e => {
   const button = e.target.closest?.(".lp-strip-btn");
-  return button && !button.dataset.card ? button : null;
+  if (!button || button.closest(".lp-more")) return null;
+  return !button.dataset.card || button.id === "lp-bar-card" ? button : null;
 };
 
 function bindTips() {

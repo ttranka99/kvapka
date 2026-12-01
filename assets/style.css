@@ -1598,6 +1598,15 @@ body .lp-card.is-folding {
   transform: translate(0, -50%);
 }
 
+/* Above a bottom-bar icon: it rises out of the icon. */
+.lp-tip.is-above {
+  transform: translate(-50%, calc(-100% + var(--motion-shift)));
+}
+
+.lp-tip.is-above.is-shown {
+  transform: translate(-50%, -100%);
+}
+
 .lp-tip kbd {
   padding: 1px 6px;
   border-radius: 4px;
@@ -4062,8 +4071,7 @@ html.legal-page body {
   .lp-strip-top,
   .lp-children::before,
   .lp-children::after,
-  #lp-expand,
-  .lp-tip {
+  #lp-expand {
     display: none;
   }
 
