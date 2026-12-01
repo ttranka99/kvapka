@@ -258,6 +258,7 @@ export default {
   "elements.group.value": "Callout value",
   "elements.group.category": "Category label",
   "elements.group.title": "Title",
+  "elements.group.text": "Text",
   "elements.group.background": "Background",
   "elements.group.border": "Border",
   "elements.group.shadow": "Shadow",

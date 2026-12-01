@@ -42,10 +42,10 @@ export const PAGE_FIELDS = [
 // only: visual mode and the export keep the header a bare text.
 export const HEADER_TYPE = "header";
 export const HEADER_FIELDS = [
-  font("title.fontFamily", "title", "title", "Segoe UI"),
-  num("title.fontSize", "title", "title", 8, 60, 1, "pt", 18),
-  bool("title.bold", "title", "title", true),
-  color("title.fontColor", "title", "title", theme(1)),
+  font("title.fontFamily", "text", "title", "Segoe UI"),
+  num("title.fontSize", "text", "title", 8, 60, 1, "pt", 18),
+  bool("title.bold", "text", "title", true),
+  color("title.fontColor", "text", "title", theme(1)),
   bool("background.show", "background", "container", false),
   color("background.color", "background", "container", theme(0)),
   num("background.transparency", "background", "container", 0, 100, 1, "%", 0)
@@ -112,6 +112,8 @@ export const GROUPS = [
   { id: "grid", showKey: null },
   { id: "headers", showKey: null },
   { id: "values", showKey: null },
+  // The header's own text (its keys are title.*, but it isn't a visual's title).
+  { id: "text", showKey: null },
   { id: "background", showKey: "background.show" },
   { id: "border", showKey: "border.show" },
   { id: "shadow", showKey: "dropShadow.show" },

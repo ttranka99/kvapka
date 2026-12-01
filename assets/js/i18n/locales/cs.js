@@ -257,6 +257,7 @@ export default {
   "elements.group.value": "Hlavní hodnota",
   "elements.group.category": "Popisek kategorie",
   "elements.group.title": "Nadpis",
+  "elements.group.text": "Text",
   "elements.group.background": "Pozadí",
   "elements.group.border": "Ohraničení",
   "elements.group.shadow": "Stín",
