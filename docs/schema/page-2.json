@@ -69,6 +69,12 @@
         "slicerColumnFill": {
           "type": "boolean"
         },
+        "headerText": {
+          "description": "Optional header text; missing = the page's name.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
         "header": {
           "description": "Optional per-page header overrides; null or missing = the theme's value. before: a section id (the header moves just before it) or \"end\" (last); an unknown id leaves the theme's position.",
           "type": "object",

@@ -6,18 +6,19 @@
 //   definition/pages/pages.json                         pageOrder + activePageName
 //   definition/pages/<pageHash>/page.json               one per tab
 //   definition/pages/<pageHash>/visuals/<hash>/visual.json
-//                                                       one per slicer, KPI and chart
+//                                                       one per slicer, KPI and chart,
+//                                                       plus the header's text box
 //
 // Styling is visualTemplates.js plus the project's element styles
 // (styleToPbir.js), and each page.json carries the page background. Positions come from collectPageBoxes() (layout/pageBoxes.js),
 // which solves each page's snapshot (page + theme) with the layout engine, the
-// same one the canvas uses, and never touches the live state. The header/title element is intentionally
-// not exported.
+// same one the canvas uses, and never touches the live state. The page header is exported as a
+// text box (its settings.headerText, or the tab's name).
 
 import * as state from "../state/state.js";
 import { getTabs, getActiveTabIndex, captureSnapshot } from "../state/tabs.js";
 import { collectPageBoxes } from "../layout/pageBoxes.js";
-import { VISUAL_SCHEMA, PAGE_SCHEMA, PAGES_SCHEMA, CHART_KIND_PBIR } from "./visualTemplates.js";
+import { VISUAL_SCHEMA, PAGE_SCHEMA, PAGES_SCHEMA, CHART_KIND_PBIR, textboxVisual } from "./visualTemplates.js";
 import { buildVisual, buildPageObjects, literal } from "./styleToPbir.js";
 import { getVisual } from "../visuals/registry.js";
 import { kindTarget } from "../elements/elementStyleModel.js";
@@ -153,7 +154,18 @@ export function exportPowerBILayout() {
 
 // The zip for every page, or { error } for the first page that can't be
 // exported. The active tab's stored snapshot is stale, so it uses liveSnap.
-function buildExport(liveSnap) {
+/** The header's text box visual.json: on top of the cards (z 9000), last in
+ *  tab order. `header`: { x, y, width, height, tabOrder }. */
+export function buildHeaderJson(header, text) {
+  return {
+    $schema: VISUAL_SCHEMA,
+    name: genHash(),
+    position: { x: header.x, y: header.y, z: 9000, height: header.height, width: header.width, tabOrder: header.tabOrder },
+    visual: textboxVisual(text)
+  };
+}
+
+export function buildExport(liveSnap) {
   const tabs = getTabs();
   const activeIndex = getActiveTabIndex();
 
@@ -173,7 +185,7 @@ function buildExport(liveSnap) {
 
   for (let i = 0; i < tabs.length; i++) {
     const snap = i === activeIndex ? liveSnap : tabs[i].snapshot;
-    const { boxes: visuals, ids, canvas } = collectPageBoxes(snap);
+    const { boxes: visuals, ids, header, canvas } = collectPageBoxes(snap);
 
     if (visuals === null) return { error: t("export.pageInvalid", { page: tabs[i].name }) };
     if (visuals.length === 0) return { error: t("export.pageEmpty", { page: tabs[i].name }) };
@@ -196,6 +208,16 @@ function buildExport(liveSnap) {
         data: JSON.stringify(visualJson, null, 2)
       });
     });
+
+    if (header) {
+      const text = snap.page.settings?.headerText ?? tabs[i].name;
+      const tabOrder = visuals.length ? visuals[visuals.length - 1].tabOrder + 1000 : 0;
+      const headerJson = buildHeaderJson({ ...header, tabOrder }, text);
+      files.push({
+        path: `${PAGES_ROOT}/${pageName}/visuals/${headerJson.name}/visual.json`,
+        data: JSON.stringify(headerJson, null, 2)
+      });
+    }
   }
 
   // pages.json registers every page. Without it Power BI reports

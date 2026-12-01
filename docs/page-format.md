@@ -30,6 +30,7 @@ The machine-readable part is [`schema/page-2.json`](schema/page-2.json) (JSON Sc
 | `settings.slicerColumnWidth` | a number ≥ 0, or `null` for the theme default |
 | `settings.slicerColumnFill` | `true` or `false` |
 | `settings.header` | optional: the page's header overrides `{ height, width, align, before }`, each `null` or missing for the theme's value. `height`, `width`: a number ≥ 0 (snapped to the theme's grid and clamped to its field bounds; `width` 0 = full width, otherwise at least 100). `align`: `"left"`, `"center"` or `"right"`. `before`: a section id (the header moves just before that section), `"end"` (last), an unknown id leaves the theme's position. A theme switch removes it. |
+| `settings.headerText` | optional: the header's own text, a string of 1 to 120 characters (trimmed). Missing = the page's name, kept live (renaming the page renames an unset header). Not a layout input, and kept on a theme switch. Exported to Power BI as a text box. |
 | `groups` | always `[]` (reserved) |
 | `meta` | any JSON object. The **only** place where unknown keys are allowed (plus inside an element's `props`). |
 
@@ -176,6 +177,7 @@ These come from the theme and the page settings. They are not checked by `valida
 | `bad-column-width` | `slicerColumnWidth` is not a number ≥ 0 or `null`. |
 | `bad-column-fill` | `slicerColumnFill` is not a boolean. |
 | `bad-header` | `header` is not an object, or one of its values is wrong (`height`/`width` not a number ≥ 0, `align` not left/center/right, `before` not a section id or `"end"`). An unknown key in it is `unknown-key`. |
+| `bad-header-text` | `headerText` is not a string of 1 to 120 characters after trimming. |
 | `bad-groups` | `groups` is not `[]`. |
 | `bad-meta` | `meta` is not an object. |
 | `bad-elements` | `elements` is not an object. |
