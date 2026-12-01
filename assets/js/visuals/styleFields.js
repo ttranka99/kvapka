@@ -36,12 +36,14 @@ export function border(d) {
   ];
 }
 
-export function shadow(d) {
+// Every visual has the same default shadow: centred, the theme background 30 %
+// darker (DROP_SHADOW in export/visualTemplates.js).
+export function shadow() {
   return [
-    bool("dropShadow.show", "shadow", "shadow", d.show),
-    color("dropShadow.color", "shadow", "shadow", d.color ?? hex("#000000")),
-    num("dropShadow.transparency", "shadow", "shadow", 0, 100, 1, "%", d.transparency ?? 70),
-    choice("dropShadow.preset", "shadow", "shadow", SHADOW_PRESETS, d.preset ?? "BottomRight"),
+    bool("dropShadow.show", "shadow", "shadow", true),
+    color("dropShadow.color", "shadow", "shadow", theme(0, -0.3)),
+    num("dropShadow.transparency", "shadow", "shadow", 0, 100, 1, "%", 70),
+    choice("dropShadow.preset", "shadow", "shadow", SHADOW_PRESETS, "Center"),
     choice("dropShadow.position", "shadow", "shadow", ["Outer", "Inner"], "Outer")
   ];
 }
@@ -64,3 +66,51 @@ export function title(d) {
 }
 
 export const visualHeader = () => [bool("visualHeader.show", "behaviour", "chrome", true)];
+
+// --- Chart kinds (their own settings, see chart.js variants) -------------
+// Names and enums are Power BI's (reportThemeSchema-2.159.json). Defaults are
+// what the canvas draws; the export writes a kind's object only once a field
+// of it was set for that kind (elements/elementStyleModel.js setKeysOf), so a
+// default that differs from Power BI's own is never forced on a report.
+
+export const LEGEND_POSITIONS = ["Top", "Bottom", "Left", "Right"];
+export const LABEL_STYLES = ["Category", "Data", "Percent of total", "Both", "Category, percent of total",
+  "Data value, percent of total", "Category, data value, percent of total"];
+
+export const legend = () => [
+  bool("legend.show", "legend", "legend", true),
+  choice("legend.position", "legend", "legend", LEGEND_POSITIONS, "Top")
+];
+
+export const axes = () => [
+  bool("categoryAxis.show", "axes", "xaxis", true),
+  bool("valueAxis.show", "axes", "yaxis", true),
+  bool("valueAxis.gridlineShow", "axes", "grid", true)
+];
+
+export const dataLabels = () => [
+  bool("labels.show", "labels", "labels", false),
+  color("labels.color", "labels", "labels", theme(1)),
+  num("labels.fontSize", "labels", "labels", 8, 60, 1, "pt", 9)
+];
+
+export const lineStyles = () => [
+  num("lineStyles.strokeWidth", "lines", "plot", 1, 10, 1, "px", 3),
+  bool("lineStyles.showMarker", "lines", "plot", false)
+];
+
+export const detailLabels = () => [
+  bool("labels.show", "labels", "labels", true),
+  choice("labels.labelStyle", "labels", "labels", LABEL_STYLES, "Category")
+];
+
+export const donutSlices = () => [num("slices.innerRadiusRatio", "slices", "plot", 10, 90, 5, "%", 60)];
+
+export const tableStyle = () => [
+  bool("grid.gridHorizontal", "grid", "grid", true),
+  bool("grid.gridVertical", "grid", "grid", false),
+  color("columnHeaders.fontColor", "headers", "header", theme(1)),
+  color("columnHeaders.backColor", "headers", "header", theme(0)),
+  color("values.fontColorPrimary", "values", "rows", theme(1)),
+  color("values.backColorPrimary", "values", "rows", theme(0))
+];

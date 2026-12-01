@@ -36,7 +36,7 @@ import { noteChange } from "../state/history.js";
 import { ensureIds, locate } from "../state/ids.js";
 import { getElementStyles, onStylesChange } from "../elements/elementStyles.js";
 import { armCardDrag } from "../dnd/controller.js";
-import { resolveColor, rgba, shadowCss } from "../elements/elementStyleModel.js";
+import { resolveColor, rgba, shadowCss, resolveStyles, kindTarget } from "../elements/elementStyleModel.js";
 
 const canvas = document.getElementById("canvas");
 
@@ -71,8 +71,11 @@ function setVar(el, name, value) {
 // style.css reads the variables and falls back to the plain card. Selection
 // and hover rings still draw over them. A card is reused across renders, so
 // a style that is switched off removes its variable.
+// A card's saved styles: its type's, or its chart kind's (resolved from Chart).
+const cardStyles = (type, id) => resolveStyles(getElementStyles(), kindTarget(type, chartKindOf(state.getPage(), id))) || null;
+
 function styleCard(el, type) {
-  const v = getElementStyles()[type];
+  const v = cardStyles(type, el.dataset.id);
   // A type with no styles (an unknown one) draws as the plain card.
   if (!v) {
     ["--el-radius", "--el-bg", "--el-ring", "--el-shadow"].forEach(name => setVar(el, name, null));
@@ -780,7 +783,7 @@ export function renderLayout(opts) {
       userSample: page.elements[el.dataset.id]?.props?.sample,
       title: labelText,
       placeholder,
-      styles: getElementStyles()[type] || null,
+      styles: cardStyles(type, el.dataset.id),
       w: box.w,
       h: box.h,
       scale: state.EFFECTIVE_SCALE,

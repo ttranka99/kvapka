@@ -12,7 +12,7 @@
 // as before.
 
 import { getVisual } from "../visuals/registry.js";
-import { fieldsFor, CONTAINER_OBJECTS, sameValue, PAGE_TYPE, PAGE_FIELDS } from "../elements/elementStyleModel.js";
+import { fieldsFor, CONTAINER_OBJECTS, sameValue, PAGE_TYPE, PAGE_FIELDS, resolveStyles, baseOf, isKindTarget, changedKeys } from "../elements/elementStyleModel.js";
 
 export const literal = value => ({ expr: { Literal: { Value: value } } });
 
@@ -49,16 +49,21 @@ export function buildPageObjects(styles) {
 }
 
 /**
- * The `visual` block for one element type, or null for a type the registry
- * doesn't know.
- * @param {"slicer"|"kpi"|"chart"} type
- * @param {object} styles  the whole style set (every type)
+ * The `visual` block for one element type or chart kind ("chart.pie"), or
+ * null for a type the registry doesn't know. A kind's values are resolved
+ * from its type (resolveStyles). An object of the kind's own settings is
+ * written once a field of it was set for that kind, even at the default: the
+ * default is what kvapka draws, not necessarily Power BI's.
+ * @param {string} type  a type or a kind target
+ * @param {object} styles  the whole style set (every target)
  */
 export function buildVisual(type, styles) {
-  const descriptor = getVisual(type);
+  const descriptor = getVisual(baseOf(type));
   if (!descriptor) return null;
   const visual = structuredClone(descriptor.pbir.template);
-  const values = styles[type];
+  const values = resolveStyles(styles, type);
+  const own = new Set(isKindTarget(type) ? changedKeys(styles, type) : []);
+  const baseKeys = new Set(descriptor.styleFields.map(f => f.key));
 
   // The fields, grouped by the PBIR object they belong to.
   const byObject = new Map();
@@ -69,7 +74,8 @@ export function buildVisual(type, styles) {
   });
 
   byObject.forEach((fields, object) => {
-    if (fields.every(f => sameValue(values[f.key], f.default))) return;
+    const kindOnly = fields.every(f => !baseKeys.has(f.key));
+    if (kindOnly ? !fields.some(f => own.has(f.key)) : fields.every(f => sameValue(values[f.key], f.default))) return;
 
     const home = CONTAINER_OBJECTS.includes(object) ? "visualContainerObjects" : "objects";
     visual[home] ??= {};

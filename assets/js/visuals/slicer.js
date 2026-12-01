@@ -6,7 +6,7 @@ import { theme, num, bool, color, font, choice, background, border, shadow, padd
 import { part, textVars, colorOf, setText } from "./previewDom.js";
 import { createSlicerSvg, drawSlicerSvg } from "./slicerSvg.js";
 
-// The slicer's drawing, shared by the Customize Elements mock and the canvas
+// The slicer's drawing, shared by the Customize Elements board and the canvas
 // in visual mode (ui/canvasVisual.js): one vector <svg> (visuals/slicerSvg.js)
 // holding the header, a dropdown box and a list. Its title IS its header.
 //
@@ -41,8 +41,9 @@ function draw(host, styles, w, h, extra) {
 // Power BI draws a slicer with nothing selected) unless the sample names its own text.
 // ctx.mode (visual mode): the slicer's own kind, "dropdown" or "list"
 // (model/ops.js slicerModeOf). It wins over the style's data.mode, so each
-// card is drawn as what it exports as. ctx.title is the typed title (it is
-// the header), else the sample's field name. The mock passes no ctx.
+// card is drawn as what it exports as (the board passes null: the style's
+// data.mode decides). ctx.title is the typed title (it is the header), else
+// the sample's field name.
 function fillSlicer(host, sample, styles, ctx = {}) {
   const header = ctx.title || sample.header;
   const mode = ctx.mode ? (ctx.mode === "list" ? "list" : "dropdown") : (styles["data.mode"] === "Basic" ? "list" : "dropdown");
@@ -61,18 +62,6 @@ function fillSlicer(host, sample, styles, ctx = {}) {
 function rescaleSlicer(host, scale) {
   const svg = host.querySelector(".el-slicer-svg");
   if (svg) drawSlicerSvg(svg, { scale });
-}
-
-function buildSlicer(mock) {
-  buildSlicerBody(mock);
-  // The mock keeps its sample, so a restyle redraws without being handed one.
-  mock._sample = {
-    header: t("elements.sample.slicerHeader"),
-    items: ["europe", "americas", "asia", "africa"].map(key => t(`elements.sample.${key}`)),
-    selected: 0,
-    dropdown: t("elements.sample.all")
-  };
-  fillSlicer(mock, mock._sample, {}, {});
 }
 
 export const slicer = {
@@ -101,19 +90,15 @@ export const slicer = {
     color("items.background", "items", "items", theme(0)),
     ...background({}),
     ...border({ color: theme(0), radius: 8 }),
-    ...shadow({ show: false }),
+    ...shadow(),
     ...padding(5),
     ...visualHeader()
   ],
   preview: {
     // The Basic list is taller than the dropdown.
     size: values => (values["data.mode"] === "Basic" ? [240, 188] : [240, 92]),
-    build: buildSlicer,
     applyStyles(frame, values) {
       const s = frame.style;
-      const [w, h] = slicer.preview.size(values);
-      const mock = frame.querySelector(".el-mock");
-      if (mock?._sample) fillSlicer(mock, mock._sample, values, { w, h });
       frame.dataset.header = values["header.show"] ? "on" : "off";
       textVars(s, "header", values, "header", { sizeKey: "textSize", colorKey: "fontColor" });
       s.setProperty("--header-bg", colorOf(values["header.background"]));

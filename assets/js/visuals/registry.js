@@ -24,13 +24,12 @@
 //     icon: "chart",                     // optional sprite id, defaults to id
 //     styleFields: [ field… ],           // the Customize Elements fields, in order
 //     preview: {
-//       size(values) -> [w, h],          // the mock's frame in Power BI px
-//       build(mock),                     // fills the mock once
+//       size(values) -> [w, h],          // the visual's box on the Customize Elements board, Power BI px
 //       applyStyles(frame, values)       // type-specific CSS vars / data attributes
 //     },
 //     sample: {                          // visual mode: the visual drawn with dummy data
 //       defaults(rng) -> sample,         // seeded numbers, texts from t() (visuals/sampleData.js)
-//       build(host),                     // the DOM, once, into host (shared with preview.build)
+//       build(host),                     // the DOM, once, into host
 //       fill(host, sample, styles, ctx)  // texts, numbers, colors; no new nodes unless the
 //     },                                 // shape changed. ctx: { w, h, tall } of the card
 //     pbir: { template, zBase }        // visual.json base, z-index band start

@@ -19,7 +19,8 @@ import { getTabs, getActiveTabIndex, captureSnapshot } from "../state/tabs.js";
 import { collectPageBoxes } from "../layout/pageBoxes.js";
 import { VISUAL_SCHEMA, PAGE_SCHEMA, PAGES_SCHEMA, CHART_KIND_PBIR } from "./visualTemplates.js";
 import { buildVisual, buildPageObjects, literal } from "./styleToPbir.js";
-import { visualTypes } from "../visuals/registry.js";
+import { getVisual } from "../visuals/registry.js";
+import { kindTarget } from "../elements/elementStyleModel.js";
 import { getElementStyles } from "../elements/elementStyles.js";
 import { createZip } from "./zip.js";
 import { downloadBlob } from "./download.js";
@@ -76,11 +77,17 @@ function applyChartKind(visual, kind) {
   const pbir = CHART_KIND_PBIR[kind];
   if (!pbir) return;
   visual.visualType = pbir.visualType;
-  if (pbir.objects) Object.assign(visual.objects ??= {}, structuredClone(pbir.objects));
+  // The kind's template objects first; what the kind's styles set wins, property by property.
+  Object.entries(structuredClone(pbir.objects || {})).forEach(([name, value]) => {
+    const styled = visual.objects?.[name]?.[0]?.properties;
+    (visual.objects ??= {})[name] = value;
+    if (styled) Object.assign(value[0].properties ??= {}, styled);
+  });
 }
 
-/** One visual.json. `mode`: a slicer's "dropdown" | "list" (slicerModeOf), a
- *  chart's kind (chartKindOf), else null. */
+/** One visual.json. `visuals`: the styled visual per type ({ type: visual }),
+ *  or a function (type, mode) giving it per chart kind. `mode`: a slicer's
+ *  "dropdown" | "list" (slicerModeOf), a chart's kind (chartKindOf), else null. */
 export function buildVisualJson(box, visuals, title, mode = null) {
   const json = {
     $schema: VISUAL_SCHEMA,
@@ -93,7 +100,7 @@ export function buildVisualJson(box, visuals, title, mode = null) {
       width: box.width,
       tabOrder: box.tabOrder
     },
-    visual: structuredClone(visuals[box.kind])
+    visual: structuredClone(typeof visuals === "function" ? visuals(box.kind, mode) : visuals[box.kind])
   };
   if (title) applyTitle(json.visual, box.kind, title);
   if (box.kind === "slicer") applySlicerMode(json.visual, mode);
@@ -151,7 +158,13 @@ function buildExport(liveSnap) {
   const activeIndex = getActiveTabIndex();
 
   const styles = getElementStyles();
-  const styledVisuals = Object.fromEntries(visualTypes().map(type => [type, buildVisual(type, styles)]));
+  // Styled once per type, or per chart kind (its own settings), on demand.
+  const built = new Map();
+  const styledVisuals = (type, mode) => {
+    const target = kindTarget(type, mode);
+    if (!built.has(target)) built.set(target, buildVisual(target, styles));
+    return built.get(target);
+  };
   const pageObjects = buildPageObjects(styles);
 
   const pageOrder = [];
@@ -174,7 +187,7 @@ function buildExport(liveSnap) {
     files.push({ path: `${PAGES_ROOT}/${pageName}/page.json`, data: JSON.stringify(page, null, 2) });
 
     visuals.forEach((box, n) => {
-      if (!styledVisuals[box.kind]) return;     // a type this build has no descriptor for
+      if (!getVisual(box.kind)) return;     // a type this build has no descriptor for
       const title = snap.page.elements?.[ids[n]]?.props?.title;
       const mode = box.kind === "slicer" ? slicerModeOf(snap.page, ids[n]) : box.kind === "chart" ? chartKindOf(snap.page, ids[n]) : null;
       const visualJson = buildVisualJson(box, styledVisuals, typeof title === "string" ? title : "", mode);

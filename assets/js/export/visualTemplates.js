@@ -14,6 +14,23 @@ export const PAGE_SCHEMA =
 export const PAGES_SCHEMA =
   "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.1.0/schema.json";
 
+// The one drop shadow every visual exports by default (the chart's look:
+// centred, the theme background 30 % darker). Matches shadow() in
+// visuals/styleFields.js.
+const DROP_SHADOW = [
+  {
+    properties: {
+      show: { expr: { Literal: { Value: "true" } } },
+      color: {
+        solid: {
+          color: { expr: { ThemeDataColor: { ColorId: 0, Percent: -0.3 } } }
+        }
+      },
+      preset: { expr: { Literal: { Value: "'Center'" } } }
+    }
+  }
+];
+
 // From assets/demo/visuals/9d968fb9c05ebcd942a0 (slicer)
 export const SLICER_TEMPLATE = {
   visualType: "slicer",
@@ -71,7 +88,8 @@ export const SLICER_TEMPLATE = {
           radius: { expr: { Literal: { Value: "8D" } } }
         }
       }
-    ]
+    ],
+    dropShadow: DROP_SHADOW
   },
   drillFilterOtherVisuals: true
 };
@@ -141,6 +159,7 @@ export const KPI_TEMPLATE = {
         }
       }
     ],
+    dropShadow: DROP_SHADOW,
     visualHeader: [
       {
         properties: {
@@ -202,19 +221,7 @@ export const CHART_TEMPLATE = {
         }
       }
     ],
-    dropShadow: [
-      {
-        properties: {
-          show: { expr: { Literal: { Value: "true" } } },
-          color: {
-            solid: {
-              color: { expr: { ThemeDataColor: { ColorId: 0, Percent: -0.3 } } }
-            }
-          },
-          preset: { expr: { Literal: { Value: "'Center'" } } }
-        }
-      }
-    ],
+    dropShadow: DROP_SHADOW,
     visualTooltip: [
       {
         properties: {

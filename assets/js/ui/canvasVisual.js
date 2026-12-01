@@ -58,7 +58,7 @@ export const visualTitleNode = layer => layer?._vz?.mock.querySelector(layer._vz
 
 /**
  * Draws `layer` for one card. spec: { id, userSample, title, placeholder,
- * styles, w, h, scale, minHeight, epoch, locale }.
+ * styles, w, h, scale, minHeight, epoch, locale, mode?, kind? }.
  *   w, h        the solved box in Power BI px
  *   scale       the canvas scale (drawn px per Power BI px)
  *   title       the text shown as the visual's title; placeholder: it is the auto name
@@ -85,9 +85,11 @@ export function syncVisualLayer(layer, spec) {
   const w = Math.round(spec.w);
   const h = Math.round(spec.h);
   // A slicer draws as its own kind, a dropdown box or a header + list (V-D7).
-  const mode = vz.type === "slicer" ? slicerModeOf(getPage(), spec.id) : null;
+  // A caller with no page element (the Customize Elements board) passes its
+  // own mode and kind; a null mode lets the style's data.mode decide.
+  const mode = "mode" in spec ? spec.mode : vz.type === "slicer" ? slicerModeOf(getPage(), spec.id) : null;
   // A chart draws as its own kind (bars, pie, table…); a missing one is a line.
-  const kind = chartKindOf(getPage(), spec.id);
+  const kind = "kind" in spec ? spec.kind : chartKindOf(getPage(), spec.id);
   const key = [spec.epoch, spec.locale, w, h, mode, kind, spec.title, spec.placeholder, JSON.stringify(sample)].join("\x01");
   if (vz.key === key) return false;
   vz.key = key;

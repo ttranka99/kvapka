@@ -40,6 +40,27 @@ export const PAGE_FIELDS = [
 // then the visuals.
 export const STYLE_TARGETS = [PAGE_TYPE, ...ELEMENT_TYPES];
 
+// A variant with settings of its own (a chart kind: pie, table…) is styled
+// apart as the target "<type>.<variant>". It is stored sparse, only what was
+// set for it; resolveStyles() fills the rest from its type, so a change to
+// Chart reaches every kind that didn't set that field itself.
+export const KIND_TARGETS = allVisuals().flatMap(v =>
+  (v.variants || []).filter(x => x.styleFields).map(x => `${v.id}.${x.id}`));
+export const isKindTarget = target => KIND_TARGETS.includes(target);
+/** The type a target belongs to: "chart.pie" → "chart". */
+export const baseOf = target => String(target).split(".")[0];
+export const kindTarget = (type, variant) => (isKindTarget(`${type}.${variant}`) ? `${type}.${variant}` : type);
+const variantOf = target => {
+  const [type, id] = String(target).split(".");
+  return getVisual(type)?.variants?.find(v => v.id === id) || null;
+};
+
+/** Every target the draft holds: the page, the types, the kinds. */
+export const ALL_TARGETS = [...STYLE_TARGETS, ...KIND_TARGETS];
+
+/** A reset on a kind: the field goes back to its type's value. */
+export const INHERIT = Symbol("inherit");
+
 // The PBIR objects that live on the visual container rather than the visual.
 export const CONTAINER_OBJECTS = ["background", "border", "dropShadow", "padding", "title", "visualHeader", "visualTooltip"];
 
@@ -54,7 +75,8 @@ import { FONTS, THEME_COLORS, resolveColor, rgba } from "../visuals/palette.js";
 // order they are listed there.
 export const FIELDS = {
   [PAGE_TYPE]: PAGE_FIELDS,
-  ...Object.fromEntries(allVisuals().map(v => [v.id, v.styleFields]))
+  ...Object.fromEntries(allVisuals().map(v => [v.id, v.styleFields])),
+  ...Object.fromEntries(KIND_TARGETS.map(target => [target, [...getVisual(baseOf(target)).styleFields, ...variantOf(target).styleFields]]))
 };
 
 // The controls pane's groups, in order. `showKey` is the group's on/off
@@ -66,6 +88,14 @@ export const GROUPS = [
   { id: "value", showKey: null },
   { id: "category", showKey: "categoryLabels.show" },
   { id: "title", showKey: "title.show" },
+  { id: "legend", showKey: "legend.show" },
+  { id: "axes", showKey: null },
+  { id: "labels", showKey: "labels.show" },
+  { id: "lines", showKey: null },
+  { id: "slices", showKey: null },
+  { id: "grid", showKey: null },
+  { id: "headers", showKey: null },
+  { id: "values", showKey: null },
   { id: "background", showKey: "background.show" },
   { id: "border", showKey: "border.show" },
   { id: "shadow", showKey: "dropShadow.show" },
@@ -77,6 +107,7 @@ export const groupLabel = id => t(`elements.group.${id}`);
 export const fieldLabel = key => t(`elements.field.${key}`);
 export const typeLabel = type => {
   if (type === PAGE_TYPE) return t("elements.page.label");
+  if (isKindTarget(type)) return t(variantOf(type).labelKey);
   const visual = getVisual(type);
   return visual ? t(visual.labelKey) : String(type);
 };
@@ -90,14 +121,54 @@ export function fieldFor(type, key) {
 }
 
 /**
- * The groups this type has fields in, in display order. A group's switch is
- * dropped where the type has no such field (the page's background is always
+ * The groups these fields fall in, in display order. A group's switch is
+ * dropped where the fields have no such key (the page's background is always
  * on).
  */
-export function groupsFor(type) {
-  const used = new Set(fieldsFor(type).map(f => f.group));
+function groupsOf(fields) {
+  const used = new Set(fields.map(f => f.group));
+  const keys = new Set(fields.map(f => f.key));
   return GROUPS.filter(g => used.has(g.id))
-    .map(g => (g.showKey && !fieldFor(type, g.showKey) ? { ...g, showKey: null } : g));
+    .map(g => (g.showKey && !keys.has(g.showKey) ? { ...g, showKey: null } : g));
+}
+
+export const groupsFor = type => groupsOf(fieldsFor(type));
+
+// --- A selection of types (Customize Elements edits several at once) ------
+
+/** Stands for a field whose value differs between the selected types. */
+export const MIXED = Symbol("mixed");
+
+/**
+ * The fields every one of `types` has (same key, same kind), in the first
+ * type's order. Their defaults are the first type's; read a type's own default
+ * through fieldFor(type, key).
+ */
+export function fieldsForTypes(types) {
+  const [first, ...rest] = types;
+  // Same key, kind and group: a card's "labels" (its value) is not a chart's data labels.
+  return fieldsFor(first).filter(f => rest.every(type => {
+    const other = fieldFor(type, f.key);
+    return other?.kind === f.kind && other.group === f.group;
+  }));
+}
+
+export const groupsForTypes = types => groupsOf(fieldsForTypes(types));
+
+/** Key → the shared value, or MIXED where the types differ. */
+export function selectionValues(styles, types) {
+  const out = {};
+  fieldsForTypes(types).forEach(f => {
+    const [first, ...rest] = types.map(type => resolveStyles(styles, type)[f.key]);
+    out[f.key] = rest.every(v => sameValue(v, first)) ? first : MIXED;
+  });
+  return out;
+}
+
+/** The shared keys that any of `types` has changed from its own default. */
+export function changedKeysFor(styles, types) {
+  const changed = new Set(types.flatMap(type => changedKeys(styles, type)));
+  return fieldsForTypes(types).map(f => f.key).filter(key => changed.has(key));
 }
 
 // --- Values ----------------------------------------------------------------
@@ -156,7 +227,19 @@ export function defaultElementStyles() {
     out[type] = {};
     fieldsFor(type).forEach(f => { out[type][f.key] = clone(f.default); });
   });
+  // A kind starts with nothing of its own: all of it comes from its type.
+  KIND_TARGETS.forEach(target => { out[target] = {}; });
   return out;
+}
+
+/**
+ * A target's whole values: a type's set as stored; a kind's is its type's,
+ * then its own fields' defaults, then what was set for the kind.
+ */
+export function resolveStyles(styles, target) {
+  if (!isKindTarget(target)) return styles[target];
+  const own = Object.fromEntries(variantOf(target).styleFields.map(f => [f.key, f.default]));
+  return { ...styles[baseOf(target)], ...own, ...styles[target] };
 }
 
 const HEX_PATTERN = /^#[0-9a-f]{6}$/i;
@@ -197,6 +280,19 @@ export function normalizeValue(field, raw) {
   }
 }
 
+// Before every visual shared one shadow, slicers and cards stored theirs off,
+// black, from the bottom right. A set still exactly at that old default was
+// never touched, so it takes today's default; a shadow someone set is kept.
+const OLD_SHADOW = {
+  "dropShadow.show": false,
+  "dropShadow.color": { mode: "hex", hex: "#000000" },
+  "dropShadow.transparency": 70,
+  "dropShadow.preset": "BottomRight",
+  "dropShadow.position": "Outer"
+};
+const isOldShadow = values => Object.entries(OLD_SHADOW).every(([key, v]) => sameValue(values[key], v));
+const withoutShadow = values => Object.fromEntries(Object.entries(values).filter(([key]) => !(key in OLD_SHADOW)));
+
 /**
  * Rebuilds a stored style set field by field from the table, allow-list style
  * like sanitizeSnapshot() in state/tabs.js. Unknown types and keys are
@@ -207,7 +303,8 @@ export function normalizeElementStyles(raw) {
   const src = isObject(raw) ? raw : {};
   const out = {};
   STYLE_TARGETS.forEach(type => {
-    const values = isObject(src[type]) ? src[type] : {};
+    const stored = isObject(src[type]) ? src[type] : {};
+    const values = isOldShadow(stored) ? withoutShadow(stored) : stored;
     out[type] = {};
     fieldsFor(type).forEach(f => {
       out[type][f.key] = Object.prototype.hasOwnProperty.call(values, f.key)
@@ -215,13 +312,23 @@ export function normalizeElementStyles(raw) {
         : clone(f.default);
     });
   });
+  // A kind keeps only the fields set for it, each repaired; the rest stays out.
+  KIND_TARGETS.forEach(target => {
+    const stored = isObject(src[target]) ? src[target] : {};
+    out[target] = {};
+    fieldsFor(target).forEach(f => {
+      if (Object.prototype.hasOwnProperty.call(stored, f.key)) out[target][f.key] = normalizeValue(f, stored[f.key]);
+    });
+  });
   return out;
 }
 
 export const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** The keys of `type` whose value differs from the default. */
+/** The keys of `type` whose value differs from the default; for a kind, the
+ *  keys set for it (a reset sends them back to the type). */
 export function changedKeys(styles, type) {
+  if (isKindTarget(type)) return fieldsFor(type).filter(f => f.key in (styles[type] || {})).map(f => f.key);
   return fieldsFor(type).filter(f => !sameValue(styles[type][f.key], f.default)).map(f => f.key);
 }
 

@@ -15,7 +15,11 @@
 // that only updates the preview, and the drag's end commits it.
 
 import {
-  STYLE_TARGETS,
+  ALL_TARGETS,
+  KIND_TARGETS,
+  INHERIT,
+  isKindTarget,
+  baseOf,
   defaultElementStyles,
   normalizeElementStyles,
   fieldFor,
@@ -41,7 +45,7 @@ function notify(info) {
 
 /**
  * Called after every change with what happened:
- * { type, key, transient } one draft field; { all } the whole draft;
+ * { all, transient } draft fields (transient: a drag frame, not a step yet);
  * { committed } a draft step recorded; { saved } the draft applied;
  * { replaced } a project's styles loaded.
  */
@@ -66,36 +70,44 @@ export function hasUnsavedDraft() {
 
 /** The types whose draft differs from the project's styles. */
 export function unsavedTypes() {
-  return STYLE_TARGETS.filter(type => JSON.stringify(draft[type]) !== JSON.stringify(saved[type]));
+  return ALL_TARGETS.filter(type => JSON.stringify(draft[type]) !== JSON.stringify(saved[type]));
 }
 
 /**
  * Sets one draft field. A transient change (a slider mid-drag) shows at once
  * but waits for commitStyles() to become an undo step.
  */
-export function setField(type, key, value, { transient = false } = {}) {
-  const field = fieldFor(type, key);
-  if (!field) return;
-  const next = normalizeValue(field, value);
-  if (JSON.stringify(next) === JSON.stringify(draft[type][key])) {
-    if (!transient) commitStyles();
-    return;
-  }
-  if (pendingBase === null) pendingBase = serialize();
-  draft[type][key] = next;
-  notify({ type, key, transient });
-  if (!transient) commitStyles();
+export function setField(type, key, value, options) {
+  setFields([[type, key, value]], options);
 }
 
-/** Several fields of one type as a single step (padding on all sides). */
-export function setFields(type, entries, options = {}) {
-  const transient = options.transient === true;
-  entries.forEach(([key, value]) => setField(type, key, value, { transient: true }));
-  if (!transient) {
-    // The fields went in as transient; say once that the change is final.
-    notify({ all: true });
-    commitStyles();
-  }
+/**
+ * Several draft fields, of one target or of many, as one change: `writes` is
+ * [[target, key, value], …] (Customize Elements editing a selection, padding
+ * on every side). A kind ("chart.pie") stores the field as its own, or with
+ * INHERIT drops it back to its type's. A type's write is for all its kinds:
+ * it also drops that field from each of them. Notifies once with
+ * { all, transient }.
+ */
+export function setFields(writes, { transient = false } = {}) {
+  let changed = false;
+  const touch = () => { if (pendingBase === null) pendingBase = serialize(); changed = true; };
+  writes.forEach(([type, key, value]) => {
+    const field = fieldFor(type, key);
+    if (!field) return;
+    if (value === INHERIT) {
+      if (isKindTarget(type) && key in draft[type]) { touch(); delete draft[type][key]; }
+      return;
+    }
+    const next = normalizeValue(field, value);
+    KIND_TARGETS.filter(target => !isKindTarget(type) && baseOf(target) === type && key in draft[target])
+      .forEach(target => { touch(); delete draft[target][key]; });
+    if (JSON.stringify(next) === JSON.stringify(draft[type][key])) return;
+    touch();
+    draft[type][key] = next;
+  });
+  if (changed) notify({ all: true, transient });
+  if (!transient) commitStyles();
 }
 
 /** Turns the draft changes made since the last step into one undo step. */
@@ -115,7 +127,7 @@ export function resetStyles(type) {
   commitStyles();
   const defaults = defaultElementStyles();
   pendingBase = serialize();
-  (type ? [type] : STYLE_TARGETS).forEach(ty => { draft[ty] = defaults[ty]; });
+  (type ? [type] : ALL_TARGETS).forEach(ty => { draft[ty] = defaults[ty]; });
   notify({ all: true });
   commitStyles();
 }

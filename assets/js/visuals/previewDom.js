@@ -4,23 +4,8 @@
 
 import { FONTS, resolveColor, rgba } from "./palette.js";
 
-// What a "div" is made as. A mock inside a <button> is built with spans, since
-// a button may hold only phrasing content (see inSpans).
-let blockTag = "div";
-
-/** Runs `build` with every "div" made as a "span" (the CSS gives the mock's
- *  parts their own display, so they lay out the same). */
-export function inSpans(build) {
-  blockTag = "span";
-  try {
-    return build();
-  } finally {
-    blockTag = "div";
-  }
-}
-
 export const el = (tag, className, text) => {
-  const node = document.createElement(tag === "div" ? blockTag : tag);
+  const node = document.createElement(tag);
   if (className) node.className = className;
   if (text != null) node.textContent = text;
   return node;

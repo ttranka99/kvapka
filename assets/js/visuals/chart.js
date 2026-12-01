@@ -2,40 +2,12 @@
 
 import { t } from "../i18n/i18n.js";
 import { CHART_TEMPLATE } from "../export/visualTemplates.js";
-import { theme, bool, title, background, border, shadow, padding, visualHeader } from "./styleFields.js";
-import { el, part, fold, svgEl, setText } from "./previewDom.js";
+import { theme, bool, title, background, border, shadow, padding, visualHeader, legend, axes, dataLabels, lineStyles, detailLabels, donutSlices, tableStyle } from "./styleFields.js";
+import { el, svgEl, setText } from "./previewDom.js";
 import { resolveColor, rgba } from "./palette.js";
 
-// A line as an SVG path through [x, y] points. The mock and the canvas draw
-// their lines with it, in the same el-chart__* classes.
+// A line as an SVG path through [x, y] points, in the el-chart__* classes.
 const pathOf = points => points.map(([x, y], n) => `${n ? "L" : "M"}${x},${y}`).join(" ");
-
-// The mock: a small line chart in the first theme data color, with a point tooltip.
-function buildChart(mock) {
-  mock.appendChild(fold("title", part("div", "el-title", "title", t("elements.sample.chartTitle"))));
-  const plot = part("div", "el-chart__plot", "plot");
-  const points = [[0, 62], [1, 48], [2, 55], [3, 36], [4, 42], [5, 24], [6, 30], [7, 14]];
-  const x = i => 30 + i * 52;
-  const y = v => v * 1.6 + 8;
-  const line = pathOf(points.map(([i, v]) => [x(i), y(v)]));
-  const grid = [0, 1, 2, 3].map(n => `<line x1="30" x2="394" y1="${8 + n * 40}" y2="${8 + n * 40}" />`).join("");
-  const labels = ["J", "F", "M", "A", "M", "J", "J", "A"]
-    .map((m, i) => `<text x="${x(i)}" y="178" text-anchor="middle">${m}</text>`).join("");
-  plot.innerHTML =
-    `<svg viewBox="0 0 400 184" preserveAspectRatio="none" aria-hidden="true">
-      <g class="el-chart__grid">${grid}</g>
-      <path class="el-chart__area" d="${line} L${x(7)},128 L${x(0)},128 Z" />
-      <path class="el-chart__line" d="${line}" />
-      <circle class="el-chart__dot" cx="${x(5)}" cy="${y(24)}" r="4" />
-      <g class="el-chart__axis">${labels}</g>
-    </svg>`;
-  mock.appendChild(plot);
-
-  const tip = part("div", "el-tooltip", "tooltip");
-  tip.appendChild(el("span", "el-tooltip__label", t("elements.sample.tooltipLabel")));
-  tip.appendChild(el("strong", null, "84.2K"));
-  mock.appendChild(tip);
-}
 
 // --- The canvas drawing (visual mode) --------------------------------------
 //
@@ -83,6 +55,23 @@ function fillLegend(root, names, colors) {
   });
 }
 
+// Data labels and line markers: HTML over the stretched plot, placed in % of
+// it ({ x, y } in PLOT units), so their text never stretches. Rebuilt only
+// when the count changes.
+function fillMarks(root, cls, marks) {
+  const plot = root.querySelector(".vz-chart__plot");
+  if (!plot) return;
+  let layer = plot.querySelector(`.${cls}`);
+  if (!layer) plot.appendChild(layer = el("div", `vz-marks ${cls}`));
+  if (layer.children.length !== marks.length) layer.replaceChildren(...marks.map(() => el("span", "vz-mark")));
+  marks.forEach((m, i) => {
+    const node = layer.children[i];
+    node.style.setProperty("--x", String(round(m.x)));
+    node.style.setProperty("--y", String(round(m.y)));
+    if (m.text != null) setText(node, m.text);
+  });
+}
+
 // The axes, grid and plot of the cartesian kinds. A bar chart turns it on its
 // side: the categories go down the left and the values along the bottom.
 function buildCartesian(root, kind) {
@@ -126,6 +115,7 @@ function buildPie(root) {
   const wrap = el("div", "vz-pie");
   const svg = svgEl("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "xMidYMid meet", "aria-hidden": "true" });
   svg.appendChild(svgEl("g", {}, "vz-pie__slices"));
+  svg.appendChild(svgEl("g", {}, "vz-pie__labels"));
   wrap.appendChild(svg);
   root.appendChild(wrap);
 }
@@ -198,6 +188,9 @@ function fillLine(root, sample, fromZero) {
   setText(root.querySelector(".vz-chart__ymin"), niceNumber(lo));
   fillTicks(root.querySelector(".vz-chart__x"), sample.categories.slice(0, n));
   fillTitles(root, sample, false);
+  const marks = points.map(([x, y], i) => ({ x, y, text: niceNumber(values[i]) }));
+  fillMarks(root, "vz-chart__labels", marks);
+  fillMarks(root, "vz-chart__markers", marks.map(({ x, y }) => ({ x, y })));
 }
 
 // The series, cut to the categories they all have.
@@ -243,6 +236,10 @@ function fillAreaStacked(root, sample) {
   fillTicks(root.querySelector(".vz-chart__x"), sample.categories.slice(0, n));
   fillTitles(root, sample, false);
   fillLegend(root, seriesNames(shown.length), colors);
+  const last = shown.length - 1;
+  const marks = tops[last].map((v, i) => ({ x: xOf(i), y: yOf(v), text: niceNumber(v) }));
+  fillMarks(root, "vz-chart__labels", marks);
+  fillMarks(root, "vz-chart__markers", marks.map(({ x, y }) => ({ x, y })));
 }
 
 // Bars and columns, stacked or side by side, from zero to the largest value.
@@ -264,6 +261,7 @@ function fillBars(root, sample, kind) {
       g.appendChild(rect);
     }
   }
+  const labels = [];
   for (let i = 0; i < n; i++) {
     let start = 0;
     for (let s = 0; s < count; s++) {
@@ -278,6 +276,9 @@ function fillBars(root, sample, kind) {
         : { x: across, y: PLOT - along - len, width: thick, height: len };
       for (const [k, v] of Object.entries(box)) rect.setAttribute(k, round(v));
       rect.setAttribute("fill", colors[s]);
+      labels.push(bars
+        ? { x: along + len, y: across + thick / 2, text: niceNumber(series[s][i]) }
+        : { x: across + thick / 2, y: PLOT - along - len, text: niceNumber(series[s][i]) });
       start += len;
     }
   }
@@ -293,6 +294,7 @@ function fillBars(root, sample, kind) {
   }
   fillTitles(root, sample, bars);
   fillLegend(root, seriesNames(count), colors);
+  fillMarks(root, "vz-chart__labels", labels);
 }
 
 // A pie slice (r0 = 0) or a donut's ring piece, from angle a0 to a1.
@@ -306,7 +308,14 @@ function arcPath(r, r0, a0, a1) {
 
 const sliceColors = slices => slices.map((_, i) => themeColor(2 + (i % 5)));
 
-function fillPie(root, sample, donut) {
+// What a pie's detail label says (labels.labelStyle, Power BI's values).
+const LABEL_PARTS = {
+  Category: ["c"], Data: ["v"], "Percent of total": ["p"], Both: ["c", "v"],
+  "Category, percent of total": ["c", "p"], "Data value, percent of total": ["v", "p"],
+  "Category, data value, percent of total": ["c", "v", "p"]
+};
+
+function fillPie(root, sample, donut, styles = {}) {
   const slices = sample.slices || [];
   const colors = sliceColors(slices);
   const total = slices.reduce((a, s) => a + s.value, 0) || 1;
@@ -319,13 +328,25 @@ function fillPie(root, sample, donut) {
     }));
   }
   const r = 48;
+  const r0 = donut ? (r * (Number(styles["slices.innerRadiusRatio"]) || 60)) / 100 : 0;
+  const parts = LABEL_PARTS[styles["labels.labelStyle"]] || LABEL_PARTS.Category;
+  const texts = root.querySelector(".vz-pie__labels");
+  if (texts.children.length !== slices.length) texts.replaceChildren(...slices.map(() => svgEl("text", { "text-anchor": "middle", "dominant-baseline": "middle" })));
   let a = -Math.PI / 2;                   // the first slice starts at twelve o'clock
   slices.forEach((s, i) => {
     // Never a whole turn: an arc's two ends would meet and draw nothing.
     const a1 = a + Math.min((s.value / total) * 2 * Math.PI, 2 * Math.PI - 1e-4);
     const path = g.children[i];
-    path.setAttribute("d", arcPath(r, donut ? r * 0.6 : 0, a, a1));
+    path.setAttribute("d", arcPath(r, r0, a, a1));
     path.setAttribute("fill", colors[i]);
+    // The label in the middle of the slice's ring.
+    const mid = (a + a1) / 2;
+    const at = (r + r0) / 2 + (donut ? 0 : r * 0.12);
+    const label = texts.children[i];
+    label.setAttribute("x", String(round(50 + at * Math.cos(mid))));
+    label.setAttribute("y", String(round(50 + at * Math.sin(mid))));
+    const say = { c: s.label, v: niceNumber(s.value), p: `${Math.round((s.value / total) * 100)}%` };
+    label.textContent = parts.map(k => say[k]).join(" ");
     a = a1;
   });
   fillLegend(root, slices.map(s => s.label), colors);
@@ -442,7 +463,7 @@ function fillTable(root, sample) {
     setText(body.children[i].children[0], r.label);
     setText(body.children[i].children[1], niceNumber(r.value));
   });
-  grid.style.setProperty("--grid", resolveColor(TABLE_GRID));
+  root.querySelector(".vz-table").style.setProperty("--grid", resolveColor(TABLE_GRID));
 }
 
 function fillChart(host, sample, styles, ctx = {}) {
@@ -454,15 +475,41 @@ function fillChart(host, sample, styles, ctx = {}) {
   if (frame) frame.dataset.kind = kind;
   if (isBars(kind)) fillBars(root, sample, kind);
   else if (kind === "areaStacked") fillAreaStacked(root, sample);
-  else if (kind === "pie" || kind === "donut") fillPie(root, sample, kind === "donut");
+  else if (kind === "pie" || kind === "donut") fillPie(root, sample, kind === "donut", styles || {});
   else if (kind === "treemap") fillTreemap(root, sample, ctx);
   else if (kind === "table") fillTable(root, sample);
   else fillLine(root, sample, kind === "area");
+  if (frame) applyKindStyles(frame, host, kind, styles || {});
   // Data color 2 of the theme: the first color after the background and foreground.
   const color = resolveColor(SERIES_COLOR);
   host.style.setProperty("--series", color);
   // An area chart's fill is the point of it; a line's is only a tint.
   host.style.setProperty("--series-area", rgba(color, kind === "area" ? 0.45 : 0.14));
+}
+
+// A kind's own settings (chart.js variants' styleFields), as data attributes
+// and variables on the frame: CSS switches parts off, sizes and colours them.
+// A field the kind doesn't have reads as Power BI draws it.
+function applyKindStyles(frame, host, kind, styles) {
+  const on = (key, fallback = true) => (styles[key] ?? fallback) !== false ? "on" : "off";
+  // A bar chart lies on its side: its categories are the left axis.
+  const side = kind.startsWith("bar");
+  frame.dataset.legend = on("legend.show");
+  frame.dataset.legendPos = String(styles["legend.position"] || "Top").toLowerCase();
+  frame.dataset.xaxis = on(side ? "valueAxis.show" : "categoryAxis.show");
+  frame.dataset.yaxis = on(side ? "categoryAxis.show" : "valueAxis.show");
+  frame.dataset.grid = on("valueAxis.gridlineShow");
+  frame.dataset.labels = on("labels.show", kind === "pie" || kind === "donut" || kind === "treemap");
+  frame.dataset.markers = on("lineStyles.showMarker", false);
+  frame.dataset.gridH = on("grid.gridHorizontal");
+  frame.dataset.gridV = on("grid.gridVertical", false);
+  const s = host.style;
+  s.setProperty("--label-color", styles["labels.color"] ? resolveColor(styles["labels.color"]) : "");
+  s.setProperty("--label-size", styles["labels.fontSize"] ? `${styles["labels.fontSize"]}pt` : "");
+  s.setProperty("--stroke", styles["lineStyles.strokeWidth"] ? String(styles["lineStyles.strokeWidth"]) : "");
+  [["--th-color", "columnHeaders.fontColor"], ["--th-bg", "columnHeaders.backColor"],
+    ["--td-color", "values.fontColorPrimary"], ["--td-bg", "values.backColorPrimary"]]
+    .forEach(([name, key]) => s.setProperty(name, styles[key] ? resolveColor(styles[key]) : ""));
 }
 
 // A seeded random walk, drifting up a little: 8 months of sales.
@@ -486,6 +533,17 @@ function chartSample(rng) {
   return { xTitle: t("visual.sample.xTitle"), yTitle: t("visual.sample.yTitle"), categories, values, series, slices, rows };
 }
 
+// Each kind's own settings (Customize Elements, a kind opened on the board),
+// on top of the Chart style every kind shares. Families share one list.
+const CARTESIAN = [...axes(), ...dataLabels()];
+const SERIES_BARS = [...legend(), ...CARTESIAN];
+const LINES = [...CARTESIAN, ...lineStyles()];
+const STACKED_AREA = [...legend(), ...CARTESIAN, ...lineStyles()];
+const PIE = [...legend(), ...detailLabels()];
+const DONUT = [...PIE, ...donutSlices()];
+const TABLE = tableStyle();
+const TREEMAP = [bool("labels.show", "labels", "labels", true)];
+
 export const chart = {
   id: "chart",
   labelKey: "elements.type.chart",
@@ -496,31 +554,30 @@ export const chart = {
   // One library row per Power BI kind (model/ops.js CHART_KINDS, in that order),
   // each in its own group. visualType is what it exports as (CHART_KIND_PBIR).
   variants: [
-    { id: "barStacked", labelKey: "library.chart.barStacked", icon: "chart-barStacked", category: "barColumn", visualType: "barChart", keywords: ["stacked", "bar", "horizontal", "skládaný", "pruhový"] },
-    { id: "columnStacked", labelKey: "library.chart.columnStacked", icon: "chart-columnStacked", category: "barColumn", visualType: "columnChart", keywords: ["stacked", "column", "vertical", "skládaný", "sloupcový"] },
-    { id: "barClustered", labelKey: "library.chart.barClustered", icon: "chart-barClustered", category: "barColumn", visualType: "clusteredBarChart", keywords: ["clustered", "bar", "grouped", "skupinový", "pruhový"] },
-    { id: "columnClustered", labelKey: "library.chart.columnClustered", icon: "chart-columnClustered", category: "barColumn", visualType: "clusteredColumnChart", keywords: ["clustered", "column", "grouped", "skupinový", "sloupcový"] },
-    { id: "line", labelKey: "library.chart.line", icon: "chart-line", category: "lineArea", visualType: "lineChart", keywords: ["line", "trend", "spojnicový", "čára"] },
-    { id: "area", labelKey: "library.chart.area", icon: "chart-area", category: "lineArea", visualType: "areaChart", keywords: ["area", "plošný", "plocha"] },
-    { id: "areaStacked", labelKey: "library.chart.areaStacked", icon: "chart-areaStacked", category: "lineArea", visualType: "stackedAreaChart", keywords: ["stacked", "area", "skládaný", "plošný"] },
-    { id: "pie", labelKey: "library.chart.pie", icon: "chart-pie", category: "pieDonut", visualType: "pieChart", keywords: ["pie", "slice", "výsečový", "koláč"] },
-    { id: "donut", labelKey: "library.chart.donut", icon: "chart-donut", category: "pieDonut", visualType: "donutChart", keywords: ["donut", "ring", "prstenec", "prstencový"] },
-    { id: "table", labelKey: "library.chart.table", icon: "chart-table", category: "tableMatrix", visualType: "tableEx", keywords: ["table", "grid", "rows", "tabulka", "řádky"] },
-    { id: "treemap", labelKey: "library.chart.treemap", icon: "chart-treemap", category: "other", visualType: "treemap", keywords: ["treemap", "tiles", "stromová", "mapa"] }
+    { id: "barStacked", labelKey: "library.chart.barStacked", icon: "chart-barStacked", category: "barColumn", visualType: "barChart", keywords: ["stacked", "bar", "horizontal", "skládaný", "pruhový"], styleFields: SERIES_BARS },
+    { id: "columnStacked", labelKey: "library.chart.columnStacked", icon: "chart-columnStacked", category: "barColumn", visualType: "columnChart", keywords: ["stacked", "column", "vertical", "skládaný", "sloupcový"], styleFields: SERIES_BARS },
+    { id: "barClustered", labelKey: "library.chart.barClustered", icon: "chart-barClustered", category: "barColumn", visualType: "clusteredBarChart", keywords: ["clustered", "bar", "grouped", "skupinový", "pruhový"], styleFields: SERIES_BARS },
+    { id: "columnClustered", labelKey: "library.chart.columnClustered", icon: "chart-columnClustered", category: "barColumn", visualType: "clusteredColumnChart", keywords: ["clustered", "column", "grouped", "skupinový", "sloupcový"], styleFields: SERIES_BARS },
+    { id: "line", labelKey: "library.chart.line", icon: "chart-line", category: "lineArea", visualType: "lineChart", keywords: ["line", "trend", "spojnicový", "čára"], styleFields: LINES },
+    { id: "area", labelKey: "library.chart.area", icon: "chart-area", category: "lineArea", visualType: "areaChart", keywords: ["area", "plošný", "plocha"], styleFields: LINES },
+    { id: "areaStacked", labelKey: "library.chart.areaStacked", icon: "chart-areaStacked", category: "lineArea", visualType: "stackedAreaChart", keywords: ["stacked", "area", "skládaný", "plošný"], styleFields: STACKED_AREA },
+    { id: "pie", labelKey: "library.chart.pie", icon: "chart-pie", category: "pieDonut", visualType: "pieChart", keywords: ["pie", "slice", "výsečový", "koláč"], styleFields: PIE },
+    { id: "donut", labelKey: "library.chart.donut", icon: "chart-donut", category: "pieDonut", visualType: "donutChart", keywords: ["donut", "ring", "prstenec", "prstencový"], styleFields: DONUT },
+    { id: "table", labelKey: "library.chart.table", icon: "chart-table", category: "tableMatrix", visualType: "tableEx", keywords: ["table", "grid", "rows", "tabulka", "řádky"], styleFields: TABLE },
+    { id: "treemap", labelKey: "library.chart.treemap", icon: "chart-treemap", category: "other", visualType: "treemap", keywords: ["treemap", "tiles", "stromová", "mapa"], styleFields: TREEMAP }
   ],
   // --- end chart kinds ---
   styleFields: [
     ...title({ show: true, fontFamily: "Arial", fontSize: 13 }),
     ...background({}),
     ...border({ color: theme(0), radius: 10 }),
-    ...shadow({ show: true, color: theme(0, -0.3), preset: "Center" }),
+    ...shadow(),
     ...padding(15),
     ...visualHeader(),
     bool("visualTooltip.show", "behaviour", "tooltip", true)
   ],
   preview: {
     size: () => [440, 260],
-    build: buildChart,
     // Nothing beyond the common styles.
     applyStyles() {}
   },
