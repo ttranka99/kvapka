@@ -31,6 +31,7 @@ import { dragHandle, dragSection, sectionsMovedOneSlot } from "./layoutDrag.js";
 import { buildSectionFrame } from "../ui/sectionFrame.js";
 import { openPopupMenu } from "../ui/popupMenu.js";
 import { createDraftHistory } from "../state/draftHistory.js";
+import { durationMs, reducedMotion } from "../ui/motion.js";
 import { setHistoryDelegate, syncHistoryButtons } from "../state/history.js";
 import { setRailDot } from "../ui/rail.js";
 import { icon } from "../ui/icon.js";
@@ -376,11 +377,15 @@ function startHandle(handle, event) {
   });
 }
 
+// The newest grip drag that lifted: a reframe waiting for its revert checks it.
+let lastLift = null;
+
 // Studio's landing preview (dnd/feedback.js) on the board's sheet: the part
 // lifts as a ghost, a placeholder marks where it lands in the re-solved stack,
 // and a stack that doesn't fit is refused with the engine's reason.
 function startGrip(part, event) {
   const theme = draft;
+  const lift = {};
   const on = () => ({ layer: board.sheet, scale: board.scale() });
   let lifted = false;
   let landing = null;        // where the part lands in the previewed stack (canvas px)
@@ -399,6 +404,7 @@ function startGrip(part, event) {
     follow: (box, point) => {
       if (!lifted) {
         lifted = true;
+        lastLift = lift;
         const source = board.part(part.key);
         const r = source.getBoundingClientRect();
         startGhost(source, point, { realSize: { w: r.width, h: r.height } });
@@ -426,7 +432,8 @@ function startGrip(part, event) {
       }
     },
     // A drop never zooms: the sheet stays whole, and the ghost lands. A cancel
-    // (or a drop home or refused) fades it and frames the part again.
+    // (or a drop home or refused) fades it, the stack glides back, and then
+    // the camera frames the part again (a render mid-glide would land it).
     drop: patch => {
       const kept = patch && !refused;
       if (kept) setDraft(patched(theme, patch), { motion: "move" });
@@ -434,8 +441,13 @@ function startGrip(part, event) {
       if (!lifted) return;
       const to = kept ? partsOf(draft, board.solved()).find(p => p.key === part.key)?.rect : null;
       endGhost({ to, ...on() });
-      if (kept) board.camera.showWholeSheet();
-      board.camera.drag(false);
+      if (kept) {
+        board.camera.showWholeSheet();
+        board.camera.drag(false);
+        return;
+      }
+      // Unless another drag has lifted meanwhile: its own end reframes.
+      setTimeout(() => { if (lastLift === lift) board.camera.drag(false); }, reducedMotion() ? 0 : durationMs("--base"));
     }
   });
 }
