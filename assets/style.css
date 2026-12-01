@@ -1399,7 +1399,9 @@ button:active:not(:disabled),
 .lp-card {
   position: absolute;
   top: calc(var(--stage-head) + var(--gutter));
-  left: calc(100% + 8px + var(--gutter));
+  /* A gutter in from the viewport (the stage's edge + its inset), as below
+     the head: the same gap on the top and the left. */
+  left: calc(100% + 8px + var(--stage-inset) + var(--gutter));
   display: none;
   flex-direction: column;
   flex: none;
