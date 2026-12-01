@@ -152,8 +152,6 @@ export function exportPowerBILayout() {
   addWarning(t("export.done", { file: result.filename }), "info");
 }
 
-// The zip for every page, or { error } for the first page that can't be
-// exported. The active tab's stored snapshot is stale, so it uses liveSnap.
 /** The header's text box visual.json: on top of the cards (z 9000), last in
  *  tab order. `header`: { x, y, width, height, tabOrder }. */
 export function buildHeaderJson(header, text) {
@@ -165,6 +163,8 @@ export function buildHeaderJson(header, text) {
   };
 }
 
+// The zip for every page, or { error } for the first page that can't be
+// exported. The active tab's stored snapshot is stale, so it uses liveSnap.
 export function buildExport(liveSnap) {
   const tabs = getTabs();
   const activeIndex = getActiveTabIndex();

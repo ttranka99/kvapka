@@ -265,10 +265,14 @@ export function adoptTheme(theme) {
   const t = activeTheme;
 
   page.theme = t.id;
+  // The layout settings reset to the new theme's; the header's text is the
+  // page's content and stays.
+  const { headerText } = page.settings;
   page.settings = {
     maxPerRow: { slicers: clampComponentsPerRow(t.defaultSlicersPerRow), kpis: clampComponentsPerRow(t.defaultKpisPerRow) },
     slicerColumnWidth: null,
-    slicerColumnFill: false
+    slicerColumnFill: false,
+    ...(headerText ? { headerText } : {})
   };
   reconcileKpiZones(page, oldSections, t.sections);
   Object.values(page.elements).forEach(el => { delete el.size; delete el.lock; });
