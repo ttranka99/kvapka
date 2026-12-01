@@ -2500,7 +2500,9 @@ body.visual-mode .canvas-element.title:not(:hover, .selected) {
 }
 
 .canvas-element.title .canvas-element-label {
+  /* In the flex flow, centred by the box: none of the free label's offsets. */
   position: relative;
+  inset: auto;
   transform: none;
   font-weight: 700;
   overflow: hidden;
