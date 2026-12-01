@@ -200,14 +200,22 @@ body.theme-editor-open .main {
    layers, the header Studio's header block, the handles
    Studio's edge grips. Only the parts are its own.
 -----------------------------------------------------*/
+/* The board is the camera's stage (ui/camera.js): the whole preview, its
+   padding the room kept around the sheet, as Studio's viewport. The card
+   floats over its left; the camera frames beside it. */
 .lb-board {
   position: absolute;
   inset: 0;
-  left: calc(var(--lp-card-w) + var(--gutter));
+  padding: var(--stage-pad);
 }
 
+/* translate(x, y) scale(k): the camera's FLIP transform, about the corner. */
 .lb-sheet {
   position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
 }
 
 .lb-card,
@@ -272,22 +280,11 @@ body.theme-editor-open .main {
   opacity: 0.85;
 }
 
-/* The lifted part follows the pointer by an inline transform written every
-   frame: never eased (R5). */
-.lb-lift {
-  position: absolute;
-  z-index: 3;
-  display: flex;
-  align-items: flex-start;
-  padding: 6px 10px;
-  border-radius: var(--r-xs);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--pink-text);
+/* The lifted part (dnd/feedback.js startGhost): a part is only an outline,
+   so its copy gets the selection's wash to read as the thing carried. */
+.dnd-ghost-inner > .lb-part {
   background: var(--pink-soft);
-  box-shadow: 0 16px 40px -8px rgba(28, 33, 40, 0.4), 0 0 0 1.5px var(--pink);
-  pointer-events: none;
-  transition: none;
+  box-shadow: 0 0 0 1.5px var(--pink);
 }
 
 body.is-layout-dragging,
@@ -303,7 +300,6 @@ body.is-layout-dragging .lb-handle {
 
 /* A discrete change is replayed per box by data-key (motion.js playBoxes), as
    Studio does with its cards and Customize Elements with its board. */
-.lb-sheet.is-moving,
 .lb-card.is-moving,
 .lb-part.is-moving,
 .lb-title.is-moving,
@@ -509,10 +505,6 @@ body.is-layout-dragging .lb-handle {
 
 
 @media (width <= 900px) {
-  .lb-board {
-    left: 0;
-  }
-
   /* The name is the title here: the section's own title gives it the room. */
   .section-titles:has(.theme-editor__name-box) .section-title {
     display: none;
@@ -531,8 +523,7 @@ body.is-layout-dragging .lb-handle {
 /* Reduced motion: colour and opacity fades stay; boxes no longer glide, and
    the range thumb doesn't grow. */
 @media (prefers-reduced-motion: reduce) {
-  .lb-sheet.is-moving,
-  .lb-card.is-moving,
+    .lb-card.is-moving,
   .lb-part.is-moving,
   .lb-title.is-moving,
   .el-board__item.is-moving {

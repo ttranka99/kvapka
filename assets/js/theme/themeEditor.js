@@ -23,7 +23,9 @@
 
 import { normalizeTheme, resolveDependencies, cloneTheme, baselineFor } from "./themeModel.js";
 import { getAllThemes, saveTheme, deleteTheme, makeThemeId, exportThemeJson, parseThemeFile, importThemes, downloadJson } from "./themeStore.js";
-import { createLayoutBoard, partsOf, partLabel, PAGE } from "./layoutBoard.js";
+import { createLayoutBoard, samplePage, partsOf, partLabel, PAGE } from "./layoutBoard.js";
+import { solve } from "../layout/engine/solve.js";
+import { startGhost, moveGhost, endGhost, showPlaceholder, hideIndicator, deny } from "../dnd/feedback.js";
 import { buildLayoutControls, valuesForPart, patchForPart, changedForPart } from "./layoutControls.js";
 import { dragHandle, dragSection, sectionsMovedOneSlot } from "./layoutDrag.js";
 import { buildSectionFrame } from "../ui/sectionFrame.js";
@@ -31,7 +33,6 @@ import { openPopupMenu } from "../ui/popupMenu.js";
 import { createDraftHistory } from "../state/draftHistory.js";
 import { setHistoryDelegate, syncHistoryButtons } from "../state/history.js";
 import { setRailDot } from "../ui/rail.js";
-import { tokenMs, easeToken } from "../ui/cardMorph.js";
 import { icon } from "../ui/icon.js";
 import { iconButton } from "../ui/iconButton.js";
 import { el } from "../visuals/previewDom.js";
@@ -159,16 +160,15 @@ function build() {
   document.querySelector(".app").appendChild(root);
   buildFrame();
 
-  // The strip's push (style.css R5-b): the sheet glides on its own length and
-  // curve, as Customize Elements' board and Studio's camera do.
+  // The strip's push (style.css R5-b): the board's camera refits the sheet
+  // in one move of the push's length and curve, as Studio's does.
   const isPush = e => e.target === root && e.propertyName === "margin-left";
   root.addEventListener("transitionrun", e => {
     if (!isPush(e)) return;
     const from = parseFloat(getComputedStyle(root).marginLeft) || 0;
-    const to = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--lp-dock-w")) || from;
-    board.push(board.node.clientWidth - (to - from), { duration: tokenMs("--camera"), easing: easeToken("--ease-camera", "ease") });
+    board.camera.push(root, parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--lp-dock-w")) || from);
   });
-  const pushEnd = e => { if (isPush(e)) board.push(null); };
+  const pushEnd = e => { if (isPush(e)) board.camera.push(null); };
   root.addEventListener("transitionend", pushEnd);
   root.addEventListener("transitioncancel", pushEnd);
 }
@@ -179,11 +179,20 @@ function buildFrame() {
   frame.card.setAttribute("aria-label", t("editor.controls"));
   frame.cardSub.textContent = t("editor.boardHint");
   frame.titles.appendChild(buildName());
-  board = createLayoutBoard({ onPick: select, onHandle: startHandle, onGrip: startGrip, onGripKey: moveOneSlot });
+  board = createLayoutBoard({ onPick: select, onHandle: startHandle, onGrip: startGrip, onGripKey: moveOneSlot, occlusion: () => cardRect(frame.card) });
   frame.preview.appendChild(board.node);
   frame.preview.appendChild(el("span", "elements__badge", t("editor.compareBadge")));
   root.appendChild(frame.root);
   parts = frame;
+}
+
+// The card in the board's own px. On the desktop it floats over the board's
+// left, so the camera frames beside it; stacked (≤900px) it is under the
+// board and covers nothing. Both live, so the push moves them together.
+function cardRect(card) {
+  const c = card.getBoundingClientRect();
+  const b = board.node.getBoundingClientRect();
+  return { left: c.left - b.left, top: c.top - b.top, right: c.right - b.left, bottom: c.bottom - b.top };
 }
 
 // The layout's name, edited in place beside the section's title.
@@ -356,28 +365,68 @@ function startHandle(handle, event) {
   });
 }
 
+// Studio's landing preview (dnd/feedback.js) on the board's sheet: the part
+// lifts as a ghost, a placeholder marks where it lands in the re-solved stack,
+// and a stack that doesn't fit is refused with the engine's reason.
 function startGrip(part, event) {
-  const sheet = board.sheet;
-  const lift = el("div", "lb-lift");
-  lift.textContent = partLabel(draft, part.key);
-  const k = board.scale();
-  Object.assign(lift.style, { left: `${part.rect.x * k}px`, top: `${part.rect.y * k}px`, width: `${part.rect.w * k}px`, height: `${part.rect.h * k}px` });
   const theme = draft;
+  const on = () => ({ layer: board.sheet, scale: board.scale() });
+  let lifted = false;
+  let landing = null;        // where the part lands in the previewed stack (canvas px)
+  let refused = false;
+  // The placeholder's label, as Studio's: the header's own, else the size.
+  const landingLabel = ({ w, h }) => (part.type === "title"
+    ? t("canvas.header", { width: Math.round(w), height: Math.round(h) })
+    : `${Math.round(w)} × ${Math.round(h)}`);
   dragSection(part, event, {
     theme,
     g: board.solved().layout,
-    sheetRect: sheet.getBoundingClientRect(),
-    scale: k,
-    lift,
+    sheetRect: () => board.sheet.getBoundingClientRect(),
+    scale: board.scale,
+    // The first move lifts the part, and the board shows the whole sheet, as
+    // Studio's drag does (R-D15).
+    follow: (box, point) => {
+      if (!lifted) {
+        lifted = true;
+        const source = board.part(part.key);
+        const r = source.getBoundingClientRect();
+        startGhost(source, point, { realSize: { w: r.width, h: r.height } });
+        board.camera.drag(true);
+      }
+      moveGhost(point);
+      // Each frame: the camera may be moving the sheet under it.
+      if (landing) showPlaceholder(landing, landingLabel(landing), on());
+    },
     // The stack shows where it would land as the pointer moves (decision 6).
-    preview: patch => board.draw(patch ? patched(theme, patch) : theme, { motion: "move" }),
+    // The slot it came from is neutral; a stack that doesn't fit is refused.
+    preview: patch => {
+      const next = patch && patched(theme, patch);
+      const blocking = next && solve(samplePage(next), next).diagnostics.find(d => d.active && d.blocking);
+      refused = !!blocking;
+      board.draw(next && !blocking ? next : theme, { motion: "move" });
+      landing = next && !blocking ? partsOf(next, board.solved()).find(p => p.key === part.key)?.rect ?? null : null;
+      if (landing) {
+        hideIndicator();
+        showPlaceholder(landing, landingLabel(landing), on());
+      } else {
+        showPlaceholder(null);
+        if (blocking) deny(null, { reason: blocking.message });
+        else hideIndicator();
+      }
+    },
+    // A drop never zooms: the sheet stays whole, and the ghost lands. A cancel
+    // (or a drop home or refused) fades it and frames the part again.
     drop: patch => {
-      lift.remove();
-      if (patch) setDraft(patched(theme, patch), { motion: "move" });
+      const kept = patch && !refused;
+      if (kept) setDraft(patched(theme, patch), { motion: "move" });
       else board.draw(theme, { motion: "move" });
+      if (!lifted) return;
+      const to = kept ? partsOf(draft, board.solved()).find(p => p.key === part.key)?.rect : null;
+      endGhost({ to, ...on() });
+      if (kept) board.camera.showWholeSheet();
+      board.camera.drag(false);
     }
   });
-  sheet.appendChild(lift);
 }
 
 function moveOneSlot(part, direction, axis) {
