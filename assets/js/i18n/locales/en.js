@@ -354,6 +354,7 @@ export default {
   // Template chips.
   "template.chipTitle": "{label} - canvas {width} × {height}",
   "template.chipEdit": "Edit template {label}",
+  "template.chipDelete": "Delete template {label}",
   // A deleted template a page still uses, kept on that page by value.
   "template.chipDeleted": "{label} (deleted)",
   // Shown when no default template can be found.

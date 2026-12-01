@@ -518,18 +518,28 @@ function save() {
   return true;
 }
 
-async function handleDelete() {
-  const id = editingExistingId;
-  if (id === null || !getAllThemes().some(theme => theme.id === id)) return;
+/**
+ * Asks first (a danger dialog), then deletes the custom layout `id`. True when
+ * it is gone. The editor's ⋯ Delete and the template picker's × both use it.
+ */
+export async function confirmDeleteTheme(id, label) {
   const confirmed = await confirmDialog({
-    title: t("editor.confirmDeleteTitle", { label: draft.label }),
+    title: t("editor.confirmDeleteTitle", { label }),
     message: t("editor.confirmDelete"),
     confirmLabel: t("editor.delete"),
     danger: true
   });
-  if (!confirmed || editingExistingId !== id || !isOpen()) return;
+  if (!confirmed) return false;
   const result = deleteTheme(id);
-  if (!result.ok) { addWarning(result.error, "error"); return; }
+  if (!result.ok) addWarning(result.error, "error");
+  return result.ok;
+}
+
+async function handleDelete() {
+  const id = editingExistingId;
+  if (id === null || !getAllThemes().some(theme => theme.id === id)) return;
+  // The dialog is modal, so the editor still shows this layout after it.
+  if (!(await confirmDeleteTheme(id, draft.label))) return;
   closeThemeEditor();
   onApply?.(null);
 }

@@ -353,6 +353,7 @@ export default {
   // Template chips.
   "template.chipTitle": "{label} - plátno {width} × {height}",
   "template.chipEdit": "Upravit šablonu {label}",
+  "template.chipDelete": "Smazat šablonu {label}",
   // A deleted template a page still uses, kept on that page by value.
   "template.chipDeleted": "{label} (smazáno)",
   // Shown when no default template can be found.

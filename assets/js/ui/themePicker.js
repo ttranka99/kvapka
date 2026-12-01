@@ -22,7 +22,8 @@ import {
   themesForPlacement,
   availablePlacements
 } from "../theme/themeStore.js";
-import { openThemeEditor } from "../theme/themeEditor.js";
+import { openThemeEditor, confirmDeleteTheme } from "../theme/themeEditor.js";
+import { leave } from "./motion.js";
 import { setActiveSection, activeSection } from "./rail.js";
 import { iconButton } from "./iconButton.js";
 import { initThumb, syncThumb } from "./thumb.js";
@@ -205,7 +206,13 @@ export function renderThemeSelector() {
         event.stopPropagation();
         openEditorFor(getTheme(theme.id));
       });
-      chip.appendChild(edit);
+      // Deleting asks first; the chip then leaves before the list updates.
+      const remove = iconButton({ icon: "close", label: t("template.chipDelete", { label: theme.label }), className: "theme-chip__edit" });
+      remove.addEventListener("click", async event => {
+        event.stopPropagation();
+        if (await confirmDeleteTheme(theme.id, theme.label)) leave(chip, themeDeleted);
+      });
+      chip.append(edit, remove);
     }
 
     selectorEl.appendChild(chip);
@@ -245,6 +252,16 @@ export function openActiveThemeEditor() {
   openEditorFor(theme, theme.builtin ? "new" : undefined);
 }
 
+// A layout was deleted (the editor's ⋯ or a chip's ×). Pages keep their
+// settings (snapshots hold themes by value), so nothing needs re-solving.
+// Only the chip list is stale, and if it was the last layout of its shape,
+// that placement is now disabled.
+function themeDeleted() {
+  syncPlacementControls();
+  renderThemeSelector();
+  addWarning(t("warnings.theme.deleted"), "info");
+}
+
 function openEditorFor(theme, mode) {
   // The editor is its own section: opening it from anywhere (rail, chip
   // pencil, "Vlastní šablona…") lights it on the rail, and the editor's own
@@ -255,16 +272,7 @@ function openEditorFor(theme, mode) {
     mode,
     onClose: () => { if (activeSection() === "layout") setActiveSection("studio"); },
     onApply: saved => {
-      if (!saved) {
-        // The theme was deleted. Pages keep their settings (snapshots hold
-        // themes by value), so nothing needs re-solving. Only the chip list
-        // is stale, and if it was the last layout of its shape, that
-        // placement is now disabled.
-        syncPlacementControls();
-        renderThemeSelector();
-        addWarning(t("warnings.theme.deleted"), "info");
-        return;
-      }
+      if (!saved) { themeDeleted(); return; }
 
       // Pages on this theme follow the edit. Pages on other themes are
       // untouched whatever the scope says, since editing isn't choosing.
