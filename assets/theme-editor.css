@@ -280,22 +280,11 @@ body.theme-editor-open .main {
   opacity: 0.85;
 }
 
-/* The lifted part follows the pointer by an inline transform written every
-   frame: never eased (R5). */
-.lb-lift {
-  position: absolute;
-  z-index: 3;
-  display: flex;
-  align-items: flex-start;
-  padding: 6px 10px;
-  border-radius: var(--r-xs);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--pink-text);
+/* The lifted part (dnd/feedback.js startGhost): a part is only an outline,
+   so its copy gets the selection's wash to read as the thing carried. */
+.dnd-ghost-inner > .lb-part {
   background: var(--pink-soft);
-  box-shadow: 0 16px 40px -8px rgba(28, 33, 40, 0.4), 0 0 0 1.5px var(--pink);
-  pointer-events: none;
-  transition: none;
+  box-shadow: 0 0 0 1.5px var(--pink);
 }
 
 body.is-layout-dragging,

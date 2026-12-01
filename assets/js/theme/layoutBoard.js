@@ -313,8 +313,6 @@ export function createLayoutBoard({ onPick, onHandle, onGrip, onGripKey, occlusi
       draw(null);
       camera.select(key === PAGE ? null : key);
     },
-    /** Places `node` in the sheet at a canvas-px box. */
-    place,
     /** The node of a part ("title", "kpi:kpi-1"), for a drag or a flash. */
     part: key => sheet.querySelector(`.lb-part[data-key="${CSS.escape(key)}"]`),
     /** R7: the layout is now the project's. */

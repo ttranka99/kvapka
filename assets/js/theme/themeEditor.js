@@ -23,7 +23,9 @@
 
 import { normalizeTheme, resolveDependencies, cloneTheme, baselineFor } from "./themeModel.js";
 import { getAllThemes, saveTheme, deleteTheme, makeThemeId, exportThemeJson, parseThemeFile, importThemes, downloadJson } from "./themeStore.js";
-import { createLayoutBoard, partsOf, partLabel, PAGE } from "./layoutBoard.js";
+import { createLayoutBoard, samplePage, partsOf, partLabel, PAGE } from "./layoutBoard.js";
+import { solve } from "../layout/engine/solve.js";
+import { startGhost, moveGhost, endGhost, showPlaceholder, hideIndicator, deny } from "../dnd/feedback.js";
 import { buildLayoutControls, valuesForPart, patchForPart, changedForPart } from "./layoutControls.js";
 import { dragHandle, dragSection, sectionsMovedOneSlot } from "./layoutDrag.js";
 import { buildSectionFrame } from "../ui/sectionFrame.js";
@@ -363,11 +365,19 @@ function startHandle(handle, event) {
   });
 }
 
+// Studio's landing preview (dnd/feedback.js) on the board's sheet: the part
+// lifts as a ghost, a placeholder marks where it lands in the re-solved stack,
+// and a stack that doesn't fit is refused with the engine's reason.
 function startGrip(part, event) {
-  const lift = el("div", "lb-lift");
-  lift.textContent = partLabel(draft, part.key);
   const theme = draft;
+  const on = () => ({ layer: board.sheet, scale: board.scale() });
   let lifted = false;
+  let landing = null;        // where the part lands in the previewed stack (canvas px)
+  let refused = false;
+  // The placeholder's label, as Studio's: the header's own, else the size.
+  const landingLabel = ({ w, h }) => (part.type === "title"
+    ? t("canvas.header", { width: Math.round(w), height: Math.round(h) })
+    : `${Math.round(w)} × ${Math.round(h)}`);
   dragSection(part, event, {
     theme,
     g: board.solved().layout,
@@ -375,23 +385,45 @@ function startGrip(part, event) {
     scale: board.scale,
     // The first move lifts the part, and the board shows the whole sheet, as
     // Studio's drag does (R-D15).
-    follow: box => {
+    follow: (box, point) => {
       if (!lifted) {
         lifted = true;
-        board.sheet.appendChild(lift);
+        const source = board.part(part.key);
+        const r = source.getBoundingClientRect();
+        startGhost(source, point, { realSize: { w: r.width, h: r.height } });
         board.camera.drag(true);
       }
-      board.place(lift, box);
+      moveGhost(point);
+      // Each frame: the camera may be moving the sheet under it.
+      if (landing) showPlaceholder(landing, landingLabel(landing), on());
     },
     // The stack shows where it would land as the pointer moves (decision 6).
-    preview: patch => board.draw(patch ? patched(theme, patch) : theme, { motion: "move" }),
-    // A drop never zooms: the sheet stays whole. A cancel frames the part again.
+    // The slot it came from is neutral; a stack that doesn't fit is refused.
+    preview: patch => {
+      const next = patch && patched(theme, patch);
+      const blocking = next && solve(samplePage(next), next).diagnostics.find(d => d.active && d.blocking);
+      refused = !!blocking;
+      board.draw(next && !blocking ? next : theme, { motion: "move" });
+      landing = next && !blocking ? partsOf(next, board.solved()).find(p => p.key === part.key)?.rect ?? null : null;
+      if (landing) {
+        hideIndicator();
+        showPlaceholder(landing, landingLabel(landing), on());
+      } else {
+        showPlaceholder(null);
+        if (blocking) deny(null, { reason: blocking.message });
+        else hideIndicator();
+      }
+    },
+    // A drop never zooms: the sheet stays whole, and the ghost lands. A cancel
+    // (or a drop home or refused) fades it and frames the part again.
     drop: patch => {
-      lift.remove();
-      if (patch) setDraft(patched(theme, patch), { motion: "move" });
+      const kept = patch && !refused;
+      if (kept) setDraft(patched(theme, patch), { motion: "move" });
       else board.draw(theme, { motion: "move" });
       if (!lifted) return;
-      if (patch) board.camera.showWholeSheet();
+      const to = kept ? partsOf(draft, board.solved()).find(p => p.key === part.key)?.rect : null;
+      endGhost({ to, ...on() });
+      if (kept) board.camera.showWholeSheet();
       board.camera.drag(false);
     }
   });

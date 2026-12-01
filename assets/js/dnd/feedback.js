@@ -10,7 +10,9 @@
 // #canvas on every call. It is not a child of #canvas because renderLayout()
 // drops every child that isn't a card, and the projection re-renders mid-drag.
 // Canvas px (target.rect, boxes) are scaled by visualScale() here: the layer
-// is in screen px, so the camera's k counts too.
+// is in screen px, so the camera's k counts too. Another sheet (Custom
+// Layout's board) passes { layer, scale }: the sheet the boxes are on, and
+// its screen px per canvas px.
 
 import { flashAll, durationMs, reducedMotion } from "../ui/motion.js";
 import { visualScale } from "./scale.js";
@@ -47,17 +49,16 @@ function make(cls, parent) {
   return el;
 }
 
-// The layer follows the canvas box on every call, so a scroll or a window
-// resize mid-drag can't leave an indicator behind.
-function ensureLayer() {
+// The layer follows the sheet's box (#canvas, or `over`) on every call, so a
+// scroll or a window resize mid-drag can't leave an indicator behind.
+function ensureLayer(over = canvasEl()) {
   if (!layer || !layer.isConnected) {
     layer = document.createElement("div");
     layer.id = "dnd-layer";
     layer.setAttribute("aria-hidden", "true");
     document.body.appendChild(layer);
   }
-  const c = canvasEl();
-  const r = c ? c.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+  const r = over ? over.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
   layer.style.left = r.left + "px";
   layer.style.top = r.top + "px";
   layer.style.width = r.width + "px";
@@ -128,7 +129,7 @@ export function moveGhost(p) {
  * there; with none a card glides back to its source and a palette tile fades.
  * The indicator, placeholder and tooltip go too (the drag is over).
  */
-export function endGhost({ to = null, fromPalette = false } = {}) {
+export function endGhost({ to = null, fromPalette = false, layer: over = canvasEl(), scale = null } = {}) {
   clearIndicator();
   hidePlaceholder();
   const g = ghost;
@@ -139,10 +140,9 @@ export function endGhost({ to = null, fromPalette = false } = {}) {
   if (reducedMotion()) { finish(); return; }
 
   let box = null;
-  const c = canvasEl();
-  if (to && c) {
-    const cr = c.getBoundingClientRect();
-    const s = visualScale();
+  if (to && over) {
+    const cr = over.getBoundingClientRect();
+    const s = scale ?? visualScale();
     box = { x: cr.left + to.x * s, y: cr.top + to.y * s, w: to.w * s, h: to.h * s };
   } else if (!fromPalette && !g.fromPalette && g.source.isConnected) {
     const r = g.source.getBoundingClientRect();
@@ -272,14 +272,14 @@ export function clearIndicator() {
  * While it is up a new box moves and resizes it (CSS) instead of making a new
  * one; the label changes in place.
  */
-export function showPlaceholder(box, label) {
+export function showPlaceholder(box, label, { layer: over, scale = null } = {}) {
   if (!box) { hidePlaceholder(); return; }
-  const L = ensureLayer();
+  const L = ensureLayer(over);
   if (!placeholder || !placeholder.isConnected) {
     placeholder = make("dnd-placeholder", L);
     make("dnd-placeholder-label", placeholder);
   }
-  const s = visualScale();
+  const s = scale ?? visualScale();
   place(placeholder, box.x * s, box.y * s, box.w * s, box.h * s);
   const tag = placeholder.firstChild;
   tag.textContent = label ?? "";
@@ -320,7 +320,8 @@ export function hidePlaceholder({ fade = false } = {}) {
  * A denied target: red indicator, the ghost (or `el`) shakes once per entry
  * into `target.key`, locked blockers pulse, a tooltip gives the reason.
  * A null target (a keyboard move) shakes every time. Reduced motion keeps the
- * tooltip and the red and drops the shake.
+ * tooltip and the red and drops the shake. `reason` is { key, params }, or a
+ * text already in the user's language (an engine diagnostic's message).
  */
 export function deny(target, { reason = null, blockers = [], pointer: p = null, el = null } = {}) {
   if (p) pointer = px(p);
@@ -331,7 +332,7 @@ export function deny(target, { reason = null, blockers = [], pointer: p = null, 
     shake(el || (ghost && ghost.inner));
     flashAll(blockers);
   }
-  if (reason) showTip(t(reason.key, reason.params), !target && el ? el : null);
+  if (reason) showTip(typeof reason === "string" ? reason : t(reason.key, reason.params), !target && el ? el : null);
 }
 
 /** A shake of `el` with no tooltip: "nowhere to go". */

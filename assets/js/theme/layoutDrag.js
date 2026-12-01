@@ -179,8 +179,9 @@ export function dragHandle(handle, event, { scale, set, commit, revert }) {
 }
 
 /**
- * A part's grip drag. follow(box) gets, each frame, where the lifted part is
- * (canvas px: up and down the sheet, the header sideways too);
+ * A part's grip drag. follow(box, point) gets, each frame, where the lifted
+ * part is (canvas px: up and down the sheet, the header sideways too) and the
+ * pointer held to that (client px);
  * preview(patch | null) shows the stack with the nearest slot applied (null:
  * as it was), drop(patch) keeps it, and nothing changes on Escape or a drop
  * back where it was. sheetRect() and scale() are read live: the camera moves
@@ -194,11 +195,11 @@ export function dragSection(part, event, { theme, g, sheetRect, scale, follow, p
   const slots = buildDropSlots(theme, g, mapPlacedToRaw(sections, g.sections), sections, part.type, draggedRaw);
   const { x, y, w, h } = part.rect;
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-  // The pointer in canvas px.
+  // The pointer in canvas px, with the sheet's rect and scale it was read at.
   const at = e => {
     const r = sheetRect();
     const s = scale();
-    return { x: (e.clientX - r.left) / s, y: (e.clientY - r.top) / s };
+    return { x: (e.clientX - r.left) / s, y: (e.clientY - r.top) / s, r, s };
   };
   const press = at(event);
   const grab = { x: press.x - x, y: press.y - y };
@@ -207,12 +208,13 @@ export function dragSection(part, event, { theme, g, sheetRect, scale, follow, p
     frame: e => {
       const p = at(e);
       // Up and down the sheet; the header sideways too, inside the usable width.
-      follow({
+      const box = {
         x: part.type !== "title" ? x : clamp(p.x - grab.x, theme.margin, theme.canvasWidth - theme.margin - w),
         y: clamp(p.y - grab.y, 0, theme.canvasHeight - h),
         w,
         h
-      });
+      };
+      follow(box, { x: p.r.left + (box.x + grab.x) * p.s, y: p.r.top + (box.y + grab.y) * p.s });
       const slot = pickSlot(slots, p.y, p.x);
       if (slot === chosen) return;
       chosen = slot;
