@@ -110,9 +110,8 @@ body.theme-editor-open .main {
   flex-direction: column;
   overflow: hidden;
   border-radius: var(--r-panel);
+  /* The stage-like frame sits on the plain app background: no blur to pay for. */
   background: var(--surface-float);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
   box-shadow: var(--stage-edge), var(--shadow-float);
 }
 
