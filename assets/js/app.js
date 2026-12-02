@@ -25,6 +25,7 @@ import {
 import { initPalette } from "./ui/palette.js";
 import { initLeftPanel, animateCardChange } from "./ui/leftPanel.js";
 import { initFollowLight } from "./ui/motion.js";
+import { refract } from "./ui/glass.js";
 import { handleAddChartRow } from "./events/chartEvents.js";
 import { topLevelRows } from "./events/edit.js";
 import { initRail, activeSection, onSectionChange } from "./ui/rail.js";
@@ -179,6 +180,8 @@ function start() {
   initSelectionInlineEditing();
   initShortcuts({ openHelp });
   initFollowLight();
+  // The floating glass that lives as long as the page refracts its backdrop.
+  document.querySelectorAll("#lp-card, #project-menu, #lp-more").forEach(el => refract(el));
   setSelected(null);
   initCanvasRefit();
   // If site data is blocked, say so now instead of losing pages next visit.

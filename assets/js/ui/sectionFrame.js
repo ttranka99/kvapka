@@ -29,6 +29,7 @@ import { icon } from "./icon.js";
 import { createCardMorph } from "./cardMorph.js";
 import { isStacked } from "./layoutMode.js";
 import { reducedMotion } from "./motion.js";
+import { refract } from "./glass.js";
 import { bindHeadMore } from "./headMore.js";
 import { t } from "../i18n/i18n.js";
 
@@ -82,6 +83,7 @@ export function buildSectionFrame({ title, tools = [], actions = [], className =
   root.appendChild(preview);
 
   const card = el("section", "section-card");
+  refract(card);
   const cardHead = el("header", "lp-card-head");
   const cardTitles = el("div", "lp-card-titles");
   const cardTitle = el("h3", "lp-card-title");

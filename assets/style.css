@@ -4909,7 +4909,29 @@ body.is-dnd-dragging .canvas-add-scope {
   contain: paint;
 }
 
+/* Chromium: the rim refracts (ui/glass.js sets --lg-refract, an SVG filter
+   that blurs and bends the backdrop). The tint thins so the bend shows; the
+   blur in the filter keeps text over a busy page readable. */
+.lg-refracts {
+  background: var(--lg-light), rgb(255 255 255 / .62);
+  -webkit-backdrop-filter: var(--lg-refract) saturate(1.4);
+  backdrop-filter: var(--lg-refract) saturate(1.4);
+}
+
+.lg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
 @media (prefers-reduced-transparency: reduce) {
+  .lg-refracts {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
   .lp-strip,
   .lp-card,
   .section-card,
