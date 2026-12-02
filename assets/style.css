@@ -4475,7 +4475,8 @@ body.is-dnd-dragging * {
   border-radius: var(--r-xs);
   box-shadow: var(--shadow-pop);
   transform-origin: center;
-  transition: transform var(--fast) var(--ease-out), opacity var(--base) var(--ease-fade);
+  /* scale: the camera's zoom-out as the drag starts (feedback.js zoomGhost). */
+  transition: transform var(--fast) var(--ease-out), scale var(--base) var(--ease-out), opacity var(--base) var(--ease-fade);
 }
 
 .dnd-ghost.is-lifted .dnd-ghost-inner {
@@ -4505,7 +4506,7 @@ body.is-dnd-dragging * {
 }
 
 .dnd-ghost.is-landing .dnd-ghost-inner {
-  transition: transform var(--base) var(--ease-in-out), opacity var(--base) var(--ease-fade);
+  transition: transform var(--base) var(--ease-in-out), scale var(--base) var(--ease-in-out), opacity var(--base) var(--ease-fade);
 }
 
 .dnd-ghost.is-fading .dnd-ghost-inner {

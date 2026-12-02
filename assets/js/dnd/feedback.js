@@ -111,10 +111,20 @@ export function startGhost(sourceEl, p, { fromPalette = false, realSize = null }
     dx: realSize ? grab((pointer.x - r.left) * (gw / (r.width || 1)), gw) : (pointer.x - r.left) * scale,
     dy: realSize ? grab((pointer.y - r.top) * (gh / (r.height || 1)), gh) : (pointer.y - r.top) * scale
   };
+  // The copy lifts and zooms (zoomGhost) about the grab point, so that point stays under the pointer.
+  inner.style.transformOrigin = `${ghost.dx / scale}px ${ghost.dy / scale}px`;
   moveGhost(pointer);
   if (!fromPalette) sourceEl.classList.add("dnd-source");
   void outer.offsetWidth;
   outer.classList.add("is-lifted");   // eases the lift in
+}
+
+/** The camera zooms out as a drag starts: the carried card follows, eased
+ *  (style.css .dnd-ghost-inner), by `f`, the screen scale it lands on over
+ *  the one it was grabbed at. A palette tile keeps its size. */
+export function zoomGhost(f) {
+  if (!ghost || ghost.fromPalette || !(f > 0) || Math.abs(f - 1) < 0.01) return;
+  ghost.inner.style.scale = String(f);
 }
 
 /** Follows the pointer with no lag: a transform, never a transition. */
@@ -149,6 +159,7 @@ export function endGhost({ to = null, fromPalette = false, layer: over = canvasE
     box = { x: r.left, y: r.top, w: r.width, h: r.height };
   }
   g.outer.classList.add("is-landing");
+  g.inner.style.scale = "";   // it lands at the box's own size
   if (box) {
     g.outer.style.transform = `translate(${box.x}px, ${box.y}px) scale(1)`;
     g.outer.style.opacity = "1";

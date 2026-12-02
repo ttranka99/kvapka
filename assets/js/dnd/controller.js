@@ -32,6 +32,7 @@ import * as feedback from "./feedback.js";
 import { renderLayout } from "../ui/renderLayout.js";
 import { setSelected } from "../ui/selection.js";
 import { visualScale } from "./scale.js";
+import { cameraK } from "../ui/camera.js";
 import { elementsUnder } from "../model/util.js";
 import { noteLineage, reducedMotion, cardEl } from "../ui/motion.js";
 import { bandIds } from "../model/reflow.js";
@@ -126,6 +127,9 @@ function begin(dragged, sourceEl, event, startPointer, fromPalette) {
   const card = cardOf(keyOf(dragged));
   if (card) card.dataset.dragSource = "";
   feedback.startGhost(sourceEl, { x: event.clientX, y: event.clientY }, { fromPalette, realSize: lockedSize(dragged, layout) });
+  // The drag's zoom-out has drawn the sheet at its end scale by the next frame,
+  // where its move starts: the ghost shrinks (or grows) with it, 1 / k.
+  requestAnimationFrame(() => { if (drag) feedback.zoomGhost(1 / cameraK()); });
   feedback.dimZones(dimList(page, layout, theme, dragged));
 
   window.addEventListener("pointermove", onMove);
