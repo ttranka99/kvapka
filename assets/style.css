@@ -2494,7 +2494,6 @@ select {
 .canvas-element.title {
   display: flex;
   align-items: center;
-  padding-left: calc(var(--label-font-size, 10px) * 0.8);
   overflow: hidden;
   border-radius: var(--el-radius, 6px);
   background: var(--el-bg, transparent);
