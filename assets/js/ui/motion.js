@@ -41,6 +41,18 @@ export function durationMs(token = "--base") {
   return (Number.isFinite(ms) ? ms : 180) + 30;
 }
 
+/** The jelly's one-wobble spring on `axis` ("x" or "y", style.css JELLY) as
+ *  Web Animations timing, for motion that JS drives (the card's resize, a new
+ *  element's pop). */
+export function springTiming(axis) {
+  const style = getComputedStyle(root);
+  const ms = parseFloat(style.getPropertyValue(`--spring-${axis}-ms`));
+  return {
+    duration: Number.isFinite(ms) ? ms : 500,
+    easing: style.getPropertyValue(`--spring-${axis}`).trim() || "ease-out",
+  };
+}
+
 /* Plays the exit on `el`, then calls `done` exactly once (the caller removes
    the node or re-renders there). Under reduced motion the shift/scale tokens
    are zeroed in CSS, so the exit is a plain fade with the same timing. */
@@ -182,7 +194,7 @@ export function playCanvas(canvas, snap, opts) {
       was = snap.items.get(from[key]);
       sources.add(from[key]);
     }
-    if (!was) { fadeIn(el); return; }
+    if (!was) { fadeIn(el, { pop: true }); return; }
     if (!same(was, now[i])) flip(el, was, now[i]);
   });
 
@@ -349,10 +361,14 @@ function glide(el, was, timing) {
   setTimeout(finish, timing ? timing.duration + 60 : durationMs("--base"));
 }
 
-function fadeIn(el) {
+// A newcomer fades in; an added element (`pop`) also swells in from .94 on
+// the jelly's one wobble. A one-shot scale with no fill, so no stacking
+// context outlives it; the box itself is already final (FLIP untouched).
+function fadeIn(el, { pop = false } = {}) {
   el.classList.add("m-enter--fade");
   void el.offsetWidth;
   el.classList.remove("m-enter--fade");
+  if (pop) el.animate([{ scale: 0.94 }, { scale: 1 }], springTiming("y"));
 }
 
 // The render detached the old node, so it is reused as its own ghost (glyph,
