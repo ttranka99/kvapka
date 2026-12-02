@@ -29,9 +29,11 @@
 // alone: no style, layout or paint per frame, smooth at any refresh rate on
 // any GPU. Text, icons and the lock badge are drawn at the end's sizes and
 // ride the transform like the rest of the sheet (a photo zoom); at rest they
-// are exactly right, as the drawn scale is the end's. --label-font-size and
-// --camera-inv change only with a render or at rest: any write inside the
-// sheet mid-move would repaint the whole composited sheet every frame.
+// are exactly right, as the drawn scale is the end's. --label-font-size
+// changes only with a render or at rest: any write inside the sheet mid-move
+// would repaint the whole composited sheet every frame. The controls that
+// keep one size on screen (fixed()) get one composited counter-scale per
+// move instead, sampled from the move's own curve (counterScale).
 //
 // Compact windows (≤900px, ui/layoutMode.js) run the same camera: the shell is
 // fixed there too (style.css § RESPONSIVE: shell), the strip is a bottom bar
@@ -58,6 +60,7 @@ import { isStacked } from "./layoutMode.js";
 const root = document.documentElement;
 const px = v => parseFloat(v) || 0;
 const DUR_FALLBACK = 420;
+const COUNTER_STEPS = 16;               // samples of a move's 1/k for the fixed controls
 const REDRAW_DRIFT = Math.log(1.15);   // a retarget whose end is 15 % off the drawn scale draws again
 const SAMPLES = 1200;                  // the newest frames kept for the p95s
 
@@ -73,7 +76,11 @@ function cameraEase() {
  * A camera over one sheet. Each option is read when needed:
  *   viewport()  the stage: its content box is where the sheet may go;
  *   wrapper()   gets translate(x, y) scale(k);
- *   sheet()     gets --label-font-size and --camera-inv;
+ *   sheet()     gets --label-font-size;
+ *   fixed()     the nodes in the sheet that keep their size on screen
+ *               through a move (Studio: the selected card's lock/× cluster);
+ *               each must already be its own layer (will-change), or the
+ *               animation would split the sheet's layer at both ends;
  *   sizeOf()    the sheet in canvas px { w, h };
  *   boxesOf()   the selectable boxes in canvas px, a Map id → { x, y, w, h };
  *   occlusion(r, shift)  what covers the stage, in the viewport's own px
@@ -86,7 +93,7 @@ function cameraEase() {
  *               whole sheet;
  *   settled()   called once per rest.
  */
-export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlusion, strip = () => null, alone = false, sceneKey = () => "", settled: onSettled = () => {} }) {
+export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlusion, strip = () => null, fixed = () => [], alone = false, sceneKey = () => "", settled: onSettled = () => {} }) {
   let rerender = () => {};     // draws one camera frame (setRenderer)
   let selectedId = null;       // what select() last said
   let wantOverview = true;     // the whole sheet, whatever is selected (deselect, chip, Ctrl+0)
@@ -207,6 +214,7 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
     }
     if (!view || !animate || reducedMotion()) {
       tween = null;
+      counterScale();
       view = shot.view;
       renderAt(view.scale);
       settled();
@@ -225,7 +233,31 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
     const drift = Math.abs(Math.log(shot.view.scale / drawn));
     if ((!running && drift > 1e-4) || drift > REDRAW_DRIFT) renderAt(shot.view.scale);
     else placeCamera();
+    counterScale();
     schedule();
+  }
+
+  // The fixed() nodes undo the move's k, so they hold their size on screen:
+  // one composited animation each per move, its 1/k sampled from the move's
+  // own curve and clock (startTime = the tween's start, the same rAF clock),
+  // added onto the node's own transform. Nothing is written in the sheet per
+  // frame. Without a running move, whatever ran is dropped (k is 1 at rest).
+  let counters = [];
+  function counterScale() {
+    counters.forEach(a => a.cancel());
+    counters = [];
+    if (!tween || tween.start === null || !drawn) return;
+    const { from, to, start, dur } = tween;
+    const frames = [];
+    for (let i = 0; i <= COUNTER_STEPS; i++) {
+      const k = M.interpolate(from, to, ease(i / COUNTER_STEPS)).scale / drawn;
+      frames.push({ transform: `scale(${1 / k})` });
+    }
+    for (const node of fixed()) {
+      const a = node.animate(frames, { duration: dur, easing: "linear", composite: "add" });
+      a.startTime = start;
+      counters.push(a);
+    }
   }
 
   // One retarget a frame later, for triggers that come in a burst (a click
@@ -252,8 +284,10 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
     raf = 0;
     const t0 = performance.now();
     if (tween) {
-      if (tween.start === null) tween.start = now;
-      else if (stats.last) {
+      if (tween.start === null) {
+        tween.start = now;
+        counterScale();
+      } else if (stats.last) {
         stats.gapMs = Math.max(stats.gapMs, now - stats.last);
         sample(stats.gaps, now - stats.last);
       }
@@ -263,6 +297,7 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
       view = M.interpolate(tween.from, tween.to, tween.e);
       if (p >= 1) {
         tween = null;
+        counterScale();
         stats.last = 0;
         settled();
       }
@@ -315,6 +350,7 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
       if (scene && extraOf(scene) !== extraOf(key)) wantOverview = true;
       scene = key;
       tween = null;
+      counterScale();
       const shot = targetShot(g);
       view = shot.view;
       framed = shot.region;
@@ -339,7 +375,6 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
     const canvas = sheet();
     if (!active || !view) {
       wrap.style.transform = "";
-      if (canvas) canvas.style.removeProperty("--camera-inv");
       return;
     }
     const f = M.flipTransform(view, drawn || view.scale);
@@ -347,8 +382,6 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
     if (tween || !canvas) return;
     const label = M.labelSize(drawn || view.scale, state.SCALE) + "px";
     if (canvas.style.getPropertyValue("--label-font-size") !== label) canvas.style.setProperty("--label-font-size", label);
-    const inv = String(f.k > 0 ? 1 / f.k : 1);
-    if (canvas.style.getPropertyValue("--camera-inv") !== inv) canvas.style.setProperty("--camera-inv", inv);
   }
 
   return {
@@ -454,6 +487,9 @@ const studio = createCamera({
   viewport: () => document.querySelector(".stage-viewport"),
   wrapper: () => document.getElementById("canvas-wrapper"),
   sheet: () => document.getElementById("canvas"),
+  // Only the cluster that shows (the selected card's): it already has its own
+  // layer (style.css), so a move adds and drops no layers in the sheet.
+  fixed: () => document.querySelectorAll("#canvas > .canvas-element.selected > .element-controls"),
   sizeOf: () => ({ w: state.CANVAS_WIDTH, h: state.CANVAS_HEIGHT }),
   boxesOf: () => state.getLayout().boxes,
   occlusion: r => (panel ? { left: panel.left - r.left, top: panel.top - r.top, right: panel.right - r.left, bottom: panel.bottom - r.top, edge: panel.edge } : null),

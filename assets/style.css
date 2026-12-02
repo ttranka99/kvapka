@@ -2839,22 +2839,28 @@ body.is-resizing-chart .element-controls {
 -----------------------------------------------------*/
 .element-controls {
   /* Clear of the card's own corner: past its rounding (about 0.3 of the
-     radius) and its border, and the same on screen mid camera move (the
-     inset is in canvas px, so it undoes k too). */
-  --controls-inset: calc((var(--el-radius, 6px) * .3 + 5px) * var(--camera-inv, 1));
+     radius) and its border. */
+  --controls-inset: calc(var(--el-radius, 6px) * .3 + 5px);
   position: absolute;
   top: var(--controls-inset);
   right: var(--controls-inset);
   z-index: 46;
   display: flex;
-  /* The cluster is a fixed size on screen: mid camera move it undoes the
-     zoom's k (--camera-inv, ui/camera.js), so the lock badge doesn't grow
-     with the sheet and then snap back at the end. */
-  scale: var(--camera-inv, 1);
+  /* The cluster is a fixed size on screen: mid camera move ui/camera.js
+     counter-scales the selected card's about this corner (createCamera
+     fixed()), so the lock badge doesn't grow with the sheet and then snap
+     back at the end. */
   transform-origin: top right;
   /* Only a shown button takes a click; the strip between and round them
      never does. */
   pointer-events: none;
+}
+
+/* The selected card's cluster is its own layer from the selection's render
+   on, so the camera's counter-scale never splits the sheet's layer mid-move
+   (a re-raster of the whole sheet at both ends of every zoom). */
+.canvas-element.selected > .element-controls {
+  will-change: transform;
 }
 
 /* A card too short for a corner (renderLayout's placeControls) centres the
