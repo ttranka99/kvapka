@@ -384,4 +384,17 @@ function cleanCard(el) {
   el.removeAttribute("data-id");
   el.classList.remove("selected", "split-target-highlight", "width-locked", "height-locked");
   el.querySelectorAll(".element-controls").forEach(c => c.remove());
+}
+
+/* Liquid glass in motion (after bilalgursen/liquid-glass's tabs): a sliding
+   highlight turns clear glass while its transform transition runs and settles
+   back into a flat pill when it lands (style.css .is-moving). `pseudo` is
+   "::before" when the highlight is the element's pseudo (ui/thumb.js), "" when
+   it is the element (ui/tabs.js's indicator). */
+export function glassWhileMoving(el, pseudo = "") {
+  const mine = e => e.target === el && e.propertyName === "transform" && e.pseudoElement === pseudo;
+  const settle = e => { if (mine(e)) el.classList.remove("is-moving"); };
+  el.addEventListener("transitionrun", e => { if (mine(e)) el.classList.add("is-moving"); });
+  el.addEventListener("transitionend", settle);
+  el.addEventListener("transitioncancel", settle);
 }

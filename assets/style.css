@@ -15,14 +15,10 @@
      (no sheen or rim; the floating chrome is the only glass). */
   --ink-solid: #121316;
   --ink-shadow: 0 2px 8px -3px rgb(0 0 0 / .35);
-  /* Pink buttons: a soft aurora of blurred pinks over --pink, lit from the
-     top left, an inner glow and a pink haze under it. The light drifts on
-     hover (background-position, the shared PINK BUTTONS rule). */
-  --pink-aurora: radial-gradient(70% 55% at 22% 12%, #ffa6d4 0%, rgb(255 166 212 / 0) 100%) 0 0 / 160% 160%,
-    radial-gradient(55% 50% at 60% 62%, #d4337f 0%, rgb(212 51 127 / 0) 100%) 0 0 / 160% 160%;
-  --pink-aurora-lit: radial-gradient(70% 55% at 22% 12%, #ffa6d4 0%, rgb(255 166 212 / 0) 100%) 60% 45% / 160% 160%,
-    radial-gradient(55% 50% at 60% 62%, #d4337f 0%, rgb(212 51 127 / 0) 100%) 60% 45% / 160% 160%;
-  --pink-haze: inset 0 0 14px rgb(255 255 255 / .28), 0 8px 20px -10px rgb(251 73 163 / .55);
+  /* Tinted liquid glass (the TINTED GLASS block): the colour body, its
+     thickness and a two-layer shadow in the tint. */
+  --tint-depth: inset 0 -3px 6px -3px rgb(0 0 0 / .28), inset 0 2px 4px -2px rgb(255 255 255 / .45);
+  --tint-shadow: 0 2px 6px -2px rgb(var(--tint-rgb, 207 60 134) / .35), 0 12px 24px -12px rgb(var(--tint-rgb, 207 60 134) / .45);
   /* The far end of visual mode's gradient: pink into violet reads as "magic". */
   --violet: #8b5cf6;
   --pink-ring: rgba(251, 73, 163, 0.25);
@@ -374,12 +370,12 @@ button:active:not(:disabled),
 .btn-primary {
   color: var(--on-accent);
   font-weight: 600;
-  background: var(--pink-aurora), var(--pink);
-  box-shadow: var(--pink-haze);
+  background: var(--pink);
+  box-shadow: var(--tint-depth), var(--tint-shadow);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--pink-aurora-lit), var(--pink);
+  background: var(--pink);
 }
 
 .btn-primary:disabled {
@@ -653,7 +649,8 @@ button:active:not(:disabled),
   box-shadow: var(--ink-shadow);
   pointer-events: none;
   opacity: 0;
-  transition: transform var(--slower) var(--ease-in-out), width var(--slower) var(--ease-in-out), opacity var(--fast) var(--ease-fade);
+  transition: transform var(--slower) var(--ease-in-out), width var(--slower) var(--ease-in-out), opacity var(--fast) var(--ease-fade),
+    scale var(--base) var(--ease-out), background-color var(--base) var(--ease-fade), box-shadow var(--base) var(--ease-fade);
 }
 
 .tab-indicator--instant {
@@ -1791,7 +1788,18 @@ body .lp-card.is-folding {
 }
 
 .has-thumb[data-ready]::before {
-  transition: transform var(--slow) var(--ease-out);
+  transition: transform var(--slow) var(--ease-out), scale var(--base) var(--ease-out),
+    background-color var(--base) var(--ease-fade), box-shadow var(--base) var(--ease-fade);
+}
+
+/* Liquid glass in motion (ui/motion.js glassWhileMoving): while a thumb or
+   the page-pill highlight slides it is clear glass, a little swollen, with a
+   bright rim; it settles back into the flat ink pill when it lands. */
+.has-thumb.is-moving::before,
+.tab-indicator.is-moving {
+  scale: 1.06;
+  background-color: rgb(18 19 22 / .55);
+  box-shadow: inset 0 0 0 1.2px rgb(255 255 255 / .55), inset 0 1px 2px rgb(255 255 255 / .35), var(--ink-shadow);
 }
 
 /* The thumb is the background. The option only changes its ink, easing in
@@ -1841,12 +1849,12 @@ body .lp-card.is-folding {
 }
 
 .switch[aria-checked="true"] {
-  background: var(--pink-aurora), var(--pink);
-  box-shadow: var(--pink-haze);
+  background: var(--pink);
+  box-shadow: var(--tint-depth), var(--tint-shadow);
 }
 
 .switch[aria-checked="true"]:hover {
-  background: var(--pink-aurora-lit), var(--pink);
+  background: var(--pink);
 }
 
 .switch[aria-checked="true"] .switch__thumb {
@@ -2722,7 +2730,7 @@ body.is-dnd-dragging .span-handle {
   position: absolute;
   z-index: 45;
   color: var(--on-accent);
-  background: var(--pink-aurora), var(--pink);
+  background: var(--pink);
   box-shadow: inset 0 0 10px rgb(255 255 255 / .28), 0 0 0 2px var(--surface), 0 6px 14px -6px rgb(251 73 163 / .55);
   transform: translate(-50%, -50%);
 }
@@ -2747,7 +2755,7 @@ html:not(.has-action-bar) .canvas-add-btn:hover {
 }
 
 .canvas-add-btn:hover {
-  background: var(--pink-aurora-lit), var(--pink);
+  background: var(--pink);
 }
 
 /* Outranks the generic button:active press rule, which would drop the
@@ -2924,8 +2932,8 @@ body.is-resizing-chart .element-controls {
 
 .element-controls button:hover {
   color: var(--on-accent);
-  background: var(--pink-aurora), var(--pink);
-  box-shadow: var(--pink-haze);
+  background: var(--pink);
+  box-shadow: var(--tint-depth), var(--tint-shadow);
 }
 
 .element-controls button:active {
@@ -3009,13 +3017,13 @@ body.is-resizing-chart .element-controls {
 }
 
 .action-bar-btn:active {
-  background: var(--pink-aurora), var(--pink);
+  background: var(--pink);
 }
 
 @media (hover: hover) {
   .action-bar-btn:hover {
-    background: var(--pink-aurora), var(--pink);
-    box-shadow: var(--pink-haze);
+    background: var(--pink);
+    box-shadow: var(--tint-depth), var(--tint-shadow);
   }
 }
 
@@ -4830,6 +4838,206 @@ body.is-dnd-dragging .canvas-add-scope {
   outline-offset: 1px;
 }
 
+/* ----------------------------------------------------
+   LIQUID GLASS: the floating chrome only (the strip and
+   bottom bar, the cards, menus, toasts). Content and the
+   controls on the glass are never glass themselves (no
+   glass on glass). A translucent white body that blurs and
+   saturates what is behind it, a light lit from the top
+   left, a bright inner rim and a wide soft shadow. Cards
+   stay denser for their text. Reduce Transparency makes it
+   opaque; Increase Contrast adds a solid line.
+-----------------------------------------------------*/
+:root {
+  --lg-light: linear-gradient(150deg, rgb(255 255 255 / .55) 0%, rgb(255 255 255 / 0) 38%);
+  --lg-rim: inset 0 1px 0 rgb(255 255 255 / .9), inset 0 0 0 1px rgb(255 255 255 / .5);
+  --lg-shadow: 0 1px 2px rgb(28 33 40 / .05), 0 16px 40px -16px rgb(28 33 40 / .24);
+  --lg-filter: blur(18px) saturate(1.8);
+}
+
+.lp-strip,
+.lp-card,
+.section-card,
+.tab-menu,
+.project-menu,
+.lp-more,
+.toast {
+  background: var(--lg-light), rgb(255 255 255 / .5);
+  -webkit-backdrop-filter: var(--lg-filter);
+  backdrop-filter: var(--lg-filter);
+  box-shadow: var(--lg-rim), var(--lg-shadow);
+}
+
+/* Text-heavy panels keep more body so their rows stay legible over a busy page. */
+.lp-card,
+.section-card,
+.tab-menu,
+.project-menu,
+.lp-more {
+  background: var(--lg-light), rgb(255 255 255 / .7);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lp-strip,
+  .lp-card,
+  .section-card,
+  .tab-menu,
+  .project-menu,
+  .lp-more,
+  .toast {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .lp-strip,
+  .lp-card,
+  .section-card,
+  .tab-menu,
+  .project-menu,
+  .lp-more,
+  .toast {
+    box-shadow: 0 0 0 1px var(--line-strong), var(--lg-shadow);
+  }
+}
+
+/* ----------------------------------------------------
+   TINTED GLASS: the coloured buttons as tinted liquid glass
+   (after the anatomy of bilalgursen/liquid-glass, drawn in
+   CSS). The host's colour is the base; ::before lays two
+   blurred blobs of light over it (light at the top left,
+   deep at the bottom right), so the colour bends instead of
+   running in a straight gradient; ::after is the 1.2px
+   specular rim, lit from the top left with an echo at the
+   bottom right. Hover drifts the light and brightens it,
+   press raises it; only transform, opacity and filter move.
+   Hover-only hosts fade the glass in (--tint-on).
+-----------------------------------------------------*/
+.btn-primary,
+.canvas-add-btn,
+.lb-grip,
+.switch,
+.visual-mode-btn,
+.element-controls button,
+.action-bar,
+.action-bar-btn {
+  --tint-light: #ffb0d8;
+  --tint-deep: #c2257a;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+/* The blobs are placed against their host: the static hosts need a box. */
+.btn-primary {
+  position: relative;
+}
+
+.element-controls button,
+.action-bar-btn,
+.visual-mode-btn,
+.switch {
+  position: relative;
+  --tint-on: 0;
+}
+
+.element-controls button:hover,
+.action-bar-btn:hover,
+.action-bar-btn:active,
+.visual-mode-btn[aria-pressed="true"],
+.switch[aria-checked="true"] {
+  --tint-on: 1;
+}
+
+/* Ink glass: the engaged lock and the action bar. */
+.element-controls .is-on,
+.action-bar {
+  --tint-light: #4a4f5c;
+  --tint-deep: #000;
+  --tint-rgb: 10 12 18;
+  --tint-on: 1;
+}
+
+:is(.btn-primary, .canvas-add-btn, .lb-grip, .switch, .visual-mode-btn,
+  .element-controls button, .action-bar, .action-bar-btn)::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+  background: radial-gradient(closest-side at 32% 30%, var(--tint-light), rgb(255 255 255 / 0)),
+    radial-gradient(closest-side at 70% 74%, var(--tint-deep), rgb(0 0 0 / 0));
+  filter: blur(6px);
+  opacity: var(--tint-on, 1);
+  pointer-events: none;
+  transition: transform var(--slower) var(--ease-out), filter var(--slow) var(--ease-out),
+    opacity var(--base) var(--ease-out);
+}
+
+:is(.btn-primary, .canvas-add-btn, .lb-grip, .switch, .visual-mode-btn,
+  .element-controls button, .action-bar, .action-bar-btn)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.2px;
+  background: linear-gradient(135deg, rgb(255 255 255 / .9), rgb(255 255 255 / 0) 38%,
+    rgb(255 255 255 / 0) 62%, rgb(255 255 255 / .45));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: calc(var(--tint-on, 1) * .8);
+  pointer-events: none;
+  transition: opacity var(--base) var(--ease-out);
+}
+
+:is(.btn-primary, .canvas-add-btn, .lb-grip, .switch, .visual-mode-btn,
+  .element-controls button, .action-bar-btn):hover::before {
+  transform: translate(10%, 8%);
+  filter: blur(6px) brightness(1.08);
+}
+
+:is(.btn-primary, .canvas-add-btn, .lb-grip, .visual-mode-btn, .element-controls button,
+  .action-bar-btn):active::before {
+  filter: blur(6px) brightness(1.2);
+  transition-duration: 240ms;
+}
+
+/* The bigger buttons swell a little under the pointer and give on press. */
+.btn-primary,
+.lb-grip {
+  transition: scale var(--base) var(--ease-out), background var(--fast) var(--ease-fade),
+    color var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade);
+}
+
+.btn-primary:hover:not(:disabled),
+.lb-grip:hover {
+  scale: 1.04;
+}
+
+.btn-primary:active:not(:disabled) {
+  scale: .96;
+  transition-duration: 150ms;
+}
+
+.btn-primary:disabled::before,
+.btn-primary:disabled::after {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.btn-primary, .canvas-add-btn, .lb-grip, .switch, .visual-mode-btn,
+    .element-controls button, .action-bar, .action-bar-btn)::before {
+    transition: opacity var(--base) var(--ease-fade);
+    transform: none !important;
+  }
+
+  .btn-primary:hover:not(:disabled),
+  .lb-grip:hover {
+    scale: 1;
+  }
+}
+
 /* ===== V2 visual mode ===== */
 /* Visual mode draws each visual with dummy data (ui/canvasVisual.js): one
    .canvas-visual layer per card, under the label and the controls, at Power BI
@@ -4864,9 +5072,12 @@ body.is-dnd-dragging .canvas-add-scope {
 
 .visual-mode-btn[aria-pressed="true"],
 .visual-mode-btn[aria-pressed="true"]:hover:not(:disabled) {
+  --tint-light: #ff9ad0;
+  --tint-deep: var(--violet);
+  --tint-rgb: 160 70 220;
   color: var(--on-accent);
-  background: linear-gradient(135deg, var(--pink), var(--violet)) border-box;
-  box-shadow: 0 4px 16px -6px color-mix(in srgb, var(--pink) 80%, transparent);
+  background: #c650c0 border-box;
+  box-shadow: var(--tint-depth), var(--tint-shadow);
   animation: m-pulse var(--slower) var(--ease-out);
 }
 
@@ -5494,69 +5705,4 @@ body:not(.visual-mode) #sel-sample {
 -----------------------------------------------------*/
 .sel-header-reset {
   margin-top: 6px;
-}
-
-/* ----------------------------------------------------
-   LIQUID GLASS: the floating chrome only (the strip and
-   bottom bar, the cards, menus, toasts). Content and the
-   controls on the glass are never glass themselves (no
-   glass on glass). A translucent white body that blurs and
-   saturates what is behind it, a light lit from the top
-   left, a bright inner rim and a wide soft shadow. Cards
-   stay denser for their text. Reduce Transparency makes it
-   opaque; Increase Contrast adds a solid line.
------------------------------------------------------*/
-:root {
-  --lg-light: linear-gradient(150deg, rgb(255 255 255 / .55) 0%, rgb(255 255 255 / 0) 38%);
-  --lg-rim: inset 0 1px 0 rgb(255 255 255 / .9), inset 0 0 0 1px rgb(255 255 255 / .5);
-  --lg-shadow: 0 1px 2px rgb(28 33 40 / .05), 0 16px 40px -16px rgb(28 33 40 / .24);
-  --lg-filter: blur(18px) saturate(1.8);
-}
-
-.lp-strip,
-.lp-card,
-.section-card,
-.tab-menu,
-.project-menu,
-.lp-more,
-.toast {
-  background: var(--lg-light), rgb(255 255 255 / .5);
-  -webkit-backdrop-filter: var(--lg-filter);
-  backdrop-filter: var(--lg-filter);
-  box-shadow: var(--lg-rim), var(--lg-shadow);
-}
-
-/* Text-heavy panels keep more body so their rows stay legible over a busy page. */
-.lp-card,
-.section-card,
-.tab-menu,
-.project-menu,
-.lp-more {
-  background: var(--lg-light), rgb(255 255 255 / .7);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .lp-strip,
-  .lp-card,
-  .section-card,
-  .tab-menu,
-  .project-menu,
-  .lp-more,
-  .toast {
-    background: var(--surface);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
-@media (prefers-contrast: more) {
-  .lp-strip,
-  .lp-card,
-  .section-card,
-  .tab-menu,
-  .project-menu,
-  .lp-more,
-  .toast {
-    box-shadow: 0 0 0 1px var(--line-strong), var(--lg-shadow);
-  }
 }

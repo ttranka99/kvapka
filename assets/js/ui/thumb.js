@@ -9,12 +9,15 @@
 // Pure CSS maths over equal columns (--thumb-count, --thumb-step). Nothing is
 // measured, so it works even while its section is display:none.
 
+import { glassWhileMoving } from "./motion.js";
+
 const options = group => Array.from(group.children).filter(node => node.tagName === "BUTTON");
 
 /** Turns `group` into a thumbed switcher. The thumb slides only after it has
  *  landed, so the first paint doesn't animate it in from option one. */
 export function initThumb(group) {
   group.classList.add("has-thumb");
+  glassWhileMoving(group, "::before");
   group.style.setProperty("--thumb-count", String(options(group).length));
   syncThumb(group);
   requestAnimationFrame(() => requestAnimationFrame(() => { group.dataset.ready = ""; }));

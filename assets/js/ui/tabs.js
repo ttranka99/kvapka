@@ -2,7 +2,7 @@ import { getTabs, getActiveTabIndex, switchTab, addTab, removeTab, renameTab, mo
 import { iconButton } from "./iconButton.js";
 import { openPopupMenu, closePopupMenu, popupMenuTrigger } from "./popupMenu.js";
 import { bindHeadMore } from "./headMore.js";
-import { reducedMotion } from "./motion.js";
+import { reducedMotion, glassWhileMoving } from "./motion.js";
 import { stackedQuery } from "./layoutMode.js";
 import { confirmDialog } from "./dialog.js";
 import { t } from "../i18n/i18n.js";
@@ -31,6 +31,7 @@ export function initTabsUI(options) {
   indicatorEl = document.createElement("span");
   indicatorEl.className = "tab-indicator tab-indicator--instant";
   indicatorEl.setAttribute("aria-hidden", "true");
+  glassWhileMoving(indicatorEl);
   tabBarEl.appendChild(indicatorEl);
   document.fonts?.ready.then(() => placeIndicator(true));
 
