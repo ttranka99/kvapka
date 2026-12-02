@@ -1,37 +1,28 @@
 // assets/js/ui/cta.js
 //
-// The action button for the primary verbs (Export, Save & Apply), after the
-// liquid-glass Action Button: a pink pill body with the label and a separate
-// round droplet holding the icon. On hover the droplet stretches toward the
-// body on a gooey bridge and melts in (an SVG goo filter over the two shapes,
-// #cta-goo in index.html; the label and icon sit above it, crisp). A success
-// swaps the icon for a check that draws in, brings the new label in letter
-// by letter out of a blur and swells the button once. Styled in style.css
-// (ACTION BUTTON).
+// The action button (Export), after the liquid-glass Action Button's hover,
+// press and success, on the one pink pill: the icon leans 3px on hover, the
+// press is the shared jelly, and a success swaps the icon for a check that
+// draws in, brings the new label in letter by letter out of a blur and swells
+// the button once. Styled in style.css (ACTION BUTTON).
 
-import { icon } from "./icon.js";
 import { reducedMotion, durationMs } from "./motion.js";
 
 const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="cta__check" d="M5 13l4 4L19 7"/></svg>';
 const HOLD_MS = 1600;   // how long a success reads before the button returns
 
-/** Turns `button` (a .btn-primary whose label is its first <span>) into an
- *  action button with `iconName` in its droplet. */
-export function makeCta(button, iconName) {
+/** Turns `button` (a .btn-primary: an <svg> icon, then its label <span>)
+ *  into an action button; the icon is wrapped so a success can swap it. */
+export function makeCta(button) {
+  const svg = button.querySelector(":scope > svg");
+  button.querySelector(":scope > span")?.classList.add("cta__label");
+  if (!svg) return;
   button.classList.add("cta");
-  button.querySelector(":scope > svg")?.remove();
-  const label = button.querySelector(":scope > span");
-  label?.classList.add("cta__label");
-  const goo = document.createElement("span");
-  goo.className = "cta__goo";
-  goo.setAttribute("aria-hidden", "true");
-  goo.innerHTML = '<span class="cta__body"></span><span class="cta__drop"></span>';
   const mark = document.createElement("span");
   mark.className = "cta__icon";
   mark.setAttribute("aria-hidden", "true");
-  mark.innerHTML = icon(iconName);
-  button.prepend(goo);
-  button.append(mark);
+  svg.replaceWith(mark);
+  mark.appendChild(svg);
   button._ctaIcon = mark.innerHTML;
 }
 

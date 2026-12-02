@@ -239,6 +239,6 @@ export function buildExport(liveSnap) {
 
 export function initExportEvents() {
   const exportBtn = document.getElementById("export-layout");
-  makeCta(exportBtn, "download");
+  makeCta(exportBtn);
   exportBtn.addEventListener("click", exportPowerBILayout);
 }

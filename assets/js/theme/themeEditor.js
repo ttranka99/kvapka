@@ -21,7 +21,6 @@
 // discrete change glides the sheet's boxes, a drag follows the pointer (R5),
 // and Save flashes the sheet (R7).
 
-import { makeCta } from "../ui/cta.js";
 import { normalizeTheme, resolveDependencies, cloneTheme, baselineFor } from "./themeModel.js";
 import { getAllThemes, saveTheme, deleteTheme, makeThemeId, exportThemeJson, parseThemeFile, importThemes, downloadJson } from "./themeStore.js";
 import { createLayoutBoard, samplePage, partsOf, partLabel, PAGE } from "./layoutBoard.js";
@@ -272,7 +271,6 @@ function buildActions() {
   saveBtn.type = "button";
   saveBtn.appendChild(el("span", null, t("elements.save")));
   saveBtn.appendChild(el("span", "elements__save-dot"));
-  makeCta(saveBtn, "check");
   saveBtn.addEventListener("click", save);
   return [file, more, discard, saveBtn];
 }

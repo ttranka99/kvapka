@@ -3979,10 +3979,8 @@ html.legal-page body {
     --sidebar: 260px;
   }
 
-  /* The icon still says "export"; the label is what doesn't fit, so the
-     action button is its droplet alone. */
-  .stage-actions .cta__label,
-  .stage-actions .cta__body {
+  /* The icon still says "export"; the label is what doesn't fit. */
+  .stage-actions .cta__label {
     display: none;
   }
 
@@ -3994,10 +3992,6 @@ html.legal-page body {
   .stage-head .btn-primary {
     width: 34px;
     padding: 0;
-  }
-
-  .stage-head .cta {
-    --cta-drop: 34px;
   }
 }
 
@@ -5042,95 +5036,18 @@ body.is-dnd-dragging .canvas-add-scope {
   transition-duration: 240ms;
 }
 
-/* ACTION BUTTON (ui/cta.js), after liquid-glass's Action Button: a pink pill
-   body with the label and a round droplet with the icon, 6px apart. Both
-   shapes sit in .cta__goo under the goo filter (#cta-goo), so as the body
-   reaches for the droplet on hover they join on a gooey bridge and melt into
-   one; the label and icon stay above, crisp. The tinted-glass layers are the
-   shapes' own here. A success draws a check and spells the new label in. */
-.cta {
-  --cta-drop: 36px;
-  --cta-gap: 6px;
-  overflow: visible;
-  padding-right: calc(var(--cta-drop) + var(--cta-gap) + 4px);
-  background: none;
-  box-shadow: none;
-}
-
-.cta:hover:not(:disabled) {
-  background: none;
-}
-
-.cta::before,
-.cta::after {
-  display: none;
-}
-
-.cta__goo {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  filter: url(#cta-goo) drop-shadow(0 6px 10px rgb(207 60 134 / .35));
-  pointer-events: none;
-}
-
-.cta__body,
-.cta__drop {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: var(--r-pill);
-  background: radial-gradient(closest-side at 30% 25%, #ffb0d8, rgb(255 176 216 / 0)) var(--pink);
-}
-
-.cta__body {
-  left: 0;
-  right: calc(var(--cta-drop) + var(--cta-gap));
-  transition: right 300ms cubic-bezier(.2, .8, .2, 1);
-}
-
-.cta__drop {
-  right: 0;
-  width: var(--cta-drop);
-  background: radial-gradient(closest-side at 35% 30%, #ff8cc4, rgb(255 140 196 / 0)) #e23d92;
-  transition: translate 300ms cubic-bezier(.2, .8, .2, 1);
-}
-
+/* ACTION BUTTON (ui/cta.js), the liquid-glass Action Button's motion on the
+   one pink pill: on hover its icon leans 3px the way it points (300ms, the
+   source's curve) while the jelly swells it; the press is the shared squash.
+   A success draws a check and spells the new label in. */
 .cta__icon {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: var(--cta-drop);
-  display: grid;
+  display: inline-grid;
   place-items: center;
   transition: translate 300ms cubic-bezier(.2, .8, .2, 1);
 }
 
-.cta__icon svg {
-  width: 16px;
-  height: 16px;
-}
-
-/* Nothing to save: the shapes go quiet grey, as a disabled .btn-primary. */
-.cta:disabled .cta__body,
-.cta:disabled .cta__drop {
-  background: var(--surface-2);
-}
-
-.cta:disabled .cta__goo {
-  filter: url(#cta-goo);
-}
-
-/* Hover: the body reaches into the droplet and they melt; the droplet and
-   its icon lean 3px in to meet it. */
-.cta:hover:not(:disabled) .cta__body {
-  right: calc(var(--cta-drop) * .5);
-}
-
-.cta:hover:not(:disabled) .cta__drop,
 .cta:hover:not(:disabled) .cta__icon {
-  translate: -3px 0;
+  translate: 0 3px;
 }
 
 /* Success: the check draws in, the letters rise out of a blur 10ms apart,
@@ -5180,8 +5097,6 @@ body.is-dnd-dragging .canvas-add-scope {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cta__body,
-  .cta__drop,
   .cta__icon {
     transition: none;
   }
