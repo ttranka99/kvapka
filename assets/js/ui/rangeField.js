@@ -6,6 +6,34 @@
 // because the layout editor applies every keystroke and Customize Elements
 // makes a drag one undo step.
 
+import { reducedMotion } from "./motion.js";
+
+// The knob stretches along its travel with the drag's speed (the liquid-glass
+// slider's motionStretch 3, at most 12%), written as --stretch once a frame,
+// and eases back to round once the drag slows or stops.
+const STRETCH_GAIN = 3;
+const STRETCH_MAX = 0.12;
+
+function stretchOnDrag(range, min, max) {
+  let last = null;
+  let stretch = 0;
+  let frame = 0;
+  const tick = () => {
+    stretch = stretch < 0.005 ? 0 : stretch * 0.8;
+    range.style.setProperty("--stretch", stretch.toFixed(3));
+    frame = stretch ? requestAnimationFrame(tick) : 0;
+  };
+  range.addEventListener("input", () => {
+    const at = (range.valueAsNumber - min) / (max - min);
+    if (last != null && !reducedMotion()) {
+      stretch = Math.min(STRETCH_MAX, Math.max(stretch, Math.abs(at - last) * STRETCH_GAIN));
+      if (!frame) frame = requestAnimationFrame(tick);
+    }
+    last = at;
+  });
+  range.addEventListener("change", () => { last = null; });
+}
+
 const input = (type, className, { min, max, step }) => {
   const node = document.createElement("input");
   node.type = type;
@@ -29,6 +57,7 @@ export function rangeField({ id, min, max, step, unit }) {
   const range = input("range", "theme-field__range", { min, max, step });
   range.tabIndex = -1;               // the number input is the keyboard path
   range.setAttribute("aria-hidden", "true");
+  stretchOnDrag(range, min, max);
   node.appendChild(range);
 
   const number = input("number", "theme-field__number", { min, max, step });

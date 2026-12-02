@@ -362,7 +362,12 @@ body.is-layout-dragging .lb-handle {
   margin-top: 8px;
 }
 
+/* The slider feels like the liquid-glass one: the knob swells on press on
+   the jelly spring, stretches along its travel with the drag's speed
+   (--stretch, ui/rangeField.js) and glows; the filled part is a pink
+   gradient stretched over the fill, so its colours flow as it grows. */
 .theme-field__range {
+  --range-flow: linear-gradient(90deg, #ff9fd0, var(--pink) 55%, #c42a78);
   flex: 1;
   min-width: 0;
   height: 20px;
@@ -394,7 +399,9 @@ body.is-layout-dragging .lb-handle {
   border-radius: 50%;
   background: var(--slate);
   box-shadow: 0 0 0 2px var(--surface), 0 1px 3px rgba(28, 33, 40, 0.3);
-  transition: background var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out);
+  transform: scale(calc(1 + var(--stretch, 0)), calc(1 - .45 * var(--stretch, 0)));
+  transition: background var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade),
+    scale 742ms var(--spring-x), transform 90ms linear;
 }
 
 .theme-field__range::-moz-range-thumb {
@@ -404,16 +411,31 @@ body.is-layout-dragging .lb-handle {
   border-radius: 50%;
   background: var(--slate);
   box-shadow: 0 0 0 2px var(--surface), 0 1px 3px rgba(28, 33, 40, 0.3);
+  transform: scale(calc(1 + var(--stretch, 0)), calc(1 - .45 * var(--stretch, 0)));
+  transition: background var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade),
+    scale 742ms var(--spring-x), transform 90ms linear;
 }
 
-.theme-field__range:hover::-webkit-slider-thumb,
-.theme-field__range:active::-webkit-slider-thumb {
+.theme-field__range:hover::-webkit-slider-thumb {
   background: var(--pink);
-  transform: scale(1.15);
+  scale: 1.15;
 }
 
 .theme-field__range:hover::-moz-range-thumb {
   background: var(--pink);
+  scale: 1.15;
+}
+
+.theme-field__range:active::-webkit-slider-thumb {
+  background: var(--pink);
+  scale: 1.35;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 12px rgb(251 73 163 / .55);
+}
+
+.theme-field__range:active::-moz-range-thumb {
+  background: var(--pink);
+  scale: 1.35;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 12px rgb(251 73 163 / .55);
 }
 
 .theme-field__range:focus-visible {
@@ -530,12 +552,24 @@ body.is-layout-dragging .lb-handle {
     transition: box-shadow var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade);
   }
 
+  /* One list per engine: a list mixing -webkit- and -moz- pseudos is dropped whole. */
   .theme-field__range::-webkit-slider-thumb {
+    transition: background var(--fast) var(--ease-fade);
+  }
+
+  .theme-field__range::-moz-range-thumb {
     transition: background var(--fast) var(--ease-fade);
   }
 
   .theme-field__range:hover::-webkit-slider-thumb,
   .theme-field__range:active::-webkit-slider-thumb {
+    scale: none;
+    transform: none;
+  }
+
+  .theme-field__range:hover::-moz-range-thumb,
+  .theme-field__range:active::-moz-range-thumb {
+    scale: none;
     transform: none;
   }
 }

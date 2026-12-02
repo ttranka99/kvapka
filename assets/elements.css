@@ -264,13 +264,14 @@ body.section-prvky .main {
   background: var(--surface);
 }
 
-/* The slider reads as a level: the track fills up to the thumb. */
+/* The slider reads as a level: the track fills up to the thumb, grey at the
+   default, the flowing pink (theme-editor.css --range-flow) once changed. */
 .el-field .theme-field__range::-webkit-slider-runnable-track {
   background: linear-gradient(to right, var(--ink-4) var(--fill, 0%), var(--surface-2) var(--fill, 0%));
 }
 
 .el-field.is-changed .theme-field__range::-webkit-slider-runnable-track {
-  background: linear-gradient(to right, var(--pink) var(--fill, 0%), var(--surface-2) var(--fill, 0%));
+  background: var(--range-flow) 0 0 / var(--fill, 0%) 100% no-repeat, var(--surface-2);
 }
 
 .el-field .theme-field__range::-moz-range-progress {
@@ -280,7 +281,7 @@ body.section-prvky .main {
 }
 
 .el-field.is-changed .theme-field__range::-moz-range-progress {
-  background: var(--pink);
+  background: var(--range-flow);
 }
 
 .el-field .theme-field__unit {
