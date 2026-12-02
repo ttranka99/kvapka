@@ -277,17 +277,27 @@ export function playCanvas(canvas, snap, opts) {
 }
 
 // FLIP: the card already sits at its new box. A transform puts it back where
-// it was seen, and its width/height start at the old size; then both ease to
-// the new box (.canvas-element.is-moving in style.css).
+// it was seen, and its width/height start at the old size; then both glide to
+// the new box and wobble once as they land, past it along the way they came
+// (wobbleEase, at most CANVAS_CAP px): a card added with + is thrown out of
+// its source, a dropped one out of the ghost, a neighbour along its shift.
+const CANVAS_CAP = 8;
+const GLIDE_MS = 290;
+
 function flip(el, was, now) {
   const final = { width: el.style.width, height: el.style.height };
   el._motionFinal = final;
   el.style.transition = "none";
-  el.style.transform = `translate(${was.left - now.left}px, ${was.top - now.top}px)`;
+  const dx = was.left - now.left;
+  const dy = was.top - now.top;
+  el.style.transform = `translate(${dx}px, ${dy}px)`;
   el.style.width = was.width + "px";
   el.style.height = was.height + "px";
   void el.offsetWidth;
-  el.style.transition = "";
+  const reach = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(was.width - now.width), Math.abs(was.height - now.height));
+  const glide = `${GLIDE_MS}ms ${wobbleEase(overshoot(reach, CANVAS_CAP))}`;
+  // The .is-moving list with the box's three on the wobble (stopGlide clears it).
+  el.style.transition = `box-shadow var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade), transform ${glide}, width ${glide}, height ${glide}`;
   el.classList.add("is-moving");
   el.style.transform = "";
   el.style.width = final.width;
@@ -298,12 +308,13 @@ function flip(el, was, now) {
     if (el._motionToken !== token) return;
     el._motionToken = null;
     el.classList.remove("is-moving");
+    el.style.transition = "";
     el._motionFinal = null;
   };
   el.addEventListener("transitionend", e => {
     if (e.target === el && /^(transform|width|height)$/.test(e.propertyName)) finish();
   });
-  setTimeout(finish, durationMs("--base"));
+  setTimeout(finish, GLIDE_MS + 60);
 }
 
 // Lands a card on its patched box at once.
