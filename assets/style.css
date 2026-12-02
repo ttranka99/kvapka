@@ -4953,19 +4953,19 @@ body.is-dnd-dragging .canvas-add-scope {
 -----------------------------------------------------*/
 @property --lx {
   syntax: "<percentage>";
-  inherits: true;
+  inherits: false;
   initial-value: 18%;
 }
 
 @property --ly {
   syntax: "<percentage>";
-  inherits: true;
+  inherits: false;
   initial-value: 14%;
 }
 
 @property --la {
   syntax: "<angle>";
-  inherits: true;
+  inherits: false;
   initial-value: 135deg;
 }
 
@@ -5019,8 +5019,11 @@ body.is-dnd-dragging .canvas-add-scope {
   position: absolute;
   inset: -40%;
   z-index: -1;
-  /* The ::before is 180% of the host, offset 40%: the light's spot in host
-     terms is mapped onto it. */
+  /* Only these layers take the light's spot from their host (the properties
+     don't inherit, so nothing else in the page carries them). The ::before is
+     180% of the host, offset 40%: the spot in host terms is mapped onto it. */
+  --lx: inherit;
+  --ly: inherit;
   background: radial-gradient(closest-side at calc((var(--lx) + 40%) / 1.8) calc((var(--ly) + 40%) / 1.8),
       var(--tint-light), rgb(255 255 255 / 0)),
     radial-gradient(closest-side at 70% 74%, var(--tint-deep), rgb(0 0 0 / 0));
@@ -5038,6 +5041,7 @@ body.is-dnd-dragging .canvas-add-scope {
   inset: 0;
   border-radius: inherit;
   padding: 1.2px;
+  --la: inherit;
   background: linear-gradient(var(--la), rgb(255 255 255 / .9), rgb(255 255 255 / 0) 38%,
     rgb(255 255 255 / 0) 62%, rgb(255 255 255 / .45));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -5160,11 +5164,13 @@ body.is-dnd-dragging .canvas-add-scope {
   --jelly: --jx var(--spring-x-ms) var(--spring-x), --jy var(--spring-y-ms) var(--spring-y);
 }
 
-/* The + carries its jelly in its centring transform (.canvas-add-btn). */
+/* The + carries its jelly in its centring transform (.canvas-add-btn). The
+   card's lock and × only while they show (hovered or selected card), so the
+   canvas's other controls carry no transform. */
 .btn.btn-primary,
 .lb-grip,
 .visual-mode-btn,
-.element-controls button,
+.canvas-element:is(:hover, .selected) .element-controls button,
 .action-bar-btn {
   scale: var(--jx) var(--jy);
 }
