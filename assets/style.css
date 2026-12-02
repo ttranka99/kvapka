@@ -5064,17 +5064,23 @@ body.is-dnd-dragging .canvas-add-scope {
 }
 
 /* ACTION BUTTON (ui/cta.js), the liquid-glass Action Button's motion on the
-   one pink pill: on hover its icon leans 3px the way it points (300ms, the
-   source's curve) while the jelly swells it; the press is the shared squash.
-   A success draws a check and spells the new label in. */
+   one pink pill: on hover only the download arrow dips (2 of the icon's 24
+   units) on the jelly's spring, the tray stays, while the jelly swells the
+   button; the press is the shared squash. The dip reaches the <use> copy
+   through an inherited property, as the padlock's shackle does. A success
+   draws a check and spells the new label in. */
 .cta__icon {
   display: inline-grid;
   place-items: center;
-  transition: translate 300ms cubic-bezier(.2, .8, .2, 1);
 }
 
-.cta:hover:not(:disabled) .cta__icon {
-  translate: 0 3px;
+.cta:hover:not(:disabled) {
+  --arrow-y: 2px;
+}
+
+#i-download .arrow {
+  translate: 0 var(--arrow-y, 0px);
+  transition: translate var(--spring-y-ms) var(--spring-y);
 }
 
 /* Success: the check draws in, the letters rise out of a blur 10ms apart,
@@ -5124,7 +5130,7 @@ body.is-dnd-dragging .canvas-add-scope {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cta__icon {
+  #i-download .arrow {
     transition: none;
   }
 
