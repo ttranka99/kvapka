@@ -1338,10 +1338,12 @@ export function initLeftPanel(options = {}) {
       sizing = true;
       publishOcclusion(target);
     },
-    // Cut short, whoever cut it publishes.
+    // Cut short, whoever cut it publishes. Settled, a frame later: a close has
+    // dropped .is-open and its held last frame by then, so this measures where
+    // the card really is (and a box equal to the target publishes nothing).
     onEnd: settled => {
       sizing = false;
-      if (settled) publishOcclusion();
+      if (settled) scheduleOcclusion();
     }
   });
   indicator = track.querySelector(".lp-indicator");

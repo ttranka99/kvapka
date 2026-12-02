@@ -100,7 +100,8 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
   let scene = null;            // viewport size, sheet size and sceneKey(): a change cuts
   let active = false;          // false while hidden (another section has the work area)
   let push = null;             // { el, to }: el's margin-left easing to `to` (the stage moving with it)
-  let deferred = 0;            // the rAF a selection waits for
+  let deferred = 0;            // the rAF a coalesced retarget waits for (soon())
+  let deferredOpts = null;     // its options, merged across the calls of one frame
   let cache = null;            // geometry, read once per task (reads come before writes)
   let rendering = false;       // inside our own render: cameraScale keeps the drawn scale
   let ease = null;
@@ -231,6 +232,21 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
     if ((!running && drift > 1e-4) || drift > REDRAW_DRIFT) renderAt(shot.view.scale);
     else placeCamera();
     schedule();
+  }
+
+  // One retarget a frame later, for triggers that come in a burst (a click
+  // selects, then the card shows its rows, then opens or closes): they all
+  // land in one move with one ease, instead of each restarting the last.
+  function soon(opts = {}) {
+    deferredOpts = { ...deferredOpts, ...opts };
+    cancelAnimationFrame(deferred);
+    deferred = requestAnimationFrame(() => {
+      const o = deferredOpts;
+      deferred = 0;
+      deferredOpts = null;
+      cache = null;
+      retarget(o);
+    });
   }
 
   function schedule() {
@@ -368,13 +384,10 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
       wantOverview = !id;
       // Mid-drag the drag owns the camera (a drop selects nothing; a cancel reframes).
       if (dragging) return;
-      cancelAnimationFrame(deferred);
-      deferred = requestAnimationFrame(() => {
-        deferred = 0;
-        cache = null;
-        retarget();
-      });
+      soon();
     },
+    /** retarget(opts), a frame later and once for every call in that frame. */
+    retargetSoon: soon,
     /** Back to the whole sheet, the selection kept (the fit chip, Ctrl+0, a drop). */
     showWholeSheet() {
       wantOverview = true;
@@ -533,7 +546,9 @@ for (const type of ["pointerdown", "keydown", "wheel", "touchstart"]) {
 
 document.addEventListener("kvapka:occlusion", e => {
   panel = e.detail || undefined;
-  studio.retarget({ hold: true, animate: touched });
+  // In the frame of the click that caused it, with the selection's own move.
+  if (touched) studio.retargetSoon({ hold: true });
+  else studio.retarget({ hold: true, animate: false });
 });
 
 // A drag (dnd/controller.js marks the body) shows the whole sheet; a drop
