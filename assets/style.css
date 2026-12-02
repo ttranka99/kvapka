@@ -4801,7 +4801,15 @@ body.is-dnd-dragging .canvas-add-scope {
   opacity: 1;
 }
 
+/* Only the input's text shows (as a page pill's rename): the label under it
+   is the sizer alone, and keeps typed spaces so it stays as wide as the text. */
+:has(> .canvas-title-input) {
+  visibility: hidden;
+  white-space: pre;
+}
+
 .canvas-title-input {
+  visibility: visible;
   position: absolute;
   inset: 0;
   width: 100%;
