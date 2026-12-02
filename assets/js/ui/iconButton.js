@@ -4,6 +4,7 @@
 // accessible name, so a caller can't give it one and forget the other.
 
 import { icon } from "./icon.js";
+import { reducedMotion } from "./motion.js";
 
 /** Sets both the tooltip and the accessible name of an icon-only button. */
 export function setLabel(button, label) {
@@ -30,11 +31,24 @@ export function syncLockButton(btn, locked, title) {
   setLabel(btn, title);
   btn.setAttribute("aria-pressed", String(locked));
   if (btn._locked === locked) return false;
+  const flipped = btn._locked !== undefined;   // a change, not the first draw
   btn._locked = locked;
   btn.classList.toggle("is-on", locked);
   btn.innerHTML = locked
     ? `<span class="icon-default">${icon("lock")}</span><span class="icon-hover">${icon("unlock")}</span>`
     : `<span class="icon-default">${icon("unlock")}</span><span class="icon-hover">${icon("lock")}</span>`;
+  // The new icon turns in and the button pulses once (style.css .is-swapped).
+  if (flipped && !reducedMotion()) {
+    btn.classList.remove("is-swapped");
+    void btn.offsetWidth;   // restart the animation on a quick second flip
+    btn.classList.add("is-swapped");
+    const done = e => {
+      if (e.target !== btn) return;
+      btn.classList.remove("is-swapped");
+      btn.removeEventListener("animationend", done);
+    };
+    btn.addEventListener("animationend", done);
+  }
   return true;
 }
 
