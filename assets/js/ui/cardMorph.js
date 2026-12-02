@@ -63,7 +63,8 @@ const DEFAULT_PROBE = card => [...card.querySelectorAll(".sel-group, .sel-row, .
  *   probe(card)    the rows a change() may show or hide
  *   canAnimate()   false: everything is applied at once
  *   easeHeight()   false: change() keeps the card's height (the ≤900px sheet)
- *   onStart()      the card's own size starts moving (Studio's camera follows it)
+ *   onStart(box)   the card's own size starts moving toward `box` (its final
+ *                  rect, null when it closes): Studio's camera aims there once
  *   onEnd()        the card's size settled or was cut short
  */
 export function createCardMorph(card, {
@@ -97,13 +98,14 @@ export function createCardMorph(card, {
   /**
    * Runs the card's own animations (`list`: its size or scale) and the
    * content's (`extras`: rows, fades). `done` runs when all have ended, then
-   * the fills (a close holds its last frame) are dropped.
+   * the fills (a close holds its last frame) are dropped. `target` is the
+   * card's final box (null: it closes), measured before `list` started.
    */
-  function settle(list, done, extras = []) {
+  function settle(list, done, extras = [], target) {
     const all = [...list, ...extras];
     anims = all;
     card.classList.add("is-morphing");
-    if (list.length) onStart();
+    if (list.length) onStart(target);
     const ended = group => Promise.allSettled(group.map(a => a.finished));
     if (list.length) ended(list).then(() => { if (anims === all) onEnd(true); });
     ended(all).then(() => {
@@ -149,7 +151,7 @@ export function createCardMorph(card, {
     }
     if (head) extras.push(head.animate([{ opacity: 0 }, { opacity: 1 }], { duration: timing.duration * 0.6, fill: "backwards" }));
     extras.push(...enterRows(incoming, 60));
-    settle(size, null, extras);
+    settle(size, null, extras, to);
   }
 
   /**
@@ -197,7 +199,7 @@ export function createCardMorph(card, {
     }
     const extras = enterEls(appeared, exitMs);
     if (leaving.length) endExit = exitRows(leaving, leave, () => { endExit = null; });
-    if (size.length || extras.length) settle(size, null, extras);
+    if (size.length || extras.length) settle(size, null, extras, to);
   }
 
   return {

@@ -521,14 +521,13 @@ function glide(els, before, duration) {
 
 let lastOcclusion = "";
 let occlusionRaf = 0;
-let tracking = false;
-let trackRaf = 0;
+let sizing = false;         // the card's size is moving: the camera already has its final box
 
-function occlusionNow() {
+/** What the card covers: `r` is its box (measured when omitted), null when closed. */
+function occlusionNow(r = card.getBoundingClientRect()) {
   // The strip no longer overlaps the stage (beside it on the desktop, and the stage
   // ends above the bottom bar): only the open card, or sheet, floats over it.
-  if (!strip || !inStudio() || !card.classList.contains("is-open")) return null;
-  const r = card.getBoundingClientRect();
+  if (!r || !strip || !inStudio() || !card.classList.contains("is-open")) return null;
   if (!(r.width > 0 && r.height > 0)) return null;
   const rect = { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) };
   // In compact mode the card is the bottom sheet: say so, since at full height its
@@ -537,10 +536,12 @@ function occlusionNow() {
   return rect;
 }
 
-function publishOcclusion() {
+function publishOcclusion(rect) {
   // A held sheet follows the finger: the camera reframes once, on release.
-  if (drag) return;
-  const detail = occlusionNow();
+  // While the card's size moves (and wobbles), the camera keeps the final box
+  // the morph gave it; the boxes in between would make it chase the wobble.
+  if (drag || (sizing && rect === undefined)) return;
+  const detail = occlusionNow(rect);
   const key = JSON.stringify(detail);
   if (key === lastOcclusion) return;
   lastOcclusion = key;
@@ -551,23 +552,6 @@ function publishOcclusion() {
 function scheduleOcclusion() {
   if (occlusionRaf) return;
   occlusionRaf = requestAnimationFrame(() => { occlusionRaf = 0; publishOcclusion(); });
-}
-
-/** Publishes on every frame while `tracking`, so the camera follows a morph. */
-function trackMorph() {
-  tracking = true;
-  cancelAnimationFrame(trackRaf);
-  const tick = () => {
-    publishOcclusion();
-    if (tracking) trackRaf = requestAnimationFrame(tick);
-  };
-  tick();
-}
-
-function stopTracking() {
-  tracking = false;
-  cancelAnimationFrame(trackRaf);
-  publishOcclusion();
 }
 
 // --- Docking ----------------------------------------------------------------------
@@ -609,7 +593,7 @@ const canAnimate = () => !reducedMotion() && inStudio() && typeof card.animate =
 
 function stopAnims() { morph?.stop(); }
 
-function settle(list, done, extras = []) { morph.settle(list, done, extras); }
+function settle(list, done, extras = [], target) { morph.settle(list, done, extras, target); }
 
 /** The pane's rows, as a staggered entrance sees them: the search and the
  *  visuals of a group, the direct blocks of the other panes. */
@@ -652,7 +636,7 @@ function animateOpen(id) {
   ], { duration: isStacked() ? SHEET_IN_MS : timing.duration, easing: easeToken("--ease-out", "ease-out") });
   const head = card.querySelector(".lp-card-head").animate([{ opacity: 0 }, { opacity: 1 }],
     { duration: timing.duration * 0.6, delay: 40, fill: "backwards" });
-  settle([grow], null, [head, ...enterRows(activePane(), 80)]);
+  settle([grow], null, [head, ...enterRows(activePane(), 80)], to);
 }
 
 /** The card goes back into its strip icon, 20% quicker than it came. */
@@ -665,7 +649,7 @@ function animateClose(id, done) {
     { opacity: 1, transform: "none" },
     { opacity: 0, transform: tuckedPose() },
   ], { duration: isStacked() ? SHEET_OUT_MS : timing.duration * 0.8, easing: "ease-in", fill: "forwards" });
-  settle([shrink], done);
+  settle([shrink], done, [], null);
 }
 
 /**
@@ -1261,14 +1245,15 @@ function moveSheet(name) {
   snapName = name;
   const from = card.getBoundingClientRect().height;
   applySheet();
-  const to = card.getBoundingClientRect().height;
+  const toBox = card.getBoundingClientRect();
+  const to = toBox.height;
   if (!canAnimate() || Math.abs(to - from) < 1) {
     publishOcclusion();
     return;
   }
   stopAnims();
   const frames = [{ height: `${from}px` }, { height: `${to}px` }];
-  settle([card.animate(frames, { duration: tokenMs("--slow") || SHEET_IN_MS, easing: easeToken("--ease-out", "ease-out") })], null);
+  settle([card.animate(frames, { duration: tokenMs("--slow") || SHEET_IN_MS, easing: easeToken("--ease-out", "ease-out") })], null, [], toBox);
 }
 
 function onGripDown(e) {
@@ -1348,12 +1333,15 @@ export function initLeftPanel(options = {}) {
     canAnimate,
     // The sheet (≤900px) keeps its snap height: only its rows animate.
     easeHeight: () => !isStacked(),
-    onStart: trackMorph,
-    // Cut short, the card stops being followed; whoever cut it publishes.
+    // The camera reframes once, to where the card will land.
+    onStart: target => {
+      sizing = true;
+      publishOcclusion(target);
+    },
+    // Cut short, whoever cut it publishes.
     onEnd: settled => {
-      if (settled) { stopTracking(); return; }
-      tracking = false;
-      cancelAnimationFrame(trackRaf);
+      sizing = false;
+      if (settled) publishOcclusion();
     }
   });
   indicator = track.querySelector(".lp-indicator");
