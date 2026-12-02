@@ -2734,7 +2734,7 @@ body.is-dnd-dragging .span-handle {
   color: var(--on-accent);
   background: var(--pink);
   box-shadow: inset 0 0 10px rgb(255 255 255 / .28), 0 0 0 2px var(--surface), 0 6px 14px -6px rgb(251 73 163 / .55);
-  transform: translate(-50%, -50%);
+  transition: var(--jelly), background var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade);
 }
 
 /* Hover mode: hidden, and deaf to clicks, until its trigger is hovered.
@@ -2753,17 +2753,19 @@ html:not(.has-action-bar) .canvas-add-btn:hover {
   opacity: 1;
   scale: 1;
   pointer-events: auto;
-  transition: opacity var(--fast) var(--ease-out), scale var(--base) var(--ease-out);
+  transition: opacity var(--fast) var(--ease-out), scale var(--base) var(--ease-out), var(--jelly);
 }
 
 .canvas-add-btn:hover {
   background: var(--pink);
 }
 
-/* Outranks the generic button:active press rule, which would drop the
-   centring translate and shift the button out from under the pointer. */
+/* The press is the shared jelly (JELLY): its --jx/--jy ride in this
+   transform with the centring translate. Outranks the generic button:active
+   rule, which would drop the translate and shift the button off the pointer. */
+.canvas-add-btn,
 .canvas-add-btn:active:not(:disabled) {
-  transform: translate(-50%, -50%) scale(0.92);
+  transform: translate(-50%, -50%) scale(var(--jx), var(--jy));
 }
 
 /* A finger needs more: 32px on a coarse pointer and in compact mode
@@ -2892,7 +2894,7 @@ body.is-resizing-chart .element-controls {
   opacity: 0;
   pointer-events: none;
   /* Spacing is a margin, not the cluster's gap, so it can fold with the ×. */
-  transition: background var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out),
+  transition: var(--jelly), background var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out),
     opacity var(--fast) var(--ease-fade), width var(--base) var(--ease-out), margin-left var(--base) var(--ease-out);
 }
 
@@ -2936,10 +2938,6 @@ body.is-resizing-chart .element-controls {
   color: var(--on-accent);
   background: var(--pink);
   box-shadow: var(--tint-depth), var(--tint-shadow);
-}
-
-.element-controls button:active {
-  transform: scale(var(--motion-scale));
 }
 
 .element-controls button svg {
@@ -3005,7 +3003,7 @@ body.is-resizing-chart .element-controls {
   border-radius: var(--r-pill);
   color: var(--on-accent);
   background: transparent;
-  transition: background var(--fast) var(--ease-fade);
+  transition: var(--jelly), background var(--fast) var(--ease-fade);
 }
 
 .action-bar-btn svg {
@@ -5195,13 +5193,15 @@ body.is-dnd-dragging .canvas-add-scope {
   }
 }
 
-/* JELLY: the bigger glass buttons swell under the pointer like a gel. Each
-   axis rides its own spring (bilalgursen/liquid-glass's hoverX ω17 ζ.42 and
-   hoverY ω12 ζ.34, sampled into linear()), so width and height overshoot out
-   of phase and the button wobbles as it settles. A press squashes it (wider,
-   lower, ~.97 overall) quickly; the release springs back. Registered numbers,
-   so the scale itself transitions. The user asked for this give, so it is the
-   one place that overshoots (the everyday "no bounce" rule doesn't apply). */
+/* JELLY: the one wobble. Each axis rides its own spring (bilalgursen/
+   liquid-glass's hoverX ω17 ζ.42 and hoverY ω12 ζ.34): the spring's rise to
+   its first peak (x 1.23, y 1.32), then a critically damped settle, so it
+   overshoots once, out of phase between the axes, and never bounces again.
+   Every interactive pink button squashes under a press (wider, lower) and
+   springs back; only the CTAs (.btn-primary, the visual-mode button) swell
+   on hover. The menus and the slider knob ride the same springs. Registered
+   numbers, so the scale itself transitions. The user asked for this give, so
+   it is the one place that overshoots (the everyday "no bounce" rule). */
 @property --jx {
   syntax: "<number>";
   inherits: false;
@@ -5215,37 +5215,55 @@ body.is-dnd-dragging .canvas-add-scope {
 }
 
 :root {
-  --spring-x: linear(0, 0.078, 0.268, 0.509, 0.75, 0.956, 1.108, 1.198, 1.233, 1.223, 1.183, 1.128, 1.071, 1.02, 0.982, 0.957, 0.947, 0.947, 0.955, 0.967, 0.98, 0.993, 1.002, 1.009, 1.012, 1.013, 1.011, 1.008, 1.005, 1.002, 1);
-  --spring-y: linear(0, 0.118, 0.397, 0.726, 1.019, 1.22, 1.313, 1.308, 1.236, 1.134, 1.032, 0.953, 0.908, 0.897, 0.912, 0.942, 0.976, 1.005, 1.025, 1.033, 1.031, 1.023, 1.012, 1.002, 0.994, 0.99, 0.989, 0.991, 0.995, 0.998, 1);
-  --jelly: --jx 742ms var(--spring-x), --jy 1300ms var(--spring-y);
+  --spring-x: linear(0, 0.026, 0.096, 0.2, 0.324, 0.461, 0.6, 0.734, 0.857, 0.966, 1.056, 1.128, 1.18, 1.214, 1.231, 1.232, 1.215, 1.187, 1.157, 1.128, 1.103, 1.081, 1.063, 1.049, 1.038, 1.029, 1.022, 1.016, 1.012, 1.009, 1.007, 1.005, 1.004, 1.003, 1.002, 1.001, 1);
+  --spring-y: linear(0, 0.022, 0.084, 0.177, 0.293, 0.424, 0.562, 0.7, 0.833, 0.954, 1.061, 1.15, 1.221, 1.272, 1.305, 1.32, 1.315, 1.284, 1.243, 1.201, 1.161, 1.127, 1.099, 1.076, 1.058, 1.044, 1.033, 1.025, 1.018, 1.014, 1.01, 1.007, 1.005, 1.004, 1.003, 1.002, 1);
+  --spring-x-ms: 500ms;
+  --spring-y-ms: 650ms;
+  --jelly: --jx var(--spring-x-ms) var(--spring-x), --jy var(--spring-y-ms) var(--spring-y);
 }
 
-.btn-primary,
+/* The + carries its jelly in its centring transform (.canvas-add-btn). */
+.btn.btn-primary,
 .lb-grip,
-.visual-mode-btn {
+.visual-mode-btn,
+.element-controls button,
+.action-bar-btn {
   scale: var(--jx) var(--jy);
 }
 
-.btn-primary,
+/* .btn.btn-primary outranks button.m-reveal (the revealed Apply), which
+   would otherwise drop the springs; the opacity keeps that reveal's fade. */
+.btn.btn-primary,
 .lb-grip {
   transition: var(--jelly), background var(--fast) var(--ease-fade),
-    color var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade);
+    color var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade),
+    opacity var(--base) var(--ease-fade);
 }
 
 .btn-primary:hover:not(:disabled),
-.lb-grip:hover,
 .visual-mode-btn:hover {
   --jx: 1.05;
   --jy: 1.05;
 }
 
+/* The generic button press (transform .97) gives way to the squash. */
 .btn-primary:active:not(:disabled),
 .lb-grip:active,
-.visual-mode-btn:active {
+.visual-mode-btn:active,
+.canvas-add-btn:active:not(:disabled),
+.element-controls button:active,
+.action-bar-btn:active {
   --jx: 1.02;
   --jy: .93;
   transition-duration: 150ms;
   transition-timing-function: var(--ease-out);
+}
+
+.btn-primary:active:not(:disabled),
+.visual-mode-btn:active,
+.element-controls button:active,
+.action-bar-btn:active {
+  transform: none;
 }
 
 .btn-primary:disabled::before,
@@ -5296,9 +5314,16 @@ body.is-dnd-dragging .canvas-add-scope {
   .btn-primary,
   .lb-grip,
   .visual-mode-btn,
+  .element-controls button,
+  .action-bar-btn,
   .tab-menu,
   .project-menu {
     scale: 1;
+  }
+
+  .canvas-add-btn,
+  .canvas-add-btn:active:not(:disabled) {
+    transform: translate(-50%, -50%);
   }
 }
 
