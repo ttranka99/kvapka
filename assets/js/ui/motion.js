@@ -307,8 +307,18 @@ function flip(el, was, now) {
   void el.offsetWidth;
   const reach = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(was.width - now.width), Math.abs(was.height - now.height));
   el.style.transition = "";
+  const easing = wobbleEase(overshoot(reach, CANVAS_CAP));
   // The box's length and curve, for .is-moving (style.css) to read.
-  el.style.setProperty("--glide", `${GLIDE_MS}ms ${wobbleEase(overshoot(reach, CANVAS_CAP))}`);
+  el.style.setProperty("--glide", `${GLIDE_MS}ms ${easing}`);
+  // The visual drawn in it (visual mode) is laid out at the new size at once:
+  // scaled from the old size, it rides the box's glide and wobble instead of
+  // snapping. A brief stretch, composited; the card's own label never stretches.
+  const frame = el._parts?.visual?.querySelector(":scope > .el-frame");
+  if (frame && now.width > 0 && now.height > 0 && (Math.abs(was.width - now.width) >= 0.5 || Math.abs(was.height - now.height) >= 0.5)) {
+    el._frameGlide = frame.animate(
+      [{ transformOrigin: "0 0", transform: `scale(${was.width / now.width}, ${was.height / now.height})` }, { transformOrigin: "0 0", transform: "none" }],
+      { duration: GLIDE_MS, easing });
+  }
   el.classList.add("is-moving");
   el.style.transform = "";
   el.style.width = final.width;
@@ -331,6 +341,8 @@ function flip(el, was, now) {
 // Lands a card on its patched box at once.
 function stopGlide(el) {
   el._motionToken = null;
+  el._frameGlide?.cancel();
+  el._frameGlide = null;
   el.classList.remove("is-moving", "m-enter--fade");
   el.style.transform = "";
   el.style.transition = "";
