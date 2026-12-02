@@ -372,6 +372,9 @@ export default {
 
   // V2 visual mode
   "stage.visualMode": "Visual mode: draw the visuals with sample data",
+  "stage.view": "View",
+  "stage.viewLayout": "Layout",
+  "stage.viewVisual": "Visuals",
   "help.keys.visualMode": "Show or hide the sample data in the visuals",
   "visual.sample.xTitle": "Month",
   "visual.sample.yTitle": "Sales",

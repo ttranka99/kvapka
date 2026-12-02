@@ -371,6 +371,9 @@ export default {
 
   // V2 visual mode
   "stage.visualMode": "Režim vizuálů: vykreslit vizuály s ukázkovými daty",
+  "stage.view": "Zobrazení",
+  "stage.viewLayout": "Rozvržení",
+  "stage.viewVisual": "Vizuály",
   "help.keys.visualMode": "Zobrazit nebo skrýt ukázková data ve vizuálech",
   "visual.sample.xTitle": "Měsíc",
   "visual.sample.yTitle": "Tržby",

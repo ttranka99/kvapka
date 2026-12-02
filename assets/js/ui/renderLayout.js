@@ -14,7 +14,8 @@ import { attachDrag, attachSpanDrag, pairDrag, bandDrag, bandRowSeamDrag, column
 import { bandLimits } from "../model/reflow.js";
 import { slicerZoneKey, rectOf } from "../events/edit.js";
 import { isLocked } from "../model/util.js";
-import { snapshotCanvas, playCanvas, cardEl, flashEl } from "./motion.js";
+import { snapshotCanvas, playCanvas, cardEl, flashEl, replayClass, durationMs } from "./motion.js";
+import { initThumb, syncThumb } from "./thumb.js";
 import { initActionBar, syncActionBar, actionBarMode } from "./actionBar.js";
 import { setSelected, syncSelectionLockState, selectElement, selectionFor, headerSelection, headerAlignOf, animateCardRows, selectedKey, SAMPLE_FIELDS } from "../ui/selection.js";
 import { hasVisualLayer, buildVisualLayer, syncVisualLayer, showVisualLayer, hideVisualLayer, visualTitleNode } from "./canvasVisual.js";
@@ -484,22 +485,45 @@ function titleHost(el) {
 // A render that changes only what the layers show (no page change, no history).
 const redrawLayers = () => renderLayout(lastPreview ? { preview: lastPreview, motion: false, camera: true } : { motion: false, camera: true });
 
+// The stage corner's Layout | Visuals switch shows the view: its thumb sits
+// under the chosen option.
+function syncViewSwitch(group, on) {
+  group.dataset.view = on ? "visual" : "layout";
+  for (const option of group.querySelectorAll("button[data-view]")) {
+    const active = (option.dataset.view === "visual") === on;
+    option.classList.toggle("active", active);
+    option.setAttribute("aria-pressed", String(active));
+  }
+  syncThumb(group);
+}
+
 /** Turns visual mode on or off, remembers it and redraws the cards. */
 export function setVisualMode(on) {
   on = !!on;
-  // The Element card's Sample data group shows with it: the card eases to its new height.
-  if (on !== isVisualMode()) animateCardRows(() => document.body.classList.toggle("visual-mode", on));
-  document.getElementById("visual-mode-btn")?.setAttribute("aria-pressed", String(on));
+  const group = document.getElementById("view-switch");
+  if (on !== isVisualMode()) {
+    // The Element card's Sample data group shows with it: the card eases to its new height.
+    animateCardRows(() => document.body.classList.toggle("visual-mode", on));
+    // A flip ripples the switch, as a lock flip does (style.css .is-swapped).
+    if (group && !reducedMotion()) replayClass(group, "is-swapped", durationMs("--slower"));
+  }
+  if (group) syncViewSwitch(group, on);
   updatePrefs({ visualMode: on });
   redrawLayers();
 }
 
-// Restored on boot; the toggle button flips it.
+// Restored on boot; the switch's options choose it.
 if (getPrefs().visualMode) document.body.classList.add("visual-mode");
 {
-  const button = document.getElementById("visual-mode-btn");
-  if (isVisualMode()) button?.setAttribute("aria-pressed", "true");
-  button?.addEventListener("click", () => setVisualMode(!isVisualMode()));
+  const group = document.getElementById("view-switch");
+  if (group) {
+    syncViewSwitch(group, isVisualMode());
+    initThumb(group);
+    group.addEventListener("click", e => {
+      const option = e.target.closest("button[data-view]");
+      if (option) setVisualMode(option.dataset.view === "visual");
+    });
+  }
 }
 
 // Styles saved or replaced, or the theme's colors or fonts changed (v3 fires

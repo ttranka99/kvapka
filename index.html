@@ -406,12 +406,6 @@
                             </button>
                         </div>
 
-                        <!-- Visual mode (V2): draw each visual with dummy data (key V). Beside
-                             Project, the other "whole page" switch. Wired in ui/renderLayout.js. -->
-                        <button type="button" id="visual-mode-btn" class="btn btn-ghost history-btn visual-mode-btn glass squash" aria-pressed="false" data-i18n-aria-label="stage.visualMode" data-i18n-title="stage.visualMode">
-                            <svg aria-hidden="true"><use href="#i-visual-mode"/></svg>
-                        </button>
-
                         <!-- New project, or save / open pages as a .kvapka.json file.
                              The menu is positioned against .project-wrap, like the bell's panel.
                              Wired in ui/projectMenu.js. -->
@@ -456,7 +450,21 @@
                 </div>
             </div>
             <!-- The real size the sheet is drawn at; a click shows the whole sheet (ui/fitChip.js, ui/camera.js). -->
-            <button type="button" id="fit-chip" class="fit-chip" data-i18n-title="stage.fitAll"></button>
+            <div class="stage-corner">
+                <!-- The view (V2): the layout's boxes, or the visuals drawn with sample
+                     data (key V). Wired in ui/renderLayout.js. -->
+                <div id="view-switch" class="view-switch segmented" role="group" data-i18n-aria-label="stage.view" data-i18n-title="stage.visualMode">
+                    <button type="button" class="view-option active" data-view="layout" aria-pressed="true">
+                        <svg aria-hidden="true"><use href="#i-sec-layout"/></svg>
+                        <span data-i18n="stage.viewLayout"></span>
+                    </button>
+                    <button type="button" class="view-option" data-view="visual" aria-pressed="false">
+                        <svg aria-hidden="true"><use href="#i-visual-mode"/></svg>
+                        <span data-i18n="stage.viewVisual"></span>
+                    </button>
+                </div>
+                <button type="button" id="fit-chip" class="fit-chip" data-i18n-title="stage.fitAll"></button>
+            </div>
         </main>
 
         <!-- The rail's "Customize Elements" section (ui/rail.js), built by

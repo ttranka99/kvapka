@@ -2314,13 +2314,20 @@ select {
 
 /* How much of its real size the sheet is drawn at, camera zoom included
    (ui/fitChip.js). A click shows the whole sheet again (ui/camera.js). */
-.fit-chip {
+.stage-corner {
   position: absolute;
   right: 14px;
   bottom: 12px;
   z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fit-chip {
+  height: 30px;
   min-width: 52px;
-  padding: 4px 10px;
+  padding: 0 10px;
   border: 0;
   border-radius: var(--r-pill);
   font: inherit;
@@ -3071,7 +3078,7 @@ body.is-resizing-chart .action-bar {
 /* The flip's ripple is its own outline, not the box-shadow: the unlocked,
    hovered button's pink glass shadow (inset layers) can't blend into a ring,
    so a shadow pulse jumped on and off there. It plays alike both ways. */
-.icon-btn.is-swapped {
+.is-swapped {
   animation: lock-ripple var(--slower) var(--ease-out);
 }
 
@@ -3092,7 +3099,7 @@ body.is-resizing-chart .action-bar {
     transition: none;
   }
 
-  .icon-btn.is-swapped {
+  .is-swapped {
     animation: none;
   }
 }
@@ -4969,7 +4976,6 @@ body.is-dnd-dragging .canvas-add-scope {
 
 .element-controls button,
 .action-bar-btn,
-.visual-mode-btn,
 .switch {
   position: relative;
   --tint-on: 0;
@@ -4978,7 +4984,6 @@ body.is-dnd-dragging .canvas-add-scope {
 .element-controls button:hover,
 .action-bar-btn:hover,
 .action-bar-btn:active,
-.visual-mode-btn[aria-pressed="true"],
 .switch[aria-checked="true"] {
   --tint-on: 1;
 }
@@ -5166,8 +5171,7 @@ body.is-dnd-dragging .canvas-add-scope {
     opacity var(--base) var(--ease-fade);
 }
 
-.btn-primary:hover:not(:disabled),
-.visual-mode-btn:hover {
+.btn-primary:hover:not(:disabled) {
   --jx: 1.05;
   --jy: 1.05;
 }
@@ -5266,35 +5270,43 @@ body.is-dnd-dragging .canvas-add-scope {
    undoes the zoom and takes its real size itself. It never takes a click. No
    permanent compositing hint here: only the running fill-in may composite. */
 
-/* The stage-head toggle: a pink-to-violet ring that invites a click, its
-   sparkle twinkling on hover. On, it fills with the gradient and glows; the
-   switch pops once (press scale, then a pulse to confirm). */
-.visual-mode-btn,
-.visual-mode-btn:hover:not(:disabled) {
-  color: var(--pink-text);
-  background: linear-gradient(var(--surface), var(--surface)) padding-box,
-    linear-gradient(135deg, var(--pink), var(--violet)) border-box;
+/* The view switch (Layout | Visuals) in the stage corner: the thumb slides to
+   the chosen view and turns pink on Visuals; a flip ripples the whole switch,
+   as a lock flip does (.is-swapped). The sparkle twirls on hover. */
+.view-switch {
+  background: var(--surface-float);
+  box-shadow: var(--shadow-chip);
 }
 
-.visual-mode-btn {
-  border: 1.5px solid transparent;
-  /* Its swell and press are the JELLY block's. */
-  transition: var(--jelly), color var(--base) var(--ease-fade), box-shadow var(--base) var(--ease-out);
+.view-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--ink-3);
+  white-space: nowrap;
 }
 
-.visual-mode-btn:hover {
-  box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--violet) 70%, transparent);
+.view-option svg {
+  width: 14px;
+  height: 14px;
 }
 
-.visual-mode-btn[aria-pressed="true"],
-.visual-mode-btn[aria-pressed="true"]:hover:not(:disabled) {
-  --tint-light: #ff9ad0;
-  --tint-deep: var(--violet);
-  --tint-rgb: 160 70 220;
+.view-option:hover:not(.active) {
+  color: var(--ink);
+}
+
+.view-option.active {
   color: var(--on-accent);
-  background: #c650c0 border-box;
-  box-shadow: var(--tint-depth), var(--tint-shadow);
-  animation: m-pulse var(--slower) var(--ease-out);
+}
+
+.view-switch[data-view="visual"]:not(.is-moving)::before {
+  background-color: var(--pink);
 }
 
 /* The sparkle lives in the sprite's <symbol>; the hover reaches it through an
@@ -5306,22 +5318,14 @@ body.is-dnd-dragging .canvas-add-scope {
   transition: transform var(--slower) var(--ease-out);
 }
 
-.visual-mode-btn:hover {
+.view-option:hover {
   --spark-scale: 1.35;
   --spark-turn: 90deg;
 }
 
-@keyframes m-pulse {
-  50% {
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--pink) 18%, transparent), 0 4px 16px -6px var(--pink);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .visual-mode-btn,
   #i-visual-mode .spark {
     transition: none;
-    animation: none;
   }
 }
 
