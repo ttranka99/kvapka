@@ -53,6 +53,45 @@ export function springTiming(axis) {
   };
 }
 
+/* The tinted glass buttons' light follows the pointer (style.css TINTED
+   GLASS): over one, its light sits under the cursor (--lx/--ly, % of the
+   button) and its rim's bright side turns to it (--la). One delegated
+   listener, once a frame, for mouse and pen only; leaving clears them and the
+   CSS eases the light back to rest. Nothing under reduced motion. */
+const LIT = ".btn-primary, .canvas-add-btn, .lb-grip, .switch, .visual-mode-btn, .element-controls button, .action-bar-btn";
+
+export function initFollowLight() {
+  let lit = null;
+  let last = null;
+  let frame = 0;
+  const clear = () => {
+    lit?.style.removeProperty("--lx");
+    lit?.style.removeProperty("--ly");
+    lit?.style.removeProperty("--la");
+    lit = null;
+  };
+  const paint = () => {
+    frame = 0;
+    const host = reducedMotion() ? null : last.target.closest?.(LIT);
+    if (host !== lit) clear();
+    if (!host) return;
+    lit = host;
+    const r = host.getBoundingClientRect();
+    const x = (last.clientX - r.left) / r.width;
+    const y = (last.clientY - r.top) / r.height;
+    host.style.setProperty("--lx", `${(x * 100).toFixed(1)}%`);
+    host.style.setProperty("--ly", `${(y * 100).toFixed(1)}%`);
+    // The rim's gradient runs away from the cursor, so it starts bright there.
+    host.style.setProperty("--la", `${(Math.atan2(x - 0.5, 0.5 - y) * 180 / Math.PI + 180).toFixed(0)}deg`);
+  };
+  document.addEventListener("pointermove", e => {
+    if (e.pointerType === "touch") return;
+    last = e;
+    if (!frame) frame = requestAnimationFrame(paint);
+  }, { passive: true });
+  document.documentElement.addEventListener("pointerleave", clear);
+}
+
 /* Plays the exit on `el`, then calls `done` exactly once (the caller removes
    the node or re-renders there). Under reduced motion the shift/scale tokens
    are zeroed in CSS, so the exit is a plain fade with the same timing. */

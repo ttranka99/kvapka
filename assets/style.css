@@ -4944,10 +4944,31 @@ body.is-dnd-dragging .canvas-add-scope {
    deep at the bottom right), so the colour bends instead of
    running in a straight gradient; ::after is the 1.2px
    specular rim, lit from the top left with an echo at the
-   bottom right. Hover drifts the light and brightens it,
-   press raises it; only transform, opacity and filter move.
+   bottom right. Under the pointer the light follows it: the
+   blob sits under the cursor (--lx/--ly) and the rim turns its
+   bright side to it (--la), written by ui/motion.js
+   initFollowLight(); they glide, and ease back to rest on
+   leave. Hover brightens the light, press raises it.
    Hover-only hosts fade the glass in (--tint-on).
 -----------------------------------------------------*/
+@property --lx {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 18%;
+}
+
+@property --ly {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 14%;
+}
+
+@property --la {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 135deg;
+}
+
 .btn-primary,
 .canvas-add-btn,
 .lb-grip,
@@ -4998,13 +5019,16 @@ body.is-dnd-dragging .canvas-add-scope {
   position: absolute;
   inset: -40%;
   z-index: -1;
-  background: radial-gradient(closest-side at 32% 30%, var(--tint-light), rgb(255 255 255 / 0)),
+  /* The ::before is 180% of the host, offset 40%: the light's spot in host
+     terms is mapped onto it. */
+  background: radial-gradient(closest-side at calc((var(--lx) + 40%) / 1.8) calc((var(--ly) + 40%) / 1.8),
+      var(--tint-light), rgb(255 255 255 / 0)),
     radial-gradient(closest-side at 70% 74%, var(--tint-deep), rgb(0 0 0 / 0));
   filter: blur(6px);
   opacity: var(--tint-on, 1);
   pointer-events: none;
-  transition: transform var(--slower) var(--ease-out), filter var(--slow) var(--ease-out),
-    opacity var(--base) var(--ease-out);
+  transition: --lx var(--slow) var(--ease-out), --ly var(--slow) var(--ease-out),
+    filter var(--slow) var(--ease-out), opacity var(--base) var(--ease-out);
 }
 
 :is(.btn-primary, .canvas-add-btn, .lb-grip, .switch, .visual-mode-btn,
@@ -5014,19 +5038,18 @@ body.is-dnd-dragging .canvas-add-scope {
   inset: 0;
   border-radius: inherit;
   padding: 1.2px;
-  background: linear-gradient(135deg, rgb(255 255 255 / .9), rgb(255 255 255 / 0) 38%,
+  background: linear-gradient(var(--la), rgb(255 255 255 / .9), rgb(255 255 255 / 0) 38%,
     rgb(255 255 255 / 0) 62%, rgb(255 255 255 / .45));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   opacity: calc(var(--tint-on, 1) * .8);
   pointer-events: none;
-  transition: opacity var(--base) var(--ease-out);
+  transition: --la var(--slow) var(--ease-out), opacity var(--base) var(--ease-out);
 }
 
 :is(.btn-primary, .canvas-add-btn, .lb-grip, .switch, .visual-mode-btn,
   .element-controls button, .action-bar-btn):hover::before {
-  transform: translate(10%, 8%);
   filter: blur(6px) brightness(1.08);
 }
 

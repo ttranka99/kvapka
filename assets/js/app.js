@@ -24,6 +24,7 @@ import {
 } from "./ui/themePicker.js";
 import { initPalette } from "./ui/palette.js";
 import { initLeftPanel, animateCardChange } from "./ui/leftPanel.js";
+import { initFollowLight } from "./ui/motion.js";
 import { handleAddChartRow } from "./events/chartEvents.js";
 import { topLevelRows } from "./events/edit.js";
 import { initRail, activeSection, onSectionChange } from "./ui/rail.js";
@@ -177,6 +178,7 @@ function start() {
   initSelectionCopyButtons();
   initSelectionInlineEditing();
   initShortcuts({ openHelp });
+  initFollowLight();
   setSelected(null);
   initCanvasRefit();
   // If site data is blocked, say so now instead of losing pages next visit.
