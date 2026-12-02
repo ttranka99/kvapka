@@ -20,10 +20,9 @@ export function setLabel(button, label) {
  * @param {string} [options.className]
  */
 /**
- * A lock button (the card's and the action bar's, both `.icon-btn`) shows
- * the current state and swaps to a preview of the click on hover (unlocked
- * shows the lock icon, locked the unlock icon). Both icons are always in the
- * DOM and toggled by CSS (.icon-btn:hover). Returns whether the state
+ * A lock button (the card's and the action bar's, both `.icon-btn`): one
+ * padlock whose shackle shows the state (.is-on: shut) and, on hover, moves
+ * to preview the click (style.css PADLOCK). Returns whether the state
  * flipped, which is when a cursor still on the button after the click needs
  * its hover preview suppressed (`.suppress-hover`).
  */
@@ -34,10 +33,10 @@ export function syncLockButton(btn, locked, title) {
   const flipped = btn._locked !== undefined;   // a change, not the first draw
   btn._locked = locked;
   btn.classList.toggle("is-on", locked);
-  btn.innerHTML = locked
-    ? `<span class="icon-default">${icon("lock")}</span><span class="icon-hover">${icon("unlock")}</span>`
-    : `<span class="icon-default">${icon("unlock")}</span><span class="icon-hover">${icon("lock")}</span>`;
-  // The new icon turns in and the button pulses once (style.css .is-swapped).
+  // One padlock; .is-on closes its shackle and hover previews the other state
+  // (style.css PADLOCK), so the icon itself moves instead of being replaced.
+  if (!btn.firstChild) btn.innerHTML = icon("padlock");
+  // A flip pulses the button once to confirm (style.css .is-swapped).
   if (flipped && !reducedMotion()) {
     btn.classList.remove("is-swapped");
     void btn.offsetWidth;   // restart the animation on a quick second flip

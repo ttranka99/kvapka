@@ -3042,66 +3042,55 @@ body.is-resizing-chart .action-bar {
   }
 }
 
-/* The lock's two icons share one cell and crossfade with a little blur and
-   scale (the motion rules' "crossfade icons + blur"); the leaving one is 20%
-   quicker. A state flip (ui/iconButton.js syncLockButton) plays .is-swapped:
-   the new icon turns in and the button pulses once to confirm. */
-.icon-btn:has(> .icon-default) {
-  display: inline-grid;
-  place-items: center;
+/* PADLOCK: the lock button's one icon (#i-padlock). Its shackle sits down in
+   the body when locked and is lifted and swung open around its left leg when
+   unlocked, like a real padlock; hover previews the click. The state reaches
+   the <use> copy through inherited custom properties (as Studio's blocks do),
+   and the delays order the move: shutting swings first, then slides in;
+   opening lifts first, then swings out. A flip pulses the button once. */
+.icon-btn {
+  --shackle-y: -3px;
+  --shackle-r: -28deg;
+  --shackle-y-wait: 0ms;
+  --shackle-r-wait: 110ms;
 }
 
-.icon-btn .icon-default,
-.icon-btn .icon-hover {
-  display: flex;
-  grid-area: 1 / 1;
-  transition: opacity calc(var(--fast) * .8) var(--ease-out), filter calc(var(--fast) * .8) var(--ease-out),
-    scale calc(var(--fast) * .8) var(--ease-out);
+.icon-btn.is-on,
+.icon-btn:not(.is-on):not(.suppress-hover):hover,
+.icon-btn.is-on.suppress-hover:hover {
+  --shackle-y: 0px;
+  --shackle-r: 0deg;
+  --shackle-y-wait: 120ms;
+  --shackle-r-wait: 0ms;
 }
 
-.icon-btn .icon-hover,
-.icon-btn:hover .icon-default,
-.icon-btn.suppress-hover:hover .icon-hover {
-  opacity: 0;
-  filter: blur(2px);
-  scale: .8;
+.icon-btn.is-on:not(.suppress-hover):hover,
+.icon-btn:not(.is-on).suppress-hover:hover {
+  --shackle-y: -3px;
+  --shackle-r: -28deg;
+  --shackle-y-wait: 0ms;
+  --shackle-r-wait: 110ms;
 }
 
-.icon-btn:hover .icon-hover,
-.icon-btn.suppress-hover:hover .icon-default {
-  opacity: 1;
-  filter: none;
-  scale: 1;
-  transition-duration: var(--fast);
-}
-
-.icon-btn.is-swapped .icon-default {
-  animation: lock-swap var(--base) var(--ease-out);
+#i-padlock .shackle {
+  transform-box: view-box;
+  transform-origin: 7px 9.32px;
+  translate: 0 var(--shackle-y, 0px);
+  rotate: var(--shackle-r, 0deg);
+  transition: translate 140ms var(--ease-out) var(--shackle-y-wait, 0ms),
+    rotate 160ms var(--ease-out) var(--shackle-r-wait, 0ms);
 }
 
 .icon-btn.is-swapped {
   animation: m-pulse var(--slower) var(--ease-out);
 }
 
-@keyframes lock-swap {
-  from {
-    opacity: 0;
-    filter: blur(3px);
-    scale: .7;
-    rotate: -12deg;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .icon-btn .icon-default,
-  .icon-btn .icon-hover {
-    transition: opacity var(--fast) var(--ease-fade);
-    filter: none !important;
-    scale: 1 !important;
+  #i-padlock .shackle {
+    transition: none;
   }
 
-  .icon-btn.is-swapped,
-  .icon-btn.is-swapped .icon-default {
+  .icon-btn.is-swapped {
     animation: none;
   }
 }
