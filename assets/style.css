@@ -3983,8 +3983,10 @@ html.legal-page body {
     --sidebar: 260px;
   }
 
-  /* The icon still says "export"; the label is what doesn't fit. */
-  .stage-actions .btn-primary span {
+  /* The icon still says "export"; the label is what doesn't fit, so the
+     action button is its droplet alone. */
+  .stage-actions .cta__label,
+  .stage-actions .cta__body {
     display: none;
   }
 
@@ -3996,6 +3998,10 @@ html.legal-page body {
   .stage-head .btn-primary {
     width: 34px;
     padding: 0;
+  }
+
+  .stage-head .cta {
+    --cta-drop: 34px;
   }
 }
 
@@ -5038,6 +5044,157 @@ body.is-dnd-dragging .canvas-add-scope {
   .action-bar-btn):active::before {
   filter: blur(6px) brightness(1.2);
   transition-duration: 240ms;
+}
+
+/* ACTION BUTTON (ui/cta.js), after liquid-glass's Action Button: a pink pill
+   body with the label and a round droplet with the icon, 6px apart. Both
+   shapes sit in .cta__goo under the goo filter (#cta-goo), so as the body
+   reaches for the droplet on hover they join on a gooey bridge and melt into
+   one; the label and icon stay above, crisp. The tinted-glass layers are the
+   shapes' own here. A success draws a check and spells the new label in. */
+.cta {
+  --cta-drop: 36px;
+  --cta-gap: 6px;
+  overflow: visible;
+  padding-right: calc(var(--cta-drop) + var(--cta-gap) + 4px);
+  background: none;
+  box-shadow: none;
+}
+
+.cta:hover:not(:disabled) {
+  background: none;
+}
+
+.cta::before,
+.cta::after {
+  display: none;
+}
+
+.cta__goo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  filter: url(#cta-goo) drop-shadow(0 6px 10px rgb(207 60 134 / .35));
+  pointer-events: none;
+}
+
+.cta__body,
+.cta__drop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--r-pill);
+  background: radial-gradient(closest-side at 30% 25%, #ffb0d8, rgb(255 176 216 / 0)) var(--pink);
+}
+
+.cta__body {
+  left: 0;
+  right: calc(var(--cta-drop) + var(--cta-gap));
+  transition: right 300ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.cta__drop {
+  right: 0;
+  width: var(--cta-drop);
+  background: radial-gradient(closest-side at 35% 30%, #ff8cc4, rgb(255 140 196 / 0)) #e23d92;
+  transition: translate 300ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.cta__icon {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--cta-drop);
+  display: grid;
+  place-items: center;
+  transition: translate 300ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.cta__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Nothing to save: the shapes go quiet grey, as a disabled .btn-primary. */
+.cta:disabled .cta__body,
+.cta:disabled .cta__drop {
+  background: var(--surface-2);
+}
+
+.cta:disabled .cta__goo {
+  filter: url(#cta-goo);
+}
+
+/* Hover: the body reaches into the droplet and they melt; the droplet and
+   its icon lean 3px in to meet it. */
+.cta:hover:not(:disabled) .cta__body {
+  right: calc(var(--cta-drop) * .5);
+}
+
+.cta:hover:not(:disabled) .cta__drop,
+.cta:hover:not(:disabled) .cta__icon {
+  translate: -3px 0;
+}
+
+/* Success: the check draws in, the letters rise out of a blur 10ms apart,
+   and the button swells once on its jelly springs. */
+.cta.is-success {
+  --jx: 1.06;
+  --jy: 1.06;
+}
+
+.cta__check {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 22;
+  animation: cta-check 540ms var(--ease-out) both;
+}
+
+.cta__label.is-back {
+  animation: cta-letter 400ms var(--ease-out) both;
+}
+
+.cta__letter {
+  display: inline-block;
+  white-space: pre;
+  animation: cta-letter 400ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 10ms);
+}
+
+@keyframes cta-check {
+  from {
+    stroke-dashoffset: 22;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes cta-letter {
+  from {
+    opacity: 0;
+    filter: blur(10px) brightness(0);
+    translate: 0 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta__body,
+  .cta__drop,
+  .cta__icon {
+    transition: none;
+  }
+
+  .cta__check,
+  .cta__letter,
+  .cta__label.is-back {
+    animation: none;
+  }
 }
 
 /* JELLY: the bigger glass buttons swell under the pointer like a gel. Each

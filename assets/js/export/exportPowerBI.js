@@ -24,6 +24,7 @@ import { getVisual } from "../visuals/registry.js";
 import { kindTarget, headerTextStyle } from "../elements/elementStyleModel.js";
 import { getElementStyles } from "../elements/elementStyles.js";
 import { createZip } from "./zip.js";
+import { makeCta, ctaSuccess } from "../ui/cta.js";
 import { downloadBlob } from "./download.js";
 import { fileTimestamp } from "../model/util.js";
 import { slicerModeOf, chartKindOf } from "../model/ops.js";
@@ -146,6 +147,7 @@ export function exportPowerBILayout() {
     return;
   }
   downloadBlob(result.zip, result.filename);
+  ctaSuccess(document.getElementById("export-layout"), t("cta.exported"));
   // People get stuck getting the zip into Power BI, so every export points at
   // the guide. Under "export." like the errors, so only the latest outcome
   // stays in the bell.
@@ -237,5 +239,6 @@ export function buildExport(liveSnap) {
 
 export function initExportEvents() {
   const exportBtn = document.getElementById("export-layout");
+  makeCta(exportBtn, "download");
   exportBtn.addEventListener("click", exportPowerBILayout);
 }

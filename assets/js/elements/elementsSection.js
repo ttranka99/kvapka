@@ -29,6 +29,7 @@
 // pointer (R5), Save flashes the selected visuals (R7), and the strip's push
 // moves the section as it moves Studio's stage.
 
+import { makeCta } from "../ui/cta.js";
 import {
   ELEMENT_TYPES,
   PAGE_TYPE,
@@ -246,6 +247,7 @@ function buildActions() {
   saveBtn.type = "button";
   saveBtn.appendChild(el("span", null, t("elements.save")));
   saveBtn.appendChild(el("span", "elements__save-dot"));
+  makeCta(saveBtn, "check");
   saveBtn.addEventListener("click", save);
   return [discard, saveBtn];
 }

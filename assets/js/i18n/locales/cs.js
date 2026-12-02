@@ -28,6 +28,7 @@ export default {
   "section.more": "Další: nástroje, zpět a znovu",
   "topbar.subtitle": "Návrhář rozložení reportu",
   "topbar.export": "Exportovat rozložení",
+  "cta.exported": "Staženo",
   "topbar.notifications": "Oznámení",
   // The CS / EN switch (read by screen readers).
   "topbar.language": "Jazyk",
