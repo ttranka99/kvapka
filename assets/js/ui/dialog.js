@@ -160,7 +160,7 @@ export function choiceDialog({ title, message, choices, cancelLabel = t("dialog.
     const danger = choices.some(choice => choice.danger);
     let primary = null;
     const buttons = choices.map(choice => {
-      const variant = choice.danger ? "btn-danger app-dialog__danger" : choice.primary ? "btn-primary" : "btn-secondary";
+      const variant = choice.danger ? "btn-danger app-dialog__danger" : choice.primary ? "btn-primary glass squash" : "btn-secondary";
       const button = makeButton(choice.label, variant);
       if (choice.primary && !primary) primary = button;
       return button;

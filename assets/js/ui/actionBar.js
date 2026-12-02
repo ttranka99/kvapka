@@ -68,15 +68,15 @@ export const actionBarMode = () => wantsActionBar(coarseQuery().matches, isStack
 
 function build() {
   barEl = document.createElement("div");
-  barEl.className = "action-bar";
+  barEl.className = "action-bar glass";
   barEl.setAttribute("role", "toolbar");
   barEl.dataset.side = "below";
   lockBtn = document.createElement("button");
   lockBtn.type = "button";
-  lockBtn.className = "action-bar-btn icon-btn";
+  lockBtn.className = "action-bar-btn icon-btn glass squash";
   removeBtn = document.createElement("button");
   removeBtn.type = "button";
-  removeBtn.className = "action-bar-btn";
+  removeBtn.className = "action-bar-btn glass squash";
   removeBtn.innerHTML = icon("close");
   barEl.append(lockBtn, removeBtn);
   // A press here must not reach the stage (it would start a pan or deselect).

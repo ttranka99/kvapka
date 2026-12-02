@@ -4955,14 +4955,7 @@ body.is-dnd-dragging .canvas-add-scope {
   initial-value: 135deg;
 }
 
-.btn-primary,
-.canvas-add-btn,
-.lb-grip,
-.switch,
-.visual-mode-btn,
-.element-controls button,
-.action-bar,
-.action-bar-btn {
+.glass {
   --tint-light: #ffb0d8;
   --tint-deep: #c2257a;
   isolation: isolate;
@@ -4999,8 +4992,7 @@ body.is-dnd-dragging .canvas-add-scope {
   --tint-on: 1;
 }
 
-:is(.btn-primary, .canvas-add-btn, .lb-grip, .switch, .visual-mode-btn,
-  .element-controls button, .action-bar, .action-bar-btn)::before {
+.glass::before {
   content: "";
   position: absolute;
   inset: -40%;
@@ -5020,8 +5012,7 @@ body.is-dnd-dragging .canvas-add-scope {
     filter var(--slow) var(--ease-out), opacity var(--base) var(--ease-out);
 }
 
-:is(.btn-primary, .canvas-add-btn, .lb-grip, .switch, .visual-mode-btn,
-  .element-controls button, .action-bar, .action-bar-btn)::after {
+.glass::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -5038,13 +5029,11 @@ body.is-dnd-dragging .canvas-add-scope {
   transition: --la var(--slow) var(--ease-out), opacity var(--base) var(--ease-out);
 }
 
-:is(.btn-primary, .canvas-add-btn, .lb-grip, .switch, .visual-mode-btn,
-  .element-controls button, .action-bar-btn):hover::before {
+.glass:not(.action-bar):hover::before {
   filter: blur(6px) brightness(1.08);
 }
 
-:is(.btn-primary, .canvas-add-btn, .lb-grip, .visual-mode-btn, .element-controls button,
-  .action-bar-btn):active::before {
+.squash:active::before {
   filter: blur(6px) brightness(1.2);
   transition-duration: 240ms;
 }
@@ -5156,15 +5145,16 @@ body.is-dnd-dragging .canvas-add-scope {
   --jelly: --jx var(--spring-x-ms) var(--spring-x), --jy var(--spring-y-ms) var(--spring-y);
 }
 
-/* The + carries its jelly in its centring transform (.canvas-add-btn). The
-   card's lock and × only while they show (hovered or selected card), so the
+/* .squash marks the buttons that squash under a press (JELLY, above). The +
+   carries its jelly in its centring transform (.canvas-add-btn). The card's
+   lock and × only while they show (hovered or selected card), so the
    canvas's other controls carry no transform. */
-.btn.btn-primary,
-.lb-grip,
-.visual-mode-btn,
-.canvas-element:is(:hover, .selected) .element-controls button,
-.action-bar-btn {
+.squash:not(.canvas-add-btn) {
   scale: var(--jx) var(--jy);
+}
+
+.canvas-element:not(:hover, .selected) .element-controls .squash {
+  scale: none;
 }
 
 /* .btn.btn-primary outranks button.m-reveal (the revealed Apply), which
@@ -5183,22 +5173,14 @@ body.is-dnd-dragging .canvas-add-scope {
 }
 
 /* The generic button press (transform .97) gives way to the squash. */
-.btn-primary:active:not(:disabled),
-.lb-grip:active,
-.visual-mode-btn:active,
-.canvas-add-btn:active:not(:disabled),
-.element-controls button:active,
-.action-bar-btn:active {
+.squash:active:not(:disabled) {
   --jx: 1.02;
   --jy: .93;
   transition-duration: 150ms;
   transition-timing-function: var(--ease-out);
 }
 
-.btn-primary:active:not(:disabled),
-.visual-mode-btn:active,
-.element-controls button:active,
-.action-bar-btn:active {
+.squash:active:not(:disabled, .canvas-add-btn, .lb-grip) {
   transform: none;
 }
 
@@ -5259,17 +5241,12 @@ body.is-dnd-dragging .canvas-add-scope {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.btn-primary, .canvas-add-btn, .lb-grip, .switch, .visual-mode-btn,
-    .element-controls button, .action-bar, .action-bar-btn)::before {
+  .glass::before {
     transition: opacity var(--base) var(--ease-fade);
     transform: none !important;
   }
 
-  .btn-primary,
-  .lb-grip,
-  .visual-mode-btn,
-  .element-controls button,
-  .action-bar-btn,
+  .squash:not(.canvas-add-btn),
   .tab-menu,
   .project-menu {
     scale: 1;

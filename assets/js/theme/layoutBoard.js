@@ -250,7 +250,7 @@ export function createLayoutBoard({ onPick, onHandle, onGrip, onGripKey, occlusi
 
   // The part's name chip, which is also its grip: it moves this part.
   function grip(part, label) {
-    const chip = el("span", "lb-grip");
+    const chip = el("span", "lb-grip glass squash");
     chip.tabIndex = 0;
     chip.setAttribute("role", "button");
     chip.setAttribute("aria-label", t("editor.preview.moveBand", { label }));

@@ -88,7 +88,7 @@ export function wobbleEase(f) {
    button) and its rim's bright side turns to it (--la). One delegated
    listener, once a frame, for mouse and pen only; leaving clears them and the
    CSS eases the light back to rest. Nothing under reduced motion. */
-const LIT = ".btn-primary, .canvas-add-btn, .lb-grip, .switch, .visual-mode-btn, .element-controls button, .action-bar-btn";
+const LIT = ".glass:not(.action-bar)";   // the bar itself is glass; only its buttons follow the pointer
 
 export function initFollowLight() {
   let lit = null;

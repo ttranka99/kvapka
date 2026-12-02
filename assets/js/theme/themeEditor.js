@@ -267,7 +267,7 @@ function buildActions() {
     replaced();
   });
 
-  const saveBtn = el("button", "btn btn-primary elements__save theme-editor__save");
+  const saveBtn = el("button", "btn btn-primary glass squash elements__save theme-editor__save");
   saveBtn.type = "button";
   saveBtn.appendChild(el("span", null, t("elements.save")));
   saveBtn.appendChild(el("span", "elements__save-dot"));

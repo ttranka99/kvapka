@@ -199,7 +199,7 @@ export function maybeShowWelcome({ restored }) {
   const note = rich("p", t("help.how.note"), "app-dialog__message help-note");
 
   const guideButton = makeButton(t("welcome.guide"), "btn-secondary");
-  const startButton = makeButton(t("welcome.start"), "btn-primary");
+  const startButton = makeButton(t("welcome.start"), "btn-primary glass squash");
   const dndLine = rich("p", t("welcome.dnd"), "app-dialog__message help-note");
   const card = modalCard({
     title: t("welcome.title"),

@@ -18,7 +18,7 @@ import { reducedMotion, durationMs } from "./motion.js";
 export function createSwitch({ label, onToggle, id }) {
   const node = document.createElement("button");
   node.type = "button";
-  node.className = "switch";
+  node.className = "switch glass";
   node.setAttribute("role", "switch");
   node.setAttribute("aria-checked", "false");
   node.setAttribute("aria-label", label);

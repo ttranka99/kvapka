@@ -281,7 +281,7 @@ function buildCard(id, type) {
   controls.className = "element-controls";
 
   const lockBtn = document.createElement("button");
-  lockBtn.className = "icon-btn";
+  lockBtn.className = "icon-btn glass squash";
   lockBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     toggleElementLock(id);
@@ -290,7 +290,7 @@ function buildCard(id, type) {
 
   // Remove is always the last (rightmost) control.
   const removeBtn = document.createElement("button");
-  removeBtn.className = "icon-btn";
+  removeBtn.className = "icon-btn glass squash";
   removeBtn.innerHTML = icon("close");
   removeBtn.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -652,7 +652,7 @@ function drawAddControl({ zone, btnPos, scope, onClick, title }, withZone) {
     zoneEl.style.height = zone.height + "px";
     canvas.appendChild(zoneEl);
   }
-  const btn = iconButton({ icon: "plus", label: title, className: "icon-circle canvas-add-btn" });
+  const btn = iconButton({ icon: "plus", label: title, className: "icon-circle canvas-add-btn glass squash" });
   btn.style.left = btnPos.x + "px";
   btn.style.top = btnPos.y + "px";
   // A "+" click must not start a drag on the resize strip beneath it.
