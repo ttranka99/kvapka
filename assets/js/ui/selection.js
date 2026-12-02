@@ -5,6 +5,7 @@ import { t, onLocaleChange } from "../i18n/i18n.js";
 import { locate } from "../state/ids.js";
 import { chartKindOf, kindNumbers } from "../model/ops.js";
 import { cardEl } from "./motion.js";
+import { rowHidden } from "./rowExit.js";
 import { getTabs, getActiveTabIndex } from "../state/tabs.js";
 import { sizeTarget } from "../events/edit.js";
 import { seededSample } from "../visuals/sampleData.js";
@@ -30,7 +31,7 @@ function fillSampleFields(info) {
   if (!group) return;
   const user = info?.id ? state.getPage().elements[info.id]?.props?.sample : null;
   const seeded = info?.id ? seededSample(info.type, info.id, null) : null;
-  const rowsHidden = () => SAMPLE_FIELDS.map(({ id }) => document.getElementById(id)?.closest(".sel-row")?.classList.contains("hidden"));
+  const rowsHidden = () => SAMPLE_FIELDS.map(({ id }) => { const row = document.getElementById(id)?.closest(".sel-row"); return row ? rowHidden(row) : undefined; });
   const apply = () => {
     group.classList.toggle("hidden", !seeded);
     if (!seeded) return;
@@ -39,7 +40,7 @@ function fillSampleFields(info) {
     });
   };
   const wanted = SAMPLE_FIELDS.map(({ type }) => !!seeded && type !== info?.type);
-  const changed = group.classList.contains("hidden") !== !seeded || (seeded && wanted.some((h, i) => h !== rowsHidden()[i]));
+  const changed = rowHidden(group) !== !seeded || (seeded && wanted.some((h, i) => h !== rowsHidden()[i]));
   if (changed) animateChange(apply); else apply();
   if (!seeded) return;
   SAMPLE_FIELDS.forEach(({ id, key }) => {
@@ -136,7 +137,7 @@ function fillHeaderFields(info) {
   const group = document.getElementById("sel-header");
   if (!group) return;
   const isHeader = info?.kind === "title";
-  if (group.classList.contains("hidden") === isHeader) animateChange(() => group.classList.toggle("hidden", !isHeader));
+  if (rowHidden(group) === isHeader) animateChange(() => group.classList.toggle("hidden", !isHeader));
   if (!isHeader) return;
   const page = state.getPage();
   const reset = document.getElementById("btn-header-reset");
@@ -223,7 +224,7 @@ function syncApplyButton() {
   const info = state.selectedElement;
 
   const setHidden = hide => {
-    if (applyBtn.classList.contains("hidden") !== hide) animateChange(() => applyBtn.classList.toggle("hidden", hide));
+    if (rowHidden(applyBtn) !== hide) animateChange(() => applyBtn.classList.toggle("hidden", hide));
   };
 
   if (!info) {
@@ -416,7 +417,7 @@ export function setSelected(info, opts = {}) {
   } = inspectorEls();
   // The Title field is for elements only (the report header has no id). Not
   // while it is being typed in: a re-read must not drop the caret.
-  if (titleRowEl.classList.contains("hidden") === !!info.id) animateChange(() => titleRowEl.classList.toggle("hidden", !info.id));
+  if (rowHidden(titleRowEl) === !!info.id) animateChange(() => titleRowEl.classList.toggle("hidden", !info.id));
   if (info.id && document.activeElement !== inputTitleEl) {
     inputTitleEl.value = state.getPage().elements[info.id]?.props?.title || "";
     inputTitleEl.placeholder = selectedCard(info)?._parts?.auto || t("selection.titlePlaceholder");

@@ -53,6 +53,36 @@ export function springTiming(axis) {
   };
 }
 
+/* "Glide, then one wobble": the move decelerates past its end to 1 + f at 70%
+   of the time, then eases back to 1, with no undershoot and no second bump.
+   So the wobble starts as the move lands. `f` is the overshoot as a share of
+   the move; overshoot() keeps it to `cap` px on long moves, so small moves
+   keep the jelly's full give (23%) and long ones never fling. Curves are
+   cached by f. */
+const WOBBLE_PEAK = 70;   // % of the time at which the move peaks
+const wobbleCurves = new Map();
+
+export const overshoot = (distance, cap) => (distance > 0 ? Math.min(0.23, cap / distance) : 0);
+
+export function wobbleEase(f) {
+  const k = Math.round(Math.min(Math.max(f, 0), 0.23) * 100) / 100;
+  let curve = wobbleCurves.get(k);
+  if (!curve) {
+    const pts = [];
+    for (let i = 0; i <= 20; i++) {
+      const u = i / 20;
+      pts.push(`${((1 - (1 - u) ** 3) * (1 + k)).toFixed(4)} ${(u * WOBBLE_PEAK).toFixed(1)}%`);
+    }
+    for (let i = 1; i <= 10; i++) {
+      const u = i / 10;
+      pts.push(`${(1 + k - k * u * u * (3 - 2 * u)).toFixed(4)} ${(WOBBLE_PEAK + u * (100 - WOBBLE_PEAK)).toFixed(1)}%`);
+    }
+    curve = `linear(${pts.join(", ")})`;
+    wobbleCurves.set(k, curve);
+  }
+  return curve;
+}
+
 /* The tinted glass buttons' light follows the pointer (style.css TINTED
    GLASS): over one, its light sits under the cursor (--lx/--ly, % of the
    button) and its rim's bright side turns to it (--la). One delegated

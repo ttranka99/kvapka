@@ -11,10 +11,11 @@
 //           height to the new one; rows that appeared fade in and rise, rows
 //           the change hid fade out first (ui/rowExit.js).
 //
-// The card's size is animated with the Web Animations API on the panel curve
-// (--slow, --ease-panel); rows on --slow, --ease-out, 30ms apart.
+// The card's size is animated with the Web Animations API: it eases to its
+// new size and wobbles once as it lands (resizeTiming); rows on --slow,
+// --ease-out, 30ms apart.
 
-import { reducedMotion, leave, springTiming } from "./motion.js";
+import { reducedMotion, leave, wobbleEase, overshoot } from "./motion.js";
 import { exitRows } from "./rowExit.js";
 
 const ROW_STEP_MS = 30;     // stagger between rows entering
@@ -34,6 +35,15 @@ export const easeToken = (token, fallback) => getComputedStyle(document.document
 /** The card's own size move: a large surface, so the panel curve. */
 export function motionTiming() {
   return { duration: tokenMs("--slow") || 240, easing: easeToken("--ease-panel", "ease-out") };
+}
+
+/** The card's resize: it eases to its new size and wobbles once as it lands,
+ *  at most CARD_CAP px past it (motion.js wobbleEase), so a long change never
+ *  flings and the camera following it moves almost monotonically. */
+const RESIZE_MS = 380;
+const CARD_CAP = 12;
+export function resizeTiming(from, to) {
+  return { duration: RESIZE_MS, easing: wobbleEase(overshoot(Math.abs(to - from), CARD_CAP)) };
 }
 
 /** Rows fade in and rise 8px, 30ms apart, from `baseDelay` (ease-out). */
@@ -126,12 +136,12 @@ export function createCardMorph(card, {
     const timing = motionTiming();
     const size = [];
     const extras = [];
-    // Width on the x spring, height on the y one: they settle out of phase.
+    // Width and height each wobble by their own change.
     if (Math.abs(to.width - from.width) >= 1) {
-      size.push(card.animate([{ width: `${from.width}px` }, { width: `${to.width}px` }], springTiming("x")));
+      size.push(card.animate([{ width: `${from.width}px` }, { width: `${to.width}px` }], resizeTiming(from.width, to.width)));
     }
     if (Math.abs(to.height - from.height) >= 1) {
-      size.push(card.animate([{ height: `${from.height}px` }, { height: `${to.height}px` }], springTiming("y")));
+      size.push(card.animate([{ height: `${from.height}px` }, { height: `${to.height}px` }], resizeTiming(from.height, to.height)));
     }
     if (swapped) {
       extras.push(outgoing.animate([{ opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(4px)" }],
@@ -183,7 +193,7 @@ export function createCardMorph(card, {
     const size = [];
     if (easeHeight() && Math.abs(to.height - from.height) >= 1) {
       const frames = [{ height: `${from.height}px` }, { height: `${to.height}px` }];
-      size.push(card.animate(frames, { ...springTiming("y"), delay: exitMs / 2, fill: "backwards" }));
+      size.push(card.animate(frames, { ...resizeTiming(from.height, to.height), delay: exitMs / 2, fill: "backwards" }));
     }
     const extras = enterEls(appeared, exitMs);
     if (leaving.length) endExit = exitRows(leaving, leave, () => { endExit = null; });

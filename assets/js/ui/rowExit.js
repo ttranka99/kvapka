@@ -3,6 +3,12 @@
 // The caller has already hidden them (so it could measure the new layout);
 // this puts them back for the exit and hides them again when it ends.
 
+/** Whether a row is hidden or on its way out. Code that decides whether to
+ *  change a row reads this, not the class alone: during the exit the row is
+ *  shown again (it fades out), and a re-render that took that for "shown"
+ *  would restart the change and cut the card's resize short. */
+export const rowHidden = el => el.classList.contains("hidden") || el.classList.contains("m-leave");
+
 /**
  * `items`: [{ el, display, hadHidden }]: `display` is what the row showed
  * before the change, `hadHidden` whether the change hid it with the .hidden
