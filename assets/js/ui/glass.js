@@ -8,6 +8,11 @@
 // filter as the panel's backdrop-filter. Chromium only: other browsers can't
 // use an SVG filter as a backdrop-filter and keep the plain blur.
 //
+// Readable without a bigger blur (blur is what costs, every frame the backdrop
+// moves): the body is frosted by one colour matrix (contrast down, light up:
+// chart lines behind the text go faint), while the rim keeps the backdrop's
+// own contrast so its bend shows. The map's B channel is the rim's weight.
+//
 // The map is drawn per size, never per frame: a panel whose size is easing
 // (the card's morph) stretches the map it has (the feImage is resized with
 // it, an attribute write) and gets a new one once it has settled, so
@@ -20,6 +25,19 @@ const DEPTH = 40;           // px of glass at the rim's top (how strongly it ben
 const N_GLASS = 1.5;
 const RES = 0.5;            // the map is drawn at half size; it is smooth, the filter scales it
 const SETTLE_MS = 160;      // a size held this long gets its own map
+const FROST = 0.45;         // the body keeps this share of the backdrop's contrast, the rest is white
+const SATURATE = 1.4;
+
+// The body's one colour matrix: saturate, then contrast down toward white.
+function frostMatrix() {
+  const s = SATURATE, f = FROST, w = (1 - FROST).toFixed(3);
+  const rows = [
+    [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s],
+    [0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s],
+    [0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s]
+  ];
+  return rows.map(r => `${r.map(v => (v * f).toFixed(4)).join(" ")} 0 ${w}`).join(" ") + " 0 0 0 1 0";
+}
 const NS = "http://www.w3.org/2000/svg";
 
 let defs = null;
@@ -55,7 +73,8 @@ function drawMap(w, h, r) {
   const ctx = canvas.getContext("2d");
   const img = ctx.createImageData(W, H);
   for (let o = 0; o < img.data.length; o += 4) {
-    img.data[o] = img.data[o + 1] = img.data[o + 2] = 128;
+    img.data[o] = img.data[o + 1] = 128;   // no shift
+    img.data[o + 2] = 0;                    // no rim
     img.data[o + 3] = 255;
   }
   const profile = [];
@@ -75,7 +94,7 @@ function drawMap(w, h, r) {
       const ox = Math.max(qx, 0), oy = Math.max(qy, 0);
       const outside = Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0) - rr;
       const d = -outside;   // px in from the edge
-      let vx = 0, vy = 0;
+      let vx = 0, vy = 0, rim = 0;
       if (d >= 0 && d < BEZEL && max > 0) {
         let nx, ny;
         if (ox > 0 || oy > 0) { const l = Math.hypot(ox, oy); nx = ox / l; ny = oy / l; }
@@ -84,10 +103,13 @@ function drawMap(w, h, r) {
         const m = profile[Math.round((d / BEZEL) * 64)] / max;
         vx = Math.sign(x) * nx * m;
         vy = Math.sign(y) * ny * m;
+        const u = d / BEZEL;
+        rim = 1 - u * u * (3 - 2 * u);   // 1 at the edge, easing to 0 where the bezel ends
       }
       const o = (py * W + px) * 4;
       img.data[o] = 128 + Math.round(vx * 127);
       img.data[o + 1] = 128 + Math.round(vy * 127);
+      img.data[o + 2] = Math.round(rim * 255);
     }
   }
   ctx.putImageData(img, 0, 0);
@@ -120,7 +142,12 @@ export function refract(el, { blur = 3 } = {}) {
   // Sized in px: Chromium leaves a percentage-sized feImage empty here.
   const map = node("feImage", { x: "0", y: "0", width: "1", height: "1", preserveAspectRatio: "none", result: "map" }, filter);
   node("feGaussianBlur", { in: "SourceGraphic", stdDeviation: String(blur), result: "soft" }, filter);
-  const shift = node("feDisplacementMap", { in: "soft", in2: "map", scale: "0", xChannelSelector: "R", yChannelSelector: "G" }, filter);
+  const shift = node("feDisplacementMap", { in: "soft", in2: "map", scale: "0", xChannelSelector: "R", yChannelSelector: "G", result: "bent" }, filter);
+  // Body: frosted. Rim: the bent backdrop as it is, laid over it by the rim's weight.
+  node("feColorMatrix", { in: "bent", type: "matrix", values: frostMatrix(), result: "frost" }, filter);
+  node("feColorMatrix", { in: "map", type: "matrix", values: "0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0", result: "weight" }, filter);
+  node("feComposite", { in: "bent", in2: "weight", operator: "in", result: "rim" }, filter);
+  node("feComposite", { in: "rim", in2: "frost", operator: "over" }, filter);
   let drawn = "";
   let timer = 0;
   const draw = (w, h) => {
