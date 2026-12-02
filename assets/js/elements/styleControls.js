@@ -38,6 +38,7 @@ import { icon } from "../ui/icon.js";
 import { createSwitch } from "../ui/switch.js";
 import { rangeField } from "../ui/rangeField.js";
 import { bindRoving, syncRoving } from "../ui/roving.js";
+import { initThumb, syncThumb } from "../ui/thumb.js";
 import { t } from "../i18n/i18n.js";
 
 const SIDES = ["top", "right", "bottom", "left"];
@@ -179,6 +180,9 @@ export function buildFieldControls(pane, {
       group.appendChild(button);
     });
     bindRoving(group, "[data-value]", pad ? { columns: 3 } : undefined);
+    // A row slides one pill to the chosen option, as every switcher does
+    // (ui/thumb.js); the 3×3 pad fades its cells instead.
+    if (!pad) initThumb(group);
     row.appendChild(group);
     rows.set(field.key, {
       row,
@@ -188,6 +192,7 @@ export function buildFieldControls(pane, {
           b.classList.toggle("is-active", on);
           b.setAttribute("aria-checked", String(on));
         });
+        if (!pad) syncThumb(group);
         syncRoving(group, "[data-value]");
       }
     });

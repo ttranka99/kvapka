@@ -300,6 +300,11 @@ body.section-prvky .main {
   display: flex;
 }
 
+/* Thumbed (ui/thumb.js): equal columns over the full row, as its maths needs. */
+.el-toggle.has-thumb {
+  display: grid;
+}
+
 .el-toggle .theme-toggle__option {
   flex: 1;
   min-width: 0;
@@ -338,6 +343,8 @@ body.section-prvky .main {
   border-radius: calc(var(--r-sm) - 4px);   /* concentric with .el-preset */
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line);
+  /* A grid can't slide one thumb, so the chosen cell fades in. */
+  transition: background var(--base) var(--ease-out), box-shadow var(--base) var(--ease-out);
 }
 
 .el-preset__mark {
