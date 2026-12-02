@@ -5251,14 +5251,30 @@ body.is-dnd-dragging .canvas-add-scope {
   border-radius: 24px;
 }
 
+/* Both are native popovers in the top layer (ui/popupMenu.js placeMenu sets
+   left/top): none of the UA's centring, border or scroll. A close by the
+   browser (a click outside, Esc) still plays: display and overlay flip only
+   when the transition ends. */
+.tab-menu[popover],
+.project-menu[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  overflow: visible;
+  color: var(--ink);
+}
+
 .tab-menu {
   transition: --jx 160ms var(--ease-in-out), --jy 160ms var(--ease-in-out),
-    opacity 160ms var(--ease-fade);
+    opacity 160ms var(--ease-fade), display 160ms, overlay 160ms;
+  transition-behavior: allow-discrete;
 }
 
 .project-menu {
   transition: --jx 160ms var(--ease-in-out), --jy 160ms var(--ease-in-out),
-    opacity 160ms var(--ease-fade), visibility 0s linear 160ms;
+    opacity 160ms var(--ease-fade), visibility 0s linear 160ms, display 160ms, overlay 160ms;
+  transition-behavior: allow-discrete;
 }
 
 .tab-menu.open,

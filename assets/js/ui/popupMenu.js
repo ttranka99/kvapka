@@ -1,24 +1,47 @@
 // assets/js/ui/popupMenu.js
 //
-// A ⋯ menu: the page pill's (ui/tabs.js) and Custom Layout's head. It lives
-// on <body> (a scroller would clip it) and opens from its trigger: it scales
-// from 0.95 about the trigger in 200ms and leaves 20% quicker, in 160ms. Rows
-// rise in 30ms apart (.tab-menu in style.css). Keys are menuController's.
-// One menu is open at a time.
+// A ⋯ menu: the page pill's (ui/tabs.js) and Custom Layout's head. It is a
+// native popover="auto" on <body>: the top layer (no scroller clips it), and
+// the browser's light dismiss and Esc close it. placeMenu() puts it under its
+// trigger (above when there is no room); it swells out of the trigger and
+// leaves quicker (.tab-menu, SELECT MENUS in style.css), rows rising 30ms
+// apart. Arrow keys are menuController's. One menu is open at a time.
 
 import { icon } from "./icon.js";
 import { handleMenuKey } from "./menuController.js";
 
 let open = null;   // { el, trigger, off, onClose }
 
-/** Closes the open menu, if any; focus goes back to its trigger if asked. */
-export function closePopupMenu(returnFocus) {
+/**
+ * Shows popover `el` from `trigger` and places it under it, right edges
+ * aligned (above when there is no room below), within the window. Its scale
+ * opens from the trigger. The Project menu uses it too.
+ */
+export function placeMenu(el, trigger) {
+  el.showPopover({ source: trigger });   // the trigger stays its invoker: clicking it isn't light dismiss
+  const trig = trigger.getBoundingClientRect();
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
+  const left = Math.min(Math.max(trig.right - w, 8), window.innerWidth - w - 8);
+  let top = trig.bottom + 6;
+  const above = top + h > window.innerHeight - 8;
+  if (above) top = Math.max(8, trig.top - 6 - h);
+  el.style.left = left + "px";
+  el.style.top = top + "px";
+  el.style.transformOrigin = `${trig.left + trig.width / 2 - left}px ${above ? h : 0}px`;
+}
+
+/** Closes the open menu, if any; focus goes back to its trigger if asked.
+ *  `byBrowser`: the browser is already hiding it (light dismiss, Esc). */
+export function closePopupMenu(returnFocus, byBrowser = false) {
   if (!open) return;
   const m = open;
   open = null;
   m.off();
   m.trigger.setAttribute("aria-expanded", "false");
   m.el.classList.remove("open");
+  // The close transition keeps it drawn (display/overlay, allow-discrete).
+  if (!byBrowser) m.el.hidePopover();
   setTimeout(() => m.el.remove(), 170);
   if (returnFocus && m.trigger.isConnected) m.trigger.focus({ preventScroll: true });
   m.onClose?.();
@@ -36,6 +59,7 @@ export function openPopupMenu(trigger, items, { label, viaKeyboard = false, scro
   closePopupMenu(false);
   const el = document.createElement("div");
   el.className = "tab-menu";
+  el.popover = "auto";
   el.setAttribute("role", "menu");
   el.setAttribute("aria-label", label);
 
@@ -55,24 +79,13 @@ export function openPopupMenu(trigger, items, { label, viaKeyboard = false, scro
     return btn;
   });
   document.body.appendChild(el);
-
-  const trig = trigger.getBoundingClientRect();
-  const w = el.offsetWidth;
-  const h = el.offsetHeight;
-  const left = Math.min(Math.max(trig.right - w, 8), window.innerWidth - w - 8);
-  let top = trig.bottom + 6;
-  const above = top + h > window.innerHeight - 8;
-  if (above) top = Math.max(8, trig.top - 6 - h);
-  el.style.left = left + "px";
-  el.style.top = top + "px";
-  // Opens from the trigger: the scale's origin is its centre.
-  el.style.transformOrigin = `${trig.left + trig.width / 2 - left}px ${above ? h : 0}px`;
+  placeMenu(el, trigger);
   trigger.setAttribute("aria-expanded", "true");
+  // The browser closed it (a click outside, Esc): leave in step with it.
+  el.addEventListener("beforetoggle", e => { if (e.newState === "closed" && open?.el === el) closePopupMenu(false, true); });
 
-  const onDown = e => { if (!el.contains(e.target) && !trigger.contains(e.target)) closePopupMenu(false); };
   const onKey = e => { handleMenuKey(e, { items: () => buttons, close: closePopupMenu, stop: true }); };
   const onAway = () => closePopupMenu(false);
-  document.addEventListener("pointerdown", onDown, true);
   document.addEventListener("keydown", onKey, true);
   window.addEventListener("resize", onAway);
   window.addEventListener("blur", onAway);
@@ -82,7 +95,6 @@ export function openPopupMenu(trigger, items, { label, viaKeyboard = false, scro
     trigger,
     onClose,
     off() {
-      document.removeEventListener("pointerdown", onDown, true);
       document.removeEventListener("keydown", onKey, true);
       window.removeEventListener("resize", onAway);
       window.removeEventListener("blur", onAway);

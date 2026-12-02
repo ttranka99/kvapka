@@ -27,6 +27,7 @@ import { renderTabBar } from "./tabs.js";
 import { addWarning } from "./warnings.js";
 import { confirmDialog, choiceDialog } from "./dialog.js";
 import { handleMenuKey } from "./menuController.js";
+import { placeMenu } from "./popupMenu.js";
 import { t } from "../i18n/i18n.js";
 
 // Only the file's name is shown back, cut to this length.
@@ -75,9 +76,8 @@ export function initProjectMenu(options) {
   fileInput.addEventListener("change", handleFile);
 
   menu.addEventListener("keydown", onMenuKeydown);
-  document.addEventListener("click", e => {
-    if (menu.classList.contains("open") && !menu.contains(e.target) && !button.contains(e.target)) close();
-  });
+  // A popover: the browser closes it on a click outside or Esc; follow it.
+  menu.addEventListener("beforetoggle", e => { if (e.newState === "closed") close(false, true); });
 }
 
 /** Downloads every page as a .kvapka.json file (the menu's Save, and Ctrl+S). */
@@ -141,15 +141,20 @@ function open() {
     item.title = editorOpen ? t("project.replaceDisabled") : "";
   }
 
+  placeMenu(menu, button);
+  void menu.offsetWidth;   // commit the closed state so the open one transitions
   menu.classList.add("open");
   button.classList.add("menu-open");
   button.setAttribute("aria-expanded", "true");
   enabledItems()[0]?.focus();
 }
 
-function close(returnFocus = false) {
+// `byBrowser`: the browser is already hiding it (light dismiss, Esc).
+function close(returnFocus = false, byBrowser = false) {
   if (!menu.classList.contains("open")) return;
   menu.classList.remove("open");
+  // The close transition keeps it drawn (display/overlay, allow-discrete).
+  if (!byBrowser) menu.hidePopover();
   button.classList.remove("menu-open");
   button.setAttribute("aria-expanded", "false");
   if (returnFocus) button.focus();
