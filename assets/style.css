@@ -5047,6 +5047,18 @@ body.is-dnd-dragging .canvas-add-scope {
   --tint-on: 1;
 }
 
+/* Glass only while chosen (.glass--chosen): an option whose chosen state is
+   its own ink fill (a template chip, a chart kind, a pad cell) shows the glass's light and rim only then, whichever of the usual
+   state signals it carries. The light fades with the layers' own opacity. */
+.glass--chosen {
+  position: relative;
+  --tint-on: 0;
+}
+
+.glass--chosen:is(.active, .is-active, [aria-pressed="true"]) {
+  --tint-on: 1;
+}
+
 .glass::before {
   content: "";
   position: absolute;

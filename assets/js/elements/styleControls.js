@@ -167,7 +167,7 @@ export function buildFieldControls(pane, {
     group.setAttribute("aria-label", labelOf(field.key));
     field.options.forEach(option => {
       const label = optionLabel(option);
-      const button = el("button", pad ? "el-preset__cell" : "theme-toggle__option", pad ? null : label);
+      const button = el("button", pad ? "el-preset__cell glass glass--ink glass--chosen" : "theme-toggle__option", pad ? null : label);
       button.type = "button";
       button.title = label;
       button.dataset.value = option;

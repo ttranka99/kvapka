@@ -185,7 +185,7 @@ export function renderThemeSelector() {
 
   themes.forEach(theme => {
     const chip = document.createElement("div");
-    chip.className = "theme-chip"
+    chip.className = "theme-chip glass glass--ink glass--chosen"
       + (theme.id === activeId ? " active" : "")
       + (theme.orphaned ? " theme-chip--orphaned" : "");
 

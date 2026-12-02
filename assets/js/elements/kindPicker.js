@@ -49,7 +49,7 @@ export function buildKindPicker(type, selection, onPick) {
   node.setAttribute("aria-label", t("elements.kinds.label", { type: typeLabel(type) }));
 
   const option = (target, className) => {
-    const button = el("button", className);
+    const button = el("button", `${className} glass glass--ink glass--chosen`);
     button.type = "button";
     button.dataset.target = target;
     button.setAttribute("role", "option");
