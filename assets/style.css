@@ -898,29 +898,22 @@ button:active:not(:disabled),
   cursor: grabbing;
 }
 
-/* The ⋯ menu (ui/tabs.js openMenu). Appended to <body> and placed under its
-   trigger. Opens from the trigger at 0.95 in 200ms, leaves 20% quicker. */
+/* The ⋯ menu (ui/popupMenu.js): a popover placed under its trigger. Its
+   shape and motion are SELECT MENUS' (below, with the Project menu's). */
 .tab-menu {
-  position: fixed;
   z-index: var(--z-menu);
   display: flex;
   flex-direction: column;
   min-width: 168px;
-  padding: var(--menu-pad);
-  border-radius: var(--r-md);
   background: var(--surface);
   box-shadow: var(--shadow-menu);
   opacity: 0;
-  transform: scale(0.95);
   pointer-events: none;
-  transition: opacity 160ms var(--ease-fade), transform 160ms var(--ease-in-out);
 }
 
 .tab-menu.open {
   opacity: 1;
-  transform: none;
   pointer-events: auto;
-  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
 
 .tab-menu-item,
@@ -970,7 +963,7 @@ button:active:not(:disabled),
 .project-menu-item:hover:not(:disabled),
 .project-menu-item:focus-visible {
   color: var(--ink);
-  background: rgb(28 33 40 / .08);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
   outline: none;
 }
 
@@ -2398,8 +2391,8 @@ select {
    stacking context can't cover them. */
 .canvas-element.is-moving {
   transition: box-shadow var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade),
-    transform var(--base) var(--ease-in-out),
-    width var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
+    transform var(--glide, var(--base) var(--ease-in-out)),
+    width var(--glide, var(--base) var(--ease-in-out)), height var(--glide, var(--base) var(--ease-in-out));
 }
 
 /* transition: none so the start state lands without itself easing.
@@ -3055,21 +3048,15 @@ body.is-resizing-chart .action-bar {
   --shackle-r-wait: 110ms;
 }
 
-.icon-btn.is-on,
-.icon-btn:not(.is-on):not(.suppress-hover):hover,
-.icon-btn.is-on.suppress-hover:hover {
+/* Shut: locked and not previewing the unlock, or unlocked and previewing the
+   lock. Everything else is open (above). */
+.icon-btn.is-on:not(:hover),
+.icon-btn.is-on.suppress-hover,
+.icon-btn:not(.is-on):not(.suppress-hover):hover {
   --shackle-y: 0px;
   --shackle-r: 0deg;
   --shackle-y-wait: 120ms;
   --shackle-r-wait: 0ms;
-}
-
-.icon-btn.is-on:not(.suppress-hover):hover,
-.icon-btn:not(.is-on).suppress-hover:hover {
-  --shackle-y: -3px;
-  --shackle-r: -28deg;
-  --shackle-y-wait: 0ms;
-  --shackle-r-wait: 110ms;
 }
 
 #i-padlock .shackle {
@@ -3090,12 +3077,12 @@ body.is-resizing-chart .action-bar {
 
 @keyframes lock-ripple {
   from {
-    outline: 2px solid rgb(251 73 163 / .6);
+    outline: 2px solid color-mix(in srgb, var(--pink) 60%, transparent);
     outline-offset: 0;
   }
 
   to {
-    outline: 2px solid rgb(251 73 163 / 0);
+    outline: 2px solid color-mix(in srgb, var(--pink) 0%, transparent);
     outline-offset: 7px;
   }
 }
@@ -3256,46 +3243,23 @@ body.is-resizing-chart .action-bar {
   background: var(--pink-soft);
 }
 
+/* A popover (ui/projectMenu.js; closed, it isn't rendered at all), placed
+   under its button. Its shape and motion are SELECT MENUS'. */
 .project-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
   z-index: var(--z-menu);
   display: flex;
   flex-direction: column;
   min-width: 220px;
   max-width: calc(100vw - 40px);
-  padding: var(--menu-pad);
-  border-radius: var(--r-md);
   background: var(--surface);
   box-shadow: var(--shadow-menu);
-  --motion-shift: -4px;
   opacity: 0;
-  /* Hidden, not just transparent, so a closed menu's items leave the tab order.
-     visibility flips at the end of the fade-out, which is quicker than the
-     opening (.open below). */
-  visibility: hidden;
-  transform: translateY(var(--motion-shift)) scale(var(--motion-scale));
-  transform-origin: top right;
   pointer-events: none;
-  transition: opacity var(--fast) var(--ease-panel), transform var(--fast) var(--ease-panel), visibility 0s linear var(--fast);
 }
 
 .project-menu.open {
   opacity: 1;
-  visibility: visible;
-  transform: none;
   pointer-events: auto;
-  transition: opacity var(--slow) var(--ease-panel), transform var(--slow) var(--ease-panel);
-}
-
-/* Its rows rise in like the ⋯ menu's (.tab-menu-item above). */
-.project-menu-item:nth-child(2) {
-  --i: 1;
-}
-
-.project-menu-item:nth-child(3) {
-  --i: 2;
 }
 
 .notification-panel-header h3 {
@@ -3963,8 +3927,7 @@ html.legal-page body {
     animation: none;
   }
 
-  .notification-panel,
-  .project-menu {
+  .notification-panel {
     --motion-shift: 0px;
   }
 
@@ -5265,15 +5228,17 @@ body.is-dnd-dragging .canvas-add-scope {
   color: var(--ink);
 }
 
-.tab-menu {
-  transition: --jx 160ms var(--ease-in-out), --jy 160ms var(--ease-in-out),
-    opacity 160ms var(--ease-fade), display 160ms, overlay 160ms;
-  transition-behavior: allow-discrete;
+/* Their display: flex would outrank the browser's display: none for a closed
+   popover, leaving its items in the tab order. */
+.tab-menu[popover]:not(:popover-open),
+.project-menu[popover]:not(:popover-open) {
+  display: none;
 }
 
+.tab-menu,
 .project-menu {
   transition: --jx 160ms var(--ease-in-out), --jy 160ms var(--ease-in-out),
-    opacity 160ms var(--ease-fade), visibility 0s linear 160ms, display 160ms, overlay 160ms;
+    opacity 160ms var(--ease-fade), display 160ms, overlay 160ms;
   transition-behavior: allow-discrete;
 }
 

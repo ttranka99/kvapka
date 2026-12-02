@@ -4,7 +4,7 @@
 // accessible name, so a caller can't give it one and forget the other.
 
 import { icon } from "./icon.js";
-import { reducedMotion } from "./motion.js";
+import { reducedMotion, replayClass, durationMs } from "./motion.js";
 
 /** Sets both the tooltip and the accessible name of an icon-only button. */
 export function setLabel(button, label) {
@@ -37,17 +37,7 @@ export function syncLockButton(btn, locked, title) {
   // (style.css PADLOCK), so the icon itself moves instead of being replaced.
   if (!btn.firstChild) btn.innerHTML = icon("padlock");
   // A flip pulses the button once to confirm (style.css .is-swapped).
-  if (flipped && !reducedMotion()) {
-    btn.classList.remove("is-swapped");
-    void btn.offsetWidth;   // restart the animation on a quick second flip
-    btn.classList.add("is-swapped");
-    const done = e => {
-      if (e.target !== btn) return;
-      btn.classList.remove("is-swapped");
-      btn.removeEventListener("animationend", done);
-    };
-    btn.addEventListener("animationend", done);
-  }
+  if (flipped && !reducedMotion()) replayClass(btn, "is-swapped", durationMs("--slower"));
   return true;
 }
 

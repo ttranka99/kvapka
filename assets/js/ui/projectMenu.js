@@ -74,6 +74,8 @@ export function initProjectMenu(options) {
   });
 
   fileInput.addEventListener("change", handleFile);
+  // Rows rise in one after another (--i, as popupMenu.js sets it).
+  [newItem, saveItem, openItem].forEach((item, i) => item.style.setProperty("--i", String(i)));
 
   menu.addEventListener("keydown", onMenuKeydown);
   // A popover: the browser closes it on a click outside or Esc; follow it.

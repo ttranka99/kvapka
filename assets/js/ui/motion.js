@@ -115,7 +115,8 @@ export function initFollowLight() {
     host.style.setProperty("--la", `${(Math.atan2(x - 0.5, 0.5 - y) * 180 / Math.PI + 180).toFixed(0)}deg`);
   };
   document.addEventListener("pointermove", e => {
-    if (e.pointerType === "touch") return;
+    // Nothing lit and no glass under the pointer: no frame to schedule.
+    if (e.pointerType === "touch" || (!lit && !e.target.closest?.(LIT))) return;
     last = e;
     if (!frame) frame = requestAnimationFrame(paint);
   }, { passive: true });
@@ -154,13 +155,23 @@ export function flash(id) {
 
 /* R7 on a node the caller already holds (a control row, a field). */
 export function flashEl(el) {
-  if (!el) return;
-  el.classList.remove("m-flash");
-  void el.offsetWidth;   // restart if it was already flashing
-  el.classList.add("m-flash");
-  const done = () => el.classList.remove("m-flash");
-  el.addEventListener("animationend", e => { if (e.target === el) done(); });
-  setTimeout(done, durationMs("--slower") * 4);   // the halo runs 4× --slower (style.css)
+  if (el) replayClass(el, "m-flash", durationMs("--slower") * 4);   // the halo runs 4× --slower (style.css)
+}
+
+/** Plays `className`'s one-shot animation on `el` again from the start (a
+ *  quick second call restarts it), and drops the class when it ends, or
+ *  after `backstopMs` if animationend never comes. */
+export function replayClass(el, className, backstopMs) {
+  el.classList.remove(className);
+  void el.offsetWidth;
+  el.classList.add(className);
+  const done = () => {
+    el.classList.remove(className);
+    el.removeEventListener("animationend", ended);
+  };
+  const ended = e => { if (e.target === el) done(); };
+  el.addEventListener("animationend", ended);
+  setTimeout(done, backstopMs);
 }
 
 /* R7, for a refusal: point at every locked card that blocked it. */
@@ -295,9 +306,9 @@ function flip(el, was, now) {
   el.style.height = was.height + "px";
   void el.offsetWidth;
   const reach = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(was.width - now.width), Math.abs(was.height - now.height));
-  const glide = `${GLIDE_MS}ms ${wobbleEase(overshoot(reach, CANVAS_CAP))}`;
-  // The .is-moving list with the box's three on the wobble (stopGlide clears it).
-  el.style.transition = `box-shadow var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade), transform ${glide}, width ${glide}, height ${glide}`;
+  el.style.transition = "";
+  // The box's length and curve, for .is-moving (style.css) to read.
+  el.style.setProperty("--glide", `${GLIDE_MS}ms ${wobbleEase(overshoot(reach, CANVAS_CAP))}`);
   el.classList.add("is-moving");
   el.style.transform = "";
   el.style.width = final.width;
@@ -308,7 +319,7 @@ function flip(el, was, now) {
     if (el._motionToken !== token) return;
     el._motionToken = null;
     el.classList.remove("is-moving");
-    el.style.transition = "";
+    el.style.removeProperty("--glide");
     el._motionFinal = null;
   };
   el.addEventListener("transitionend", e => {
@@ -323,6 +334,7 @@ function stopGlide(el) {
   el.classList.remove("is-moving", "m-enter--fade");
   el.style.transform = "";
   el.style.transition = "";
+  el.style.removeProperty("--glide");
   if (el._motionFinal) {
     el.style.width = el._motionFinal.width;
     el.style.height = el._motionFinal.height;

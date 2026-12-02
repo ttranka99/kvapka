@@ -42,7 +42,11 @@ export function closePopupMenu(returnFocus, byBrowser = false) {
   m.el.classList.remove("open");
   // The close transition keeps it drawn (display/overlay, allow-discrete).
   if (!byBrowser) m.el.hidePopover();
-  setTimeout(() => m.el.remove(), 170);
+  // Gone once its close transition has played (none under reduced motion);
+  // read a frame later, as a browser close is only now starting.
+  requestAnimationFrame(() => {
+    Promise.allSettled(m.el.getAnimations().map(a => a.finished)).then(() => m.el.remove());
+  });
   if (returnFocus && m.trigger.isConnected) m.trigger.focus({ preventScroll: true });
   m.onClose?.();
 }

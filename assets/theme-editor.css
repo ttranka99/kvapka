@@ -429,13 +429,13 @@ body.is-layout-dragging .lb-handle {
 .theme-field__range:active::-webkit-slider-thumb {
   background: var(--pink);
   scale: 1.35;
-  box-shadow: 0 0 0 2px var(--surface), 0 0 12px rgb(251 73 163 / .55);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 12px color-mix(in srgb, var(--pink) 55%, transparent);
 }
 
 .theme-field__range:active::-moz-range-thumb {
   background: var(--pink);
   scale: 1.35;
-  box-shadow: 0 0 0 2px var(--surface), 0 0 12px rgb(251 73 163 / .55);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 12px color-mix(in srgb, var(--pink) 55%, transparent);
 }
 
 .theme-field__range:focus-visible {

@@ -44,9 +44,9 @@ export function ctaSuccess(button, text) {
   const label = button.querySelector(".cta__label");
   const mark = button.querySelector(".cta__icon");
   if (!label || !mark || button.classList.contains("is-success")) return;
+  if (reducedMotion()) return;
   // Its own markup, not its text: a stable label holds both languages.
   const own = label.innerHTML;
-  if (reducedMotion()) return;
   button.classList.add("is-success");
   mark.innerHTML = CHECK;
   spell(label, text);
