@@ -866,9 +866,9 @@ export function renderLayout(opts) {
   canvas.style.height = Math.floor(scale(state.CANVAS_HEIGHT)) + "px";
   // Drives the font-size of every generic element label (.canvas-element-label
   // in assets/style.css), so names scale with the canvas. It is 10px at the
-  // base SCALE, clamped to stay legible (cameraMath labelSize). Mid-move the
-  // camera overwrites it right after, in placeCamera, so the labels follow
-  // the move instead of snapping to the end's size.
+  // base SCALE, clamped to stay legible (cameraMath labelSize). A camera move
+  // draws at its end scale, so this is the end's size, and the labels ride the
+  // move's transform (ui/camera.js never writes it mid-move).
   canvas.style.setProperty("--label-font-size", labelSize(state.EFFECTIVE_SCALE, state.SCALE) + "px");
   placeCamera();
 

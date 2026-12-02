@@ -25,13 +25,13 @@
 // settles it. DnD maps the pointer with visualScale() (EFFECTIVE_SCALE × k,
 // dnd/controller.js), so a drag that starts mid-move lands right.
 //
-// Text and icons follow the move too. The label font is clamped at rest
-// (cameraMath labelSize), so the end render's labels under the transform's
-// k would not match the ones on screen when the move starts, and would snap.
-// Each frame writes --label-font-size (the glyphs are sized from it) so the
-// size on screen eases from the start's to the end's on the camera's curve,
-// and --camera-inv (1 / k) for the fixed-size lock badge. Two custom
-// properties on #canvas: one style write, no render.
+// A move writes the transform and nothing else, so it runs on the compositor
+// alone: no style, layout or paint per frame, smooth at any refresh rate on
+// any GPU. Text, icons and the lock badge are drawn at the end's sizes and
+// ride the transform like the rest of the sheet (a photo zoom); at rest they
+// are exactly right, as the drawn scale is the end's. --label-font-size and
+// --camera-inv change only with a render or at rest: any write inside the
+// sheet mid-move would repaint the whole composited sheet every frame.
 //
 // Compact windows (≤900px, ui/layoutMode.js) run the same camera: the shell is
 // fixed there too (style.css § RESPONSIVE: shell), the strip is a bottom bar
@@ -94,8 +94,7 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
   let view = null;             // the view on screen (viewport px)
   let drawn = null;            // the scale the sheet is rendered at; view.scale / drawn is k
   let framed = null;           // the canvas-px region the current shot frames, for the hysteresis
-  let tween = null;            // { from, to, start, dur, e, fromLabel, toLabel }; start is set on the first frame
-  let shownLabel = null;       // the label font on screen (screen px), as placeCamera last wrote it
+  let tween = null;            // { from, to, start, dur, e }; start is set on the first frame
   let raf = 0;
   let scene = null;            // viewport size, sheet size and sceneKey(): a change cuts
   let active = false;          // false while hidden (another section has the work area)
@@ -217,12 +216,7 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
     const running = !!tween;
     // A new move starts its clock on its first frame, so the render below
     // doesn't eat into it; a retarget keeps going from now.
-    // The labels ease from the size on screen now (mid-move too) to the end's.
-    const fromLabel = shownLabel != null ? shownLabel : M.labelSize(view.scale, state.SCALE);
-    tween = {
-      from: { ...view }, to: shot.view, start: running ? performance.now() : null, dur: dur || cameraDuration(),
-      e: 0, fromLabel, toLabel: M.labelSize(shot.view.scale, state.SCALE)
-    };
+    tween = { from: { ...view }, to: shot.view, start: running ? performance.now() : null, dur: dur || cameraDuration(), e: 0 };
     // FLIP: a new move draws the sheet at its end scale now; the transform
     // starts it where it is on screen. A move retargeted mid-way keeps the
     // drawn scale (the panel's morph retargets every frame) and settles at the
@@ -337,8 +331,8 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
   const extraOf = key => key.split("|").slice(4).join("|");
 
   // Called by the renderer once the sheet is sized, and on every frame of a
-  // move: puts it where the view says, with the labels at the move's size.
-  // Writes only.
+  // move: puts it where the view says. Writes only. Mid-move only the
+  // transform (see the top of the file); at rest the labels and the badge too.
   function placeCamera() {
     const wrap = wrapper();
     if (!wrap) return;
@@ -346,16 +340,12 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
     if (!active || !view) {
       wrap.style.transform = "";
       if (canvas) canvas.style.removeProperty("--camera-inv");
-      shownLabel = null;
       return;
     }
     const f = M.flipTransform(view, drawn || view.scale);
     wrap.style.transform = M.cssTransform(f);
-    // At rest (k = 1) this is the size the render just wrote; mid-move the
-    // size on screen eases between the two ends' (cameraMath tweenLabel).
-    shownLabel = tween ? tween.fromLabel + (tween.toLabel - tween.fromLabel) * tween.e : M.labelSize(drawn || view.scale, state.SCALE);
-    if (!canvas) return;
-    const label = (tween ? M.tweenLabel(tween.fromLabel, tween.toLabel, tween.e, f.k) : shownLabel) + "px";
+    if (tween || !canvas) return;
+    const label = M.labelSize(drawn || view.scale, state.SCALE) + "px";
     if (canvas.style.getPropertyValue("--label-font-size") !== label) canvas.style.setProperty("--label-font-size", label);
     const inv = String(f.k > 0 ? 1 / f.k : 1);
     if (canvas.style.getPropertyValue("--camera-inv") !== inv) canvas.style.setProperty("--camera-inv", inv);
