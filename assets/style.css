@@ -806,6 +806,13 @@ button:active:not(:disabled),
   background: var(--surface);
 }
 
+/* The dark highlight fades out under the edit field, so the white pill
+   replaces it instead of sitting on it (the highlight's opacity is inline,
+   placeIndicator(), hence !important). */
+.tab-bar:has(.tab--editing) .tab-indicator {
+  opacity: 0 !important;
+}
+
 .tab--editing .tab-label {
   visibility: hidden;
 }

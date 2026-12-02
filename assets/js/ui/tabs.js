@@ -43,10 +43,16 @@ export function initTabsUI(options) {
     const index = getActiveTabIndex();
     renderTabBar({ index, type: "new" });
     refreshUI();
-    // A new page opens straight into rename: that is when users want it, and
-    // it shows that the pill can be renamed.
+    // A new page opens into rename: that is when users want it, and it shows
+    // that the pill can be renamed. Only once the pill has grown in and the
+    // highlight has landed under it, so the edit field never overlaps a pill
+    // still in motion (one shape at a time).
     const tabEl = tabBarEl.querySelector(".tab--active");
-    if (tabEl) startRename(tabEl, tabEl.querySelector(".tab-label"), index);
+    if (!tabEl) return;
+    const moving = [...tabEl.getAnimations(), ...indicatorEl.getAnimations()].map(a => a.finished.catch(() => {}));
+    Promise.all(moving).then(() => {
+      if (tabEl.isConnected && tabEl.classList.contains("tab--active")) startRename(tabEl, tabEl.querySelector(".tab-label"), index);
+    });
   });
 
   scrollBtnEls.forEach(btn => {
