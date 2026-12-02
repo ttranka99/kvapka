@@ -3081,8 +3081,23 @@ body.is-resizing-chart .action-bar {
     rotate 160ms var(--ease-out) var(--shackle-r-wait, 0ms);
 }
 
+/* The flip's ripple is its own outline, not the box-shadow: the unlocked,
+   hovered button's pink glass shadow (inset layers) can't blend into a ring,
+   so a shadow pulse jumped on and off there. It plays alike both ways. */
 .icon-btn.is-swapped {
-  animation: m-pulse var(--slower) var(--ease-out);
+  animation: lock-ripple var(--slower) var(--ease-out);
+}
+
+@keyframes lock-ripple {
+  from {
+    outline: 2px solid rgb(251 73 163 / .6);
+    outline-offset: 0;
+  }
+
+  to {
+    outline: 2px solid rgb(251 73 163 / 0);
+    outline-offset: 7px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
