@@ -1,8 +1,8 @@
 // assets/js/ui/thumb.js
 //
-// The sliding thumb of a segmented control (style.css .has-thumb): one slate
-// pill that slides to the chosen option instead of each option lighting its
-// own background. The one path for every switcher: the Template card's scope
+// The sliding thumb of a segmented control (style.css .has-thumb): one ink
+// glass pill (a .thumb element, .glass--ink) that slides to the chosen option
+// instead of each option lighting its own background. The one path for every switcher: the Template card's scope
 // and slicer placement, and every segmented row elements/styleControls.js
 // choiceField() builds (Customize Elements, Custom Layout).
 //
@@ -17,7 +17,11 @@ const options = group => Array.from(group.children).filter(node => node.tagName 
  *  landed, so the first paint doesn't animate it in from option one. */
 export function initThumb(group) {
   group.classList.add("has-thumb");
-  glassWhileMoving(group, "::before");
+  const thumb = document.createElement("span");
+  thumb.className = "thumb glass glass--ink";
+  thumb.setAttribute("aria-hidden", "true");
+  group.prepend(thumb);
+  glassWhileMoving(thumb);
   group.style.setProperty("--thumb-count", String(options(group).length));
   syncThumb(group);
   requestAnimationFrame(() => requestAnimationFrame(() => { group.dataset.ready = ""; }));

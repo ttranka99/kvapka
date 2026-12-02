@@ -1351,6 +1351,7 @@ button:active:not(:disabled),
 }
 
 .lp-indicator i {
+  position: relative;   /* the ink glass's light layers sit in it */
   display: block;
   width: 100%;
   height: 100%;
@@ -1768,8 +1769,8 @@ body .lp-card.is-folding {
   isolation: isolate;
 }
 
-.has-thumb::before {
-  content: "";
+/* The thumb is a real element (thumb.js), so it can be ink glass (.glass--ink). */
+.has-thumb > .thumb {
   position: absolute;
   z-index: -1;
   top: 3px;
@@ -1780,18 +1781,19 @@ body .lp-card.is-folding {
   background: var(--ink-solid);
   box-shadow: var(--ink-shadow);
   transform: translateX(calc(var(--thumb-step, 0) * (100% + var(--thumb-gap))));
+  pointer-events: none;
 }
 
-.has-thumb[data-ready]::before {
+.has-thumb[data-ready] > .thumb {
   transition: transform var(--slow) var(--ease-out), scale var(--base) var(--ease-out),
     background-color var(--base) var(--ease-fade), box-shadow var(--base) var(--ease-fade);
 }
 
-/* Liquid glass in motion (ui/motion.js glassWhileMoving): while a thumb or
-   the page-pill highlight slides it is clear glass, a little swollen, with a
-   bright rim; it settles back into the flat ink pill when it lands. */
-.has-thumb.is-moving::before,
-.tab-indicator.is-moving {
+/* Liquid glass in motion (ui/motion.js glassWhileMoving): while an ink glass
+   pill slides (a thumb, the page-pill highlight) it is clear glass, a little
+   swollen, with a bright rim; its light fades and returns when it lands. */
+.glass--ink.is-moving {
+  --tint-on: 0;
   scale: 1.06;
   background-color: rgb(18 19 22 / .55);
   box-shadow: inset 0 0 0 1.2px rgb(255 255 255 / .55), inset 0 1px 2px rgb(255 255 255 / .35), var(--ink-shadow);
@@ -1808,7 +1810,7 @@ body .lp-card.is-folding {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .has-thumb[data-ready]::before {
+  .has-thumb[data-ready] > .thumb {
     transition: none;
   }
 }
@@ -5034,9 +5036,11 @@ body.is-dnd-dragging .canvas-add-scope {
   --tint-on: 1;
 }
 
-/* Ink glass: the engaged lock and the action bar. */
-.element-controls .is-on,
-.action-bar {
+/* Ink glass (.glass--ink): the action bar and the active pills (the page
+   pill's highlight, the switch thumbs, the strip's marker), and the engaged
+   lock as a state. */
+.glass--ink,
+.element-controls .is-on {
   --tint-light: #4a4f5c;
   --tint-deep: #000;
   --tint-rgb: 10 12 18;
@@ -5351,7 +5355,10 @@ body.is-dnd-dragging .canvas-add-scope {
   color: var(--on-accent);
 }
 
-.view-switch[data-view="visual"]:not(.is-moving)::before {
+/* Visuals: the same glass thumb in the pink tint. */
+.view-switch[data-view="visual"] > .thumb:not(.is-moving) {
+  --tint-light: #ffb0d8;
+  --tint-deep: #c2257a;
   background-color: var(--pink);
 }
 

@@ -29,7 +29,7 @@ export function initTabsUI(options) {
   // One highlight for the whole bar. It survives the rebuilds (they re-attach
   // it) so it can slide from the old active pill to the new one.
   indicatorEl = document.createElement("span");
-  indicatorEl.className = "tab-indicator tab-indicator--instant";
+  indicatorEl.className = "tab-indicator glass glass--ink tab-indicator--instant";
   indicatorEl.setAttribute("aria-hidden", "true");
   glassWhileMoving(indicatorEl);
   tabBarEl.appendChild(indicatorEl);

@@ -68,7 +68,7 @@ export const actionBarMode = () => wantsActionBar(coarseQuery().matches, isStack
 
 function build() {
   barEl = document.createElement("div");
-  barEl.className = "action-bar glass";
+  barEl.className = "action-bar glass glass--ink";
   barEl.setAttribute("role", "toolbar");
   barEl.dataset.side = "below";
   lockBtn = document.createElement("button");
