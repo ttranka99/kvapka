@@ -89,6 +89,24 @@ export function wobbleEase(f) {
    listener, once a frame, for mouse and pen only; leaving clears them and the
    CSS eases the light back to rest. Nothing under reduced motion. */
 const LIT = ".glass:not(.action-bar)";   // the bar itself is glass; only its buttons follow the pointer
+// A glass pill behind the controls it marks (a switch thumb, the page pill's
+// highlight, the strip's marker) takes no pointer: it lights from the control
+// over it. Its group is the ancestor that holds it.
+const BEHIND = ".glass--behind";
+const BEHIND_GROUP = `:has(> ${BEHIND}, > * > ${BEHIND})`;
+
+// The glass under the pointer: the hovered glass itself, or the pill behind it.
+function hostOf(e) {
+  const own = e.target.closest?.(LIT);
+  if (own && !own.matches(BEHIND)) return own;
+  const group = e.target.closest?.(BEHIND_GROUP);
+  if (!group) return null;
+  for (const pill of group.querySelectorAll(BEHIND)) {
+    const r = pill.getBoundingClientRect();
+    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return pill;
+  }
+  return null;
+}
 
 export function initFollowLight() {
   let lit = null;
@@ -102,7 +120,7 @@ export function initFollowLight() {
   };
   const paint = () => {
     frame = 0;
-    const host = reducedMotion() ? null : last.target.closest?.(LIT);
+    const host = reducedMotion() ? null : hostOf(last);
     if (host !== lit) clear();
     if (!host) return;
     lit = host;
@@ -115,8 +133,8 @@ export function initFollowLight() {
     host.style.setProperty("--la", `${(Math.atan2(x - 0.5, 0.5 - y) * 180 / Math.PI + 180).toFixed(0)}deg`);
   };
   document.addEventListener("pointermove", e => {
-    // Nothing lit and no glass under the pointer: no frame to schedule.
-    if (e.pointerType === "touch" || (!lit && !e.target.closest?.(LIT))) return;
+    // Nothing lit and no glass (or glass pill's group) under the pointer: no frame to schedule.
+    if (e.pointerType === "touch" || (!lit && !e.target.closest?.(`${LIT}, ${BEHIND_GROUP}`))) return;
     last = e;
     if (!frame) frame = requestAnimationFrame(paint);
   }, { passive: true });

@@ -18,7 +18,7 @@ const options = group => Array.from(group.children).filter(node => node.tagName 
 export function initThumb(group) {
   group.classList.add("has-thumb");
   const thumb = document.createElement("span");
-  thumb.className = "thumb glass glass--ink";
+  thumb.className = "thumb glass glass--ink glass--behind";
   thumb.setAttribute("aria-hidden", "true");
   group.prepend(thumb);
   glassWhileMoving(thumb);
