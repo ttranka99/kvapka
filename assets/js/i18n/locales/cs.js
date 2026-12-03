@@ -98,13 +98,13 @@ export default {
   "jsonPanel.applyKey": "Použít (Ctrl+Enter)",
   "jsonPanel.stale": "Stránky se na plátně změnily.",
   "jsonPanel.reload": "Načíst znovu",
-  "jsonPanel.applied": "Projekt použit.",
+  "jsonPanel.applied": "Projekt aplikován.",
   // {count} je počet oprav (1 a více).
   "jsonPanel.appliedRepairs": {
-    one: "Projekt použit s {count} opravou. Podrobnosti jsou v panelu.",
-    few: "Projekt použit s {count} opravami. Podrobnosti jsou v panelu.",
-    many: "Projekt použit s {count} opravami. Podrobnosti jsou v panelu.",
-    other: "Projekt použit s {count} opravami. Podrobnosti jsou v panelu."
+    one: "Projekt aplikován s {count} opravou. Podrobnosti jsou v panelu.",
+    few: "Projekt aplikován s {count} opravami. Podrobnosti jsou v panelu.",
+    many: "Projekt aplikován s {count} opravami. Podrobnosti jsou v panelu.",
+    other: "Projekt aplikován s {count} opravami. Podrobnosti jsou v panelu."
   },
   "jsonPanel.reverted": "Vráceno k projektu před posledním použitím.",
   "jsonPanel.copied": "Hlášení zkopírováno.",
@@ -745,7 +745,7 @@ export default {
   "elements.theme.deleteNamed": "Smazat motiv {name}",
   "elements.theme.deleteTitle": "Smazat tento motiv?",
   "elements.theme.deleteText": "Motiv „{name}“ se odstraní z tohoto prohlížeče. Projekty, které ho už používají, si ponechají vlastní kopii.",
-  "elements.theme.applied": "Motiv „{name}“ je použit.",
+  "elements.theme.applied": "Motiv „{name}“ je aplikován.",
   "elements.theme.fail": "Motiv se nepodařilo načíst: {reason}",
   "elements.theme.err.tooLarge": "soubor je příliš velký.",
   "elements.theme.err.invalidJson": "není to platný JSON.",
