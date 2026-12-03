@@ -58,12 +58,26 @@
     <svg class="icon-sprite" width="0" height="0" aria-hidden="true">
         <defs>
             <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></g></symbol>
-            <!-- The drop mark (assets/img/logo.svg): the strip's logo and the stacked top row's. -->
-            <symbol id="i-brand" viewBox="0 0 1024 1024"><g fill="currentColor">
-                    <path d="M511.876 76.4281L628.595 202.824C727.646 312.25 839.375 444.481 841.529 600.464C841.661 609.978 841.194 619.449 840.72 628.948C778.332 668.978 720.338 672.967 648.241 657.941C633.756 654.922 619.458 650.858 605.072 647.424C587.693 643.107 570.092 639.738 552.347 637.333C544.53 619.653 540.224 600.622 539.667 581.299C537.648 508.99 584.908 432.698 633.043 382.1C607.157 384.176 585.816 388.451 560.846 395.052C532.372 403.031 504.645 413.464 477.975 426.235C350.708 487.171 252.299 590.465 205.218 724.19C191.809 688.992 184.187 651.856 182.648 614.222C181.603 588.939 184.353 562.52 189.284 537.742C213.237 417.379 295.027 316.731 374.136 226.821C419.507 176.196 465.423 126.062 511.876 76.4281Z"/>
-                    <path d="M832.964 673.952L833.482 674.735C832.419 682.459 827.763 698.414 825.33 706.014C811.614 750.057 788.762 790.711 758.265 825.321C701.36 890.696 620.905 930.907 534.46 937.178C463.203 942.356 392.26 923.564 332.911 883.79C317.276 873.34 306.923 864.808 292.928 852.628C269.319 830.36 256.958 815.681 238.133 789.429C254.1 774.402 266.824 762.9 284.393 749.589C362.806 690.18 454.925 662.39 552.741 679.733C579.524 684.481 602.037 691.042 628.47 697.107C702.569 714.111 766.192 712.563 832.964 673.952Z"/>
-                    
-                </g></symbol>
+            <!-- The kvapka mark in pink jelly (design/mark/build.py): the strip's logo and the stacked top row's.
+                 Its gradient and filter sit beside it; flat masters are assets/img/logo.svg. -->
+            <linearGradient id="brand-body" x1="0" y1="32" x2="0" y2="224" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#ffa3d4"/><stop offset=".55" stop-color="#fd6bb6"/><stop offset="1" stop-color="#f53e98"/></linearGradient>
+            <filter id="brand-jelly" x="-25%" y="-40%" width="150%" height="190%" color-interpolation-filters="sRGB">
+            <feGaussianBlur in="SourceAlpha" stdDeviation="21.6"/><feOffset dy="28.8" result="gb"/><feFlood flood-color="#cf3c86" flood-opacity=".34"/><feComposite in2="gb" operator="in" result="glow"/>
+            <feOffset in="SourceAlpha" dy="-24" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out" result="bot"/>
+            <feGaussianBlur in="bot" stdDeviation="8.4" result="botb"/><feFlood flood-color="#a0105c" flood-opacity=".95"/>
+            <feComposite in2="botb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="shade"/>
+            <feOffset in="SourceAlpha" dy="21.6" result="dn"/><feComposite in="SourceAlpha" in2="dn" operator="out" result="topb"/>
+            <feGaussianBlur in="topb" stdDeviation="12" result="topbb"/><feFlood flood-color="#fff" flood-opacity=".55"/>
+            <feComposite in2="topbb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="sheen"/>
+            <feMorphology in="SourceAlpha" operator="erode" radius="5.76" result="er"/>
+            <feOffset in="SourceAlpha" dx="3.6" dy="8.4" result="dn2"/>
+            <feComposite in="SourceAlpha" in2="dn2" operator="out" result="lit"/><feComposite in="lit" in2="er" operator="out" result="edge"/>
+            <feGaussianBlur in="edge" stdDeviation="1.44" result="edgeb"/><feFlood flood-color="#fff" flood-opacity=".8"/>
+            <feComposite in2="edgeb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="rim"/>
+            <feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/><feMergeNode in="shade"/><feMergeNode in="sheen"/><feMergeNode in="rim"/></feMerge>
+            </filter>
+            <symbol id="i-brand" viewBox="0 -31 318 318" overflow="visible"><path fill="url(#brand-body)" filter="url(#brand-jelly)" d="M16.00 61.00A29 29 0 0 1 74.00 61.00V104.92A8 8 0 0 0 87.66 110.58L138.12 60.12A96 96 0 1 1 138.12 195.88L87.66 145.42A8 8 0 0 0 74.00 151.08V195.00A29 29 0 0 1 16.00 195.00Z"/></symbol>
             <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
             <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
             <!-- The lock button: one padlock whose shackle lifts and swings (style.css PADLOCK). -->

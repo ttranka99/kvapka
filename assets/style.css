@@ -1082,8 +1082,7 @@ button:active:not(:disabled),
   padding: 8px 12px 12px;
 }
 
-/* ---- The logo, tops the strip in the reference's avatar circle: the drop mark, white
-   on pink. A hairline under it. In expanded mode the name sits beside it. */
+/* ---- The logo tops the strip: the kvapka mark in pink jelly. A hairline under it. In expanded mode the name sits beside it. */
 .lp-strip-top {
   flex: none;
   width: var(--lp-expanded-w);
@@ -1100,18 +1099,15 @@ button:active:not(:disabled),
 }
 
 .lp-logo {
-  color: var(--ink);
   text-decoration: none;
 }
 
-.lp-logo .lp-ico {
-  color: var(--on-accent);
-  background: var(--pink);
-  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--pink) 80%, transparent);
-}
-
-.lp-logo:hover .lp-ico {
-  background: var(--pink-hover);
+/* No disc: the jelly mark itself (#i-brand carries its own gradient, sheen and glow). */
+.lp-logo .lp-ico svg,
+.stage-logo .brand-mark {
+  width: 36px;
+  height: 36px;
+  overflow: visible;
 }
 
 .lp-logo:active {
@@ -1124,7 +1120,9 @@ button:active:not(:disabled),
   outline-offset: 2px;
 }
 
+/* The name in full ink: .lp-strip-btn's --ink-2 is for the section rows. */
 .lp-logo .lp-label {
+  color: var(--ink);
   font-size: var(--fs-xl);
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -4169,9 +4167,6 @@ html.legal-page body {
     place-items: center;
     width: 36px;
     height: 36px;
-    border-radius: 50%;
-    color: var(--on-accent);
-    background: var(--pink);
   }
 
   .stage-head .tab-strip {
