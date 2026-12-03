@@ -159,7 +159,8 @@ export function initActionBar(d) {
     if (e.detail && e.detail.id) timer = setTimeout(settle, SETTLE_FALLBACK_MS);
   });
   window.addEventListener("kvapka:camera-settled", () => { if (deps.selectedId()) settle(); });
-  document.addEventListener("kvapka:occlusion", e => { occlusion = e.detail || null; syncActionBar(); });
+  // Only the left panel's sheet: another source ({ source, rect }) floats elsewhere.
+  document.addEventListener("kvapka:occlusion", e => { if (e.detail?.source) return; occlusion = e.detail || null; syncActionBar(); });
   window.addEventListener("resize", () => syncActionBar());
   coarseQuery().addEventListener?.("change", () => syncActionBar());
   syncActionBar();

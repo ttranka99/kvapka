@@ -2325,8 +2325,8 @@ select {
   align-items: center;
   gap: 8px;
   /* Compact: lifted above the bottom sheet (ui/fitChip.js --corner-lift),
-     gone when the sheet leaves no room. */
-  translate: 0 calc(-1 * var(--corner-lift, 0px));
+     gone when the sheet leaves no room. Slid left of the JSON panel (--corner-push). */
+  translate: calc(-1 * var(--corner-push, 0px)) calc(-1 * var(--corner-lift, 0px));
   transition: translate var(--slow) var(--ease-out), opacity var(--fast) var(--ease-fade);
 }
 

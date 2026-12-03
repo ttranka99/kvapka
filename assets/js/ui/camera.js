@@ -157,12 +157,15 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
       bottom: r.height - px(cs.paddingBottom)
     };
     const floating = strip(r, shift);
-    const local = occlusion(r, shift) || floating;
+    // The strip, then one rect or a list (a card on the left, a panel on the
+    // right): each takes its side of the free area in turn. A card covers the
+    // strip, so it only pushes further.
+    const local = [floating, occlusion(r, shift)].flat().filter(Boolean);
     return {
       rect: r,
       content,
       base: M.freeRect(content, floating),
-      free: M.freeRect(content, local),
+      free: local.reduce((free, o) => M.freeRect(free, o), content),
       sheet: sizeOf(),
       local
     };
@@ -469,7 +472,9 @@ export function createCamera({ viewport, wrapper, sheet, sizeOf, boxesOf, occlus
 
 // --- Studio's camera ----------------------------------------------------------------
 
-let panel;                   // the panel's last rect (client px); undefined until it says
+// What covers the stage, by source (client px): "panel" is the left panel's
+// card or sheet; another source names itself (the JSON panel's "json").
+const covers = new Map();
 
 const mainEl = () => document.querySelector(".main");
 
@@ -492,7 +497,7 @@ const studio = createCamera({
   fixed: () => document.querySelectorAll("#canvas > .canvas-element.selected > .element-controls"),
   sizeOf: () => ({ w: state.CANVAS_WIDTH, h: state.CANVAS_HEIGHT }),
   boxesOf: () => state.getLayout().boxes,
-  occlusion: r => (panel ? { left: panel.left - r.left, top: panel.top - r.top, right: panel.right - r.left, bottom: panel.bottom - r.top, edge: panel.edge } : null),
+  occlusion: r => [...covers.values()].map(c => ({ left: c.left - r.left, top: c.top - r.top, right: c.right - r.left, bottom: c.bottom - r.top, edge: c.edge })),
   strip: studioStrip,
   sceneKey: () => getActiveTabIndex() + "|" + state.activeTemplate,
   settled: () => window.dispatchEvent(new Event("kvapka:camera-settled"))
@@ -571,7 +576,10 @@ for (const type of ["pointerdown", "keydown", "wheel", "touchstart"]) {
 }
 
 document.addEventListener("kvapka:occlusion", e => {
-  panel = e.detail || undefined;
+  // The left panel sends its rect or null; another source sends { source, rect }.
+  const d = e.detail;
+  const [source, rect] = d?.source ? [d.source, d.rect] : ["panel", d];
+  if (rect) covers.set(source, rect); else covers.delete(source);
   // In the frame of the click that caused it, with the selection's own move.
   if (touched) studio.retargetSoon({ hold: true });
   else studio.retarget({ hold: true, animate: false });
