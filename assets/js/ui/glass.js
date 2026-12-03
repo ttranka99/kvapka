@@ -94,7 +94,7 @@ function drawMap(w, h, r) {
       const ox = Math.max(qx, 0), oy = Math.max(qy, 0);
       const outside = Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0) - rr;
       const d = -outside;   // px in from the edge
-      let vx = 0, vy = 0, rim = 0;
+      let vx = 0, vy = 0, weight = 0;
       if (d >= 0 && d < BEZEL && max > 0) {
         let nx, ny;
         if (ox > 0 || oy > 0) { const l = Math.hypot(ox, oy); nx = ox / l; ny = oy / l; }
@@ -104,12 +104,12 @@ function drawMap(w, h, r) {
         vx = Math.sign(x) * nx * m;
         vy = Math.sign(y) * ny * m;
         const u = d / BEZEL;
-        rim = 1 - u * u * (3 - 2 * u);   // 1 at the edge, easing to 0 where the bezel ends
+        weight = 1 - u * u * (3 - 2 * u);   // 1 at the edge, easing to 0 where the bezel ends
       }
       const o = (py * W + px) * 4;
       img.data[o] = 128 + Math.round(vx * 127);
       img.data[o + 1] = 128 + Math.round(vy * 127);
-      img.data[o + 2] = Math.round(rim * 255);
+      img.data[o + 2] = Math.round(weight * 255);
     }
   }
   ctx.putImageData(img, 0, 0);
