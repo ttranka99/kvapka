@@ -63,6 +63,7 @@ export default {
   "project.new": "New project",
   "project.save": "Save project",
   "project.open": "Open project…",
+  "project.editJson": "Edit as JSON…",
   // Tooltip on "New project" and "Open project" while the template editor is open.
   "project.replaceDisabled": "Close the template editor first.",
   // New project with nothing unsaved: a plain confirmation.
@@ -86,6 +87,30 @@ export default {
   "project.damaged": "This project file is damaged or was edited by hand, so it wasn't opened. Your pages are unchanged.",
   "project.tooLarge": "This file is too large to be a kvapka project.",
   "project.readFailed": "The file couldn't be read.",
+
+  // --- Project as JSON (the right panel, ui/jsonPanel.js) ----------------
+  "jsonPanel.title": "Project JSON",
+  "jsonPanel.sub": "Edit every page as text, then apply.",
+  "jsonPanel.close": "Close",
+  "jsonPanel.format": "Format",
+  "jsonPanel.copy": "Copy report",
+  "jsonPanel.revert": "Revert",
+  "jsonPanel.apply": "Apply",
+  "jsonPanel.applyKey": "Apply (Ctrl+Enter)",
+  "jsonPanel.stale": "The pages changed on the canvas.",
+  "jsonPanel.reload": "Reload",
+  "jsonPanel.applied": "Project applied.",
+  // {count} is how many things were repaired (1 or more).
+  "jsonPanel.appliedRepairs": {
+    one: "Project applied with {count} repair. See the panel.",
+    other: "Project applied with {count} repairs. See the panel."
+  },
+  "jsonPanel.reverted": "Back to the project before the last apply.",
+  "jsonPanel.copied": "Report copied.",
+  "jsonPanel.copyFailed": "The report couldn't be copied.",
+  "jsonPanel.discardTitle": "Discard the JSON edits?",
+  "jsonPanel.discardMessage": "Your changes to the text haven't been applied and will be lost.",
+  "jsonPanel.discard": "Discard",
 
   // --- Notifications (bell panel) ---------------------------------------
   "notifications.title": "Notifications",

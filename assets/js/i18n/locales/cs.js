@@ -62,6 +62,7 @@ export default {
   "project.new": "Nový projekt",
   "project.save": "Uložit projekt",
   "project.open": "Otevřít projekt…",
+  "project.editJson": "Upravit jako JSON…",
   // Tooltip on "New project" and "Open project" while the template editor is open.
   "project.replaceDisabled": "Nejprve zavřete editor šablony.",
   // New project with nothing unsaved: a plain confirmation.
@@ -85,6 +86,32 @@ export default {
   "project.damaged": "Soubor projektu je poškozený nebo ručně upravený, proto nebyl otevřen. Vaše stránky zůstaly beze změny.",
   "project.tooLarge": "Soubor je příliš velký na projekt kvapka.",
   "project.readFailed": "Soubor se nepodařilo přečíst.",
+
+  // --- Projekt jako JSON (pravý panel, ui/jsonPanel.js) ------------------
+  "jsonPanel.title": "JSON projektu",
+  "jsonPanel.sub": "Upravte všechny stránky jako text a použijte.",
+  "jsonPanel.close": "Zavřít",
+  "jsonPanel.format": "Formátovat",
+  "jsonPanel.copy": "Kopírovat hlášení",
+  "jsonPanel.revert": "Vrátit",
+  "jsonPanel.apply": "Použít",
+  "jsonPanel.applyKey": "Použít (Ctrl+Enter)",
+  "jsonPanel.stale": "Stránky se na plátně změnily.",
+  "jsonPanel.reload": "Načíst znovu",
+  "jsonPanel.applied": "Projekt použit.",
+  // {count} je počet oprav (1 a více).
+  "jsonPanel.appliedRepairs": {
+    one: "Projekt použit s {count} opravou. Podrobnosti jsou v panelu.",
+    few: "Projekt použit s {count} opravami. Podrobnosti jsou v panelu.",
+    many: "Projekt použit s {count} opravami. Podrobnosti jsou v panelu.",
+    other: "Projekt použit s {count} opravami. Podrobnosti jsou v panelu."
+  },
+  "jsonPanel.reverted": "Vráceno k projektu před posledním použitím.",
+  "jsonPanel.copied": "Hlášení zkopírováno.",
+  "jsonPanel.copyFailed": "Hlášení se nepodařilo zkopírovat.",
+  "jsonPanel.discardTitle": "Zahodit úpravy JSON?",
+  "jsonPanel.discardMessage": "Změny textu nebyly použity a budou ztraceny.",
+  "jsonPanel.discard": "Zahodit",
 
   // --- Notifications (bell panel) ---------------------------------------
   "notifications.title": "Oznámení",

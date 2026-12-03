@@ -2386,6 +2386,125 @@ select {
 }
 
 /* ----------------------------------------------------
+   JSON PANEL — the whole project as JSON (ui/jsonPanel.js):
+   the left card mirrored on the stage's right, a gutter
+   below the head and in from the edge. It rises out of
+   the Project button (top right) and leaves the same way.
+-----------------------------------------------------*/
+.json-panel {
+  position: absolute;
+  top: calc(var(--stage-head) + var(--gutter));
+  right: calc(var(--stage-inset) + var(--gutter));
+  bottom: calc(var(--stage-inset) + var(--gutter));
+  z-index: var(--z-panel);
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 42%);
+  border-radius: var(--r-panel);
+  overflow: hidden;
+  --motion-origin: top right;
+}
+
+.json-panel[hidden],
+.json-panel-stale[hidden] {
+  display: none;
+}
+
+.json-panel-stale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 14px 8px 20px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+/* Inside the panel's padding: half its radius (concentric radii). */
+.json-panel-text {
+  flex: 1;
+  min-height: 120px;
+  margin: 0 14px 0 20px;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: calc(var(--r-panel) / 2);
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--fs-sm) / 1.5 ui-monospace, "Cascadia Code", Consolas, monospace;
+  tab-size: 2;
+  resize: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+  transition: border-color var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade);
+}
+
+.json-panel-text:focus-visible {
+  outline: none;
+  border-color: var(--pink);
+  box-shadow: 0 0 0 3px var(--pink-ring);
+}
+
+.json-panel-report {
+  flex: none;
+  max-height: 30%;
+  margin: 8px 14px 0 20px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  scrollbar-width: thin;
+}
+
+.json-panel-report:empty {
+  display: none;
+}
+
+/* Rows rise in 30ms apart (rule 3); held hidden until their turn. */
+.json-panel-row {
+  padding: 3px 0;
+  animation-delay: calc(var(--i, 0) * 30ms);
+  animation-fill-mode: backwards;
+  overflow-wrap: anywhere;
+}
+
+.json-panel-row code {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-weight: 600;
+}
+
+.json-panel-row.is-error {
+  color: var(--error);
+}
+
+.json-panel-row.is-repair {
+  color: var(--warning);
+}
+
+.json-panel-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 14px 16px 20px;
+}
+
+#json-panel-format {
+  margin-right: auto;
+}
+
+/* Compact: the stage's whole area under its head, so the page pills stay. */
+@media (max-width: 900px) {
+  .json-panel {
+    top: var(--stage-head);
+    right: var(--stage-inset);
+    bottom: var(--stage-inset);
+    left: var(--stage-inset);
+    width: auto;
+  }
+}
+
+/* ----------------------------------------------------
    CANVAS ELEMENTS — white cards, a grey glyph naming
    the kind, pink only on hover / selection.
 -----------------------------------------------------*/
@@ -4910,6 +5029,7 @@ body.is-dnd-dragging .canvas-add-scope {
 .section-card,
 .tab-menu,
 .project-menu,
+.json-panel,
 .lp-more,
 .toast {
   background: var(--lg-light), rgb(255 255 255 / .85);
@@ -4922,6 +5042,7 @@ body.is-dnd-dragging .canvas-add-scope {
 .section-card,
 .tab-menu,
 .project-menu,
+.json-panel,
 .lp-more,
 .toast {
   -webkit-backdrop-filter: var(--lg-filter);
@@ -4957,6 +5078,7 @@ body.is-dnd-dragging .canvas-add-scope {
   .section-card,
   .tab-menu,
   .project-menu,
+  .json-panel,
   .lp-more,
   .toast {
     background: var(--surface);
@@ -4971,6 +5093,7 @@ body.is-dnd-dragging .canvas-add-scope {
   .section-card,
   .tab-menu,
   .project-menu,
+  .json-panel,
   .lp-more,
   .toast {
     box-shadow: 0 0 0 1px var(--line-strong), var(--lg-shadow);

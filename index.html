@@ -120,6 +120,7 @@
             <symbol id="i-folder" viewBox="0 0 24 24"><g fill="none"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></g></symbol>
             <symbol id="i-doc-new" viewBox="0 0 24 24"><g fill="none"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5M12 11v6m-3-3h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
             <symbol id="i-doc-save" viewBox="0 0 24 24"><g fill="none"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 3v5h7V3M8 21v-6h8v6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 4c-2 0-3 1-3 3v2.5c0 1.2-.8 2.5-2 2.5 1.2 0 2 1.3 2 2.5V17c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2.5c0 1.2.8 2.5 2 2.5-1.2 0-2 1.3-2 2.5V17c0 2-1 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
             <symbol id="i-upload" viewBox="0 0 24 24"><g fill="none"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
             <symbol id="i-download" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="arrow" d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></g></symbol>
             <symbol id="i-reset" viewBox="0 0 24 24"><g fill="none"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
@@ -427,6 +428,10 @@
                                     <svg aria-hidden="true"><use href="#i-upload"/></svg>
                                     <span data-i18n="project.open"></span>
                                 </button>
+                                <button type="button" id="project-json" class="project-menu-item" role="menuitem">
+                                    <svg aria-hidden="true"><use href="#i-code"/></svg>
+                                    <span data-i18n="project.editJson"></span>
+                                </button>
                             </div>
                             <input type="file" id="project-file" accept=".json,application/json" hidden tabindex="-1" />
                         </div>
@@ -465,6 +470,30 @@
                 </div>
                 <button type="button" id="fit-chip" class="fit-chip" data-i18n-title="stage.fitAll"></button>
             </div>
+            <!-- The whole project as JSON, edited and applied in place (ui/jsonPanel.js). -->
+            <aside id="json-panel" class="json-panel" role="region" aria-labelledby="json-panel-title" hidden>
+                <div class="lp-card-head">
+                    <div class="lp-card-titles">
+                        <h2 id="json-panel-title" class="lp-card-title" data-i18n="jsonPanel.title"></h2>
+                        <p class="lp-card-sub" data-i18n="jsonPanel.sub"></p>
+                    </div>
+                    <button type="button" id="json-panel-close" class="lp-close" data-i18n-aria-label="jsonPanel.close" data-i18n-title="jsonPanel.close">
+                        <svg aria-hidden="true"><use href="#i-close"/></svg>
+                    </button>
+                </div>
+                <p id="json-panel-stale" class="json-panel-stale m-reveal" hidden>
+                    <span data-i18n="jsonPanel.stale"></span>
+                    <button type="button" id="json-panel-reload" class="btn btn-ghost" data-i18n="jsonPanel.reload"></button>
+                </p>
+                <textarea id="json-panel-text" class="json-panel-text" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" data-i18n-aria-label="jsonPanel.title"></textarea>
+                <ul id="json-panel-report" class="json-panel-report" aria-live="polite"></ul>
+                <div class="json-panel-actions">
+                    <button type="button" id="json-panel-format" class="btn btn-ghost" data-i18n="jsonPanel.format"></button>
+                    <button type="button" id="json-panel-copy" class="btn btn-ghost" data-i18n="jsonPanel.copy" hidden></button>
+                    <button type="button" id="json-panel-revert" class="btn btn-secondary" data-i18n="jsonPanel.revert" disabled></button>
+                    <button type="button" id="json-panel-apply" class="btn btn-primary glass squash" data-i18n="jsonPanel.apply" data-i18n-title="jsonPanel.applyKey"></button>
+                </div>
+            </aside>
         </main>
 
         <!-- The rail's "Customize Elements" section (ui/rail.js), built by

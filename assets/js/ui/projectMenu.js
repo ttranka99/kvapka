@@ -28,6 +28,7 @@ import { addWarning } from "./warnings.js";
 import { confirmDialog, choiceDialog } from "./dialog.js";
 import { handleMenuKey } from "./menuController.js";
 import { placeMenu } from "./popupMenu.js";
+import { openJsonPanel } from "./jsonPanel.js";
 import { t } from "../i18n/i18n.js";
 
 // Only the file's name is shown back, cut to this length.
@@ -38,6 +39,7 @@ let menu;
 let newItem;
 let saveItem;
 let openItem;
+let jsonItem;
 let fileInput;
 let refreshUI;
 
@@ -48,8 +50,9 @@ export function initProjectMenu(options) {
   newItem = document.getElementById("project-new");
   saveItem = document.getElementById("project-save");
   openItem = document.getElementById("project-open");
+  jsonItem = document.getElementById("project-json");
   fileInput = document.getElementById("project-file");
-  if (!button || !menu || !newItem || !saveItem || !openItem || !fileInput) return;
+  if (!button || !menu || !newItem || !saveItem || !openItem || !jsonItem || !fileInput) return;
 
   button.addEventListener("click", e => {
     e.stopPropagation();
@@ -73,9 +76,14 @@ export function initProjectMenu(options) {
     fileInput.click();
   });
 
+  jsonItem.addEventListener("click", () => {
+    close();
+    openJsonPanel();
+  });
+
   fileInput.addEventListener("change", handleFile);
   // Rows rise in one after another (--i, as popupMenu.js sets it).
-  [newItem, saveItem, openItem].forEach((item, i) => item.style.setProperty("--i", String(i)));
+  [newItem, saveItem, openItem, jsonItem].forEach((item, i) => item.style.setProperty("--i", String(i)));
 
   menu.addEventListener("keydown", onMenuKeydown);
   // A popover: the browser closes it on a click outside or Esc; follow it.
@@ -132,13 +140,13 @@ async function newProject() {
   button.focus();
 }
 
-const enabledItems = () => [newItem, saveItem, openItem].filter(item => !item.disabled);
+const enabledItems = () => [newItem, saveItem, openItem, jsonItem].filter(item => !item.disabled);
 
 function open() {
   // No page swap while the template editor is open: its draft belongs to
   // the live page.
   const editorOpen = document.body.classList.contains("theme-editor-open");
-  for (const item of [newItem, openItem]) {
+  for (const item of [newItem, openItem, jsonItem]) {
     item.disabled = editorOpen;
     item.title = editorOpen ? t("project.replaceDisabled") : "";
   }
