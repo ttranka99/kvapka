@@ -4,6 +4,7 @@ import { addWarning, renderWarnings } from "./ui/warnings.js";
 import { initResizeEvents } from "./events/resizeEvents.js";
 import { initExportEvents } from "./export/exportPowerBI.js";
 import { initProjectMenu } from "./ui/projectMenu.js";
+import { initJsonPanel } from "./ui/jsonPanel.js";
 import { renderLayout, refreshHeaderText } from "./ui/renderLayout.js";
 import { stageMoving } from "./ui/camera.js";
 import { initTabs } from "./state/tabs.js";
@@ -175,13 +176,14 @@ function start() {
   initResizeEvents();
   initExportEvents();
   initProjectMenu({ refreshUI: refreshUIFromState });
+  initJsonPanel({ refreshUI: refreshUIFromState });
   initHistory({ refreshUI: () => refreshUIFromState({ motion: "move" }) });
   initSelectionCopyButtons();
   initSelectionInlineEditing();
   initShortcuts({ openHelp });
   initFollowLight();
   // The floating glass that lives as long as the page refracts its backdrop.
-  document.querySelectorAll("#lp-card, #project-menu, #lp-more").forEach(el => refract(el));
+  document.querySelectorAll("#lp-card, #project-menu, #lp-more, #json-panel").forEach(el => refract(el));
   setSelected(null);
   initCanvasRefit();
   // If site data is blocked, say so now instead of losing pages next visit.

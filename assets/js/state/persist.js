@@ -89,10 +89,20 @@ export function restoreSession() {
   return false;
 }
 
+const settled = [];
+
 /** Saves the pages once changes settle. Called after every render. */
 export function scheduleSave() {
   clearTimeout(timer);
-  timer = setTimeout(writeSession, SAVE_DELAY_MS);
+  timer = setTimeout(() => {
+    writeSession();
+    settled.forEach(fn => fn());
+  }, SAVE_DELAY_MS);
+}
+
+/** Calls `fn` each time changes have settled (ui/jsonPanel.js follows the pages). */
+export function onSaveSettled(fn) {
+  settled.push(fn);
 }
 
 /** Whether this browser will actually keep anything between visits. */
