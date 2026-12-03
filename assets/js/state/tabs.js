@@ -356,11 +356,14 @@ function capAxes(obj) {
 // this app could not have written is repaired or refused, never trusted.
 // validate() accepts it as is, or normalize() repairs what it can; the
 // result must pass validate(). A value that is not a page at all throws.
-function sanitizePage(raw, theme) {
-  if (!isObj(raw) || raw.format !== PAGE_FORMAT || !isObj(raw.elements) || !isObj(raw.zones)) {
-    throw new Error("bad page");
+function sanitizePage(raw, theme, at = "") {
+  if (!isObj(raw)) refuse(at, "not-object", "The page is not a JSON object.");
+  if (raw.format !== PAGE_FORMAT) refuse(at + "/format", "bad-format", `format must be "${PAGE_FORMAT}".`);
+  if (!isObj(raw.elements)) refuse(at + "/elements", "bad-elements", "elements must be an object.");
+  if (!isObj(raw.zones)) refuse(at + "/zones", "bad-zones", "zones must be an object.");
+  if (Object.keys(raw.elements).length > MAX_ELEMENTS) {
+    refuse(at + "/elements", "too-many-elements", `A page holds at most ${MAX_ELEMENTS} elements.`);
   }
-  if (Object.keys(raw.elements).length > MAX_ELEMENTS) throw new Error("too many elements");
   const page = clone(raw);
   // The theme by value (snapshot.theme) is the truth; the id follows it.
   page.theme = theme.id;
@@ -391,18 +394,23 @@ function sanitizePage(raw, theme) {
     for (const k of ["height", "width"]) if (Number.isFinite(header[k]) && header[k] > MAX_SIZE) header[k] = null;
   }
   if (validate(page).ok) return page;
-  const repaired = normalize(page, theme).page;
-  if (!validate(repaired).ok) throw new Error("unrepairable page");
+  const { page: repaired, fixes } = normalize(page, theme);
+  findings?.repairs.push(...fixes.map(f => ({ ...f, path: at + f.path })));
+  const check = validate(repaired);
+  if (!check.ok) {
+    findings?.errors.push(...check.errors.map(e => ({ ...e, path: at + e.path })));
+    throw new Error("unrepairable page");
+  }
   return repaired;
 }
 
 // Stored data is untrusted, so a snapshot is rebuilt from an allow-list:
 // the theme as in v1, the page through validate() / normalize(). Warnings
 // belong to the moment they were raised, not the page.
-function sanitizeSnapshot(snap) {
-  if (!isObj(snap)) throw new Error("bad snapshot");
+function sanitizeSnapshot(snap, at = "") {
+  if (!isObj(snap)) refuse(at, "bad-snapshot", "snapshot must be an object with page and theme.");
   const theme = sanitizeTheme(snap.theme);
-  return { page: sanitizePage(snap.page, theme), theme, warnings: [] };
+  return { page: sanitizePage(snap.page, theme, at + "/page"), theme, warnings: [] };
 }
 
 // The step migrator for stored files. A v1 snapshot's lists go through the
@@ -427,22 +435,43 @@ function upgradeSession(data) {
   };
 }
 
+// What a restore found, for whoever asked (the JSON editor, via
+// state/projectFile.js): `errors` refuse the data, `repairs` are what
+// sanitizing changed. Each is { path (JSON Pointer), code, message (English) }.
+// Null while no one asked.
+let findings = null;
+
+function refuse(path, code, message) {
+  findings?.errors.push({ path, code, message });
+  throw new Error(code);
+}
+
 /**
  * Replaces the page list with a serialized one and loads its active page into
  * live state. Returns false, changing nothing, if this app couldn't have
- * written the data.
+ * written the data. `report` ({ errors: [], repairs: [] }), when given, is
+ * filled with what was refused or repaired.
  */
-export function restoreTabs(input) {
+export function restoreTabs(input, report = null) {
+  findings = report;
   try {
     const data = upgradeSession(input);
-    if (!isObj(data) || data.version !== SESSION_VERSION) return false;
-    if (!Array.isArray(data.tabs) || data.tabs.length === 0 || data.tabs.length > MAX_TABS) return false;
+    if (!isObj(data)) refuse("", "not-object", "The project is not a JSON object.");
+    if (data.version !== SESSION_VERSION) refuse("/version", "bad-version", `version must be ${SESSION_VERSION}.`);
+    if (!Array.isArray(data.tabs) || data.tabs.length === 0 || data.tabs.length > MAX_TABS) {
+      refuse("/tabs", "bad-tabs", `tabs must be a list of 1 to ${MAX_TABS} pages.`);
+    }
     const active = data.activeTabIndex;
-    if (!Number.isInteger(active) || active < 0 || active >= data.tabs.length) return false;
+    if (!Number.isInteger(active) || active < 0 || active >= data.tabs.length) {
+      refuse("/activeTabIndex", "bad-active-tab", "activeTabIndex must be the index of one of the tabs.");
+    }
 
     const restored = data.tabs.map((tab, i) => {
       const n = tab?.number;
-      if (!isObj(tab) || !Number.isInteger(n) || n < 1 || n > MAX_PAGE_NUMBER) throw new Error("bad tab");
+      if (!isObj(tab)) refuse(`/tabs/${i}`, "bad-tab", "A tab must be an object.");
+      if (!Number.isInteger(n) || n < 1 || n > MAX_PAGE_NUMBER) {
+        refuse(`/tabs/${i}/number`, "bad-tab-number", `number must be an integer from 1 to ${MAX_PAGE_NUMBER}.`);
+      }
       const named = tab.named === true && typeof tab.name === "string" && tab.name.trim() !== "";
       return {
         id: i + 1,
@@ -451,7 +480,7 @@ export function restoreTabs(input) {
         // language, not the saved one.
         name: named ? tab.name.trim().slice(0, MAX_NAME_LENGTH) : t("tabs.defaultName", { n: tab.number }),
         named,
-        snapshot: sanitizeSnapshot(tab.snapshot)
+        snapshot: sanitizeSnapshot(tab.snapshot, `/tabs/${i}/snapshot`)
       };
     });
 
@@ -477,8 +506,12 @@ export function restoreTabs(input) {
     nextTabId = restored.length + 1;
     nextPageNumber = Math.max(pageNumber, highestNumber + 1);
     return true;
-  } catch {
+  } catch (e) {
+    // A refusal deep in a sanitizer that no check above named.
+    if (findings && findings.errors.length === 0) findings.errors.push({ path: "", code: "unreadable", message: String(e?.message ?? e) });
     return false;
+  } finally {
+    findings = null;
   }
 }
 

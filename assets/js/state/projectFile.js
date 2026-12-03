@@ -96,17 +96,60 @@ export function hasUnsavedChanges() {
  * @returns {{ ok: boolean, error?: string }}
  */
 export function openProjectText(text) {
+  const result = readProject(text);
+  if (result.error) return { ok: false, error: result.error };
+  if (!restoreTabs(result.data)) return { ok: false, error: t("project.damaged") };
+  markSaved();
+  return { ok: true };
+}
+
+/**
+ * The JSON editor's Apply (ui/jsonPanel.js): like openProjectText(), but it
+ * says what was wrong, for a person or an agent to fix. It does not count as
+ * saved: the text lives in no file. Messages are English and keyed by stable
+ * codes; paths are JSON Pointers into the project.
+ * @returns {{ ok: boolean, errors: object[], repairs: object[] }}
+ */
+export function applyProjectText(text) {
+  const report = { errors: [], repairs: [] };
+  const result = readProject(text, report);
+  if (result.error) return { ok: false, ...report };
+  const ok = restoreTabs(result.data, report);
+  return { ok, ...report };
+}
+
+// The parse and the envelope checks shared by Open and Apply. `report`, when
+// given, gets the precise finding.
+function readProject(text, report = null) {
+  const fail = (error, path, code, message) => {
+    report?.errors.push({ path, code, message });
+    return { error };
+  };
+  if (text.length > MAX_PROJECT_BYTES) {
+    return fail(t("project.tooLarge"), "", "too-large", `The project is over ${MAX_PROJECT_BYTES} characters.`);
+  }
   let data;
   try {
     data = JSON.parse(text);
-  } catch {
-    return { ok: false, error: t("project.invalidJson") };
+  } catch (e) {
+    return fail(t("project.invalidJson"), "", "invalid-json", jsonErrorMessage(text, e));
   }
-  if (!isObj(data) || data.format !== PROJECT_FORMAT) return { ok: false, error: t("project.notProject") };
+  if (!isObj(data) || data.format !== PROJECT_FORMAT) {
+    return fail(t("project.notProject"), "/format", "bad-project-format", `format must be "${PROJECT_FORMAT}".`);
+  }
   if (Number.isInteger(data.version) && data.version > SESSION_VERSION) {
-    return { ok: false, error: t("project.newerVersion") };
+    return fail(t("project.newerVersion"), "/version", "newer-version", `This app reads version ${SESSION_VERSION} or older.`);
   }
-  if (!restoreTabs(data)) return { ok: false, error: t("project.damaged") };
-  markSaved();
-  return { ok: true };
+  return { data };
+}
+
+// The parser's message with a line and column. Browsers word it differently:
+// V8 gives a position (or a line and column), Firefox a line and column.
+function jsonErrorMessage(text, e) {
+  const raw = String(e?.message ?? "Invalid JSON");
+  if (/line \d+ column \d+/.test(raw)) return raw;
+  const pos = raw.match(/position (\d+)/);
+  if (!pos) return raw;
+  const before = text.slice(0, Number(pos[1])).split("\n");
+  return `${raw} (line ${before.length} column ${before[before.length - 1].length + 1})`;
 }
