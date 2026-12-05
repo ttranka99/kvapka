@@ -5228,7 +5228,7 @@ body.is-dnd-dragging .canvas-add-scope {
    units) on the jelly's spring, the tray stays, while the jelly swells the
    button; the press is the shared squash. The dip reaches the <use> copy
    through an inherited property, as the padlock's shackle does. A success
-   draws a check and spells the new label in. */
+   swaps the icon for a check that draws in. */
 .cta__icon {
   display: inline-grid;
   place-items: center;
@@ -5243,49 +5243,35 @@ body.is-dnd-dragging .canvas-add-scope {
   transition: translate var(--spring-y-ms) var(--spring-y);
 }
 
-/* Success: the check draws in, the letters rise out of a blur 10ms apart,
-   and the button swells once on its jelly springs. */
-.cta.is-success {
-  --jx: 1.06;
-  --jy: 1.06;
+/* Success: the icon box keeps its size, so the pill never moves; the check
+   pops in and draws its stroke (the dash reaches the <use> copy by
+   inheritance), and the button's own icon pops back the same way. */
+.cta__icon.is-in > svg {
+  animation: cta-icon-in var(--base) var(--ease-out) both;
 }
 
 .cta__check {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 22;
-  animation: cta-check 540ms var(--ease-out) both;
+  stroke-dasharray: 20;
 }
 
-.cta__label.is-back {
-  animation: cta-letter 400ms var(--ease-out) both;
+.cta__icon.is-in > .cta__check {
+  animation: cta-icon-in var(--base) var(--ease-out) both, cta-check 540ms var(--ease-out) both;
 }
 
-.cta__letter {
-  display: inline-block;
-  white-space: pre;
-  animation: cta-letter 400ms var(--ease-out) both;
-  animation-delay: calc(var(--i, 0) * 10ms);
+@keyframes cta-icon-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
 }
 
 @keyframes cta-check {
   from {
-    stroke-dashoffset: 22;
+    stroke-dashoffset: 20;
   }
 
   to {
     stroke-dashoffset: 0;
-  }
-}
-
-@keyframes cta-letter {
-  from {
-    opacity: 0;
-    filter: blur(10px) brightness(0);
-    translate: 0 4px;
   }
 }
 
@@ -5294,9 +5280,8 @@ body.is-dnd-dragging .canvas-add-scope {
     transition: none;
   }
 
-  .cta__check,
-  .cta__letter,
-  .cta__label.is-back {
+  .cta__icon.is-in > svg,
+  .cta__icon.is-in > .cta__check {
     animation: none;
   }
 }

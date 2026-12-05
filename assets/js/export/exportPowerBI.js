@@ -147,7 +147,7 @@ export function exportPowerBILayout() {
     return;
   }
   downloadBlob(result.zip, result.filename);
-  ctaSuccess(document.getElementById("export-layout"), t("cta.exported"));
+  ctaSuccess(document.getElementById("export-layout"));
   // People get stuck getting the zip into Power BI, so every export points at
   // the guide. Under "export." like the errors, so only the latest outcome
   // stays in the bell.

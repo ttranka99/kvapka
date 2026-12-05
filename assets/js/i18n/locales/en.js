@@ -28,7 +28,6 @@ export default {
   "section.more": "More: tools, undo and redo",
   "topbar.subtitle": "Report Layout Designer",
   "topbar.export": "Export Layout",
-  "cta.exported": "Downloaded",
   "topbar.notifications": "Notifications",
   // The CS / EN switch (read by screen readers).
   "topbar.language": "Language",

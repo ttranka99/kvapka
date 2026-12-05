@@ -3,12 +3,12 @@
 // The action button (Export), after the liquid-glass Action Button's hover,
 // press and success, on the one pink pill: the icon leans 3px on hover, the
 // press is the shared jelly, and a success swaps the icon for a check that
-// draws in, brings the new label in letter by letter out of a blur and swells
-// the button once. Styled in style.css (ACTION BUTTON).
+// pops and draws in, then the icon pops back. The label and the button's size
+// never change. Styled in style.css (ACTION BUTTON).
 
 import { reducedMotion, durationMs } from "./motion.js";
 
-const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="cta__check" d="M5 13l4 4L19 7"/></svg>';
+const CHECK = '<svg class="cta__check" aria-hidden="true"><use href="#i-check"/></svg>';
 const HOLD_MS = 1600;   // how long a success reads before the button returns
 
 /** Turns `button` (a .btn-primary: an <svg> icon, then its label <span>)
@@ -26,37 +26,24 @@ export function makeCta(button) {
   button._ctaIcon = mark.innerHTML;
 }
 
-// The label's text as letters that rise out of a blur, 10 ms apart.
-function spell(label, text) {
-  label.textContent = "";
-  [...text].forEach((ch, i) => {
-    const letter = document.createElement("span");
-    letter.className = "cta__letter";
-    letter.textContent = ch;
-    letter.style.setProperty("--i", String(i));
-    label.appendChild(letter);
-  });
+// Swaps the icon box's content and replays its pop-in.
+function swapIcon(mark, html) {
+  mark.innerHTML = html;
+  mark.classList.remove("is-in");
+  void mark.offsetWidth;
+  mark.classList.add("is-in");
 }
 
-/** Plays the success on `button` (a makeCta one): a check, `text` spelled in,
- *  one swell; then the button returns to its own label and icon. */
-export function ctaSuccess(button, text) {
-  const label = button.querySelector(".cta__label");
+/** Plays the success on `button` (a makeCta one): the icon becomes a check
+ *  for a moment, then the button's own icon returns. */
+export function ctaSuccess(button) {
   const mark = button.querySelector(".cta__icon");
-  if (!label || !mark || button.classList.contains("is-success")) return;
+  if (!mark || button.classList.contains("is-success")) return;
   if (reducedMotion()) return;
-  // Its own markup, not its text: a stable label holds both languages.
-  const own = label.innerHTML;
   button.classList.add("is-success");
-  mark.innerHTML = CHECK;
-  spell(label, text);
+  swapIcon(mark, CHECK);
   setTimeout(() => {
     button.classList.remove("is-success");
-    mark.innerHTML = button._ctaIcon;
-    label.innerHTML = own;
-    // The own label comes back out of the same blur.
-    label.classList.remove("is-back");
-    void label.offsetWidth;
-    label.classList.add("is-back");
+    swapIcon(mark, button._ctaIcon);
   }, HOLD_MS + durationMs("--base"));
 }
