@@ -73,7 +73,7 @@ function seededPage(theme, chartRowCount = 1) {
     //
     const chartRows = Array.from({ length: chartRowCount }, () => ({ height: null, locked: false, items: [{}, {}] }));
 
-    return migrate({
+    const page = migrate({
         slicers,
         kpiBands,
         chartRows,
@@ -87,4 +87,13 @@ function seededPage(theme, chartRowCount = 1) {
         slicerColumnFill: false,
         kpiBandHeights: {}
     }).page;
+
+    // Each row's pair starts as a stacked bar chart and a line chart. migrate()
+    // places the charts in row order, so the element order is the pair order.
+    Object.values(page.elements)
+        .filter(el => el.type === "chart")
+        .forEach((el, i) => { el.props = { ...el.props, chartType: DEFAULT_CHART_KINDS[i % 2] }; });
+    return page;
 }
+
+const DEFAULT_CHART_KINDS = ["barStacked", "line"];
