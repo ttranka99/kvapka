@@ -95,7 +95,8 @@ function buildCartesian(root, kind) {
   if (isBars(kind)) chart.appendChild(svgEl("g", {}, "vz-chart__bars"));
   else if (kind === "areaStacked") chart.appendChild(svgEl("g", {}, "vz-chart__bands"));
   else {
-    chart.appendChild(svgEl("path", {}, "el-chart__area"));
+    // Only an area chart is filled under its line; a line chart is the line alone.
+    if (kind === "area") chart.appendChild(svgEl("path", {}, "el-chart__area"));
     chart.appendChild(svgEl("path", {}, "el-chart__line"));
   }
   plot.appendChild(chart);
@@ -183,7 +184,7 @@ function fillLine(root, sample, fromZero) {
   const first = points[0][0];
   const last = points[n - 1][0];
   root.querySelector(".el-chart__line").setAttribute("d", line);
-  root.querySelector(".el-chart__area").setAttribute("d", `${line} L${last},${PLOT} L${first},${PLOT} Z`);
+  root.querySelector(".el-chart__area")?.setAttribute("d", `${line} L${last},${PLOT} L${first},${PLOT} Z`);
   setText(root.querySelector(".vz-chart__ymax"), niceNumber(hi));
   setText(root.querySelector(".vz-chart__ymin"), niceNumber(lo));
   fillTicks(root.querySelector(".vz-chart__x"), sample.categories.slice(0, n));
@@ -483,8 +484,8 @@ function fillChart(host, sample, styles, ctx = {}) {
   // Data color 2 of the theme: the first color after the background and foreground.
   const color = resolveColor(SERIES_COLOR);
   host.style.setProperty("--series", color);
-  // An area chart's fill is the point of it; a line's is only a tint.
-  host.style.setProperty("--series-area", rgba(color, kind === "area" ? 0.45 : 0.14));
+  // The area chart's fill (a line chart has none).
+  host.style.setProperty("--series-area", rgba(color, 0.45));
 }
 
 // A kind's own settings (chart.js variants' styleFields), as data attributes
