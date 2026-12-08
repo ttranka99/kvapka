@@ -4006,6 +4006,43 @@ html.legal-page body {
   text-decoration: none;
 }
 
+/* The standalone pages' header: the mark and name on the left, CS / EN on the
+   right. The app itself has no top bar since the strip took its place. */
+.legal-page .legal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(640px, calc(100% - 2 * var(--gutter)));
+  margin: 24px auto 0;
+}
+
+.legal-page .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: var(--r-sm);
+}
+
+.legal-page .brand:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 4px;
+}
+
+.legal-page .brand-mark {
+  width: 32px;
+  height: 32px;
+}
+
+.legal-page .brand-name {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
 /* Oversized scroll margin: the jump to #en/#cs clamps at the page top. */
 .legal-page #cs,
 .legal-page #en {
@@ -4022,6 +4059,28 @@ html.legal-page body {
 
 .legal-page:has(#en:target) #cs {
   display: none;
+}
+
+/* The page has no script, so its switch draws the thumb thumb.js would add
+   as a pseudo-element, the same ink pill, and the hash slides it. */
+.legal-page .lang-switch {
+  --thumb-gap: 2px;
+  position: relative;
+  isolation: isolate;
+}
+
+.legal-page .lang-switch::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px - var(--thumb-gap)) / 2);
+  border-radius: var(--r-pill);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
+  transition: transform var(--slow) var(--ease-out);
 }
 
 .legal-page:has(#en:target) .lang-switch::before {

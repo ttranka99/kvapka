@@ -16,15 +16,14 @@
 </head>
 
 <body>
-    <header class="topbar">
+    <header class="legal-head">
         <a class="brand" href="./">
-            <svg class="brand-mark" viewBox="0 0 1024 1024" fill="currentColor" aria-hidden="true">
-                <path d="M511.876 76.4281L628.595 202.824C727.646 312.25 839.375 444.481 841.529 600.464C841.661 609.978 841.194 619.449 840.72 628.948C778.332 668.978 720.338 672.967 648.241 657.941C633.756 654.922 619.458 650.858 605.072 647.424C587.693 643.107 570.092 639.738 552.347 637.333C544.53 619.653 540.224 600.622 539.667 581.299C537.648 508.99 584.908 432.698 633.043 382.1C607.157 384.176 585.816 388.451 560.846 395.052C532.372 403.031 504.645 413.464 477.975 426.235C350.708 487.171 252.299 590.465 205.218 724.19C191.809 688.992 184.187 651.856 182.648 614.222C181.603 588.939 184.353 562.52 189.284 537.742C213.237 417.379 295.027 316.731 374.136 226.821C419.507 176.196 465.423 126.062 511.876 76.4281Z"/>
-                <path d="M832.964 673.952L833.482 674.735C832.419 682.459 827.763 698.414 825.33 706.014C811.614 750.057 788.762 790.711 758.265 825.321C701.36 890.696 620.905 930.907 534.46 937.178C463.203 942.356 392.26 923.564 332.911 883.79C317.276 873.34 306.923 864.808 292.928 852.628C269.319 830.36 256.958 815.681 238.133 789.429C254.1 774.402 266.824 762.9 284.393 749.589C362.806 690.18 454.925 662.39 552.741 679.733C579.524 684.481 602.037 691.042 628.47 697.107C702.569 714.111 766.192 712.563 832.964 673.952Z"/>
+            <svg class="brand-mark" viewBox="0 -31 318 318" fill="#fb49a3" aria-hidden="true">
+                <path d="M16.00 61.00A29 29 0 0 1 74.00 61.00V104.92A8 8 0 0 0 87.66 110.58L138.12 60.12A96 96 0 1 1 138.12 195.88L87.66 145.42A8 8 0 0 0 74.00 151.08V195.00A29 29 0 0 1 16.00 195.00Z"/>
             </svg>
             <span class="brand-name">kvapka</span>
         </a>
-        <div class="topbar-actions">
+        <div class="legal-head__actions">
             <div class="segmented lang-switch" role="group" aria-label="Jazyk / Language">
                 <a class="template-option" href="#cs" lang="cs">CS</a><a class="template-option" href="#en" lang="en">EN</a>
             </div>
@@ -35,7 +34,7 @@
 
         <article id="cs" lang="cs">
             <h1>Zásady ochrany osobních údajů</h1>
-            <p class="legal-meta">Účinnost od 25. 9. 2026</p>
+            <p class="legal-meta">Účinnost od 8. 12. 2026</p>
 
             <div class="legal-doc">
             <p>kvapka je návrhář rozložení Power BI reportů, který běží celý ve vašem prohlížeči. Tyto zásady popisují, jaké údaje se při jeho používání zpracovávají. Stručně: téměř žádné, a ty, které ano, neopouštějí vaše zařízení.</p>
@@ -64,6 +63,8 @@
                         <tr><td><code>kvapka-session-backup</code></td><td>kopie návrhu, který se nepodařilo obnovit</td><td>nepřijít o práci, když se uložený návrh nedá načíst</td></tr>
                         <tr><td><code>kvapka-themes-v1</code></td><td>vlastní barevné motivy</td><td>zachovat motivy, které jste vytvořili</td></tr>
                         <tr><td><code>kvapka-default-theme-v1</code></td><td>výchozí motiv</td><td>zapamatovat si zvolený výchozí motiv</td></tr>
+                        <tr><td><code>kvapka-pbi-themes-v1</code></td><td>nahrané Power BI motivy (barvy a písma)</td><td>použít firemní motiv bez opětovného nahrání</td></tr>
+                        <tr><td><code>kvapka-pbi-active-v1</code></td><td>aplikovaný Power BI motiv</td><td>zapamatovat si, který motiv je aplikovaný</td></tr>
                         <tr><td><code>kvapka-ui-v1</code></td><td>jak jste nechali levý panel</td><td>otevřít panel tak, jak jste ho zavřeli</td></tr>
                         <tr><td><code>kvapka-onboarded-v1</code></td><td>příznak, že se zobrazilo uvítání</td><td>zobrazit uvítání jen při první návštěvě</td></tr>
                         <tr><td><code>kvapka-probe</code></td><td>testovací hodnota</td><td>ověřit, že úložiště funguje; hned se maže</td></tr>
@@ -88,7 +89,7 @@
 
         <article id="en" lang="en">
             <h1>Privacy policy</h1>
-            <p class="legal-meta">Effective 25 September 2026</p>
+            <p class="legal-meta">Effective 8 December 2026</p>
 
             <div class="legal-doc">
             <p>kvapka is a Power BI report layout designer that runs entirely in your browser. This policy describes what data is processed when you use it. In short: almost none, and what there is stays on your device.</p>
@@ -117,6 +118,8 @@
                         <tr><td><code>kvapka-session-backup</code></td><td>a copy of a design that could not be restored</td><td>keep your work when the saved design cannot be loaded</td></tr>
                         <tr><td><code>kvapka-themes-v1</code></td><td>custom colour themes</td><td>keep the themes you created</td></tr>
                         <tr><td><code>kvapka-default-theme-v1</code></td><td>default theme</td><td>remember your chosen default theme</td></tr>
+                        <tr><td><code>kvapka-pbi-themes-v1</code></td><td>uploaded Power BI themes (colours and fonts)</td><td>use your company theme without uploading it again</td></tr>
+                        <tr><td><code>kvapka-pbi-active-v1</code></td><td>the applied Power BI theme</td><td>remember which theme is applied</td></tr>
                         <tr><td><code>kvapka-ui-v1</code></td><td>how you left the left panel</td><td>open the panel the way you closed it</td></tr>
                         <tr><td><code>kvapka-onboarded-v1</code></td><td>flag that the welcome was shown</td><td>show the welcome only on your first visit</td></tr>
                         <tr><td><code>kvapka-probe</code></td><td>test value</td><td>check that storage works; removed immediately</td></tr>
