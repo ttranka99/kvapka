@@ -155,7 +155,9 @@ export function drawSlicerSvg(svg, opts) {
     const row = s.rows[i];
     const y = top + i * rowH;
     const on = i === s.selected;
-    set(row, { display: i < fitRows ? "inline" : "none", style: `--i:${Math.min(i, 7)}` });
+    set(row, { display: i < fitRows ? "inline" : "none" });
+    // Through the CSSOM: the CSP blocks a style attribute.
+    row.style.setProperty("--i", String(Math.min(i, 7)));
     const check = row.querySelector(".sv-check");
     set(check, {
       x: 8.5, y: px(y + (rowH - boxS) / 2 + 0.5), width: boxS - 1, height: boxS - 1, rx: 0,
