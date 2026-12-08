@@ -1,17 +1,19 @@
 // assets/js/app.js
-import { setSelected, initSelectionCopyButtons, initSelectionInlineEditing } from "./ui/selection.js";
+import { setSelected, setCardAnimator, initSelectionCopyButtons, initSelectionInlineEditing, refreshSelection } from "./ui/selection.js";
 import { addWarning, renderWarnings } from "./ui/warnings.js";
 import { initResizeEvents } from "./events/resizeEvents.js";
-import { handleSplitChart } from "./events/stackEvents.js";
 import { initExportEvents } from "./export/exportPowerBI.js";
 import { initProjectMenu } from "./ui/projectMenu.js";
-import { renderLayout } from "./ui/renderLayout.js";
+import { initJsonPanel } from "./ui/jsonPanel.js";
+import { renderLayout, refreshHeaderText } from "./ui/renderLayout.js";
+import { stageMoving } from "./ui/camera.js";
 import { initTabs } from "./state/tabs.js";
 import { restoreSession, initSessionPersistence, storageAvailable, scheduleSave } from "./state/persist.js";
-import { initHistory } from "./state/history.js";
+import { initHistory, isGestureActive } from "./state/history.js";
 import { initTabsUI, renderTabBar } from "./ui/tabs.js";
 import * as state from "./state/state.js";
-import { canAddSlicer, slicerLimitMessage } from "./events/slicerEvents.js";
+import { handleAppendSlicer } from "./events/slicerEvents.js";
+import { initSlicerFill } from "./ui/slicerFill.js";
 import { handleAppendKpi } from "./events/kpiEvents.js";
 import {
   initThemePicker,
@@ -21,75 +23,47 @@ import {
   defaultThemeLabel,
   openActiveThemeEditor
 } from "./ui/themePicker.js";
-import { initRail } from "./ui/rail.js";
+import { initPalette } from "./ui/palette.js";
+import { initLeftPanel, animateCardChange } from "./ui/leftPanel.js";
+import { initFollowLight } from "./ui/motion.js";
+import { refract } from "./ui/glass.js";
+import { handleAddChartRow } from "./events/chartEvents.js";
+import { topLevelRows } from "./events/edit.js";
+import { initRail, activeSection, onSectionChange } from "./ui/rail.js";
 import { initElementsSection } from "./elements/elementsSection.js";
 import { onStylesChange } from "./elements/elementStyles.js";
 import { initAbout } from "./ui/about.js";
 import { initHelp, openHelp, maybeShowWelcome } from "./ui/help.js";
+import { rewrapBand } from "./model/reflow.js";
 import { initShortcuts } from "./ui/shortcuts.js";
-import { initStackedCover } from "./ui/stackedCover.js";
-import { initThumb, syncThumb } from "./ui/thumb.js";
-import { initTemplatePanel, syncTemplateSummary, syncTemplateFoldForPage } from "./ui/templatePanel.js";
-import { t, applyStaticText, getLocale, setLocale, onLocaleChange } from "./i18n/i18n.js";
+import { t, applyStaticText, onLocaleChange } from "./i18n/i18n.js";
 
 // The static text in index.html, filled before anything reads or measures it.
 applyStaticText();
 
-const addKpiBtn = document.getElementById("add-kpi");
-const addKpiBandsContainer = document.getElementById("add-kpi-bands");
-const addSlicerBtn = document.getElementById("add-slicer");
-const addChartSplitBtn = document.getElementById("add-chart-split");
+// The visual library comes first (its rows are the kpi and slicer palette).
+initPalette(document.getElementById("visual-library"), {
+  slicer: variant => handleAppendSlicer(variant),
+  kpi: () => handleAppendKpi(state.kpiBandIds()[0]),
+  chart: variant => {
+    // A click adds a row with one chart (of the clicked kind) at the end of the content zones.
+    const rows = topLevelRows();
+    const last = rows[rows.length - 1];
+    if (last) handleAddChartRow(typeof last === "string" ? last : last.id, variant);
+  }
+});
+applyStaticText();
+
 const scopeNote = document.getElementById("theme-scope-note");
 const slicersPerRowSelect = document.getElementById("slicers-per-row");
 const slicersPerRowField = document.getElementById("slicers-per-row-field");
 const kpisPerRowSelect = document.getElementById("kpis-per-row");
-
-// Appends a slicer (sidebar "Slicer" button). The canvas "+" controls insert
-// at an index via handleAddSlicer in events/slicerEvents.js.
-function addSlicer() {
-  if (!canAddSlicer()) {
-    addWarning(slicerLimitMessage(), "error");
-    return;
-  }
-
-  state.setSlicers([...state.slicers, { width: null, height: null, locked: false }]);
-  renderLayout();
-}
-
-addKpiBtn.addEventListener("click", () => handleAppendKpi(state.kpiBandIds()[0]));
-addSlicerBtn.addEventListener("click", addSlicer);
-
-// Splits the selected top-level chart into a vertical stack of two. The
-// button is shown only for an unstacked, unlocked chart (setSelected(), see
-// updateSplitChartButtonVisibility in ui/selection.js), so a click can
-// assume state.selectedElement is one.
-addChartSplitBtn.addEventListener("click", () => {
-  const match = /^chart-(\d+)-(\d+)$/.exec(state.selectedElement?.domId || "");
-  if (!match) return;
-  handleSplitChart(Number(match[1]), Number(match[2]));
-});
-
-// Hovering the split button tints the chart it would split
-// (.split-target-highlight in style.css, the same tint as the reset/export
-// buttons). Toggled on the DOM node directly, not by re-render, since
-// hovering changes no state.
-addChartSplitBtn.addEventListener("mouseenter", () => {
-  const domId = state.selectedElement?.domId;
-  const el = domId && document.getElementById(domId);
-  if (el) el.classList.add("split-target-highlight");
-});
-addChartSplitBtn.addEventListener("mouseleave", () => {
-  const domId = state.selectedElement?.domId;
-  const el = domId && document.getElementById(domId);
-  if (el) el.classList.remove("split-target-highlight");
-});
 
 function syncTemplateControls() {
   renderThemeSelector();
   // States both: what this page uses, and what a new page starts on.
   scopeNote.textContent =
     t("template.scopeNote", { page: state.activeTheme.label, default: defaultThemeLabel() });
-  syncTemplateSummary();
 }
 
 // The placement switch lives in themePicker.js, with the other layout
@@ -104,112 +78,64 @@ function syncSlicerRowVisibility() {
   slicersPerRowSelect.disabled = vertical;
 }
 
-// One "add KPI" button per band beyond the first (the header band uses the
-// static #add-kpi). Rebuilt on every sync because the band count can change
-// (theme switch or section reorder). The first generated button keeps the id
-// "add-kpi-band2" so the two-band case stays addressable by it.
-function syncKpiBandControls() {
-  const extraIds = state.kpiBandIds().slice(1);
-  addKpiBandsContainer.innerHTML = "";
-
-  extraIds.forEach((id, i) => {
-    const btn = document.createElement("button");
-    btn.className = "full-btn band2-btn";
-    if (i === 0) btn.id = "add-kpi-band2";
-    btn.textContent = extraIds.length > 1 ? t("add.kpiBand", { n: i + 2 }) : t("add.kpiBandMiddle");
-    btn.addEventListener("click", () => handleAppendKpi(id));
-    addKpiBandsContainer.appendChild(btn);
+// A per-row cap re-wraps its bands (reflow). Only those cards' sizes and the
+// chart row heights can be invalidated (the band's height changes the chart
+// region); chart widths are unaffected, so their locks stay.
+function setPerRow(kind, value) {
+  const type = kind === "slicers" ? "slicer" : "kpi";
+  state.editPage(page => {
+    page.settings.maxPerRow[kind] = state.clampPerRow(value);
+    Object.values(page.elements).forEach(el => {
+      if (el.type === type) { delete el.size; delete el.lock; }
+    });
+    state.activeTheme.sections.filter(s => s.type === "charts").forEach(s => {
+      (page.zones[s.id]?.rows || []).forEach(row => { delete row.size; delete row.lock; });
+    });
+    // Band rows are explicit now; a changed cap re-wraps them from reading order.
+    state.activeTheme.sections
+      .filter(s => s.type === (kind === "slicers" ? "slicers" : "kpi") && page.zones[s.id])
+      .forEach(s => { page = rewrapBand(page, state.activeTheme, s.id).page; });
+    return page;
   });
-}
-
-function syncRowLimitControls() {
+  state.setWarnings([]);
+  setSelected(null);
   syncRowLimitOptions();
-  syncTemplateSummary();
+  renderLayout();
+  renderWarnings();
 }
 
 function initRowLimitControls() {
-  slicersPerRowSelect.addEventListener("change", () => {
-    state.setMaxSlicers(slicersPerRowSelect.value);
-    // Only slicer widths and chart row heights can be invalidated (the
-    // slicer area's height changes chartsHeight). Chart widths are unaffected
-    // since USABLE_WIDTH doesn't change, so their locks stay.
-    state.resetSlicerSizingLocks();
-    state.resetChartRowHeightLocks();
-    state.setWarnings([]);
-    setSelected(null);
-    syncRowLimitControls();
-    renderLayout();
-    renderWarnings();
-  });
-
-  kpisPerRowSelect.addEventListener("change", () => {
-    state.setMaxKpis(kpisPerRowSelect.value);
-    // Same reasoning as above.
-    state.resetKpiSizingLocks();
-    state.resetChartRowHeightLocks();
-    state.setWarnings([]);
-    setSelected(null);
-    syncRowLimitControls();
-    renderLayout();
-    renderWarnings();
-  });
+  slicersPerRowSelect.addEventListener("change", () => setPerRow("slicers", slicersPerRowSelect.value));
+  kpisPerRowSelect.addEventListener("change", () => setPerRow("kpis", kpisPerRowSelect.value));
 }
 
 // `motion` is renderLayout's: a page or theme switch fades in ("swap"); undo /
-// redo passes undefined, so the change plays as movement.
+// redo passes "move", so the change plays as movement.
 function refreshUIFromState({ motion = "swap" } = {}) {
   setSelected(null);
-  // A new page opens the Šablona panel; one already worked on stays folded.
-  syncTemplateFoldForPage();
   syncTemplateControls();
   syncPlacementControls();
   syncSlicerRowVisibility();
-  syncKpiBandControls();
-  syncRowLimitControls();
+  syncRowLimitOptions();
   // Another page or theme is new content, not moved content (see motion.js
   // R3), so it fades in instead of morphing card by card.
   renderLayout({ motion });
   renderWarnings();
 }
 
-// The CS / EN switch in the top bar. The language changes in place: i18n.js
-// refills the static markup and each module converts its own text. This file
-// re-renders the text parts of the sidebar and canvas. Unlike
-// refreshUIFromState it keeps the selection and the Šablona fold, and the
+// The CS / EN toggle is the strip's language item (ui/leftPanel.js, one click). The
+// language changes in place: i18n.js refills the static markup and
+// each module converts its own text. This file re-renders the text parts of the
+// sidebar and canvas. Unlike refreshUIFromState it keeps the selection, and the
 // canvas relabels without motion.
-const localeSwitch = document.querySelector(".lang-switch");
-const localeButtons = localeSwitch.querySelectorAll("[data-locale]");
-
-// The sliding thumb (ui/thumb.js) follows .active. It transitions only after
-// landing, so a page loading in English starts on EN instead of sliding from
-// CS.
-function syncLocaleButtons() {
-  localeButtons.forEach(button => {
-    const active = button.dataset.locale === getLocale();
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
-  syncThumb(localeSwitch);
-}
-
-function initLocaleSwitch() {
-  localeButtons.forEach(button => {
-    button.addEventListener("click", () => setLocale(button.dataset.locale));
-  });
-  syncLocaleButtons();
-  initThumb(localeSwitch);
-
+function initLocaleSync() {
   onLocaleChange(() => {
-    syncLocaleButtons();
     syncTemplateControls();
-    syncKpiBandControls();
-    syncRowLimitControls();
+    syncRowLimitOptions();
     renderTabBar();
+    // The cards are patched in place, so the selection mark stays, and the
+    // selection itself survived (ui/selection.js relabelled it).
     renderLayout({ motion: false });
-    // The rebuilt canvas has no selection mark, but the selection survived
-    // (ui/selection.js relabelled it). Put the mark back.
-    const domId = state.selectedElement?.domId;
-    if (domId) document.getElementById(domId)?.classList.add("selected");
     renderWarnings();
   });
 }
@@ -227,7 +153,7 @@ function start() {
   const restored = restoreSession();
   if (!restored) initTabs();
   initSessionPersistence();
-  initTabsUI({ refreshUI: refreshUIFromState });
+  initTabsUI({ refreshUI: refreshUIFromState, onRename: refreshHeaderText });
   initThemePicker({ refreshUI: refreshUIFromState });
   initElementsSection();
   // Element styles are project data, autosaved like pages once saved (not
@@ -237,23 +163,27 @@ function start() {
   initRail({ openEditor: openActiveThemeEditor });
   initHelp();
   initAbout();
-  initLocaleSwitch();
+  initLocaleSync();
   initRowLimitControls();
+  // The heights change, so a selected slicer's panel values follow.
+  initSlicerFill({ onChange: () => { renderLayout(); refreshSelection(); } });
   syncTemplateControls();
   syncSlicerRowVisibility();
-  syncKpiBandControls();
-  syncRowLimitControls();
+  syncRowLimitOptions();
   renderLayout();
-  // After the first render, so it can tell whether the sidebar fits.
-  initTemplatePanel();
-  initStackedCover();
+  setCardAnimator(animateCardChange);
+  initLeftPanel({ activeSection, onSectionChange, clearSelection: () => setSelected(null) });
   initResizeEvents();
   initExportEvents();
   initProjectMenu({ refreshUI: refreshUIFromState });
-  initHistory({ refreshUI: () => refreshUIFromState({ motion: undefined }) });
+  initJsonPanel({ refreshUI: refreshUIFromState });
+  initHistory({ refreshUI: () => refreshUIFromState({ motion: "move" }) });
   initSelectionCopyButtons();
   initSelectionInlineEditing();
   initShortcuts({ openHelp });
+  initFollowLight();
+  // The floating glass that lives as long as the page refracts its backdrop.
+  document.querySelectorAll("#lp-card, #project-menu, #lp-more, #json-panel").forEach(el => refract(el));
   setSelected(null);
   initCanvasRefit();
   // If site data is blocked, say so now instead of losing pages next visit.
@@ -262,35 +192,54 @@ function start() {
   requestAnimationFrame(() => maybeShowWelcome({ restored }));
 }
 
-// Refits the canvas in the same frame the workspace changes width (window
-// drag, snap, scrollbar, stacked breakpoint), not 150ms after the last
-// resize event, when the old wider sheet would push the page sideways. The
-// debounced resize stays for everything else (a height-only change matters
-// to the desktop fit) and as the fallback without ResizeObserver.
+// Refits the canvas in the same frame the stage changes size (window drag,
+// snap, compact breakpoint), not 150ms after the last resize
+// event, when the old wider sheet would push the page sideways. The camera
+// (ui/camera.js) sees the new size and cuts to its shot, with no tween. The
+// panel floats over the stage, so opening or morphing it doesn't resize
+// anything here: it says what it covers (kvapka:occlusion) and the camera
+// moves the sheet. Without ResizeObserver a debounced window resize does it,
+// though never under a drag (the drag owns the canvas until it ends).
 function initCanvasRefit() {
-  window.addEventListener("resize", debounce(renderLayout, 150));
-  const main = document.querySelector(".main");
-  if (!main || typeof ResizeObserver !== "function") return;
-  const app = document.querySelector(".app");
+  const main = document.querySelector(".stage-viewport");
+  if (!main || typeof ResizeObserver !== "function") {
+    // A plain call: renderLayout must not read the event as its options.
+    window.addEventListener("resize", debounce(() => { if (!isGestureActive()) renderLayout(); }, 150));
+    return;
+  }
   let lastWidth = main.clientWidth;
   let lastHeight = main.clientHeight;
   let queued = false;
+  let missed = false;   // a resize that came while the stage was moving
+  const refit = () => {
+    queued = true;
+    // Same frame, so the sheet follows the window instead of jumping after it.
+    requestAnimationFrame(() => { queued = false; renderLayout(); });
+  };
+  // A real window keeps resizing while the strip docks back beside the stage
+  // (a maximize animates, an edge drag goes on): those sizes were skipped
+  // below, so once the stage stops moving it is fitted to the window it ended in.
+  const pushEnd = e => {
+    if (e.target !== main || e.propertyName !== "margin-left" || !missed) return;
+    missed = false;
+    refit();
+  };
+  main.addEventListener("transitionend", pushEnd);
+  main.addEventListener("transitioncancel", pushEnd);
   new ResizeObserver(() => {
-    // Width always matters. Height matters on the desktop, where it changes
-    // only with the window; in the stacked layout it changes on every render
-    // (the sheet is part of it) and must not re-enter.
+    // The shell is fixed at every size, so the viewport changes only with the
+    // window (or the compact bar's height), never with the sheet: both axes count.
     // Zero means hidden behind another rail section; rail.js refits on return.
     const width = main.clientWidth;
     const height = main.clientHeight;
-    const stacked = getComputedStyle(app).flexDirection === "column";
-    const changed = width !== lastWidth || (!stacked && height !== lastHeight);
+    const changed = width !== lastWidth || height !== lastHeight;
     if (width === 0 || !changed || queued) return;
     lastWidth = width;
     lastHeight = height;
-    queued = true;
-    // Same frame, so the sheet follows the easing side panel (see .sidebar)
-    // instead of jumping after it.
-    requestAnimationFrame(() => { queued = false; renderLayout(); });
+    // The docked panel pushing the stage: the camera refits it in one move
+    // (ui/camera.js), so no render per frame here.
+    if (stageMoving()) { missed = true; return; }
+    refit();
   }).observe(main);
 }
 

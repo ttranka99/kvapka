@@ -1,6 +1,6 @@
 // assets/js/ui/projectMenu.js
 //
-// The "Project" menu in the top bar: start a new project, save all pages as a
+// The "Project" menu in the stage head (the ⋯ menu there on small windows): start a new project, save all pages as a
 // .kvapka.json file, or open one. The file format is in state/projectFile.js;
 // this is only the menu and the file handling.
 //
@@ -26,6 +26,9 @@ import { downloadJson } from "../theme/themeStore.js";
 import { renderTabBar } from "./tabs.js";
 import { addWarning } from "./warnings.js";
 import { confirmDialog, choiceDialog } from "./dialog.js";
+import { handleMenuKey } from "./menuController.js";
+import { placeMenu } from "./popupMenu.js";
+import { openJsonPanel } from "./jsonPanel.js";
 import { t } from "../i18n/i18n.js";
 
 // Only the file's name is shown back, cut to this length.
@@ -36,6 +39,7 @@ let menu;
 let newItem;
 let saveItem;
 let openItem;
+let jsonItem;
 let fileInput;
 let refreshUI;
 
@@ -46,8 +50,9 @@ export function initProjectMenu(options) {
   newItem = document.getElementById("project-new");
   saveItem = document.getElementById("project-save");
   openItem = document.getElementById("project-open");
+  jsonItem = document.getElementById("project-json");
   fileInput = document.getElementById("project-file");
-  if (!button || !menu || !newItem || !saveItem || !openItem || !fileInput) return;
+  if (!button || !menu || !newItem || !saveItem || !openItem || !jsonItem || !fileInput) return;
 
   button.addEventListener("click", e => {
     e.stopPropagation();
@@ -71,12 +76,18 @@ export function initProjectMenu(options) {
     fileInput.click();
   });
 
+  jsonItem.addEventListener("click", () => {
+    close();
+    openJsonPanel();
+  });
+
   fileInput.addEventListener("change", handleFile);
+  // Rows rise in one after another (--i, as popupMenu.js sets it).
+  [newItem, saveItem, openItem, jsonItem].forEach((item, i) => item.style.setProperty("--i", String(i)));
 
   menu.addEventListener("keydown", onMenuKeydown);
-  document.addEventListener("click", e => {
-    if (menu.classList.contains("open") && !menu.contains(e.target) && !button.contains(e.target)) close();
-  });
+  // A popover: the browser closes it on a click outside or Esc; follow it.
+  menu.addEventListener("beforetoggle", e => { if (e.newState === "closed") close(false, true); });
 }
 
 /** Downloads every page as a .kvapka.json file (the menu's Save, and Ctrl+S). */
@@ -129,53 +140,41 @@ async function newProject() {
   button.focus();
 }
 
-const enabledItems = () => [newItem, saveItem, openItem].filter(item => !item.disabled);
+const enabledItems = () => [newItem, saveItem, openItem, jsonItem].filter(item => !item.disabled);
 
 function open() {
   // No page swap while the template editor is open: its draft belongs to
   // the live page.
   const editorOpen = document.body.classList.contains("theme-editor-open");
-  for (const item of [newItem, openItem]) {
+  for (const item of [newItem, openItem, jsonItem]) {
     item.disabled = editorOpen;
     item.title = editorOpen ? t("project.replaceDisabled") : "";
   }
 
+  placeMenu(menu, button);
+  void menu.offsetWidth;   // commit the closed state so the open one transitions
   menu.classList.add("open");
   button.classList.add("menu-open");
   button.setAttribute("aria-expanded", "true");
   enabledItems()[0]?.focus();
 }
 
-function close(returnFocus = false) {
+// `byBrowser`: the browser is already hiding it (light dismiss, Esc).
+function close(returnFocus = false, byBrowser = false) {
   if (!menu.classList.contains("open")) return;
   menu.classList.remove("open");
+  // The close transition keeps it drawn (display/overlay, allow-discrete).
+  if (!byBrowser) menu.hidePopover();
   button.classList.remove("menu-open");
   button.setAttribute("aria-expanded", "false");
   if (returnFocus) button.focus();
 }
 
+// Tabbing away closes the menu like a click elsewhere. Done on the key, not
+// focusout: Safari doesn't focus a clicked button, so focusout would hide
+// the menu before the click on an item landed.
 function onMenuKeydown(e) {
-  if (e.key === "Escape") {
-    e.preventDefault();
-    close(true);
-    return;
-  }
-  // Tabbing away closes the menu like a click elsewhere. Done on the key, not
-  // focusout: Safari doesn't focus a clicked button, so focusout would hide
-  // the menu before the click on an item landed.
-  if (e.key === "Tab") {
-    close();
-    return;
-  }
-  if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
-  e.preventDefault();
-  const items = enabledItems();
-  const index = items.indexOf(document.activeElement);
-  let next;
-  if (e.key === "Home") next = 0;
-  else if (e.key === "End") next = items.length - 1;
-  else next = (index + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-  items[next]?.focus();
+  handleMenuKey(e, { items: enabledItems, close });
 }
 
 async function handleFile() {

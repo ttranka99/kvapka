@@ -1,132 +1,104 @@
+// assets/js/events/slicerEvents.js
+//
+// Slicers: add, remove, lock. In a horizontal band a slicer owns its width;
+// in a vertical column, its height. Each change is an op run through
+// state.tryEdit (band rows are explicit; the engine decides whether it
+// fits). Adds check the band's row cap first (edit.js tryAdd); bands have no
+// row limit (decision G4), so a new row is refused only for page height.
+
 import * as state from "../state/state.js";
-import { setSelected } from "../ui/selection.js";
-import { addWarning } from "../ui/warnings.js";
+import * as ops from "../model/ops.js";
 import { renderLayout } from "../ui/renderLayout.js";
 import { flash } from "../ui/motion.js";
-import { computeVerticalLayout } from "../layout/computeVerticalLayout.js";
-import { computeSlicersLayout } from "../layout/computeSlicersLayout.js";
-import {
-  computeSlicerColumnHeights,
-  slicerColumnFits
-} from "../layout/computeSlicerColumnHeights.js";
-import { chartRowsFit } from "../layout/canAddChart.js";
-import { t, isFrom } from "../i18n/i18n.js";
+import { t } from "../i18n/i18n.js";
+import { locate } from "../state/ids.js";
+import { blockersOf, slicerWidthMessage, refuse, sizeNow, slicerZoneKey, tryAdd, afterInRow, newBandRow } from "./edit.js";
+import { isLocked } from "../model/util.js";
+import { variantProps } from "../model/ops.js";
 
-// Whether one more slicer can be added. In vertical mode there is no count
-// cap: the column must have room for every slicer at its minimum height.
-// Shared with app.js's sidebar "Slicer" button.
-export function canAddSlicer() {
-  if (state.isVerticalSlicers()) {
-    const v = computeVerticalLayout();
-    return slicerColumnFits(
-      [...state.slicers, { width: null, height: null, locked: false }],
-      v.slicerColumnHeight
-    );
-  }
-  if (state.slicers.length >= state.MAX_SLICERS + state.SECOND_ROW_MAX_ITEMS) return false;
+/** How many slicers the page has. */
+export function slicerCount(page = state.getPage()) {
+  return Object.values(page.elements).filter(el => el.type === "slicer").length;
+}
 
-  // The slicer that opens a second row adds a whole row of band height, so
-  // the charts below must still fit it (the band can be taller than the
-  // theme's default, see SLICER_ROW_HEIGHT).
-  if (state.slicers.length === state.MAX_SLICERS) {
-    const original = state.slicers;
-    state.setSlicers([...original, { width: null, height: null, locked: false }]);
-    const fits = chartRowsFit();
-    state.setSlicers(original);
-    return fits;
+/**
+ * Today's message for a slicer add the engine refused. `diagnostics` are the
+ * blocking codes: locked widths that leave no room get the width message; the
+ * second-row one is for an add in a later row that doesn't fit vertically.
+ * (The row cap and a new row's page height are refused before this, by tryAdd.)
+ */
+function slicerLimitMessage(diagnostics = [], laterRow = false) {
+  if (state.isVerticalSlicers()) return t("warnings.slicer.columnFull");
+  return slicerWidthMessage(diagnostics, laterRow) ?? t("warnings.slicer.secondRowNoFit");
+}
+
+// Adds a slicer at `target` (an ops target), with `props` if given, or
+// refuses with the reason.
+function add(target, props = null) {
+  const r = tryAdd("slicer", target, slicerZoneKey(), props);
+  if (!r.ok) {
+    const rows = state.getPage().zones[slicerZoneKey()]?.rows || [];
+    const laterRow = !state.isVerticalSlicers() && ((target.row ?? 0) > 0 || (target.append === true && rows.length > 1));
+    refuse(r.message ?? slicerLimitMessage(r.diagnostics, laterRow), blockersOf(r.diagnostics));
+    renderLayout();
+    return false;
   }
+  renderLayout();
   return true;
 }
 
-export function slicerLimitMessage() {
-  if (state.isVerticalSlicers()) return t("warnings.slicer.columnFull");
-  // Below the count cap, only the second-row fit check can refuse.
-  return state.slicers.length < state.MAX_SLICERS + state.SECOND_ROW_MAX_ITEMS
-    ? t("warnings.slicer.secondRowNoFit")
-    : t("warnings.slicer.limit");
+/**
+ * The canvas "+" on slicer `id`: a new slicer right after it, in its own
+ * row in a band (D: rows are explicit), below it in a column.
+ */
+export function handleAddSlicer(id) {
+  const at = locate(id);
+  if (!at) return false;
+  // The new one is a dropdown: it starts in one row, whatever `id` is.
+  return add(at.zoneKind === "band" ? afterInRow(at) : { beside: id, side: "bottom" }, variantProps("slicer", "dropdown"));
 }
 
-// Handle adding a slicer at a specific index
-export function handleAddSlicer(globalIndex) {
-  if (!canAddSlicer()) {
-    addWarning(slicerLimitMessage(), "error");
-    renderLayout();
+/** The "+" below a band's last row: a new row with one slicer. */
+export function handleAddSlicerRow() {
+  return add(newBandRow(state.getPage(), slicerZoneKey()));
+}
+
+/**
+ * The palette click: a new slicer in the last row while it has room, else in
+ * a new row, else refused when the page has no height for it (D §4). A column appends.
+ * `variant` is the library item's ("dropdown" | "list", decision V-D7);
+ * without one the slicer is a dropdown. A list starts two rows tall (V-D8):
+ * ops.insert gives it the span, and the band grows a row if it has only one.
+ */
+export function handleAppendSlicer(variant = "dropdown") {
+  return add({ zone: slicerZoneKey(), append: true }, variantProps("slicer", variant));
+}
+
+export function handleRemoveSlicer(id) {
+  const r = state.tryEdit(p => ops.remove(p, id));
+  if (!r.ok) return;
+  // No warning clear here: the layout conditions follow the page on the next
+  // render (syncLayoutDiagnostics), and one-off refusals stay in the bell.
+  renderLayout();
+}
+
+/**
+ * Freezes (or releases) the one size a slicer owns: its height in a vertical
+ * column, its width in a band, at the solved value so it doesn't jump.
+ * Unlocking drops the size (v1 nulls it).
+ */
+export function handleToggleSlicerLock(id) {
+  const at = locate(id);
+  if (!at) return;
+  const axis = at.zoneKind === "column" ? "h" : "w";
+  const locking = !isLocked(at.ref, axis);
+  const value = locking ? sizeNow(id, axis) : null;
+  if (locking && !value) return;
+  const r = state.tryEdit(p => ops.setSize(p, id, axis, value, locking ? true : undefined));
+  if (!r.ok) {
+    refuse(r.diagnostics[0]?.message ?? t("warnings.size.widthNoFit"), blockersOf(r.diagnostics));
     return;
   }
-
-  const newSlicers = [...state.slicers];
-  newSlicers.splice(globalIndex, 0, { width: null, height: null, locked: false });
-  state.setSlicers(newSlicers);
   renderLayout();
-}
-
-// Freezes (or releases) the one dimension a slicer owns: height in a
-// vertical column, width in a horizontal row. Locking captures the solver's
-// current value, so the slicer doesn't jump.
-export function handleToggleSlicerLock(globalIndex) {
-  const s = state.slicers[globalIndex - 1];
-  if (!s) return;
-  const vertical = state.isVerticalSlicers();
-
-  if (s.locked) {
-    s.locked = false;
-    if (vertical) s.height = null; else s.width = null;
-  } else {
-    const v = computeVerticalLayout();
-    if (vertical) {
-      const heights = computeSlicerColumnHeights(state.slicers, v.slicerColumnHeight);
-      s.height = heights[globalIndex - 1] ?? state.SLICER_HEIGHT;
-    } else {
-      const item = computeSlicersLayout(v).flat().find(i => i.globalIndex === globalIndex);
-      s.width = item ? item.width : s.width;
-    }
-    s.locked = true;
-  }
-
-  renderLayout();
-  if (s.locked) flash(`slicer-${globalIndex}`);   // locking only; unlocking is quiet
-}
-
-// Handle removing a slicer at a specific index
-export function handleRemoveSlicer(globalIndex) {
-  const newSlicers = [...state.slicers];
-  newSlicers.splice(globalIndex - 1, 1);
-
-  if (newSlicers.length < state.MAX_SLICERS) {
-    state.setWarnings(state.warnings.filter(w => !isFrom(w, "warnings.slicer.")));
-  }
-
-  state.setSlicers(newSlicers);
-  renderLayout();
-}
-
-// Handle clicking a slicer (selecting it)
-export function handleSelectSlicer(item, domId, opts = {}) {
-  setSelected({
-    kind: "slicer",
-    labelType: t("selection.kind.slicer"),
-    labelIndex: item.globalIndex,
-    x: item.x,
-    y: item.y,
-    width: item.width,
-    height: item.height,
-    domId,
-    stateRef: item.stateRef
-  }, opts);
-}
-
-// Re-syncs the selection panel to the selected slicer after an edit (e.g.
-// Apply changes its width and neighbors redistribute). Mirrors
-// refreshSelectedChartAfterResize in chartEvents.js. Finds the slicer by
-// stateRef, since an edit never adds or removes slicers.
-export function refreshSelectedSlicerAfterEdit(preservePending = false) {
-  const selected = state.selectedElement;
-  if (!selected || selected.kind !== "slicer" || !selected.domId) return;
-
-  const v = computeVerticalLayout();
-  const rows = computeSlicersLayout(v);
-  const item = rows.flat().find(i => i.stateRef === selected.stateRef);
-  if (!item) return;
-
-  handleSelectSlicer(item, selected.domId, { preservePending });
+  if (locking) flash(id);   // locking only; unlocking is quiet
 }

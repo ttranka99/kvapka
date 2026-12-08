@@ -7,7 +7,11 @@
 //   Delete/Backspace  remove the selected element
 //   Escape            clear the selection
 //   Arrow keys        select the nearest element in that direction
+//   [                 collapse / expand the left panel (ui/leftPanel.js)
+//   /                 search the visual library
+//   V                 visual mode: draw the visuals with sample data
 //   ?                 open Help
+//   Ctrl+0            show the whole sheet (handled in ui/camera.js)
 //
 // Every action calls the same function as its button (for Delete, the card's
 // own ×), so locks, warnings, autosave and undo behave the same either way.
@@ -19,14 +23,14 @@
 
 import * as state from "../state/state.js";
 import { isGestureActive } from "../state/history.js";
-import { setSelected } from "./selection.js";
+import { setSelected, selectedCard } from "./selection.js";
 import { saveProject } from "./projectMenu.js";
 import { exportPowerBILayout } from "../export/exportPowerBI.js";
-import { handleRemoveSlicer } from "../events/slicerEvents.js";
-import { handleRemoveKpi } from "../events/kpiEvents.js";
-import { handleRemoveChart } from "../events/chartEvents.js";
-import { handleRemoveStackChart } from "../events/stackEvents.js";
+import { removeElement, setVisualMode, isVisualMode } from "./renderLayout.js";
+import { locate } from "../state/ids.js";
+import { moveSelectedBy } from "../dnd/keyboard.js";
 import { isTextField, letterOf, MOD_LABEL } from "./keys.js";
+import { togglePanel, searchVisuals } from "./leftPanel.js";
 
 /** Rows of the Help modal's shortcut table: key combos and what they do. */
 export const SHORTCUTS = [
@@ -37,7 +41,12 @@ export const SHORTCUTS = [
   { keys: [["Delete"], ["Backspace"]], text: "help.keys.delete" },
   { keys: [["Esc"]], text: "help.keys.deselect" },
   { keys: [["←"], ["↑"], ["→"], ["↓"]], text: "help.keys.arrows" },
+  { keys: [[MOD_LABEL, "←"], [MOD_LABEL, "↑"], [MOD_LABEL, "→"], [MOD_LABEL, "↓"]], text: "shortcuts.move" },
   { keys: [["F2"]], text: "help.keys.rename" },
+  { keys: [["["]], text: "help.keys.panel" },
+  { keys: [["/"]], text: "help.keys.search" },
+  { keys: [["V"]], text: "help.keys.visualMode" },
+  { keys: [[MOD_LABEL, "0"]], text: "stage.fitAll" },
   { keys: [["?"]], text: "help.keys.help" },
 ];
 
@@ -50,6 +59,8 @@ const ARROWS = {
   ArrowUp: { axis: "y", sign: -1 },
   ArrowDown: { axis: "y", sign: 1 },
 };
+
+const DIRECTIONS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 
 let openHelp = () => {};
 
@@ -83,6 +94,28 @@ function onKeydown(e) {
     return;
   }
 
+  // Before the Shift check: on Czech and other layouts / is a shifted key.
+  if (e.key === "/" && !typing && canvasShown()) {
+    if (searchVisuals()) e.preventDefault();
+    return;
+  }
+
+  // [ is AltGr+F on a Czech keyboard, which the rule above ignores, so the
+  // physical key (right of P, "ú" there) counts too.
+  if ((e.key === "[" || e.code === "BracketLeft") && !typing && !e.shiftKey && canvasShown()) {
+    if (active && active.closest?.('[role="tablist"]')) return;
+    if (togglePanel()) e.preventDefault();
+    return;
+  }
+
+  // V: visual mode. Plain key only (a layout with V on a modifier layer is left alone).
+  if (String(e.key).toLowerCase() === "v" && !typing && !e.shiftKey && canvasShown()) {
+    if (active && active.closest?.('[role="tablist"]')) return;
+    e.preventDefault();
+    setVisualMode(!isVisualMode());
+    return;
+  }
+
   if (typing || e.shiftKey || !canvasShown()) return;
   // A focused page tab owns its keys (arrows switch pages, F2 renames).
   if (active && active.closest?.('[role="tablist"]')) return;
@@ -106,6 +139,7 @@ function onKeydown(e) {
 
 function onModifiedKey(e) {
   if (e.shiftKey) return;
+  if (DIRECTIONS[e.key]) { moveByKey(e); return; }
   const letter = letterOf(e);
   if (letter !== "s" && letter !== "e") return;
   e.preventDefault();
@@ -117,30 +151,35 @@ function onModifiedKey(e) {
   else exportPowerBILayout();
 }
 
+// Ctrl/Cmd+Arrow: moves the selected card (or the header) one step. Ignored while typing, on
+// a hidden canvas, in a page tab, or with another control focused (as the
+// plain arrows are); with no selection the keys keep their browser meaning.
+function moveByKey(e) {
+  const active = document.activeElement;
+  const info = state.selectedElement;
+  if (isTextField(e.target) || isTextField(active) || !canvasShown() || !info || (!info.id && info.kind !== "title")) return;
+  if (active && active.closest?.('[role="tablist"]')) return;
+  const canvas = document.getElementById("canvas");
+  if (active && active !== document.body && active !== document.documentElement && !canvas?.contains(active)) return;
+  if (info.kind !== "title" && !locate(info.id)) return;
+  e.preventDefault();
+  moveSelectedBy(DIRECTIONS[e.key]).then(async moved => {
+    // Nowhere to go (the page edge): a shake of the card, no tooltip.
+    if (moved) return;
+    const card = selectedCard(info);
+    if (card) (await import("../dnd/feedback.js")).nudge(card);
+  }).catch(() => {});   // a failed nudge import must not surface as an unhandled rejection
+}
+
 // Removes the selected element through the handler its × button calls. The
 // selection is cleared only if something was removed. A refusal (rest of the
 // row locked) keeps it.
 function removeSelected() {
-  const domId = state.selectedElement?.domId || "";
-  const el = document.getElementById(domId);
-  const count = () => document.querySelectorAll(CARDS).length;
-  const before = count();
-
-  let m;
-  if ((m = /^slicer-(\d+)$/.exec(domId))) {
-    handleRemoveSlicer(Number(m[1]));
-  } else if (/^kpi-/.test(domId) && el?.dataset.kpi) {
-    const split = el.dataset.kpi.lastIndexOf(":");
-    handleRemoveKpi(Number(el.dataset.kpi.slice(split + 1)), el.dataset.kpi.slice(0, split));
-  } else if ((m = /^chart-(\d+)-(\d+)-(\d+)$/.exec(domId))) {
-    handleRemoveStackChart(Number(m[1]), Number(m[2]), Number(m[3]));
-  } else if ((m = /^chart-(\d+)-(\d+)$/.exec(domId))) {
-    handleRemoveChart(Number(m[1]), Number(m[2]));
-  } else {
-    return;                       // the header can't be removed
-  }
-
-  if (count() < before) setSelected(null);
+  const id = state.selectedElement?.id;
+  if (!locate(id)) return;        // the header (no element id) can't be removed
+  removeElement(id);
+  // Gone means removed; a refusal leaves the element and its selection.
+  if (!locate(id)) setSelected(null);
 }
 
 // Selects the nearest card in the pressed direction. Only cards wholly past
@@ -150,7 +189,8 @@ function removeSelected() {
 // to the page and scroll it. Selecting uses the card's own click handler.
 function selectNeighbour({ axis, sign }) {
   const cards = [...document.querySelectorAll(CARDS)];
-  const current = document.getElementById(state.selectedElement?.domId || "");
+  const info = state.selectedElement;
+  const current = selectedCard(info);
   if (!current || !cards.includes(current)) return false;
 
   const TOLERANCE = 2;

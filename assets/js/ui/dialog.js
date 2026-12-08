@@ -13,6 +13,11 @@ import { t } from "../i18n/i18n.js";
 
 let current = null;
 
+// A fresh id for each dialog built. A closing dialog stays in the DOM while it
+// fades out, so a fixed title id would exist twice for a moment.
+let idSeq = 0;
+export const uniqueId = prefix => `${prefix}-${++idSeq}`;
+
 /**
  * Shows `card` in a modal. Escape, a backdrop click, another modal opening
  * or the returned close() all close it. Every way out calls onClose(value)
@@ -88,6 +93,37 @@ export function openModal({ card, labelledBy, describedBy, role, initialFocus, c
 }
 
 /**
+ * The card every modal shares: a heading, the content, then a row of action
+ * buttons. `titleId` is the heading's id, for openModal's labelledBy (and
+ * for a body that names itself after the title). `className` adds to
+ * .app-dialog__card.
+ */
+export function modalCard({ title, titleId, className, content = [], actions = [] }) {
+  const heading = document.createElement("h2");
+  heading.id = titleId;
+  heading.className = "app-dialog__title";
+  heading.textContent = title;
+
+  const row = document.createElement("div");
+  row.className = "app-dialog__actions";
+  row.append(...actions);
+
+  const card = document.createElement("div");
+  card.className = className ? `app-dialog__card ${className}` : "app-dialog__card";
+  card.append(heading, ...content, row);
+  return card;
+}
+
+/** A message paragraph for a modal's card. */
+export function modalMessage(text, id) {
+  const p = document.createElement("p");
+  if (id) p.id = id;
+  p.className = "app-dialog__message";
+  p.textContent = text;
+  return p;
+}
+
+/**
  * Asks a yes/no question. Resolves true only if the confirm button is
  * pressed; Escape, Cancel, a backdrop click or another dialog resolve false.
  *
@@ -116,37 +152,26 @@ export async function confirmDialog({ title, message, confirmLabel, cancelLabel 
  */
 export function choiceDialog({ title, message, choices, cancelLabel = t("dialog.cancel") }) {
   return new Promise(resolve => {
-    const titleId = "app-dialog-title";
-    const messageId = "app-dialog-message";
+    const titleId = uniqueId("app-dialog-title");
+    const messageId = uniqueId("app-dialog-message");
 
-    const heading = document.createElement("h2");
-    heading.id = titleId;
-    heading.className = "app-dialog__title";
-    heading.textContent = title;
-
-    const body = document.createElement("p");
-    body.id = messageId;
-    body.className = "app-dialog__message";
-    body.textContent = message;
-
-    const actions = document.createElement("div");
-    actions.className = "app-dialog__actions";
     const cancel = makeButton(cancelLabel, "btn-secondary");
-    actions.append(cancel);
 
     const danger = choices.some(choice => choice.danger);
     let primary = null;
     const buttons = choices.map(choice => {
-      const variant = choice.danger ? "btn-danger app-dialog__danger" : choice.primary ? "btn-primary" : "btn-secondary";
+      const variant = choice.danger ? "btn-danger app-dialog__danger" : choice.primary ? "btn-primary glass squash" : "btn-secondary";
       const button = makeButton(choice.label, variant);
       if (choice.primary && !primary) primary = button;
-      actions.append(button);
       return button;
     });
 
-    const card = document.createElement("div");
-    card.className = "app-dialog__card";
-    card.append(heading, body, actions);
+    const card = modalCard({
+      title,
+      titleId,
+      content: [modalMessage(message, messageId)],
+      actions: [cancel, ...buttons]
+    });
 
     let answered = null;
     const { close } = openModal({

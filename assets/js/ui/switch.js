@@ -5,6 +5,8 @@
 // heads, the KPI band "Second Row") so it always looks the same. Styled in
 // style.css (.switch).
 
+import { reducedMotion, durationMs } from "./motion.js";
+
 /**
  * @param {object} options
  * @param {string} options.label      accessible name (the visible label
@@ -16,7 +18,7 @@
 export function createSwitch({ label, onToggle, id }) {
   const node = document.createElement("button");
   node.type = "button";
-  node.className = "switch";
+  node.className = "switch glass";
   node.setAttribute("role", "switch");
   node.setAttribute("aria-checked", "false");
   node.setAttribute("aria-label", label);
@@ -32,8 +34,18 @@ export function createSwitch({ label, onToggle, id }) {
     onToggle(node.getAttribute("aria-checked") !== "true");
   });
 
-  return {
-    node,
-    set: on => node.setAttribute("aria-checked", String(on === true))
+  // The knob stretches 12% along its run while it moves, and is round again
+  // when it lands (the motion rules' "stretch moving knobs"). Only a real
+  // flip on screen stretches it, not the first paint.
+  const set = on => {
+    const next = String(on === true);
+    const flip = node.isConnected && node.getAttribute("aria-checked") !== next;
+    node.setAttribute("aria-checked", next);
+    if (flip && !reducedMotion()) {
+      thumb.animate([{ scale: "1 1" }, { scale: "1.12 .94", offset: 0.45 }, { scale: "1 1" }],
+        { duration: durationMs("--base") - 30, easing: "ease-in-out" });
+    }
   };
+
+  return { node, set };
 }

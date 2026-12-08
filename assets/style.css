@@ -11,13 +11,34 @@
   --pink: #fb49a3;
   --pink-hover: #e93a93;
   --pink-soft: #ffe9f3;
+  /* Selected and pressed states: matte, opaque ink with a soft low shadow
+     (no sheen or rim; the floating chrome is the only glass). */
+  --ink-solid: #121316;
+  --ink-shadow: 0 2px 8px -3px rgb(0 0 0 / .35);
+  /* Tinted liquid glass (the TINTED GLASS block): the colour body, its
+     thickness and a two-layer shadow in the tint. */
+  --tint-depth: inset 0 -3px 6px -3px rgb(0 0 0 / .28), inset 0 2px 4px -2px rgb(255 255 255 / .45);
+  --tint-shadow: 0 2px 6px -2px rgb(var(--tint-rgb, 207 60 134) / .35), 0 12px 24px -12px rgb(var(--tint-rgb, 207 60 134) / .45);
+  /* The far end of visual mode's gradient: pink into violet reads as "magic". */
+  --violet: #8b5cf6;
   --pink-ring: rgba(251, 73, 163, 0.25);
+  /* Pink as text on --pink-soft (hover fills, pressed tools): 4.6:1 there. --pink itself
+     is 2.8:1 on it and stays for fills, rings and icons. */
+  --pink-text: #c62779;
+  /* The filled primary button (Export): white on it is 4.5:1 or more, which --pink
+     (3.2:1) is not. The soft glow under it stays --pink. */
+  --pink-strong: #cf3c86;
+  --pink-strong-hover: #bd2f76;
 
   --slate: #2b3038;
+  /* Text on a pink or slate fill. */
+  --on-accent: #fff;
+  /* A page with no colour set yet: the fallback of --page-bg (pageStyle.js writes it). */
+  --page-bg-default: #f8f8f8;
 
   --ink: #1c2128;
   --ink-2: #5c6470;
-  --ink-3: #8a929c;
+  --ink-3: #6b737e;
   --ink-4: #c3c8cf;
 
   --bg: #f4f5f7;
@@ -26,13 +47,14 @@
   --line: rgba(28, 33, 40, 0.08);
   --line-strong: rgba(28, 33, 40, 0.14);
 
-  --warning: #b56a06;
-  --error: #d1384a;
-  --success: #17855b;
+  --warning: #9e5d05;
+  --error: #c13444;
+  --success: #157a54;
   --warning-bg: #fdf2df;
   --error-bg: #fdeaec;
   --success-bg: #e6f5ee;
 
+  --r-xs: 6px;
   --r-sm: 8px;
   --r-md: 12px;
   --r-lg: 16px;
@@ -41,6 +63,31 @@
   --shadow-card: 0 1px 2px rgba(28, 33, 40, 0.04), 0 8px 24px -12px rgba(28, 33, 40, 0.12);
   --shadow-sheet: 0 1px 2px rgba(28, 33, 40, 0.05), 0 24px 48px -24px rgba(28, 33, 40, 0.2);
   --shadow-pop: 0 4px 8px -4px rgba(28, 33, 40, 0.1), 0 20px 48px -16px rgba(28, 33, 40, 0.3);
+  /* A menu or popover card: a hairline, then the pop shadow. */
+  --shadow-menu: 0 0 0 1px var(--line), var(--shadow-pop);
+  /* The faint drop under a floating control on the stage (chips, the language pill). */
+  --shadow-chip: 0 1px 2px rgba(28, 33, 40, 0.06);
+
+  /* The floating look: a faintly pink-tinted wash behind soft rounded cards.
+     --ink-3 stays the muted secondary text. */
+  --app-bg: radial-gradient(1100px 640px at 88% -12%, color-mix(in srgb, var(--pink) 9%, transparent), transparent 62%),
+    radial-gradient(900px 560px at -6% 108%, rgba(130, 120, 210, 0.07), transparent 62%), #f3f4f8;
+  --stage-bg: #e9eaf1;
+  --surface-float: rgba(255, 255, 255, 0.88);
+  --shadow-float: 0 2px 4px rgba(28, 33, 40, 0.03), 0 18px 48px -18px rgba(28, 33, 40, 0.16);
+  /* The section cards' surface and edge (stage, elements.css, theme-editor.css),
+     so the frames read as one. */
+  --stage-surface: var(--surface-float);
+  --stage-edge: 0 0 0 1px var(--line);
+  --r-panel: 22px;
+  --r-control: 12px;
+  /* CONCENTRIC RADII (css.md): a child's radius is its parent's minus the inset
+     (border + padding), never under half the parent's; pills and circles keep
+     their shape. The insets the app nests in: */
+  --stage-inset: 8px;       /* the viewport inside the stage card */
+  --menu-pad: 6px;          /* a menu's or list's items inside it */
+  --r-menu-item: calc(var(--r-md) - var(--menu-pad));
+  --stage-pad: 32px;
 
   --fs-xs: 11px;
   --fs-sm: 12px;
@@ -53,22 +100,56 @@
        --ease-out     entering things and small UI
        --ease-in-out  things moving from one place to another
        --ease-panel   large surfaces: sections, popovers
+       --ease-fade    opacity and colour, nothing that travels
+       --ease-in      a release that lets go slowly (the m-flash halo)
+     linear is kept for what is a clock, not a motion: a toast's countdown,
+     a scroll-linked fade, a visibility flip at the end of a fade.
+     Exits run one step quicker than their entry (--slow in, --fast out).
      Reduced motion zeroes the shift/scale tokens, so fades stay and only
      movement goes. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-panel: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-fade: ease;
+  --ease-in: ease-in;
   --fast: 120ms;
   --base: 180ms;
   --slow: 240ms;
   --slower: 320ms;
   --motion-shift: 4px;      /* travel of an entering/leaving element */
   --motion-scale: 0.97;     /* its scale, and the press scale */
-  --motion-origin: center;  /* overridden per surface (toasts: top right) */
+  --motion-origin: center;  /* overridden per surface (toasts: bottom left) */
 
-  --topbar: 60px;
-  --rail: 72px;
+  /* R5-b: the slow, eased-at-both-ends curve of the stage's large moves (the
+     camera, the docked push). */
+  --ease-cinematic: cubic-bezier(0.65, 0, 0.25, 1);
+
+  /* Z-SCALE of the layers that meet across the page (most-local rules, such as the
+     canvas handles and theme-editor regions, keep small literals inside their own
+     stacking contexts). Dialogs are native <dialog>s in the top layer, above all of it.
+       --z-head        the stage head (desktop)
+       --z-panel       the floating left panel and its card
+       --z-head-menu   the head while one of its menus is open, so a menu hangs over the card
+       --z-tip         the strip's tooltips
+       --z-sticky      the compact shell's fixed chrome (the bottom bar)
+       --z-drag        the drag layer: over the pinned head, under toasts and menus
+       --z-toast       toasts
+       --z-menu        menus, popovers and the bell panel */
+  --z-head: 2;
+  --z-panel: 3;
+  --z-head-menu: 4;
+  --z-tip: 75;
+  --z-sticky: 1000;
+  --z-drag: 1010;
+  --z-toast: 1050;
+  --z-menu: 1099;
+
   --gutter: 16px;
+  /* The stage card's header row (R5-d): the page pills, undo / redo, Project, Export. */
+  --stage-head: 56px;
+  /* The left panel (ui/leftPanel.js): the collapsed width. */
+  --strip: 64px;
+  /* The controls column of Custom Layout and Customize Elements. */
   --sidebar: 300px;
 }
 
@@ -81,13 +162,12 @@
   box-sizing: border-box;
 }
 
-/* The desktop shell is a fixed-height flex column. The top bar is a real row
-   and .main is the only thing that scrolls, so the root never gets a scrollbar
+/* The desktop shell is a fixed-height flex column (there is no top bar: R5-d). The
+   sections scroll inside their own cards, so the root never gets a scrollbar
    and the chrome reaches the window edge. (A root `scrollbar-gutter: stable`
    once kept .main's clientWidth steady for the auto-fit canvas, but it inset
-   every sticky/fixed element by the gutter width.) Below the stacked
-   breakpoint the page does scroll, so the gutter is re-reserved there (see
-   the max-width: 900px block). */
+   every sticky/fixed element by the gutter width.) Compact windows (≤900px)
+   keep the same fixed shell: see RESPONSIVE: shell. */
 html,
 body {
   height: 100%;
@@ -103,7 +183,7 @@ body {
   line-height: 1.45;
   font-feature-settings: "tnum" 1;
   color: var(--ink);
-  background: var(--bg);
+  background: var(--app-bg) fixed;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -148,6 +228,15 @@ svg {
   }
 }
 
+/* The reduced-motion pair: a surface only fades, nothing travels or grows. */
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+
 @keyframes m-out {
   to {
     opacity: 0;
@@ -167,7 +256,7 @@ svg {
 }
 
 .m-reveal {
-  transition: opacity var(--base) ease;
+  transition: opacity var(--base) var(--ease-fade);
 
   @starting-style {
     opacity: 0;
@@ -176,13 +265,13 @@ svg {
 
 /* A revealed button keeps its hover/press transitions too. */
 button.m-reveal {
-  transition: background var(--fast) ease, color var(--fast) ease,
-    box-shadow var(--fast) ease, transform var(--fast) var(--ease-out),
-    opacity var(--base) ease;
+  transition: background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade),
+    box-shadow var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out),
+    opacity var(--base) var(--ease-fade);
 }
 
 .icon-swap > svg {
-  transition: opacity var(--fast) ease, transform var(--fast) var(--ease-out);
+  transition: opacity var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out);
 
   @starting-style {
     opacity: 0;
@@ -202,7 +291,7 @@ button.m-reveal {
   }
   15% {
     opacity: 1;
-    animation-timing-function: ease-in;
+    animation-timing-function: var(--ease-in);
   }
   100% {
     opacity: 0;
@@ -214,7 +303,7 @@ button.m-reveal {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: rgba(251, 73, 163, 0.05);
+  background: color-mix(in srgb, var(--pink) 5%, transparent);
   box-shadow: 0 0 0 5px var(--pink-ring);
   pointer-events: none;
   animation: m-flash calc(var(--slower) * 4);
@@ -242,8 +331,8 @@ button {
 
 button,
 [role="tab"] {
-  transition: background var(--fast) ease, color var(--fast) ease,
-    box-shadow var(--fast) ease, transform var(--fast) var(--ease-out);
+  transition: background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade),
+    box-shadow var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out);
 }
 
 button:focus-visible {
@@ -257,7 +346,7 @@ button:disabled {
 
 /* A pill being renamed holds a text input; clicking into it is not a press. */
 button:active:not(:disabled),
-[role="tab"]:active:not(.tab--editing) {
+.tab:active:not(.tab--editing):not(.tab--dragging) {
   transform: scale(var(--motion-scale));
 }
 
@@ -279,14 +368,14 @@ button:active:not(:disabled),
 }
 
 .btn-primary {
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
   background: var(--pink);
-  box-shadow: 0 6px 16px -8px rgba(251, 73, 163, 0.7);
+  box-shadow: var(--tint-depth), var(--tint-shadow);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--pink-hover);
+  background: var(--pink);
 }
 
 .btn-primary:disabled {
@@ -302,7 +391,7 @@ button:active:not(:disabled),
 }
 
 .btn-secondary:hover:not(:disabled) {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
   box-shadow: inset 0 0 0 1px var(--pink);
 }
@@ -312,7 +401,7 @@ button:active:not(:disabled),
 }
 
 .btn-ghost:hover:not(:disabled) {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -360,91 +449,73 @@ button:active:not(:disabled),
 }
 
 /* ----------------------------------------------------
-   TOP BAR — brand, page tabs, the one pink action.
+   STAGE HEAD — the stage card's header row (R5-d). There is no top bar: the logo
+   tops the strip, the bell, the language pill, Help and About end it, and this row
+   holds the page pills (left) and undo / redo, Project and the one filled pink
+   button, Export (right). It is part of the card, so the zoomed sheet is clipped
+   at its bottom edge instead of passing under frosted pills.
+   Compact (≤900px) it stays the card's top row: see RESPONSIVE: shell.
 -----------------------------------------------------*/
-.topbar {
-  /* Sticky does nothing in the locked desktop shell. It keeps the bar pinned in
-     the stacked layout, where the page scrolls. */
-  position: sticky;
-  top: 0;
-  z-index: 1000;
-  flex-shrink: 0;
+.stage-head,
+.section-head {
+  position: relative;
+  /* Above the viewport, so the Project menu hangs over the sheet's room. */
+  z-index: var(--z-head);
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 16px;
-  height: var(--topbar);
-  /* Right side on the gutter, so the bell ends on the same line as the sheet
-     and the theme editor card below. */
-  padding: 0 var(--gutter) 0 20px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--stage-head);
+  /* Nothing floats over the head: the strip sits beside the stage and the panel's card
+     starts below this row (R6-a), so the pills never move for it. */
+  padding: 8px 14px;
 }
 
-.brand {
-  flex-shrink: 0;
-  display: inline-flex;
+.stage-head .tab-strip {
+  flex: 0 1 auto;
+}
+
+.stage-actions,
+.section-actions {
+  flex: none;
+  display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--ink);
-  text-decoration: none;
-  border-radius: var(--r-sm);
 }
 
-.brand:focus-visible {
-  outline: 2px solid var(--pink);
-  outline-offset: 4px;
+/* Desktop: the group is just its children in the row. Stacked, it is the ⋯ menu. */
+.stage-more-group {
+  display: contents;
+}
+
+/* Stacked only (the stacked block shows them). */
+.stage-logo,
+.stage-more {
+  display: none;
 }
 
 .brand-mark {
-  width: 36px;
-  height: 36px;
-  color: var(--slate);
-  transition: color var(--base) ease;
+  width: 22px;
+  height: 22px;
 }
 
-.brand:hover .brand-mark {
-  color: var(--pink);
+.stage-head .btn,
+.section-head .btn {
+  height: 34px;
 }
 
-.brand-name {
-  font-size: var(--fs-xl);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1;
+/* Project: a ghost pill, quieter than Export. */
+.stage-head .project-menu-btn {
+  color: var(--ink);
+  font-weight: 600;
+  background: var(--surface-2);
 }
 
-/* Brand and undo / redo on the left, actions on the right. Both sides take an
-   equal share of the slack (flex-basis 0), so the subtitle lands in the true
-   centre of the bar whatever either side holds. */
-.topbar-start {
-  flex: 1 1 0;
-  min-width: max-content;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-/* A hairline between the brand and the first tool, so undo / redo reads as
-   the start of the toolbar, not part of the logo. */
-.topbar-start .history-buttons {
-  padding-left: 12px;
-  border-left: 1px solid var(--line-strong);
-}
-
-.topbar-subtitle {
-  flex-shrink: 0;
-  font-size: var(--fs-md);
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-
-.topbar-actions {
-  flex: 1 1 0;
-  min-width: max-content;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+.stage-head .project-menu-btn:hover:not(:disabled),
+.stage-head .project-menu-btn.menu-open {
+  color: var(--pink-text);
+  background: var(--pink-soft);
 }
 
 /* Labels holding every translation at once (data-i18n-stable, filled by
@@ -464,17 +535,18 @@ button:active:not(:disabled),
 }
 
 /* The shorter language sits centred in the button's reserved width, not
-   pushed to one side. The centred subtitle too. */
-.btn [data-i18n-stable],
-.topbar-subtitle[data-i18n-stable] {
+   pushed to one side. */
+.btn [data-i18n-stable] {
   justify-items: center;
 }
 
-/* The CS / EN switch: the sidebar's segmented pill, sized down so it reads as
-   a setting, not a second action beside the export button. Its slate pill
-   slides between the two (.has-thumb, ui/thumb.js). */
+/* The CS / EN switch: the sidebar's segmented pill, sized down so it reads as a
+   setting. The app's own switch is the strip's one-click language item (R6-a); this
+   is the legal pages' one. Its slate pill slides between the two (.has-thumb, ui/thumb.js). */
 .lang-switch {
   flex-shrink: 0;
+  background: var(--surface-float);
+  box-shadow: var(--shadow-chip);
 }
 
 .lang-switch .template-option {
@@ -488,9 +560,10 @@ button:active:not(:disabled),
 
 
 /* ----------------------------------------------------
-   PAGE TABS — in a row above the sheet (see MAIN below), or
-   on the top bar's own row in the stacked layout, where
-   ui/tabs.js moves the strip.
+   PAGE TABS — the left of the stage head (above), plain on the
+   card: an inactive pill is just text, and only the sliding
+   indicator is filled. Stacked, the head moves to the page's
+   top (ui/tabs.js).
 
    Only .tab-viewport shrinks. The arrows and the + sit outside it at their
    natural size, so they are never squashed and the + never scrolls away.
@@ -524,14 +597,14 @@ button:active:not(:disabled),
   overflow-x: auto;
   /* Horizontal overscroll here would trigger the browser's back gesture. */
   overscroll-behavior-x: contain;
-  /* No bar inside a 60px chrome row: the fade and arrows are the cue (as with
-     the .sidebar-panels). */
+  /* No bar inside the head row: the fade and arrows are the cue (as with
+     the left panel). */
   scrollbar-width: none;
   /* Only the side with hidden tabs gets a fade. ui/tabs.js toggles the classes
      from the scroll position. */
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
   mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
-  transition: --fade-l var(--base) ease, --fade-r var(--base) ease;
+  transition: --fade-l var(--base) var(--ease-fade), --fade-r var(--base) var(--ease-fade);
 }
 
 .tab-viewport::-webkit-scrollbar {
@@ -556,13 +629,39 @@ button:active:not(:disabled),
   /* Room for the focus ring and an entering pill's --motion-shift, which a
      scroll container would clip. */
   padding: 3px 2px;
+  /* The pills' offsetParent, and the sliding highlight's. */
+  position: relative;
+  /* A dragged, rubber-banded or gliding pill is moved by a transform, and a
+     transform still counts as scrollable overflow: without the clip a drag
+     past the end would scroll the strip and light the arrows. */
+  overflow: clip;
+}
+
+/* One highlight behind the pills (ui/tabs.js placeIndicator): a switch slides
+   it, ease-in-out, with no bounce. Position and size are set inline. */
+.tab-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  border-radius: var(--r-pill);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform var(--slower) var(--ease-in-out), width var(--slower) var(--ease-in-out), opacity var(--fast) var(--ease-fade),
+    scale var(--base) var(--ease-out), background-color var(--base) var(--ease-fade), box-shadow var(--base) var(--ease-fade);
+}
+
+.tab-indicator--instant {
+  transition: opacity var(--fast) var(--ease-fade);
 }
 
 .tab-scroll {
-  --icon-size: 26px;
+  --icon-size: 28px;
   --icon-glyph: 16px;
   color: var(--ink-3);
-  transition: color var(--fast) ease, background var(--fast) ease, opacity var(--fast) ease;
+  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), opacity var(--fast) var(--ease-fade);
 }
 
 /* A class-level `display` outranks the UA's `[hidden] { display: none }`, so
@@ -583,7 +682,7 @@ button:active:not(:disabled),
 }
 
 .tab-scroll:hover {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -593,24 +692,22 @@ button:active:not(:disabled),
   align-items: center;
   gap: 4px;
   height: 34px;
-  padding: 0 14px;
+  /* The right side reserves the ⋯ (.tab-more: 22px at right 3px) plus a 5px gap
+     from the name, so showing it never changes the pill's width, which the
+     sliding highlight is measured from, and never touches the text. */
+  padding: 0 30px 0 16px;
+  position: relative;
+  z-index: 1;
   border-radius: var(--r-pill);
   color: var(--ink-2);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-  /* padding: the active pill gives up room for its ×. A switch mustn't jump that
-     width while everything else eases. */
-  transition: color var(--fast) ease, background var(--fast) ease, box-shadow var(--fast) ease,
-    padding var(--fast) ease, transform var(--fast) var(--ease-out);
-}
-
-/* Only a pill that shows its × gives up the right padding. A lone page has no
-   ×, so its text stays centred. */
-.tab--active.tab--closable {
-  padding-right: 8px;
+  /* Plain text on the card: no surface of its own. */
+  background: transparent;
+  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade),
+    transform var(--fast) var(--ease-out);
 }
 
 .tab-label {
@@ -627,7 +724,8 @@ button:active:not(:disabled),
   color: rgba(255, 255, 255, 0.7);
 }
 
-.tab:focus-visible {
+.tab:focus-visible,
+.tab:has(> .tab-label:focus-visible) {
   outline: 2px solid var(--pink);
   outline-offset: 2px;
 }
@@ -637,35 +735,53 @@ button:active:not(:disabled),
   background: var(--surface-2);
 }
 
+/* The slate is the sliding highlight behind the pill, not the pill's own. */
 .tab--active,
 .tab--active:hover {
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
-  background: var(--slate);
+  background: transparent;
   box-shadow: none;
 }
 
-.tab-close {
-  --icon-size: 20px;
-  --icon-glyph: 10px;
-  color: rgba(255, 255, 255, 0.65);
+/* The ⋯ lies over the pill's right padding. Invisible must also mean
+   unclickable, or the pill's right edge would open a menu instead of
+   selecting. */
+.tab-more {
+  --icon-size: 22px;
+  --icon-glyph: 14px;
+  position: absolute;
+  right: 3px;
+  top: 50%;
+  margin-top: -11px;
+  color: var(--ink-3);
   opacity: 0;
-  /* Invisible must also mean unclickable. Without this, the right 20px of every
-     inactive tab silently closes it instead of selecting it. */
   pointer-events: none;
-  transition: opacity var(--fast) ease, background var(--fast) ease, color var(--fast) ease;
+  transition: opacity var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
 }
 
-.tab:hover .tab-close,
-.tab--active .tab-close,
-.tab-close:focus-visible {
+.tab--active .tab-more {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.tab:hover .tab-more,
+.tab--active .tab-more,
+.tab--menu-open .tab-more,
+.tab-more:focus-visible {
   opacity: 1;
   pointer-events: auto;
 }
 
-.tab-close:hover {
-  color: #fff;
-  background: var(--pink);
+.tab-more:hover,
+.tab--menu-open .tab-more {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.tab--active .tab-more:hover,
+.tab--active.tab--menu-open .tab-more {
+  color: var(--on-accent);
+  background: rgba(255, 255, 255, 0.18);
 }
 
 /* Editing keeps the pill's shape. The label still sizes it (invisible, with
@@ -673,7 +789,28 @@ button:active:not(:disabled),
    the ring changes. */
 .tab--editing,
 .tab--active.tab--editing {
-  box-shadow: inset 0 0 0 2px var(--pink);
+  box-shadow: inset 0 0 0 2px var(--pink), 0 0 0 3px var(--pink-ring);
+  /* The ring grows in from nothing, so the edit reads as opening. */
+  animation: tab-ring var(--base) var(--ease-out);
+}
+
+@keyframes tab-ring {
+  from {
+    box-shadow: inset 0 0 0 0 var(--pink), 0 0 0 7px transparent;
+  }
+}
+
+/* An edit sits on a white pill, so the active one's text goes ink again. */
+.tab--active.tab--editing {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+/* The dark highlight fades out under the edit field, so the white pill
+   replaces it instead of sitting on it (the highlight's opacity is inline,
+   placeIndicator(), hence !important). */
+.tab-bar:has(.tab--editing) .tab-indicator {
+  opacity: 0 !important;
 }
 
 .tab--editing .tab-label {
@@ -682,7 +819,7 @@ button:active:not(:disabled),
 
 /* Outranks the hover/active reveal above: the cursor is on the pill right
    after a double-click. */
-.tab.tab--editing .tab-close {
+.tab.tab--editing .tab-more {
   opacity: 0;
   pointer-events: none;
 }
@@ -703,7 +840,7 @@ button:active:not(:disabled),
 }
 
 .tab-rename-input::selection {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--pink);
 }
 
@@ -711,11 +848,10 @@ button:active:not(:disabled),
   --icon-size: 34px;
   --icon-glyph: 16px;
   color: var(--ink-2);
-  background: var(--surface-2);
 }
 
 .tab-add:hover:not(:disabled) {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -723,12 +859,139 @@ button:active:not(:disabled),
   opacity: 0.4;
 }
 
+/* Reordering (ui/tabs.js): the picked-up pill follows the pointer with no
+   transition (nothing eases while it is held), the others glide aside. */
+.tab--dragging {
+  z-index: 3;
+  cursor: grabbing;
+  transition: box-shadow var(--fast) var(--ease-fade);
+  box-shadow: 0 0 0 1px var(--line-strong), 0 10px 22px -8px rgba(28, 33, 40, 0.35);
+  background: var(--surface);
+}
+
+.tab--dragging.tab--active {
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
+}
+
+/* R6-c. A removed page's pill, frozen over its old place while it is swept away
+   (ui/tabs.js renderTabBar sets its box inline). Behind the live pills. */
+.tab--leaving {
+  z-index: 0;
+  overflow: hidden;
+}
+
+.tab--glide {
+  transition: transform var(--slower) var(--ease-in-out), color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
+}
+
+.tab-bar--dragging .tab-indicator {
+  display: none;
+}
+
+.tab-bar--dragging .tab--active:not(.tab--dragging) {
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
+}
+
+.tab-bar--dragging {
+  cursor: grabbing;
+}
+
+/* The ⋯ menu (ui/popupMenu.js): a popover placed under its trigger. Its
+   shape and motion are SELECT MENUS' (below, with the Project menu's). */
+.tab-menu {
+  z-index: var(--z-menu);
+  display: flex;
+  flex-direction: column;
+  min-width: 168px;
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tab-menu.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.tab-menu-item,
+.project-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 16px;
+  color: var(--ink);
+  font-size: var(--fs-md);
+  text-align: left;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out), background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
+}
+
+/* Rows rise in, 30ms apart. */
+.tab-menu.open .tab-menu-item,
+.project-menu.open .project-menu-item {
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--base) var(--ease-out) calc(var(--i, 0) * 30ms + 40ms), transform var(--base) var(--ease-out) calc(var(--i, 0) * 30ms + 40ms),
+    background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
+}
+
+.tab-menu-item svg,
+.project-menu-item svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--ink-3);
+}
+
+/* A long label ends in an ellipsis instead of running out of the fixed-height row. */
+.tab-menu-item > span,
+.project-menu-item > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab-menu-item:hover:not(:disabled),
+.tab-menu-item:focus-visible,
+.project-menu-item:hover:not(:disabled),
+.project-menu-item:focus-visible {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  outline: none;
+}
+
+.tab-menu-item:hover:not(:disabled) svg,
+.tab-menu-item:focus-visible svg,
+.project-menu-item:hover:not(:disabled) svg,
+.project-menu-item:focus-visible svg {
+  color: currentColor;
+}
+
+.tab-menu-item--danger:hover:not(:disabled),
+.tab-menu-item--danger:focus-visible {
+  color: var(--error);
+  background: var(--error-bg);
+}
+
+.tab-menu-item:disabled,
+.project-menu-item:disabled,
+.tab-menu-item:disabled svg,
+.project-menu-item:disabled svg {
+  color: var(--ink-4);
+}
+
 /* ----------------------------------------------------
-   LAYOUT — rail | inspector | workspace
+   LAYOUT — left panel | workspace
 -----------------------------------------------------*/
-/* Fills whatever the top bar leaves, however tall the bar is. The old
-   calc(100vh - var(--topbar)) assumed a 60px bar and overshot once the bar
-   wrapped to two rows on narrow windows. */
+/* Fills the window: no top bar. The desktop block below gives it a gutter above, so the
+   strip, the stage card and the section frames all start at the same Y. */
 .app {
   flex: 1;
   min-height: 0;
@@ -737,67 +1000,423 @@ button:active:not(:disabled),
 }
 
 /* ----------------------------------------------------
-   RAIL — three sections, one lit.
+   LEFT PANEL (ui/leftPanel.js) — a slim strip of round icon buttons that is
+   always there, and one floating card beside it that morphs between Template,
+   the selected Element and the visual groups. The outer .left-panel is placed
+   by the shell (the stage section); this section styles what is inside it:
+   .lp-shell is the box both hang from, the card overflows it to the right.
+
+   R5-a. Template, Element and one icon per group (.lp-children) follow the Studio
+   icon and fold into it in the other sections. They are styled exactly like the
+   section icons: no indent, no guide line (R-D19); a hairline only divides them
+   from the sections. R5-d: the logo tops the strip; the bell, the language
+   item, Help, About and the expand toggle end it.
+   R6-a: one ink indicator (.lp-indicator) sits behind the active icon and slides
+   to the next (transform only, ui/leftPanel.js); no goo. The card always floats
+   over the stage, below its head row.
+   data-mode on .left-panel is "compact" (icons only, 64px) or "expanded"
+   (labels, 220px). The buttons keep one fixed geometry in both
+   modes and the strip, which clips, is what widens: the labels are revealed,
+   never squeezed. The card is one fixed width; its height is eased by JS.
 -----------------------------------------------------*/
-.rail {
-  flex-shrink: 0;
+.left-panel {
+  --lp-row-r: var(--r-pill);
+  --lp-expanded-w: 220px;
+  --lp-row-w: 196px;
+  --lp-mode-dur: 300ms;
+}
+
+.lp-shell {
+  position: relative;
+  z-index: 3;
+  width: var(--strip);
+  height: 100%;
+  transition: width var(--lp-mode-dur) var(--ease-panel);
+}
+
+.left-panel[data-mode="expanded"] {
+  --lp-row-r: 14px;
+}
+
+.left-panel[data-mode="expanded"] .lp-shell {
+  width: var(--lp-expanded-w);
+}
+
+/* ---- The strip. It clips: in compact mode the rows are wider than it is and
+   only their icons show. */
+.lp-strip {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  width: var(--rail);
+  overflow: hidden;
+  overflow: clip;
+  border-radius: var(--r-panel);
+}
+
+/* Sections and their children take the middle and scroll there if there are
+   many; the foot stays at the bottom. Both are as wide as the expanded strip. */
+.lp-strip-main {
+  flex: 1;
+  min-height: 0;
+  width: var(--lp-expanded-w);
+  overflow-x: hidden;
   overflow-y: auto;
-  padding: 12px 6px;
-  background: var(--surface);
-  border-right: 1px solid var(--line);
-  /* The chrome eases between breakpoints. The sheet re-fits every frame to
-     follow it (app.js initCanvasRefit). */
-  transition: width var(--slow) var(--ease-in-out);
+  scrollbar-width: none;
 }
 
-.rail-btn {
+.lp-track {
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 58px;
-  border-radius: var(--r-md);
-  color: var(--ink-2);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  line-height: 1;
-  text-align: center;
+  gap: 6px;
+  padding: 12px 12px 8px;
 }
 
-.rail-btn svg {
+.lp-strip-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: var(--lp-expanded-w);
+  padding: 8px 12px 12px;
+}
+
+/* ---- The logo tops the strip: the kvapka mark in pink jelly. A hairline under it. In expanded mode the name sits beside it. */
+.lp-strip-top {
+  flex: none;
+  width: var(--lp-expanded-w);
+  padding: 12px 12px 0;
+}
+
+.lp-strip-top::after {
+  content: "";
+  display: block;
+  width: 24px;
+  height: 1px;
+  margin: 12px 0 0 8px;
+  background: var(--line-strong);
+}
+
+.lp-logo {
+  text-decoration: none;
+}
+
+/* No disc: the jelly mark itself (#i-brand carries its own gradient, sheen and glow). */
+.lp-logo .lp-ico svg,
+.stage-logo .brand-mark {
+  width: 36px;
+  height: 36px;
+  overflow: visible;
+}
+
+.lp-logo:active {
+  transform: scale(var(--motion-scale));
+}
+
+.lp-logo:focus-visible,
+.stage-logo:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
+}
+
+/* The name in full ink: .lp-strip-btn's --ink-2 is for the section rows. */
+.lp-logo .lp-label {
+  color: var(--ink);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* ---- Studio's children: the same rows as the sections, one hairline above and
+   below them. The hairlines are flex items of the column, so the gaps around them
+   are the strip's own gap. */
+.lp-children {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lp-children::before,
+.lp-children::after {
+  content: "";
+  flex: none;
+  width: 24px;
+  height: 1px;
+  margin-left: 8px;
+  background: var(--line-strong);
+}
+
+/* Folded into Studio (other sections). While it folds or unfolds it leaves the
+   flow at once, so the icons below close up by transform (JS), and stays
+   drawn where it was until its own exit ends. */
+.lp-children.is-folded {
+  display: none;
+}
+
+.lp-children.is-leaving {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* ---- The icons. Round, like the reference's rail. A row is its icon cell and,
+   in expanded mode, a label and a badge. */
+.lp-strip-btn {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  width: var(--lp-row-w);
+  height: 40px;
+  border-radius: var(--lp-row-r);
+  color: var(--ink-2);
+  text-align: left;
+  white-space: nowrap;
+  /* The press scale pivots on the icon, not the (clipped) row's middle. */
+  transform-origin: 20px 50%;
+  /* The icon colours of the old and new item crossfade over var(--fast). */
+  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), border-radius var(--lp-mode-dur) var(--ease-panel), transform var(--fast) var(--ease-out);
+}
+
+.lp-ico {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  transition: background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
+}
+
+.lp-ico svg {
   width: 20px;
   height: 20px;
 }
 
-.rail-btn:hover {
-  color: var(--ink);
+/* Studio's blocks rearrange on hover, as elements reflow on its canvas: the
+   tall block settles into a square, then the bottom one stretches under both
+   (staggered, ease-in-out, no bounce). The rects live in the sprite's
+   <symbol>; the hover reaches them through inherited custom properties. */
+#i-sec-studio rect {
+  /* A non-scaling stroke is in screen px: 1.8 of the 24-unit box drawn at
+     20px, the weight of the other strip icons. */
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
+  transform-box: fill-box;
+  transition: transform var(--slower) var(--ease-in-out);
+}
+
+#i-sec-studio rect:nth-child(1) {
+  transform: scaleY(var(--studio-tall, 1));
+  transform-origin: top;
+}
+
+#i-sec-studio rect:nth-child(3) {
+  transform: scaleX(var(--studio-wide, 1));
+  transform-origin: right;
+  transition-delay: 60ms;
+}
+
+.lp-strip-btn[data-section="studio"]:hover {
+  --studio-tall: .444;
+  --studio-wide: 2.25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #i-sec-studio rect {
+    transition: none;
+  }
+}
+
+/* Labels start at the compact strip's edge, so they are clipped away there and
+   revealed as it widens: a mask, not a squish. */
+.lp-label {
+  flex: 1;
+  min-width: 0;
+  padding-left: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-md);
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity 100ms var(--ease-fade), transform 100ms var(--ease-out);
+}
+
+.lp-badge,
+.lp-kbd {
+  flex: none;
+  margin-right: 10px;
+  opacity: 0;
+  transition: opacity 100ms var(--ease-fade);
+}
+
+.lp-kbd {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
   background: var(--surface-2);
 }
 
-/* Help and About open modals, not sections. Pinned to the foot of the rail,
-   away from the three sections they'd otherwise read as part of. The first of
-   the pair takes the free space. */
-.rail-btn--help {
-  margin-top: auto;
+.left-panel[data-mode="expanded"] .lp-label {
+  opacity: 1;
+  transform: none;
+  transition: opacity 160ms var(--ease-fade) var(--fast), transform 200ms var(--ease-out) var(--fast);
 }
 
-/* A dot on a rail item: something there needs attention (Customize Elements:
-   unsaved edits). */
-.rail-btn {
-  position: relative;
+.left-panel[data-mode="expanded"] .lp-badge,
+.left-panel[data-mode="expanded"] .lp-kbd {
+  opacity: 1;
+  transition: opacity 160ms var(--ease-fade) 160ms;
 }
 
-.rail-btn::after {
+.lp-strip-btn:hover {
+  color: var(--ink);
+}
+
+/* Hover is a faint static tint, no ghost: the icon cell compact, the whole row
+   expanded. The lit item has the indicator; the logo has its own pink. */
+.lp-strip-btn:where(:hover:not(:disabled):not(.is-lit):not(.lp-logo)) .lp-ico,
+.lp-strip-btn.menu-open .lp-ico {
+  background: var(--surface-2);
+}
+
+.left-panel[data-mode="expanded"] .lp-strip-btn:where(:hover:not(:disabled):not(.is-lit):not(.lp-logo)),
+.left-panel[data-mode="expanded"] .lp-strip-btn.menu-open {
+  background: var(--surface-2);
+}
+
+.left-panel[data-mode="expanded"] .lp-strip-btn:where(:hover:not(:disabled):not(.is-lit):not(.lp-logo)) .lp-ico,
+.left-panel[data-mode="expanded"] .lp-strip-btn.menu-open .lp-ico {
+  background: none;
+}
+
+/* The lit one sits on the indicator. It lets go of its colour at once and the new one
+   takes it a beat later, so the two cross over while the indicator is between them. */
+.lp-strip-btn.is-lit,
+.lp-strip-btn.is-lit:hover {
+  color: var(--on-accent);
+  transition: color var(--fast) var(--ease-fade) 60ms, background var(--fast) var(--ease-fade), border-radius var(--lp-mode-dur) var(--ease-panel), transform var(--fast) var(--ease-out);
+}
+
+.lp-strip-btn.is-lit .lp-badge {
+  color: var(--on-accent);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.lp-strip-btn.is-lit .lp-kbd {
+  color: var(--on-accent);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* Studio while one of its children is the active one: its section, softly. */
+.lp-strip-btn.is-active:not(.is-lit) {
+  color: var(--ink);
+}
+
+.lp-strip-btn.is-active:not(.is-lit) .lp-ico {
+  background: var(--surface-2);
+}
+
+.lp-strip-btn:disabled {
+  color: var(--ink-4);
+  cursor: default;
+}
+
+/* ---- The indicator: one ink shape behind the active icon. JS slides it by
+   translate (and stretches its <i> a little on the way); CSS sizes it: a circle
+   over the icon cell compact, a rounded rectangle the width of the row expanded,
+   morphing with the strip. */
+.lp-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 40px;
+  height: 40px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease-fade), width var(--lp-mode-dur) var(--ease-panel);
+  will-change: transform;
+}
+
+.lp-indicator.is-on {
+  opacity: 1;
+}
+
+.lp-indicator i {
+  position: relative;   /* the ink glass's light layers sit in it */
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 20px;
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
+  transition: border-radius var(--lp-mode-dur) var(--ease-panel);
+}
+
+.left-panel[data-mode="expanded"] .lp-indicator {
+  width: var(--lp-row-w);
+}
+
+.left-panel[data-mode="expanded"] .lp-indicator i {
+  border-radius: var(--lp-row-r);
+}
+
+/* ---- The foot: the bell, the language item, Help, About and the toggle share the strip's hover tint above. */
+
+/* The bottom bar's own pieces (the card's slot, the dots button and popover, the sheet's
+   handle) exist for small windows only; the responsive section below shows them. */
+.lp-bar-only,
+.lp-more,
+.lp-grip {
+  display: none;
+}
+
+/* The language item shows the language the app is in; a click switches to the other. */
+.lp-lang-code {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+/* ---- Flyouts (the bell's panel and toasts) open to the right of the strip, level
+   with their button. They can't live in the strip, which clips, so each is placed by
+   the button's slot in the foot: slot 0 is the bottom one (the toggle), so the bell
+   is slot 4 and the language item slot 3. */
+.left-panel,
+.section-frame {
+  --lp-foot-pad: 12px;
+  --lp-slot: 46px;
+  /* One width for the card, the bell's panel and the toasts, so they can't drift apart. */
+  --lp-card-w: 300px;
+}
+
+.lp-fly {
+  position: absolute;
+  left: calc(100% + 8px);
+  width: 0;
+  height: 40px;
+  z-index: var(--z-menu);
+}
+
+.bell-wrap {
+  bottom: calc(var(--lp-foot-pad) + 4 * var(--lp-slot));
+}
+
+/* A dot on a section: something there needs attention (Customize Elements:
+   unsaved edits). It sits on the icon cell, which stays in view when compact. */
+.rail-btn .lp-ico::after,
+.lp-more-btn .lp-ico::after {
   content: "";
   position: absolute;
-  top: 8px;
-  right: calc(50% - 16px);
+  top: 6px;
+  right: 6px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -805,66 +1424,255 @@ button:active:not(:disabled),
   box-shadow: 0 0 0 2px var(--surface);
   opacity: 0;
   scale: 0.3;
-  transition: opacity var(--base) ease, scale var(--base) var(--ease-out);
+  transition: opacity var(--base) var(--ease-fade), scale var(--base) var(--ease-out);
   pointer-events: none;
 }
 
-.rail-btn.has-dot::after {
+.rail-btn.has-dot .lp-ico::after,
+.lp-more-btn.has-dot .lp-ico::after {
   opacity: 1;
   scale: 1;
 }
 
-.rail-btn.is-active,
-.rail-btn.is-active:hover {
-  color: var(--pink);
-  background: var(--pink-soft);
-}
-
-/* ----------------------------------------------------
-   SIDEBAR — the inspector card.
------------------------------------------------------*/
-.sidebar {
-  flex-shrink: 0;
-  display: flex;
-  width: var(--sidebar);
-  min-height: 0;
-  padding: var(--gutter) 0 var(--gutter) var(--gutter);
-  transition: width var(--slow) var(--ease-in-out), opacity var(--base) ease;
-}
-
-.sidebar-panels {
-  flex: 1;
-  display: flex;
+/* ---- The card. One width for every card; its height is its content's, up to
+   the shell's, and JS eases it. .sidebar on it keeps the stacked layout's
+   pinning and the other sections' hide rules working, so the desktop's
+   scrolling is undone here. It always floats over the stage (R6-a), the same in
+   compact and expanded mode, a gutter in from the stage's left edge and a gutter
+   below the viewport's top (just under the head row, so it never covers the page
+   pills), and its height is capped so a gutter stays at the bottom too. Opening,
+   switching and closing it moves nothing else. */
+.lp-card {
+  position: absolute;
+  top: calc(var(--stage-head) + var(--gutter));
+  /* A gutter in from the viewport (the stage's edge + its inset), as below
+     the head: the same gap on the top and the left. */
+  left: calc(100% + 8px + var(--stage-inset) + var(--gutter));
+  display: none;
   flex-direction: column;
+  flex: none;
+  width: var(--lp-card-w);
+  /* The stage's viewport ends 8px above the panel's bottom; keep a gutter of it free
+     under the card, as above it. */
+  max-height: calc(100% - var(--stage-head) - 2 * var(--gutter) - 8px);
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
+/* The floating card's shape, shared by a section's card (ui/sectionFrame.js);
+   its surface is the LIQUID GLASS block. */
+.lp-card,
+.section-card {
+  border-radius: var(--r-panel);
+}
+
+.lp-card.is-open {
+  display: flex;
+}
+
+/* No canvas to act on. While the card folds away with the section change it
+   stays drawn until its exit ends (ui/leftPanel.js). */
+body.theme-editor-open .lp-card:not(.is-folding),
+body.section-prvky .lp-card:not(.is-folding) {
+  display: none;
+}
+
+body .lp-card.is-folding {
+  display: flex;
+  pointer-events: none;
+}
+
+/* The head, as in the reference: a large title, a muted subtitle and a round
+   close button. */
+.lp-card-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 18px 14px 8px 20px;
+}
+
+.lp-card-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.lp-card-title {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lp-card-title [hidden] {
+  display: none;
+}
+
+.lp-card-sub {
+  margin: 2px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
+.lp-card-count {
+  flex: none;
+  margin-top: 3px;
+}
+
+.lp-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  transition: color var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out);
+}
+
+.lp-close svg {
+  width: 14px;
+  height: 14px;
+}
+
+.lp-close:hover {
+  color: var(--ink);
+  background: var(--line-strong);
+}
+
+/* The body scrolls. Its slim bar shows only when needed; the gutter is kept, so
+   its arrival doesn't rewrap the panes and toggle itself back. */
+.lp-card-body {
+  position: relative;
+  flex: 1;
   min-height: 0;
   overflow-y: auto;
-  /* Scrolls on short viewports (a selected element makes the column ~1050px
-     tall). A slim, muted bar appears only then, so the "Přidat" section below
-     the fold has a hint. The gutter is reserved even while the bar is hidden.
-     Otherwise its arrival narrowed the panels, text rewrapped, the height
-     changed again and the bar could toggle back: a placement switch near the
-     threshold flickered. */
   scrollbar-width: thin;
   scrollbar-gutter: stable;
   scrollbar-color: var(--line-strong) transparent;
-  background: var(--surface);
-  border-radius: var(--r-lg);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-card);
 }
 
+/* No bar flicker while the card's height is moving. */
+.lp-card.is-morphing .lp-card-body,
+.section-card.is-morphing .lp-card-body {
+  overflow: hidden;
+}
+
+/* One pane per card kind; only the active one is laid out. While a morph runs
+   the old one lies over the new, at its own width (set by JS), and fades out
+   with a little blur. */
+.lp-card .lp-pane,
+.section-card .lp-pane {
+  display: none;
+}
+
+.lp-card .lp-pane,
+.section-pane {
+  padding: 4px 10px 18px 20px;
+}
+
+.lp-card .lp-pane.is-active,
+.lp-card .lp-pane.is-leaving,
+.section-card .lp-pane.is-active,
+.section-card .lp-pane.is-leaving {
+  display: block;
+}
+
+.lp-pane.is-leaving {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+/* The Element pane's rows: a touch tighter than the old sidebar's, pill Apply. */
+.lp-pane[data-pane="element"] .sel-row {
+  min-height: 34px;
+}
+
+.lp-pane[data-pane="element"] #apply-selection {
+  margin-top: 12px;
+  border-radius: var(--r-pill);
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-shell,
+  .lp-label,
+  .lp-badge,
+  .lp-kbd,
+  .lp-indicator,
+  .lp-indicator i,
+  .lp-strip-btn,
+  .lp-ico {
+    transition: none !important;
+  }
+}
+
+/* ---- Tooltips: built into <body> by ui/leftPanel.js, beside the strip, for the
+   sections, Help and About. */
+.lp-tip {
+  position: fixed;
+  z-index: var(--z-tip);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  color: var(--on-accent);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--slate);
+  box-shadow: var(--shadow-card);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(calc(-1 * var(--motion-shift)), -50%);
+  transition: opacity var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out);
+}
+
+.lp-tip.is-shown {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+/* Above a bottom-bar icon: it rises out of the icon. */
+.lp-tip.is-above {
+  transform: translate(-50%, calc(-100% + var(--motion-shift)));
+}
+
+.lp-tip.is-above.is-shown {
+  transform: translate(-50%, -100%);
+}
+
+.lp-tip kbd {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font: inherit;
+  font-size: var(--fs-xs);
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.lp-tip kbd[hidden] {
+  display: none;
+}
+
+/* ----------------------------------------------------
+   PANELS — the sections inside the left panel's body.
+-----------------------------------------------------*/
 .panel {
   padding: 18px 20px;
 }
 
 .panel + .panel {
   padding-top: 2px;
-}
-
-/* The reserved scrollbar gutter (~8–11px) stands in for the rest of the right
-   padding, so content keeps its width. The 260px tier has none to spare for
-   the three-way placement switch. */
-.sidebar-panels > .panel {
-  padding-right: 10px;
 }
 
 .panel h2 {
@@ -874,189 +1682,8 @@ button:active:not(:disabled),
   letter-spacing: -0.01em;
 }
 
-/* Icon + title, on the first panel only. The whole head is the toggle that
-   folds the panel (ui/templatePanel.js). The h2 around it only carries the
-   heading role. */
-.panel .panel-head-title {
-  margin: 0;
-  font: inherit;
-  letter-spacing: normal;
-}
-
-.panel-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  text-align: left;
-  border-radius: var(--r-sm);
-}
-
-.panel-head:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--line);
-}
-
-/* The icons overhang the title's 18px line by a pixel each way instead of
-   making the head taller. The stacked layout's columns are tuned to it. */
-.panel-head svg {
-  width: 20px;
-  height: 20px;
-  margin: -1px 0;
-  flex-shrink: 0;
-  color: var(--ink-2);
-}
-
-.panel-head-name {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--fs-lg);
-  line-height: 1.2;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-/* The subtitle opens the body, lined up under the title, so it folds away with
-   the controls it introduces. Its 2px + the 16px under it are the gap the head
-   used to carry. */
-.panel-sub {
-  margin: 2px 0 0 32px;
-  font-size: var(--fs-xs);
-  letter-spacing: 0.01em;
-  color: var(--ink-3);
-}
-
-.panel-sub + .panel-field,
 #reset-layout {
   margin-top: 16px;
-}
-
-/* The sprite's chevron points left: turned down while open, right while folded. */
-.panel-head .panel-head-chevron {
-  width: 16px;
-  height: 16px;
-  color: var(--ink-3);
-  transform: rotate(-90deg);
-  transition: transform var(--slower) var(--ease-panel), color var(--fast) ease;
-}
-
-.panel-head:hover .panel-head-chevron {
-  color: var(--pink);
-}
-
-.panel-template.is-collapsed .panel-head-chevron {
-  transform: rotate(-180deg);
-}
-
-/* The folded panel's spec sheet: what the controls are set to, as a quiet
-   inset card. It is part of the toggle's target, so clicking it opens the panel. */
-.spec-sheet {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 16px;
-  row-gap: 6px;
-  margin: 12px 0 0;
-  padding: 10px 12px;
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px transparent;
-  cursor: pointer;
-  transition: box-shadow var(--fast) ease;
-}
-
-.spec-sheet:hover {
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-
-.spec-row {
-  display: contents;
-}
-
-.spec-sheet dt {
-  font-size: var(--fs-xs);
-  letter-spacing: 0.01em;
-  line-height: 20px;
-  color: var(--ink-3);
-}
-
-.spec-sheet dd {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  line-height: 20px;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-/* A long custom theme name gives way before the canvas size does. */
-#sum-res {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.spec-muted {
-  flex-shrink: 0;
-  font-weight: 400;
-  color: var(--ink-3);
-}
-
-/* Where the slicers sit, drawn: the sheet with its slicer strip filled. */
-.spec-glyph {
-  display: inline-flex;
-  flex-shrink: 0;
-  color: var(--ink-2);
-}
-
-.spec-glyph svg {
-  width: 14px;
-  height: 14px;
-}
-
-/* ---- The fold. The controls and the spec sheet are two layers in one place.
-   The one that is in sits in the flow and sets the height. The one going out
-   lies over it and fades. Both start fading together, the outgoing one quicker
-   (R2), so the panel never passes through empty and neither pushes the other.
-   The height between them is eased by ui/templatePanel.js from where it really
-   is, so a toggle caught mid-way turns around smoothly. */
-.template-fold {
-  position: relative;
-}
-
-/* Only while the height moves. At rest, nothing clips the focus rings. */
-.template-fold.is-animating {
-  overflow: hidden;
-}
-
-/* flow-root keeps each layer's first margin inside it, so the height the fold
-   measures is the height it shows. */
-.fold-layer {
-  display: flow-root;
-}
-
-.fold-layer.is-in {
-  opacity: 1;
-  transition: opacity var(--base) var(--ease-out);
-}
-
-.fold-layer.is-out {
-  position: absolute;
-  inset: 0 0 auto 0;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity var(--fast) var(--ease-out),
-    visibility 0s linear var(--fast);
-}
-
-/* The state a page loads with is not a change; it just is. */
-.panel-template.is-instant,
-.panel-template.is-instant * {
-  transition: none !important;
 }
 
 .field-label {
@@ -1075,12 +1702,9 @@ button:active:not(:disabled),
   margin-top: 12px;
 }
 
-.empty-hint {
-  color: var(--ink-3);
-  line-height: 1.5;
-}
-
-.field-note {
+/* One helper-note spec for the sidebar and the editors' fields. */
+.field-note,
+.theme-field__hint {
   margin: 8px 0 0;
   font-size: var(--fs-xs);
   letter-spacing: 0.01em;
@@ -1124,10 +1748,12 @@ button:active:not(:disabled),
   color: var(--ink-4);
 }
 
-.template-option.active {
-  color: #fff;
+.template-option.active,
+.theme-toggle__option.is-active,
+.theme-toggle__option.is-active:hover {
+  color: var(--on-accent);
   font-weight: 600;
-  background: var(--slate);
+  background: var(--ink-solid);
 }
 
 /* SLIDING THUMB (ui/thumb.js), on every switcher: one slate pill slides to the
@@ -1141,8 +1767,8 @@ button:active:not(:disabled),
   isolation: isolate;
 }
 
-.has-thumb::before {
-  content: "";
+/* The thumb is a real element (thumb.js), so it can be ink glass (.glass--ink). */
+.has-thumb > .thumb {
   position: absolute;
   z-index: -1;
   top: 3px;
@@ -1150,12 +1776,25 @@ button:active:not(:disabled),
   left: 3px;
   width: calc((100% - 6px - (var(--thumb-count, 2) - 1) * var(--thumb-gap)) / var(--thumb-count, 2));
   border-radius: var(--r-pill);
-  background: var(--slate);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
   transform: translateX(calc(var(--thumb-step, 0) * (100% + var(--thumb-gap))));
+  pointer-events: none;
 }
 
-.has-thumb[data-ready]::before {
-  transition: transform var(--slow) var(--ease-out);
+.has-thumb[data-ready] > .thumb {
+  transition: transform var(--slow) var(--ease-out), scale var(--base) var(--ease-out),
+    background-color var(--base) var(--ease-fade), box-shadow var(--base) var(--ease-fade);
+}
+
+/* Liquid glass in motion (ui/motion.js glassWhileMoving): while an ink glass
+   pill slides (a thumb, the page-pill highlight) it is clear glass, a little
+   swollen, with a bright rim; its light fades and returns when it lands. */
+.glass--ink.is-moving {
+  --tint-on: 0;
+  scale: 1.06;
+  background-color: rgb(18 19 22 / .55);
+  box-shadow: inset 0 0 0 1.2px rgb(255 255 255 / .55), inset 0 1px 2px rgb(255 255 255 / .35), var(--ink-shadow);
 }
 
 /* The thumb is the background. The option only changes its ink, easing in
@@ -1165,11 +1804,11 @@ button:active:not(:disabled),
 }
 
 .has-thumb > button {
-  transition: color var(--slow) ease, transform var(--fast) var(--ease-out);
+  transition: color var(--slow) var(--ease-fade), transform var(--fast) var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .has-thumb[data-ready]::before {
+  .has-thumb[data-ready] > .thumb {
     transition: none;
   }
 }
@@ -1185,7 +1824,7 @@ button:active:not(:disabled),
   height: 20px;
   border-radius: var(--r-pill);
   background: var(--ink-4);
-  transition: background var(--fast) ease;
+  transition: background var(--fast) var(--ease-fade);
 }
 
 .switch__thumb {
@@ -1206,19 +1845,25 @@ button:active:not(:disabled),
 
 .switch[aria-checked="true"] {
   background: var(--pink);
+  box-shadow: var(--tint-depth), var(--tint-shadow);
 }
 
 .switch[aria-checked="true"]:hover {
-  background: var(--pink-hover);
+  background: var(--pink);
 }
 
 .switch[aria-checked="true"] .switch__thumb {
   transform: translateX(14px);
 }
 
+/* Mixed (several visuals that differ, Customize Elements): the thumb waits halfway. */
+.switch[aria-checked="mixed"] .switch__thumb {
+  transform: translateX(7px);
+}
+
 .switch:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--pink-ring);
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
 }
 
 /* ----------------------------------------------------
@@ -1242,9 +1887,12 @@ select {
   font-feature-settings: inherit;
 }
 
+.panel-row select {
+  width: 72px;
+}
+
 .panel-row select,
 .el-select {
-  width: 72px;
   height: 32px;
   flex-shrink: 0;
   padding: 0 26px 0 12px;
@@ -1259,7 +1907,7 @@ select {
   appearance: none;
   -webkit-appearance: none;
   cursor: pointer;
-  transition: box-shadow var(--fast) ease;
+  transition: box-shadow var(--fast) var(--ease-fade);
 }
 
 .panel-row select:hover:not(:disabled),
@@ -1267,12 +1915,14 @@ select {
   box-shadow: inset 0 0 0 1px var(--pink);
 }
 
-.panel-row select:focus-visible {
+.panel-row select:focus-visible,
+.el-select:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 1px var(--slate), 0 0 0 3px var(--line);
+  box-shadow: inset 0 0 0 1px var(--pink), 0 0 0 3px var(--pink-ring);
 }
 
-.panel-row select:disabled {
+.panel-row select:disabled,
+.el-select:disabled {
   color: var(--ink-4);
   cursor: not-allowed;
 }
@@ -1304,84 +1954,209 @@ select {
 }
 
 /* ----------------------------------------------------
-   ADD ELEMENTS
+   VISUAL LIBRARY (ui/palette.js) — search, then
+   the groups as a quiet tree with count badges. Rows are
+   icon + label so it stays readable at 30+ types.
 -----------------------------------------------------*/
-/* Three across in the full-width column. Two plus one when narrower (the 260px
-   tier), instead of clipping "Graf" off the end. */
-.add-elements .button-group {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
-  gap: 8px;
-}
-
-.add-elements .button-group .btn {
-  justify-content: flex-start;
-  padding-left: 12px;
-}
-
-.add-elements .btn svg,
-.band2-btn svg {
-  color: var(--ink-3);
-  transition: color var(--fast) ease;
-}
-
-.add-elements .btn:hover svg,
-.band2-btn:hover svg {
-  color: var(--pink);
-}
-
-#add-kpi-bands:not(:empty) {
+.lib-search {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
+  align-items: center;
+  margin-bottom: 12px;
 }
 
-/* Extra KPI band buttons, built in app.js. Same look as the buttons above,
-   restated because `.btn-secondary` isn't on them. */
-.band2-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.lib-search > svg {
+  position: absolute;
+  left: 12px;
+  width: 15px;
+  height: 15px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+#library-search {
   width: 100%;
   height: 36px;
-  padding: 0 12px;
+  padding: 0 36px 0 34px;
+  border: 0;
   border-radius: var(--r-pill);
+  font: inherit;
   color: var(--ink);
-  background: var(--surface);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px transparent;
+  outline: none;
+  transition: background var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade);
+}
+
+#library-search::placeholder {
+  color: var(--ink-3);
+}
+
+#library-search:hover {
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 
-.band2-btn::before {
-  content: "";
+#library-search:focus {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--pink), 0 0 0 3px var(--pink-ring);
+}
+
+/* The / hint, like a ⌘K chip. It steps aside while the field is in use. */
+.lib-search-hint {
+  position: absolute;
+  right: 10px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--r-xs);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-3);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  pointer-events: none;
+  transition: opacity var(--fast) var(--ease-fade);
+}
+
+#library-search:focus ~ .lib-search-hint,
+#library-search:not(:placeholder-shown) ~ .lib-search-hint {
+  opacity: 0;
+}
+
+.lib-empty[hidden] {
+  display: none;
+}
+
+/* A search, or a family card (Charts), names its groups. The heads are section
+   labels, not rows: a hairline between groups (like the Element card's
+   .sel-group) and a small muted caps name, no icon. */
+.lib-group + .lib-group {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.lib-group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 24px;
+  padding: 0 8px;
+}
+
+.lib-group-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lib-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  background: var(--surface-2);
+}
+
+.lib-count[hidden] {
+  display: none;
+}
+
+.lib-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* In a search the rows hang off a hairline under their group's icon. */
+.is-searching .lib-items {
+  margin: 2px 0 0 16px;
+  padding-left: 8px;
+  box-shadow: inset 1px 0 0 var(--line);
+}
+
+/* Rows. A drag starts on them, so no text selection and no
+   touch scroll. */
+.lib-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--ink);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition: background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade);
+}
+
+.lib-item svg {
+  flex-shrink: 0;
   width: 16px;
   height: 16px;
-  background: currentColor;
   color: var(--ink-3);
-  -webkit-mask: var(--glyph-kpi) center / contain no-repeat;
-  mask: var(--glyph-kpi) center / contain no-repeat;
-  transition: color var(--fast) ease;
+  transition: color var(--fast) var(--ease-fade);
 }
 
-.band2-btn:hover {
-  color: var(--pink);
+.lib-item-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The part of a search hit's label the query matched. */
+.lib-item-label mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+}
+
+/* Hover, and the row a search has selected (Enter adds it; ↑/↓ move it). */
+.lib-item:hover,
+.lib-item.is-active {
+  color: var(--pink-text);
   background: var(--pink-soft);
-  box-shadow: inset 0 0 0 1px var(--pink);
 }
 
-.band2-btn:hover::before {
+.lib-item:hover svg,
+.lib-item.is-active svg {
   color: var(--pink);
+}
+
+.lib-item--row {
+  width: 100%;
+  height: 38px;
+  padding: 0 8px;
+  border-radius: var(--r-control);
+  text-align: left;
+}
+
+.lib-empty {
+  padding: 4px 8px 8px;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
 }
 
 /* ----------------------------------------------------
    SELECTION — property rows with copy-to-clipboard and
    double-click-to-edit width/height
 -----------------------------------------------------*/
-#selection-details > .collapsible-inner {
-  display: flex;
-  flex-direction: column;
-}
-
 .sel-row {
   display: flex;
   align-items: center;
@@ -1401,10 +2176,6 @@ select {
   color: var(--ink-3);
 }
 
-.sel-value {
-  font-weight: 500;
-}
-
 .copy-btn {
   display: inline-flex;
   align-items: center;
@@ -1422,7 +2193,7 @@ select {
 }
 
 .copy-btn:hover {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
@@ -1456,7 +2227,7 @@ select {
 
 .editable-value.is-editable span:first-child {
   border-bottom: 1.5px dotted var(--ink-4);
-  transition: color var(--fast) ease, border-color var(--fast) ease;
+  transition: color var(--fast) var(--ease-fade), border-color var(--fast) var(--ease-fade);
 }
 
 .editable-value.is-editable:hover span:first-child {
@@ -1480,7 +2251,7 @@ select {
   padding: 0 8px;
   border: 0;
   border-radius: var(--r-sm);
-  box-shadow: inset 0 0 0 1px var(--slate), 0 0 0 3px var(--line);
+  box-shadow: inset 0 0 0 1px var(--pink), 0 0 0 3px var(--pink-ring);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -1494,56 +2265,241 @@ select {
 }
 
 /* ----------------------------------------------------
-   MAIN — the workspace. Page tabs in a row at the top, the sheet under them
-   on the centre line. Only horizontal centring: a vertical one would move
-   the wrapper top that computeEffectiveScale() measures.
+   MAIN — the stage: a rounded card holding the header row (the page pills and
+   the actions: STAGE HEAD above) and, under it, the viewport the sheet is centred in. Centring is flex on both axes inside
+   a fixed padding (--stage-pad), so every template size, portrait or very
+   wide, gets the same margins. computeEffectiveScale() measures the
+   viewport's content box, so the fit never depends on scroll.
 -----------------------------------------------------*/
-/* The one scroll container in the desktop shell. No reserved scrollbar
-   gutter: the sheet is fitted to width and height, so nothing overflows short
-   of the 0.12 scale floor, and a reserved track only pushed the sheet further
-   from the window edge than in other sections. Horizontal overflow is clipped,
-   so edge controls poking past the sheet can't raise a scrollbar and change
-   the width the fit measures. */
 .main {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
-  overflow: hidden auto;
-  padding: var(--gutter);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  margin: 0 var(--gutter) var(--gutter) var(--gutter);
+  border-radius: var(--r-panel);
+  background: var(--stage-bg);
+  box-shadow: var(--shadow-float);
+}
+
+/* The sheet's room. Hidden overflow, so edge controls poking past the sheet
+   can't raise a scrollbar and change the size the fit measures, and a zoomed sheet
+   is clipped at the head row above instead of passing under it. A section's
+   preview (ui/sectionFrame.js) is the same room. */
+.stage-viewport,
+.section-preview {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: var(--stage-pad);
 }
 
 #canvas-wrapper {
   position: relative;
   display: block;
+  flex: none;
   width: fit-content;
-  max-width: 100%;
-  margin: 0 auto;
+  margin: 0;
   padding: 0;
   border: 0;
 }
 
-/* The page tabs sit in a row above the sheet, not tied to its size. Pages on
-   different templates have differently sized sheets, and a switch mustn't
-   move the tab just clicked. The sheet hangs below this row, so it doesn't
-   move either. computeEffectiveScale() counts the row through the wrapper's
-   top offset. The padding is the gap to the sheet. */
-.main > .tab-strip {
-  padding-bottom: 12px;
+/* How much of its real size the sheet is drawn at, camera zoom included
+   (ui/fitChip.js). A click shows the whole sheet again (ui/camera.js). */
+.stage-corner {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* Compact: lifted above the bottom sheet (ui/fitChip.js --corner-lift),
+     gone when the sheet leaves no room. Slid left of the JSON panel (--corner-push). */
+  translate: calc(-1 * var(--corner-push, 0px)) calc(-1 * var(--corner-lift, 0px));
+  transition: translate var(--slow) var(--ease-out), opacity var(--fast) var(--ease-fade);
 }
 
-#canvas {
+.stage-corner.is-covered {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-corner {
+    transition: opacity var(--fast) var(--ease-fade);
+  }
+}
+
+.fit-chip {
+  height: 30px;
+  min-width: 52px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-pill);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  background: var(--surface-float);
+  box-shadow: var(--shadow-chip);
+  cursor: pointer;
+  user-select: none;
+  transition: color var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade);
+}
+
+.fit-chip:hover {
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-chip);
+}
+
+.fit-chip:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
+}
+
+#canvas,
+.lb-sheet {
   position: relative;
-  border-radius: 6px;
-  /* The dot grid on the page grey marks the sheet as an artboard, not another
-     white panel beside the sidebar's card (the Elements stage's look). Cards
-     keep a solid surface over it. */
-  background: var(--sheet-dots), var(--bg);
-  box-shadow: inset 0 0 0 1px var(--line), var(--shadow-sheet);
+  border-radius: 4px;
+  /* The page's real colour (a later setting writes --page-bg), lifted off the
+     stage by a soft shadow and a hairline ring. Cards keep a solid surface
+     over it. */
+  background: var(--page-bg, var(--page-bg-default));
+  box-shadow: inset 0 0 0 1px var(--line), 0 0 0 1px rgba(28, 33, 40, 0.06), 0 2px 6px rgba(28, 33, 40, 0.06),
+    0 24px 48px -24px rgba(28, 33, 40, 0.28);
   overflow: visible;
-  /* No width/height transition: the scale is measured from this box on every
-     render, so a mid-transition size would feed a wrong scale into the next.
-     On resize the chrome around it eases (.rail, .sidebar) and the sheet
-     re-fits every frame to follow. */
+  /* No width/height transition: the scale is set on every render, and the
+     camera (ui/camera.js) renders a move once at its end scale and eases a
+     transform on #canvas-wrapper, so a CSS transition would only fight it. */
+}
+
+/* ----------------------------------------------------
+   JSON PANEL — the whole project as JSON (ui/jsonPanel.js):
+   the left card mirrored on the stage's right, a gutter
+   below the head and in from the edge. It rises out of
+   the Project button (top right) and leaves the same way.
+-----------------------------------------------------*/
+.json-panel {
+  position: absolute;
+  top: calc(var(--stage-head) + var(--gutter));
+  right: calc(var(--stage-inset) + var(--gutter));
+  bottom: calc(var(--stage-inset) + var(--gutter));
+  z-index: var(--z-panel);
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 42%);
+  border-radius: var(--r-panel);
+  overflow: hidden;
+  --motion-origin: top right;
+}
+
+.json-panel[hidden],
+.json-panel-stale[hidden] {
+  display: none;
+}
+
+.json-panel-stale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 14px 8px 20px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+/* Inside the panel's padding: half its radius (concentric radii). */
+.json-panel-text {
+  flex: 1;
+  min-height: 120px;
+  margin: 0 14px 0 20px;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: calc(var(--r-panel) / 2);
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--fs-sm) / 1.5 ui-monospace, "Cascadia Code", Consolas, monospace;
+  tab-size: 2;
+  resize: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+  transition: border-color var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade);
+}
+
+.json-panel-text:focus-visible {
+  outline: none;
+  border-color: var(--pink);
+  box-shadow: 0 0 0 3px var(--pink-ring);
+}
+
+.json-panel-report {
+  flex: none;
+  max-height: 30%;
+  margin: 8px 14px 0 20px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  scrollbar-width: thin;
+}
+
+.json-panel-report:empty {
+  display: none;
+}
+
+/* Rows rise in 30ms apart (rule 3); held hidden until their turn. */
+.json-panel-row {
+  padding: 3px 0;
+  animation-delay: calc(var(--i, 0) * 30ms);
+  animation-fill-mode: backwards;
+  overflow-wrap: anywhere;
+}
+
+.json-panel-row code {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-weight: 600;
+}
+
+.json-panel-row.is-error {
+  color: var(--error);
+}
+
+.json-panel-row.is-repair {
+  color: var(--warning);
+}
+
+.json-panel-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 14px 16px 20px;
+}
+
+#json-panel-format {
+  margin-right: auto;
+}
+
+/* Compact: the stage's whole area under its head, so the page pills stay. */
+@media (max-width: 900px) {
+  .json-panel {
+    top: var(--stage-head);
+    right: var(--stage-inset);
+    bottom: var(--stage-inset);
+    left: var(--stage-inset);
+    width: auto;
+  }
 }
 
 /* ----------------------------------------------------
@@ -1551,7 +2507,6 @@ select {
    the kind, pink only on hover / selection.
 -----------------------------------------------------*/
 :root {
-  --sheet-dots: radial-gradient(circle, var(--line-strong) 0.8px, transparent 1px) 0 0 / 6px 6px;
   --glyph-slicer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M4 5h16l-6 7v6l-4 2v-8L4 5z'/%3E%3C/svg%3E");
   --glyph-kpi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 17l5-6 4 4 7-8M15 7h5v5'/%3E%3C/svg%3E");
   --glyph-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-0.5 0 25 25' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='9.3' width='18' height='13' rx='4'/%3E%3Cpath d='M17 9.3V7.3a5 5 0 0 0-10 0v2'/%3E%3C/svg%3E");
@@ -1560,24 +2515,25 @@ select {
 
 .canvas-element {
   position: absolute;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   color: var(--ink-2);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line-strong);
   cursor: pointer;
-  transition: box-shadow var(--fast) ease, background var(--fast) ease, opacity var(--base) ease;
+  transition: box-shadow var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade);
 }
 
-/* The canvas is rebuilt on every change (see renderLayout), so motion.js
-   replays what happened to each card by id: a survivor glides from its old
-   box to its new one, a newcomer fades in, a removed card stays as a ghost
-   and fades out. Geometry is eased directly, not via a transform, which would
-   lift the card into its own stacking context above its handles and squash
-   the glyph and rings. */
+/* The canvas is patched by element id (see renderLayout), so motion.js
+   replays what happened to each card: a survivor glides from its old box to
+   its new one, a newcomer fades in, a removed card stays as a ghost and fades
+   out. Position eases as a translate (FLIP) and size as width/height, never
+   as a scale, so the glyph, label and rings keep their proportions. The
+   handles and "+" controls sit on higher z-indexes, so the transform's
+   stacking context can't cover them. */
 .canvas-element.is-moving {
-  transition: box-shadow var(--fast) ease, background var(--fast) ease, opacity var(--base) ease,
-    left var(--base) var(--ease-in-out), top var(--base) var(--ease-in-out),
-    width var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
+  transition: box-shadow var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade), opacity var(--base) var(--ease-fade),
+    transform var(--glide, var(--base) var(--ease-in-out)),
+    width var(--glide, var(--base) var(--ease-in-out)), height var(--glide, var(--base) var(--ease-in-out));
 }
 
 /* transition: none so the start state lands without itself easing.
@@ -1612,7 +2568,8 @@ select {
    Hover and selection rings, declared below, still win. */
 .canvas-element.slicer,
 .canvas-element.kpi,
-.canvas-element.chart {
+.canvas-element.chart,
+.canvas-element.unknown {
   border-radius: var(--el-radius, 6px);
   background: var(--el-bg, var(--surface));
   box-shadow: var(--el-shadow,) var(--el-ring, inset 0 0 0 1px var(--line-strong));
@@ -1626,10 +2583,17 @@ select {
   --glyph: var(--glyph-kpi);
 }
 
+/* A visual type this build doesn't know (a newer file): kept and drawn as a
+   labelled placeholder with a dashed outline, never dropped. */
+.canvas-element.unknown {
+  box-shadow: none;
+  outline: 1px dashed var(--line-strong);
+  outline-offset: -1px;
+}
+
 .canvas-element.chart {
   --glyph: var(--glyph-chart);
   overflow: visible;
-  position: absolute;
 }
 
 .canvas-element.chart::before {
@@ -1659,14 +2623,23 @@ select {
   transform: none;
 }
 
-/* The report header is the one solid block on the sheet. */
+/* The report header is a text on the sheet: a card's line and rings, but no
+   fill, so the page shows through (W-HDR-2). Its text is the label, bold. */
 .canvas-element.title {
   display: flex;
   align-items: center;
-  padding-left: calc(var(--label-font-size, 10px) * 0.8);
   overflow: hidden;
-  color: #fff;
-  background: var(--slate);
+  border-radius: var(--el-radius, 6px);
+  background: var(--el-bg, transparent);
+}
+
+/* Visual mode: the text only, as exported (no background even when Customize
+   Elements sets one); hover and selection still ring it. */
+body.visual-mode .canvas-element.title {
+  background: transparent;
+}
+
+body.visual-mode .canvas-element.title:not(:hover, .selected) {
   box-shadow: none;
 }
 
@@ -1675,8 +2648,11 @@ select {
 }
 
 .canvas-element.title .canvas-element-label {
-  position: static;
+  /* In the flex flow, centred by the box: none of the free label's offsets. */
+  position: relative;
+  inset: auto;
   transform: none;
+  font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1696,7 +2672,7 @@ select {
 /* ...and its own lock button stays put to say what it means (see
    `.element-controls .icon-btn.is-on` below). */
 
-/* The inspector names the locked dimension next to its label. */
+/* The Element card names the locked dimension next to its label. */
 .sel-row.is-locked strong::after {
   content: "";
   width: 11px;
@@ -1707,15 +2683,25 @@ select {
   -webkit-mask: var(--glyph-lock) center / contain no-repeat;
 }
 
-/* Previews which chart the sidebar "Graf" split button will act on. */
-.canvas-element.chart.split-target-highlight {
-  background: var(--pink-soft);
-}
-
 .canvas-element.selected,
-.canvas-element.selected:hover {
+.canvas-element.selected:hover,
+.el-board__item[aria-selected="true"],
+.lb-part[aria-selected="true"] {
   z-index: 1;
   box-shadow: 0 0 0 2px var(--pink), 0 0 0 6px var(--pink-ring);
+}
+
+/* Keyboard focus: same pink ring; the selected shadow stays as is. */
+.canvas-element:focus-visible,
+.el-board__item:focus-visible,
+.lb-part:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
+}
+
+/* Inline style="position:absolute" moved here (CSP blocks inline styles). */
+.icon-sprite {
+  position: absolute;
 }
 
 /* ----------------------------------------------------
@@ -1728,13 +2714,18 @@ select {
   position: absolute;
   z-index: 40;
   border-radius: 4px;
-  transition: background var(--fast) ease;
+  transition: background var(--fast) var(--ease-fade);
 }
 
 .chart-resize-handle {
   width: 16px;
   transform: translateX(-50%);
   cursor: ew-resize;
+}
+
+/* A band card's width seam: same grip as the chart one, a column-resize cursor. */
+.band-seam-handle {
+  cursor: col-resize;
 }
 
 .row-resize-handle {
@@ -1768,7 +2759,7 @@ select {
   border-radius: 1px;
   background: var(--pink);
   opacity: 0;
-  transition: opacity var(--fast) ease;
+  transition: opacity var(--fast) var(--ease-fade);
 }
 
 .chart-resize-handle::before,
@@ -1805,50 +2796,116 @@ select {
   opacity: 1;
 }
 
+/* The span grip (phase D): a short grip centred on a band card's bottom
+   edge, above the band-height handle that runs along the same edge. It
+   shows while a band card is hovered, and fully on its own hover. Its
+   cursor is row-resize (an arrow pair with a bar: "across rows"), so it
+   reads differently from the band-height handle's plain ns-resize. */
+.span-handle {
+  position: absolute;
+  z-index: 41;
+  width: 28px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border-radius: var(--r-xs);
+  cursor: row-resize;
+  transition: background var(--fast) var(--ease-fade);
+}
+
+.span-handle::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 4px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  border-top: 2px solid var(--pink);
+  border-bottom: 2px solid var(--pink);
+  box-sizing: border-box;
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease-fade);
+}
+
+#canvas:has(.canvas-element.slicer:hover, .canvas-element.kpi:hover) .span-handle::before {
+  opacity: 0.45;
+}
+
+.span-handle:hover {
+  background: var(--pink-soft);
+}
+
+.span-handle:hover::before {
+  opacity: 1;
+}
+
+body.is-resizing-chart .span-handle:not(:hover),
+body.is-dnd-dragging .span-handle {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* ----------------------------------------------------
-   HOVER "+" ADD CONTROLS — zone + button + scope trio,
-   appended to #canvas in that DOM order so the sibling
-   selectors below can reveal them in two stages.
+   "+" ADD CONTROLS — zone + button + scope, in this DOM
+   order so the sibling selectors below can reveal them.
+   With a mouse beside the strip they all exist and show on
+   hovering their trigger (the R6 workflow); a hidden one
+   takes no clicks. In action-bar mode (.has-action-bar:
+   compact or a coarse pointer) only the selected element's
+   exist, always shown: select first, then act (R-D30).
 -----------------------------------------------------*/
 .canvas-add-zone {
   position: absolute;
   z-index: 39;
 }
-
 .canvas-add-btn {
-  --icon-size: 22px;
-  --icon-glyph: 12px;
+  --icon-size: 26px;
+  --icon-glyph: 14px;
   position: absolute;
   z-index: 45;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--pink);
-  box-shadow: 0 0 0 2px var(--surface), 0 4px 10px -2px rgba(251, 73, 163, 0.5);
-  transform: translate(-50%, -50%);
+  box-shadow: inset 0 0 10px rgb(255 255 255 / .28), 0 0 0 2px var(--surface), 0 6px 14px -6px rgb(251 73 163 / .55);
+  transition: var(--jelly), background var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade);
+}
+
+/* Hover mode: hidden, and deaf to clicks, until its trigger is hovered.
+   Un-revealing is instant so the "×" cluster can take over the same pixels;
+   only the reveal moves: it grows out of its spot on the hover zone (scale,
+   separate from the centring transform), ease-out. */
+html:not(.has-action-bar) .canvas-add-btn {
   opacity: 0;
+  scale: .6;
   pointer-events: none;
-  /* Un-revealing is instant so the "×" cluster can take over the same pixels.
-     Only the reveal below fades. */
   transition: none;
 }
 
-.canvas-add-zone:hover + .canvas-add-btn,
-.chart-resize-handle:hover + .canvas-add-btn,
-.row-resize-handle:hover + .canvas-add-btn,
-.stack-resize-handle:hover + .canvas-add-btn,
-.canvas-add-btn:hover {
+html:not(.has-action-bar) :is(.canvas-add-zone, .chart-resize-handle, .row-resize-handle, .stack-resize-handle):hover + .canvas-add-btn,
+html:not(.has-action-bar) .canvas-add-btn:hover {
   opacity: 1;
+  scale: 1;
   pointer-events: auto;
-  transition: opacity var(--fast) var(--ease-out);
+  transition: opacity var(--fast) var(--ease-out), scale var(--base) var(--ease-out), var(--jelly);
 }
 
 .canvas-add-btn:hover {
-  background: var(--pink-hover);
+  background: var(--pink);
 }
 
-/* Outranks the generic button:active press rule, which would drop the
-   centring translate and shift the button out from under the pointer. */
+/* The press is the shared jelly (JELLY): its --jx/--jy ride in this
+   transform with the centring translate. Outranks the generic button:active
+   rule, which would drop the translate and shift the button off the pointer. */
+.canvas-add-btn,
 .canvas-add-btn:active:not(:disabled) {
-  transform: translate(-50%, -50%) scale(0.92);
+  transform: translate(-50%, -50%) scale(var(--jx), var(--jy));
+}
+
+/* A finger needs more: 32px on a coarse pointer and in compact mode
+   (ui/actionBar.js sets .has-action-bar on the root for both). */
+.has-action-bar .canvas-add-btn {
+  --icon-size: 32px;
+  --icon-glyph: 16px;
 }
 
 /* Insertion scope preview: a solid bar along the edge the new element will
@@ -1856,10 +2913,10 @@ select {
 .canvas-add-scope {
   position: absolute;
   z-index: 38;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--fast) ease;
+  transition: opacity var(--fast) var(--ease-fade);
 }
 
 .canvas-add-btn:hover + .canvas-add-scope {
@@ -1886,7 +2943,8 @@ body.is-resizing-chart .element-controls {
   pointer-events: none !important;
 }
 
-/* Alignment guide while a chart-width drag is snapped to a slicer/KPI edge. */
+/* Alignment guide while a resize drag is snapped to an element edge: a
+   vertical line for a width, a horizontal one (--h) for a height. */
 .chart-snap-guide {
   position: absolute;
   top: 0;
@@ -1897,16 +2955,46 @@ body.is-resizing-chart .element-controls {
   pointer-events: none;
 }
 
+.chart-snap-guide--h {
+  top: auto;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 1px;
+  background: repeating-linear-gradient(to right, var(--pink) 0 3px, transparent 3px 6px);
+}
+
 /* ----------------------------------------------------
-   ELEMENT CONTROLS — hover cluster (lock / remove):
-   slate at rest, pink under the pointer.
+   ELEMENT CONTROLS — lock / remove cluster, on the selected
+   card only: select first, then act (R-D30). A button that
+   isn't shown takes no clicks, so a tap on a card's corner
+   only selects it. Slate at rest, pink under the pointer.
 -----------------------------------------------------*/
 .element-controls {
+  /* Clear of the card's own corner: past its rounding (about 0.3 of the
+     radius) and its border. */
+  --controls-inset: calc(var(--el-radius, 6px) * .3 + 5px);
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: var(--controls-inset);
+  right: var(--controls-inset);
   z-index: 46;
   display: flex;
+  /* The cluster is a fixed size on screen: mid camera move ui/camera.js
+     counter-scales the selected card's about this corner (createCamera
+     fixed()), so the lock badge doesn't grow with the sheet and then snap
+     back at the end. */
+  transform-origin: top right;
+  /* Only a shown button takes a click; the strip between and round them
+     never does. */
+  pointer-events: none;
+}
+
+/* The selected card's cluster is its own layer from the selection's render
+   on, so the camera's counter-scale never splits the sheet's layer mid-move
+   (a re-raster of the whole sheet at both ends of every zoom). */
+.canvas-element.selected > .element-controls {
+  will-change: transform;
 }
 
 /* A card too short for a corner (renderLayout's placeControls) centres the
@@ -1916,54 +3004,69 @@ body.is-resizing-chart .element-controls {
   transform: translateY(-50%);
 }
 
-/* Mutual exclusion with the "+" controls, which overlap this cluster. */
-#canvas:has(.canvas-add-zone:hover) .element-controls,
-#canvas:has(.chart-resize-handle:hover) .element-controls,
-#canvas:has(.row-resize-handle:hover) .element-controls,
-#canvas:has(.stack-resize-handle:hover) .element-controls,
-#canvas:has(.canvas-add-btn:hover) .element-controls {
+/* Mutual exclusion with the "+" controls, which can overlap this cluster:
+   a "+" or its hover trigger under the pointer wins. The engaged lock is a
+   state mark and stays (it never hides, see .icon-btn.is-on below). */
+#canvas:has(:is(.canvas-add-zone, .chart-resize-handle, .row-resize-handle, .stack-resize-handle, .canvas-add-btn):hover) .element-controls button:not(.is-on) {
   opacity: 0;
+}
+
+#canvas:has(:is(.canvas-add-zone, .chart-resize-handle, .row-resize-handle, .stack-resize-handle, .canvas-add-btn):hover) .element-controls button {
   pointer-events: none;
 }
 
-/* The square sibling of .icon-circle: same tokens and centring, but a corner
-   radius, so the cluster reads as a toolbar. */
+/* Small floating pills, like the redesign's other floating controls (a
+   floating layer: exempt from the concentric radii): surface, ink glyph, a
+   soft lift; pink on hover. */
 .element-controls button {
-  --icon-size: 22px;
+  --icon-size: 24px;
   --icon-glyph: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: var(--icon-size);
   height: var(--icon-size);
-  border-radius: 6px;
-  color: #fff;
-  background: var(--slate);
-  box-shadow: 0 2px 6px -1px rgba(28, 33, 40, 0.35);
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line), 0 3px 8px -2px rgba(28, 33, 40, 0.28);
   opacity: 0;
+  pointer-events: none;
   /* Spacing is a margin, not the cluster's gap, so it can fold with the ×. */
-  transition: background var(--fast) ease, transform var(--fast) var(--ease-out),
-    opacity var(--fast) ease, width var(--base) var(--ease-out), margin-left var(--base) var(--ease-out);
+  transition: var(--jelly), background var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out),
+    opacity var(--fast) var(--ease-fade), width var(--base) var(--ease-out), margin-left var(--base) var(--ease-out);
 }
 
 .element-controls button + button {
-  margin-left: 3px;
+  margin-left: 4px;
 }
 
-.canvas-element:hover .element-controls button {
+/* Shown, and live, on the hovered or selected card (with a mouse beside the
+   strip; in action-bar mode the bar holds lock and ×, see below). */
+.canvas-element:is(:hover, .selected) .element-controls button {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* A keyboard user tabbing onto a hidden button sees it. */
+.element-controls button:focus-visible {
   opacity: 1;
 }
 
 /* An engaged lock is the card's lock mark, so it never hides. Slate, not pink:
-   pink means "you can act here", and this is a state. Hovering goes pink like
-   any button and previews the unlock. */
+   pink means "you can act here", and this is a state. It takes no click until
+   the card is hovered or selected (the rule above); hovering it then goes pink
+   like any button and previews the unlock. */
 .element-controls .icon-btn.is-on {
   opacity: 1;
+  color: var(--on-accent);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
 }
 
-/* At rest the × folds away so the lock sits alone in the corner. Hovering the
-   card unfolds it, sliding the lock aside. */
-.canvas-element.is-locked:not(:hover) .element-controls .is-on ~ button {
+/* At rest the × folds away so the lock sits alone in the corner. Hovering or
+   selecting the card unfolds it, sliding the lock aside. */
+.canvas-element.is-locked:not(:hover, .selected) .element-controls .is-on ~ button {
   width: 0;
   margin-left: 0;
   overflow: hidden;
@@ -1971,7 +3074,9 @@ body.is-resizing-chart .element-controls {
 }
 
 .element-controls button:hover {
+  color: var(--on-accent);
   background: var(--pink);
+  box-shadow: var(--tint-depth), var(--tint-shadow);
 }
 
 .element-controls button svg {
@@ -1979,66 +3084,200 @@ body.is-resizing-chart .element-controls {
   height: var(--icon-glyph);
 }
 
-.icon-btn .icon-default,
-.icon-btn .icon-hover {
-  display: flex;
-}
-
-.icon-btn .icon-hover,
-.icon-btn:hover .icon-default,
-.icon-btn.suppress-hover:hover .icon-hover {
+/* On a coarse pointer and in compact mode lock and × live in the action bar
+   below, so the card keeps only the engaged lock as a mark, never clickable. */
+.has-action-bar .element-controls button:not(.is-on) {
   display: none;
 }
 
-.icon-btn:hover .icon-hover,
-.icon-btn.suppress-hover:hover .icon-default {
-  display: flex;
+.has-action-bar .element-controls .icon-btn.is-on {
+  pointer-events: none;
 }
 
 /* ----------------------------------------------------
-   NOTIFICATIONS — bell in the top bar, panel below it,
-   toasts stacked under the bell.
+   ACTION BAR — lock and × for the selected element, as
+   one pill outside it (ui/actionBar.js places it in screen
+   px, so zoom never scales it): 36px targets with an 8px
+   gap. It enters from its anchor side, quicker out than in.
 -----------------------------------------------------*/
-/* Anchor for the panel and toasts, so both follow the bell wherever the bar
-   puts it, not a fixed --topbar offset. */
-.bell-wrap {
-  position: relative;
+.action-bar {
+  position: absolute;
+  z-index: var(--z-panel);
   display: flex;
+  gap: 8px;
+  padding: 6px;
+  border-radius: var(--r-pill);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow), 0 6px 16px -4px rgba(28, 33, 40, 0.4);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(0.95);
+  transform-origin: 50% 0;
+  /* The exit: --fast, then out of the tab order. */
+  transition: opacity var(--fast) var(--ease-out), transform var(--fast) var(--ease-out), visibility 0s linear var(--fast);
 }
 
-.notification-bell {
-  --icon-size: 36px;
-  --icon-glyph: 20px;
-  position: relative;
-  color: var(--ink-2);
+.action-bar[data-side="above"],
+.action-bar[data-side="inside"] {
+  transform-origin: 50% 100%;
 }
 
+.action-bar.is-shown {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), visibility 0s;
+}
+
+.action-bar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  color: var(--on-accent);
+  background: transparent;
+  transition: var(--jelly), background var(--fast) var(--ease-fade);
+}
+
+.action-bar-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* An engaged lock: a state, so a lighter slate, not pink. */
+.action-bar-btn.is-on {
+  background: color-mix(in srgb, var(--on-accent) 20%, transparent);
+}
+
+.action-bar-btn:active {
+  background: var(--pink);
+}
+
+@media (hover: hover) {
+  .action-bar-btn:hover {
+    background: var(--pink);
+    box-shadow: var(--tint-depth), var(--tint-shadow);
+  }
+}
+
+/* A card carried or resized: the bar is noise, and its anchor is moving. */
+body.is-dnd-dragging .action-bar,
+body.is-resizing-chart .action-bar {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-bar,
+  .action-bar.is-shown {
+    transform: none;
+  }
+}
+
+/* PADLOCK: the lock button's one icon (#i-padlock). Its shackle sits down in
+   the body when locked and is lifted and swung open around its left leg when
+   unlocked, like a real padlock; hover previews the click. The state reaches
+   the <use> copy through inherited custom properties (as Studio's blocks do),
+   and the delays order the move: shutting swings first, then slides in;
+   opening lifts first, then swings out. A flip pulses the button once. */
+.icon-btn {
+  --shackle-y: -3px;
+  --shackle-r: -28deg;
+  --shackle-y-wait: 0ms;
+  --shackle-r-wait: 110ms;
+}
+
+/* Shut: locked and not previewing the unlock, or unlocked and previewing the
+   lock. Everything else is open (above). */
+.icon-btn.is-on:not(:hover),
+.icon-btn.is-on.suppress-hover,
+.icon-btn:not(.is-on):not(.suppress-hover):hover {
+  --shackle-y: 0px;
+  --shackle-r: 0deg;
+  --shackle-y-wait: 120ms;
+  --shackle-r-wait: 0ms;
+}
+
+#i-padlock .shackle {
+  transform-box: view-box;
+  transform-origin: 7px 9.32px;
+  translate: 0 var(--shackle-y, 0px);
+  rotate: var(--shackle-r, 0deg);
+  transition: translate 140ms var(--ease-out) var(--shackle-y-wait, 0ms),
+    rotate 160ms var(--ease-out) var(--shackle-r-wait, 0ms);
+}
+
+/* The flip's ripple is its own outline, not the box-shadow: the unlocked,
+   hovered button's pink glass shadow (inset layers) can't blend into a ring,
+   so a shadow pulse jumped on and off there. It plays alike both ways. */
+.is-swapped {
+  animation: lock-ripple var(--slower) var(--ease-out);
+}
+
+@keyframes lock-ripple {
+  from {
+    outline: 2px solid color-mix(in srgb, var(--pink) 60%, transparent);
+    outline-offset: 0;
+  }
+
+  to {
+    outline: 2px solid color-mix(in srgb, var(--pink) 0%, transparent);
+    outline-offset: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #i-padlock .shackle {
+    transition: none;
+  }
+
+  .is-swapped {
+    animation: none;
+  }
+}
+
+/* ----------------------------------------------------
+   NOTIFICATIONS — the bell at the strip's foot, its panel and the
+   toasts opening to the right of the strip (.bell-wrap is the
+   anchor, level with the bell: see the flyouts in the left panel
+   section).
+-----------------------------------------------------*/
+/* The bell is a strip button (.lp-strip-btn); its glyph sits in the icon cell. */
 .notification-bell:hover,
-.notification-bell:focus-visible,
 .notification-bell.menu-open {
   color: var(--pink);
-  background: var(--pink-soft);
-  outline: none;
 }
 
-/* Filled while a toast is on screen, in the colour of the most serious one
-   (renderBell() in warnings.js sets data-severity). */
-.notification-bell.pulse-active {
-  color: #fff;
+/* Filled while a toast is on screen, in the toast tone of the most serious one
+   (renderBell() in warnings.js sets data-severity): slate, amber, pink for
+   errors. Only the icon cell fills and turns its glyph white; the label keeps
+   the strip's own colour, so it stays readable in the expanded strip. */
+.notification-bell.pulse-active .lp-ico,
+.notification-bell.pulse-active:hover .lp-ico {
+  color: var(--on-accent);
   background: var(--slate);
 }
 
-.notification-bell.pulse-active[data-severity="warning"] {
+.notification-bell.pulse-active[data-severity="warning"] .lp-ico,
+.notification-bell.pulse-active[data-severity="warning"]:hover .lp-ico {
   background: var(--warning);
 }
 
-.notification-bell.pulse-active[data-severity="error"] {
-  background: var(--error);
+.notification-bell.pulse-active[data-severity="error"] .lp-ico,
+.notification-bell.pulse-active[data-severity="error"]:hover .lp-ico {
+  background: var(--pink);
 }
 
 /* One swing when a toast surfaces, hinged at the top of the bell. */
 .notification-bell.ringing svg {
-  animation: bell-ring 600ms var(--ease-out);
+  animation: bell-ring calc(var(--fast) * 5) var(--ease-out);
   transform-origin: 50% 15%;
 }
 
@@ -2052,15 +3291,15 @@ body.is-resizing-chart .element-controls {
 /* How many notifications the panel holds, coloured by the most serious. */
 .notification-badge {
   position: absolute;
-  top: -3px;
-  right: -3px;
+  top: -2px;
+  right: -2px;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
   border-radius: var(--r-pill);
   background: var(--slate);
   box-shadow: 0 0 0 2px var(--surface);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 10px;
   font-weight: 700;
   line-height: 18px;
@@ -2068,7 +3307,7 @@ body.is-resizing-chart .element-controls {
   pointer-events: none;
   opacity: 0;
   transform: scale(0.6);
-  transition: opacity var(--fast) ease, transform var(--fast) var(--ease-out), background var(--fast) ease;
+  transition: opacity var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out), background var(--fast) var(--ease-fade);
 }
 
 .notification-badge[data-severity="warning"] {
@@ -2076,7 +3315,7 @@ body.is-resizing-chart .element-controls {
 }
 
 .notification-badge[data-severity="error"] {
-  background: var(--error);
+  background: var(--pink);
 }
 
 .notification-bell.has-notifications .notification-badge {
@@ -2086,29 +3325,33 @@ body.is-resizing-chart .element-controls {
 
 .notification-panel {
   position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 1099;
-  width: 340px;
+  /* Its top is the bell's top, like the toasts', and it opens to the right of the strip;
+     ui/warnings.js shifts it up (--panel-shift) when it would pass the window's bottom. */
+  top: var(--panel-shift, 0px);
+  left: 0;
+  z-index: var(--z-menu);
+  width: var(--lp-card-w);
   /* 100vw includes the scrollbar, hence the extra slack over 2 * --gutter. */
   max-width: calc(100vw - 40px);
-  max-height: min(420px, 70vh);
+  max-height: min(420px, calc(100dvh - 32px));
   overflow-y: auto;
   border-radius: var(--r-md);
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
-  --motion-shift: -4px;   /* hangs from the bell, so it arrives from above */
+  box-shadow: var(--shadow-menu);
+  --motion-shift: -6px;   /* hangs from the bell, so it arrives from the strip's side */
   opacity: 0;
-  transform: translateY(var(--motion-shift)) scale(var(--motion-scale));
-  transform-origin: top right;
+  transform: translateX(var(--motion-shift)) scale(var(--motion-scale));
+  transform-origin: top left;
   pointer-events: none;
-  transition: opacity var(--slow) var(--ease-panel), transform var(--slow) var(--ease-panel);
+  /* Closing is the exit, one step quicker than the opening below. */
+  transition: opacity var(--fast) var(--ease-panel), transform var(--fast) var(--ease-panel);
 }
 
 .notification-panel.open {
   opacity: 1;
   transform: none;
   pointer-events: auto;
+  transition: opacity var(--slow) var(--ease-panel), transform var(--slow) var(--ease-panel);
 }
 
 .notification-panel-header {
@@ -2131,8 +3374,9 @@ body.is-resizing-chart .element-controls {
 }
 
 .history-btn {
-  width: 36px;
+  width: 34px;
   padding: 0;
+  border-radius: 50%;
 }
 
 .history-btn:disabled {
@@ -2141,80 +3385,27 @@ body.is-resizing-chart .element-controls {
 }
 
 .project-menu-btn.menu-open {
-  color: var(--pink);
+  color: var(--pink-text);
   background: var(--pink-soft);
 }
 
+/* A popover (ui/projectMenu.js; closed, it isn't rendered at all), placed
+   under its button. Its shape and motion are SELECT MENUS'. */
 .project-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 1099;
+  z-index: var(--z-menu);
   display: flex;
   flex-direction: column;
   min-width: 220px;
   max-width: calc(100vw - 40px);
-  padding: 6px;
-  border-radius: var(--r-md);
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
-  --motion-shift: -4px;
+  box-shadow: var(--shadow-menu);
   opacity: 0;
-  /* Hidden, not just transparent, so a closed menu's items leave the tab order.
-     visibility flips at the end of the fade-out. */
-  visibility: hidden;
-  transform: translateY(var(--motion-shift)) scale(var(--motion-scale));
-  transform-origin: top right;
   pointer-events: none;
-  transition: opacity var(--slow) var(--ease-panel), transform var(--slow) var(--ease-panel), visibility 0s linear var(--slow);
 }
 
 .project-menu.open {
   opacity: 1;
-  visibility: visible;
-  transform: none;
   pointer-events: auto;
-  transition: opacity var(--slow) var(--ease-panel), transform var(--slow) var(--ease-panel);
-}
-
-.project-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 36px;
-  padding: 0 10px;
-  border-radius: var(--r-sm);
-  color: var(--ink);
-  font-size: var(--fs-md);
-  text-align: left;
-  white-space: nowrap;
-}
-
-.project-menu-item svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  color: var(--ink-3);
-}
-
-.project-menu-item:hover:not(:disabled),
-.project-menu-item:focus-visible {
-  color: var(--pink);
-  background: var(--pink-soft);
-  outline: none;
-}
-
-.project-menu-item:hover:not(:disabled) svg,
-.project-menu-item:focus-visible svg {
-  color: currentColor;
-}
-
-.project-menu-item:disabled {
-  color: var(--ink-4);
-}
-
-.project-menu-item:disabled svg {
-  color: var(--ink-4);
 }
 
 .notification-panel-header h3 {
@@ -2225,7 +3416,7 @@ body.is-resizing-chart .element-controls {
 .notification-list {
   display: flex;
   flex-direction: column;
-  padding: 0 6px 6px;
+  padding: 0 var(--menu-pad) var(--menu-pad);
 }
 
 .notification-empty {
@@ -2247,7 +3438,7 @@ body.is-resizing-chart .element-controls {
   align-items: flex-start;
   gap: 10px;
   padding: 10px;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-menu-item);
   background: var(--tint);
 }
 
@@ -2280,44 +3471,44 @@ body.is-resizing-chart .element-controls {
   color: var(--tone);
 }
 
+/* R6-c. The toasts hang from the bell: 300px, the sub-panel cards' own width, with
+   their left edge on the cards' (.lp-fly is placed beside the strip). The newest sits at
+   the bell's top and older ones below it; ui/warnings.js shifts the stack up (top) when
+   it would pass the window's bottom. Cards like the sub-panels: the float surface and
+   shadow, the panel radius, 14px of padding. */
 .toast-container {
   position: absolute;
-  top: calc(100% + 12px);
-  right: 0;
-  z-index: 1050;
+  top: 0;
+  left: 0;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 8px;
-  width: max-content;
-  max-width: min(420px, calc(100vw - 40px));
+  width: var(--lp-card-w);
   pointer-events: none;
 }
 
-/* A card in the type's colours: tinted face, ring in the type colour, icon on
-   a filled disc, the type named above the message. Most toasts are errors
-   about the layout just attempted, so they must hold the eye over the canvas,
-   not blend into the chrome. --tone is the type's colour, --tint its
-   background. */
+/* --tone is the chip's glyph, --tint its disc. Info is slate on grey; a warning amber;
+   pink is for errors only. The text colours are set outright (never inherited, and
+   not touched by any animation), so they stay ink on the light surface throughout. */
 .toast {
-  --tone: var(--slate);
-  --tint: var(--surface);
+  --tone: var(--ink-2);
+  --tint: var(--surface-2);
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  width: 360px;
+  gap: 12px;
+  width: var(--lp-card-w);
   max-width: 100%;
-  padding: 10px 14px 12px 14px;
+  box-sizing: border-box;
+  padding: 14px;
   overflow: hidden;
-  border-radius: var(--r-md);
-  background: var(--tint);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tone) 35%, transparent), var(--shadow-pop);
+  border-radius: var(--r-panel);
+  color: var(--ink);
   pointer-events: auto;
-  /* Enters from the bell: the shared entrance, aimed downward. */
-  --motion-shift: -6px;
-  --motion-origin: top right;
-  transform-origin: var(--motion-origin);
+  transform-origin: left top;
+  animation: toast-in 200ms var(--ease-out);
 }
 
 .toast-warning {
@@ -2326,27 +3517,30 @@ body.is-resizing-chart .element-controls {
 }
 
 .toast-error {
-  --tone: var(--error);
-  --tint: var(--error-bg);
+  --tone: var(--pink);
+  --tint: var(--pink-soft);
 }
 
-/* :not(.m-leave) so the exit class can take the animation over. */
-.toast:not(.m-leave) {
-  animation: m-in var(--slow) var(--ease-out);
+/* From the bell's side: x -8 → 0, opacity, scale 0.95 → 1. The way out is 20% quicker
+   and goes back toward the strip. */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px) scale(0.95);
+  }
 }
 
-/* An error gives one short shake once it has landed. */
-.toast-error:not(.m-leave) {
-  animation:
-    m-in var(--slow) var(--ease-out),
-    toast-shake 360ms ease-in-out var(--slow);
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateX(-8px) scale(0.97);
+  }
 }
 
-@keyframes toast-shake {
-  20% { transform: translateX(-4px); }
-  40% { transform: translateX(4px); }
-  60% { transform: translateX(-2px); }
-  80% { transform: translateX(2px); }
+.toast.m-leave {
+  animation: toast-out 160ms var(--ease-out) forwards;
+  transform-origin: left top;
+  pointer-events: none;
 }
 
 .toast-badge {
@@ -2354,39 +3548,71 @@ body.is-resizing-chart .element-controls {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background: var(--tone);
-  color: #fff;
+  background: var(--tint);
+  color: var(--tone);
 }
 
 .toast-icon {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
 .toast-body {
   flex: 1;
   min-width: 0;
-  /* Centres a one-line message on the 24px disc. */
-  padding-top: 1px;
+  /* Centres a title on the 32px chip. */
+  padding-top: 6px;
 }
 
 .toast-label {
   font-size: var(--fs-sm);
   font-weight: 700;
-  letter-spacing: 0.01em;
   line-height: 1.3;
-  color: var(--tone);
+  color: var(--ink);
 }
 
 .toast-message {
-  margin-top: 1px;
-  font-weight: 500;
+  margin-top: 2px;
+  font-size: var(--fs-md);
+  font-weight: 400;
   line-height: 1.45;
-  color: var(--ink);
+  color: var(--ink-3);
   overflow-wrap: anywhere;
+}
+
+/* The round close button, as on the cards. It sends the toast to the panel. */
+.toast-close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 4px -4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade), transform var(--fast) var(--ease-out);
+}
+
+.toast-close:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.toast-close:active {
+  transform: scale(0.97);
+}
+
+.toast-close-icon {
+  width: 12px;
+  height: 12px;
 }
 
 /* Runs down over the toast's time on screen. When empty, the toast moves into
@@ -2394,11 +3620,12 @@ body.is-resizing-chart .element-controls {
    through its time. */
 .toast-countdown {
   position: absolute;
-  left: 0;
-  right: 0;
+  left: 14px;
+  right: 14px;
   bottom: 0;
   height: 2px;
-  background: color-mix(in srgb, var(--tone) 55%, transparent);
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--tone) 45%, transparent);
   transform-origin: left;
   animation: toast-countdown var(--toast-life, 5s) linear var(--toast-elapsed, 0ms) forwards;
 }
@@ -2422,7 +3649,7 @@ body.is-resizing-chart .element-controls {
   border-radius: var(--r-lg);
   color: var(--ink);
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
+  box-shadow: var(--shadow-menu);
 }
 
 .app-dialog::backdrop {
@@ -2488,8 +3715,10 @@ body.is-resizing-chart .element-controls {
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: var(--r-sm);
-  color: #fff;
+  /* Concentric, eased (css.md): 14px into a 12px panel, past half its radius,
+     so 6 + (8 - 6) * (14 - 6) / 18 = 7. */
+  border-radius: 7px;
+  color: var(--on-accent);
   background: var(--ink);
 }
 
@@ -2543,8 +3772,8 @@ body.is-resizing-chart .element-controls {
   height: 32px;
   font-weight: 500;
   text-decoration: none;
-  transition: background var(--fast) ease, color var(--fast) ease,
-    box-shadow var(--fast) ease;
+  transition: background var(--fast) var(--ease-fade), color var(--fast) var(--ease-fade),
+    box-shadow var(--fast) var(--ease-fade);
 }
 
 .about__github-btn:focus-visible {
@@ -2603,7 +3832,8 @@ body.is-resizing-chart .element-controls {
   margin-right: auto;
 }
 
-.legal-doc h2 {
+.legal-doc h2,
+.legal-doc h3 {
   margin: 16px 0 4px;
   font-size: var(--fs-md);
   font-weight: 600;
@@ -2619,7 +3849,8 @@ body.is-resizing-chart .element-controls {
   padding-left: 18px;
 }
 
-.legal-doc code {
+.legal-doc code,
+.help-steps code {
   padding: 1px 5px;
   border-radius: var(--r-sm);
   background: var(--surface-2);
@@ -2684,7 +3915,7 @@ body.is-resizing-chart .element-controls {
   height: 24px;
   border-radius: 50%;
   background: var(--pink-soft);
-  color: var(--pink);
+  color: var(--pink-text);
   font-size: var(--fs-sm);
   font-weight: 600;
 }
@@ -2692,14 +3923,6 @@ body.is-resizing-chart .element-controls {
 .help-steps strong {
   color: var(--ink);
   font-weight: 600;
-}
-
-.help-steps code {
-  padding: 1px 5px;
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
 }
 
 .help-note {
@@ -2783,10 +4006,47 @@ html.legal-page body {
   text-decoration: none;
 }
 
+/* The standalone pages' header: the mark and name on the left, CS / EN on the
+   right. The app itself has no top bar since the strip took its place. */
+.legal-page .legal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(640px, calc(100% - 2 * var(--gutter)));
+  margin: 24px auto 0;
+}
+
+.legal-page .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: var(--r-sm);
+}
+
+.legal-page .brand:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 4px;
+}
+
+.legal-page .brand-mark {
+  width: 32px;
+  height: 32px;
+}
+
+.legal-page .brand-name {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
 /* Oversized scroll margin: the jump to #en/#cs clamps at the page top. */
 .legal-page #cs,
 .legal-page #en {
-  scroll-margin-top: 100vh;
+  scroll-margin-top: 100dvh;
 }
 
 .legal-page #en {
@@ -2801,13 +4061,35 @@ html.legal-page body {
   display: none;
 }
 
+/* The page has no script, so its switch draws the thumb thumb.js would add
+   as a pseudo-element, the same ink pill, and the hash slides it. */
+.legal-page .lang-switch {
+  --thumb-gap: 2px;
+  position: relative;
+  isolation: isolate;
+}
+
+.legal-page .lang-switch::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px - var(--thumb-gap)) / 2);
+  border-radius: var(--r-pill);
+  background: var(--ink-solid);
+  box-shadow: var(--ink-shadow);
+  transition: transform var(--slow) var(--ease-out);
+}
+
 .legal-page:has(#en:target) .lang-switch::before {
   transform: translateX(calc(100% + var(--thumb-gap)));
 }
 
 .legal-page:not(:has(#en:target)) .lang-switch a[href="#cs"],
 .legal-page:has(#en:target) .lang-switch a[href="#en"] {
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -2828,16 +4110,39 @@ html.legal-page body {
     --motion-scale: 1;
   }
 
-  .notification-panel,
-  .project-menu,
-  .toast {
+  /* Page pills (R5-c): the highlight jumps, the menu only fades. */
+  .tab-indicator {
+    transition: none;
+  }
+
+  .tab-menu,
+  .tab-menu.open {
+    transform: none;
+    transition: opacity var(--fast) var(--ease-fade);
+  }
+
+  .tab-menu-item,
+  .tab-menu.open .tab-menu-item {
+    transform: none;
+    transition-delay: 0s;
+  }
+
+  .tab--editing,
+  .tab--active.tab--editing {
+    animation: none;
+  }
+
+  .notification-panel {
     --motion-shift: 0px;
   }
 
-  /* The shake and the bell's swing are pure movement. The error colours still
-     carry the weight without them. */
-  .toast-error:not(.m-leave) {
-    animation: m-in var(--slow) var(--ease-out);
+  /* A toast only fades; the bell's swing is pure movement. */
+  .toast {
+    animation-name: fade-in;
+  }
+
+  .toast.m-leave {
+    animation-name: fade-out;
   }
 
   .notification-bell.ringing svg {
@@ -2846,248 +4151,172 @@ html.legal-page body {
 }
 
 /* ----------------------------------------------------
-   RESPONSIVE — rail becomes a row, panels stack above
-   the canvas, tabs drop under the brand.
+   RESPONSIVE — narrow desktops give the canvas back some chrome;
+   compact windows (≤900px) keep the fixed shell with a bottom bar.
 -----------------------------------------------------*/
 /* Narrow desktops: give the canvas back the chrome it can spare before
    stacking. 72 + 300 of fixed rail + sidebar used to hold down to 900px,
    leaving under 500px for the sheet. */
-@media (max-width: 1200px) {
+@media (width <= 1200px) {
   :root {
-    --rail: 64px;
     --sidebar: 260px;
   }
 
   /* The icon still says "export"; the label is what doesn't fit. */
-  .topbar-actions .btn-primary span {
+  .stage-actions .cta__label {
     display: none;
-  }
-
-  .topbar-actions .btn-primary {
-    width: 36px;
-    padding: 0;
   }
 
   .project-menu-btn > span {
     display: none;
   }
 
-  .project-menu-btn {
-    width: 36px;
+  .stage-head .project-menu-btn,
+  .stage-head .btn-primary {
+    width: 34px;
     padding: 0;
   }
 }
 
-/* Stack. 260px is the sidebar's floor (the three-way placement control needs
-   ~204px of content width), so below 900px columns become rows instead of
-   squeezing further. Everything here is about that, not widths. */
-@media (max-width: 900px) {
-  .topbar-subtitle {
-    display: none;
+/* Compact (≤900px, ui/layoutMode.js STACKED_QUERY). 260px is the sidebar's floor
+   (the three-way placement control needs ~204px of content width), so below 900px
+   the panel stops being a column beside the stage. The app stays a fixed shell, as
+   on the desktop: the page never scrolls, the stage head is the top row, the stage
+   fills the height down to the bottom bar, and the camera (ui/camera.js) runs as it
+   does there. Two sections: the shell (here) and the bottom bar & sheet (below). */
+
+/* ----------------------------------------------------
+   RESPONSIVE: shell — html/body/.app/.main/.stage/.stage-head and the canvas wrapper.
+-----------------------------------------------------*/
+@media (width <= 900px) {
+  /* A phone can't spare the desktop's 32px frame around the sheet. */
+  :root {
+    --stage-pad: 12px;
   }
 
-  /* The stacked layout is the one place the page itself scrolls, so the root
-     unlocks here and reserves the scrollbar gutter, which computeFitScale()'s
-     stacked branch measures against. */
-  html {
-    scrollbar-gutter: stable;
-    /* Scroll anchoring picks its own anchor, often a panel in the pinned sidebar,
-       which the Šablona fold moves to another grid cell. The browser then scrolls
-       to follow it and jolts the sheet. ui/stackedCover.js keeps the sheet steady
-       itself. */
-    overflow-anchor: none;
-  }
-
+  /* The dynamic viewport, so a phone's collapsing URL bar never hides the bar. */
   html,
   body {
-    height: auto;
+    height: 100dvh;
   }
 
   body {
-    display: block;
-    overflow: visible;
+    overflow: hidden;
   }
 
-  .topbar {
-    flex-wrap: wrap;
-    height: auto;
-    padding: 10px var(--gutter);
-    row-gap: 8px;
+  /* The stage head stays in the card as its top row (ui/tabs.js): the logo, the
+     pills (scrolling), Export and a ⋯ that holds undo / redo and Project. */
+  .stage-head {
+    min-height: 0;
+    padding: 8px 10px;
+    gap: 8px;
+    justify-content: flex-start;
   }
 
-  /* Natural width again, so the actions wrap up beside the brand and the strip
-     (moved here by ui/tabs.js) takes a row of its own. */
-  .topbar-start,
-  .topbar-actions {
-    flex: 0 0 auto;
+  /* As on the desktop: an open menu hangs over whatever floats over the stage. */
+  .stage-head.more-open,
+  .section-head.more-open,
+  .stage-head:has(.project-menu.open, .tab-menu.open) {
+    z-index: var(--z-head-menu);
   }
 
-  .topbar-actions {
-    margin-left: auto;
+  .stage-logo {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
   }
 
-  .tab-strip {
-    order: 3;
-    flex-basis: 100%;
+  .stage-head .tab-strip {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* A section's head: its title gives way (an ellipsis) to the actions and the ⋯. */
+  .section-head {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .section-titles {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .stage-more {
+    --icon-size: 34px;
+    --icon-glyph: 18px;
+    display: inline-flex;
+    color: var(--ink-2);
+  }
+
+  .stage-more:hover,
+  .stage-head.more-open .stage-more,
+  .section-head.more-open .stage-more {
+    color: var(--pink-text);
+    background: var(--pink-soft);
+  }
+
+  /* The ⋯ menu: undo / redo and Project, from the button at 0.95 in 200ms. */
+  .stage-more-group {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: var(--gutter);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: var(--menu-pad);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    box-shadow: var(--shadow-menu);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-4px) scale(0.95);
+    transform-origin: top right;
+    pointer-events: none;
+    transition: opacity 160ms var(--ease-fade), transform 160ms var(--ease-in-out), visibility 0s linear 160ms;
+  }
+
+  .stage-head.more-open .stage-more-group,
+  .section-head.more-open .stage-more-group {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    pointer-events: auto;
+    transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
   }
 
   .app {
     flex-direction: column;
   }
 
-  .rail,
-  .sidebar {
-    width: 100%;
-    overflow: visible;
-    /* A change of layout, not a move: the panels go from beside the sheet to above
-       it. Only the reveal fade stays. */
-    transition: opacity var(--base) ease;
-  }
-
-  .rail {
-    flex-direction: row;
-    padding: 6px var(--gutter);
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .rail-btn {
-    flex: 1;
-    height: 52px;
-  }
-
-  .rail-btn--help {
-    margin-top: 0;
-  }
-
-  .sidebar {
-    padding: var(--gutter);
-  }
-
-  /* The cover: the panels pin under the top bar and the sheet scrolls up over
-     them at the page's own speed. The browser does the moving, so it is smooth,
-     exactly reversible and unmoved by the page changing height (adding an
-     element). --topbar-h / --sidebar-h come from ui/stackedCover.js. */
-  .app {
-    position: relative;
-  }
-
-  .sidebar {
-    position: sticky;
-    /* One gutter under the bar (its own padding supplies it). A sidebar taller
-       than the viewport pins by its bottom edge instead, so its last panel stays
-       reachable. */
-    top: min(var(--topbar-h, 60px), calc(100vh - var(--sidebar-h, 0px)));
-    z-index: 0;
-  }
-
+  /* The stage card fills the window down to the bottom bar (--bar-h: its height
+     plus its bottom gutter, written by the bar), with a small gap above it. */
   .main {
-    overflow: visible;
-    scrollbar-gutter: auto;
-    /* Paints over the pinned panels; the top bar (z-index 1000) still
-       covers it. */
+    margin: var(--gutter) var(--gutter) calc(var(--bar-h, 72px) + 8px);
+  }
+
+  /* The camera places the sheet itself, as on the desktop (the R4-b block): a
+     translate from the viewport's corner (camera.js placeCamera), not flex
+     centring, so the viewport clips a zoomed sheet at the head. */
+  .main > .stage-viewport,
+  .section-preview {
     position: relative;
-    z-index: 1;
-    /* Enough page below the sheet for it to reach the bar even when the sheet is
-       shorter than the viewport. */
-    min-height: calc(100vh - var(--topbar-h, 60px));
-    /* That box also lies over the pinned panels, and its empty part mustn't shield
-       them. Only the sheet itself is a target, so whatever peeks out under it
-       stays clickable. */
-    pointer-events: none;
+    display: block;
   }
 
   #canvas-wrapper {
-    pointer-events: auto;
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
   }
 
-  /* The covered panels recede (a fade, nothing that changes their size) over the
-     last stretch of the cover, driven by the sheet's own position: fully in
-     view to its top meeting the bar. Scroll-linked, so it reverses exactly.
-     Only while ui/stackedCover.js says that stretch is long enough to be
-     gradual (a sheet nearly as tall as the scrollport would collapse it into
-     one step). Browsers without scroll-driven animations get the plain cover. */
-  @supports (animation-timeline: view()) {
-    .app {
-      timeline-scope: --sheet;
-    }
-
-    /* The sheet itself is the subject. .main is a viewport-tall box, so its
-       contain range would be empty. */
-    #canvas-wrapper {
-      view-timeline: --sheet block;
-      view-timeline-inset: var(--topbar-h, 60px) 0;
-    }
-
-    .cover-recede .sidebar {
-      animation: panels-recede linear both;
-      animation-timeline: --sheet;
-      animation-range: contain 0% contain 100%;
-    }
-  }
-
-  /* Two columns: Šablona takes the whole left one, and the selection and add
-     panels auto-place into the right. Folded, Šablona is a slim bar across both
-     and the other two sit side by side under it. Never a horizontal scroll. */
-  .sidebar-panels {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto 1fr;
-    overflow: visible;
-  }
-
-  /* Nothing scrolls here, so no gutter: the full right padding comes back. */
-  .sidebar-panels > .panel {
-    padding-right: 20px;
-  }
-
-  .sidebar-panels > .panel-template {
-    grid-row: 1 / 3;
-  }
-
-  .sidebar-panels > .panel-template.is-collapsed {
-    grid-row: auto;
-    grid-column: 1 / -1;
-  }
-
-  .sidebar-panels .panel + .panel {
-    padding-top: 18px;
-  }
-
-  /* The right column is tuned to sit on the left one's rows. With nothing
-     selected, the add buttons line up with "Vlastní šablona…". With a selection,
-     "Použít změny" lines up with the scope switch and the add buttons with the
-     placement switch. The offsets hold while neither column wraps text, i.e.
-     down to 600px with a one-line scope note. */
-  .sidebar-panels .panel + .add-elements {
-    padding-top: 14px;
-  }
-
-  /* Side by side under the folded bar there is no left column to line up with,
-     so both panels start level. */
-  .sidebar-panels .panel-template.is-collapsed ~ .add-elements {
-    padding-top: 18px;
-  }
-
-  .sidebar-panels .add-elements {
-    transition: padding-top var(--slower) var(--ease-panel);
-  }
-
-  /* Folded, the bar spans the full width. The spec sheet lays its four entries
-     side by side, label over value, so the bar stays short. */
-  .spec-sheet {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-auto-flow: column;
-    grid-template-rows: auto auto;
-    row-gap: 0;
-  }
-
-  /* The unselected state needs 14px more. The hint carries them and gives them
-     up when it collapses. */
-  .empty-hint {
-    margin-bottom: 14px;
-  }
-
+  /* Not the shell, but nobody else's: the selection rows get a little more room,
+     and toasts break out to the bottom edge, the reachable corner on a phone,
+     above the bar. */
   .sel-row {
     min-height: 30px;
   }
@@ -3096,47 +4325,1831 @@ html.legal-page body {
     margin-top: 9px;
   }
 
-  /* The panel still hangs off the bell, but toasts break out to the bottom edge.
-     A two-row bar pushes them down onto the rail, and the bottom is the
-     reachable corner on a phone anyway. */
   .toast-container {
     position: fixed;
-    top: auto;
-    bottom: var(--gutter);
+    top: auto !important;   /* ui/warnings.js sets top only for the beside-the-strip stack */
+    bottom: calc(var(--bar-h, 72px) + 8px);
     left: var(--gutter);
     right: var(--gutter);
     width: auto;
     max-width: none;
   }
+
+  .toast {
+    width: auto;
+    max-width: none;
+  }
 }
 
-@keyframes panels-recede {
+/* ----------------------------------------------------
+   RESPONSIVE: bottom bar & sheet — every .lp-* rule below 900px (R-D29).
+   The strip becomes a bar fixed at the bottom (icons only, 44px buttons) and the
+   card a sheet fixed above it. ui/leftPanel.js moves what doesn't fit into the
+   dots popover and writes --bar-h (the bar's height plus its gutter) for the shell.
+-----------------------------------------------------*/
+@media (width <= 900px) {
+  .left-panel,
+  .lp-shell {
+    display: contents;
+  }
+
+  /* ---- The bar. The same surface and shadow as the strip. */
+  .lp-strip {
+    --bar-btn: 44px;
+    --bar-gap: 4px;
+    position: fixed;
+    inset: auto var(--gutter) calc(var(--gutter) + env(safe-area-inset-bottom, 0px));
+    z-index: var(--z-head);
+    flex-direction: row;
+    align-items: center;
+    padding: 6px;
+    overflow: visible;
+    border-radius: var(--r-pill);
+  }
+
+  /* While the popover is open (and for its exit) the bar rises over the sheet. */
+  .lp-strip:has(.lp-more.is-open) {
+    z-index: var(--z-head-menu);
+  }
+
+  .lp-strip-top,
+  .lp-children::before,
+  .lp-children::after,
+  #lp-expand {
+    display: none;
+  }
+
+  .lp-strip-main {
+    flex: 1;
+    width: auto;
+    overflow: visible;
+  }
+
+  .lp-track {
+    flex-direction: row;
+    justify-content: space-around;
+    gap: var(--bar-gap);
+    padding: 0;
+  }
+
+  .lp-bar-only {
+    display: flex;
+  }
+
+  .lp-bar-only[hidden] {
+    display: none;
+  }
+
+  .lp-strip-btn {
+    width: var(--bar-btn);
+    height: var(--bar-btn);
+    border-radius: 50%;
+    transform-origin: 50% 50%;
+  }
+
+  .lp-strip-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  /* The bar's icon cell is the whole button; the label is for the popover only. */
+  .lp-strip .lp-track > .lp-strip-btn .lp-ico {
+    width: 100%;
+    height: 100%;
+  }
+
+  .lp-strip .lp-track > .lp-strip-btn .lp-label {
+    display: none;
+  }
+
+  /* The indicator runs along the bar under the lit icon: a circle, transform only. */
+  .lp-indicator {
+    width: var(--bar-btn);
+    height: var(--bar-btn);
+  }
+
+  .lp-more-btn.is-open .lp-ico {
+    background: var(--surface-2);
+  }
+
+  /* ---- The dots popover: it grows from its button (0.95, 200ms, ease-out) and goes
+     back into it in 160ms. Rows stagger in (JS). The real buttons live in it as rows. */
+  .lp-more {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 8px);
+    z-index: var(--z-menu);
+    width: min(280px, calc(100vw - 2 * var(--gutter)));
+    max-height: min(70dvh, calc(100dvh - var(--bar-h, 72px) - var(--head-h, 60px) - 24px));
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--menu-pad);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-menu);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px) scale(0.95);
+    transform-origin: 100% 100%;
+    pointer-events: none;
+    transition: opacity 160ms var(--ease-fade), transform 160ms var(--ease-in-out), visibility 0s linear 160ms;
+  }
+
+  .lp-more.is-open {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    pointer-events: auto;
+    transition: opacity var(--more-in, 200ms) var(--ease-out), transform var(--more-in, 200ms) var(--ease-out);
+  }
+
+  .lp-more-over,
+  .lp-more .lp-children,
+  .lp-more .lp-strip-foot {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    width: auto;
+    gap: 2px;
+    padding: 0;
+  }
+
+  .lp-more-over:empty,
+  .lp-more .lp-children.is-folded {
+    display: none;
+  }
+
+  /* A hairline between the groups, only when something sits above the foot. */
+  .lp-more:has(> .lp-more-over > *, > .lp-children:not(.is-folded)) .lp-strip-foot {
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+  }
+
+  .lp-more .lp-strip-btn {
+    width: 100%;
+    height: var(--bar-btn);
+    /* Concentric with the popover (--r-lg, --menu-pad). */
+    border-radius: calc(var(--r-lg) - var(--menu-pad));
+  }
+
+  .lp-more .lp-strip-btn .lp-label {
+    display: block;
+    opacity: 1;
+    transform: none;
+  }
+
+  .lp-more .lp-badge {
+    display: inline-block;
+    opacity: 1;
+  }
+
+  .lp-more .lp-kbd {
+    display: none;
+  }
+
+  .lp-more .lp-strip-btn:where(:hover:not(:disabled):not(.is-lit)) {
+    background: var(--surface-2);
+  }
+
+  .lp-more .lp-strip-btn:where(:hover:not(:disabled):not(.is-lit)) .lp-ico {
+    background: none;
+  }
+
+  /* In a row the lit item is ink behind its own icon, as on the bar. */
+  .lp-more .lp-strip-btn.is-lit,
+  .lp-more .lp-strip-btn.is-lit:hover {
+    background: var(--ink);
+  }
+
+  /* ---- The sheet: the card, fixed above the bar. Its height is JS's (half or
+     full, ui/leftPanel.js); the width is the window's less a gutter each side. */
+  .lp-card {
+    position: fixed;
+    top: auto;
+    left: var(--gutter);
+    right: var(--gutter);
+    bottom: calc(var(--bar-h, 72px) + 8px);
+    z-index: var(--z-head);
+    width: auto;
+    max-height: none;
+    border-radius: 20px 20px var(--r-lg) var(--r-lg);
+  }
+
+  /* The grab handle: a 36 x 4 pill, its own button (tap switches half / full). */
+  .lp-grip {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 24px;
+    padding: 0;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .lp-grip::before {
+    content: "";
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+
+  /* Studio's sheet only: its grip sits above the head. Section cards have none. */
+  .lp-card .lp-card-head {
+    padding-top: 0;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .lp-card.is-dragging,
+  .lp-card.is-dragging .lp-grip,
+  .lp-card.is-dragging .lp-card-head {
+    cursor: grabbing;
+    user-select: none;
+  }
+
+  /* Only the full sheet scrolls; the half one shows the top of its card.
+     Studio's sheet only: a section's card body always scrolls. */
+  .lp-card .lp-card-body {
+    overflow-y: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: auto;
+  }
+
+  .lp-card[data-snap="full"] .lp-card-body {
+    overflow-y: auto;
+  }
+
+  .lp-card.is-morphing .lp-card-body {
+    overflow: hidden;
+  }
+
+  .lp-card .lp-pane {
+    padding-right: 20px;
+  }
+
+  .lp-fly {
+    position: fixed;
+    top: calc(var(--head-h, 60px) + 8px);
+    bottom: auto;
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+    height: auto;
+    pointer-events: none;
+  }
+
+  .notification-panel {
+    position: static;
+    width: auto;
+    max-width: none;
+    max-height: min(420px, 70vh);
+    transform: translateY(-4px) scale(var(--motion-scale));
+    transform-origin: top;
+  }
+}
+
+@media (width <= 900px) and (prefers-reduced-motion: reduce) {
+  .lp-more,
+  .lp-more.is-open {
+    transform: none;
+    transition: opacity var(--fast) var(--ease-fade);
+  }
+}
+
+/* ----------------------------------------------------
+   DRAG AND DROP FEEDBACK (dnd/feedback.js)
+   The ghost, indicators, placeholder, refusal and dimmed zones. They sit in
+   #dnd-layer, a fixed box laid over #canvas; nothing here takes the pointer.
+   Drags never ease behind the pointer (motion.js R5): the ghost follows by
+   transform only, and eases only when it lands.
+-----------------------------------------------------*/
+:root {
+  --dnd-accent: var(--pink);
+  --dnd-accent-soft: color-mix(in srgb, var(--pink) 14%, transparent);
+  --dnd-denied: var(--error);
+  --dnd-denied-soft: rgba(209, 56, 74, 0.14);
+}
+
+body.is-dnd-dragging,
+body.is-dnd-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+#dnd-layer {
+  position: fixed;
+  z-index: var(--z-drag);
+  pointer-events: none;
+}
+
+.dnd-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  z-index: 90;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.dnd-ghost-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-xs);
+  box-shadow: var(--shadow-pop);
+  transform-origin: center;
+  /* scale: the camera's zoom-out as the drag starts (feedback.js zoomGhost). */
+  transition: transform var(--fast) var(--ease-out), scale var(--base) var(--ease-out), opacity var(--base) var(--ease-fade);
+}
+
+.dnd-ghost.is-lifted .dnd-ghost-inner {
+  transform: scale(1.03);
+}
+
+/* The copy fills the ghost, whatever box the card had on the canvas. */
+.dnd-ghost-inner > * {
+  position: relative !important;
+  left: 0 !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  transform: none !important;
+  opacity: 0.94;
+}
+
+.dnd-ghost--tile {
+  border-radius: var(--r-sm);
+}
+
+/* Landing: the transform leg is the glide; width/height follow it. */
+.dnd-ghost.is-landing {
+  transition: transform var(--base) var(--ease-in-out), width var(--base) var(--ease-in-out),
+    height var(--base) var(--ease-in-out);
+}
+
+.dnd-ghost.is-landing .dnd-ghost-inner {
+  transition: transform var(--base) var(--ease-in-out), scale var(--base) var(--ease-in-out), opacity var(--base) var(--ease-fade);
+}
+
+.dnd-ghost.is-fading .dnd-ghost-inner {
+  opacity: 0;
+}
+
+/* Nowhere to land (a tile drag cancelled): an exit, so quicker than the lift. */
+.dnd-ghost.is-leaving .dnd-ghost-inner {
+  opacity: 0;
+  transition: transform var(--fast) var(--ease-out), opacity var(--fast) var(--ease-fade);
+}
+
+/* Hover chrome is noise while a card is carried. */
+body.is-dnd-dragging .element-controls,
+body.is-dnd-dragging .chart-resize-handle,
+body.is-dnd-dragging .row-resize-handle,
+body.is-dnd-dragging .stack-resize-handle,
+body.is-dnd-dragging .canvas-add-zone,
+body.is-dnd-dragging .canvas-add-btn,
+body.is-dnd-dragging .canvas-add-scope {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* The refusal: one shake of about 300ms, run once by feedback.js. */
+@keyframes dnd-shake {
+  0%, 100% { transform: scale(1.03) translateX(0); }
+  18% { transform: scale(1.03) translateX(-6px); }
+  38% { transform: scale(1.03) translateX(5px); }
+  58% { transform: scale(1.03) translateX(-3px); }
+  78% { transform: scale(1.03) translateX(2px); }
+}
+
+.dnd-ghost-inner.dnd-shake,
+.canvas-element.dnd-shake {
+  animation: dnd-shake var(--slower) var(--ease-out) 1;
+}
+
+/* A card moved by keyboard has no lift to keep. */
+.canvas-element.dnd-shake {
+  animation-name: dnd-shake-card;
+}
+
+@keyframes dnd-shake-card {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-6px); }
+  38% { transform: translateX(5px); }
+  58% { transform: translateX(-3px); }
+  78% { transform: translateX(2px); }
+}
+
+/* The card being carried stays where it was, quieter. */
+.canvas-element.dnd-source {
+  opacity: 0.4;
+}
+
+/* Cards in zones that can't take what's dragged. */
+.canvas-element.is-dnd-dimmed {
+  opacity: 0.4;
+}
+
+.dnd-veil {
+  position: absolute;
+  border-radius: var(--r-xs);
+  background: rgba(244, 245, 247, 0.6);
+}
+
+/* The one line on the target while sweeping. It glides from target to target
+   (position and size, the way a card does), fades in from nothing, and
+   fades out quicker once the placeholder takes the landing (.is-hidden).
+   A dashed box is only ever the placeholder, so it always means "lands here". */
+.dnd-indicator {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 3px;
+  background: var(--dnd-accent);
+  box-shadow: 0 0 0 3px var(--pink-ring);
+  transition: background var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade),
+    opacity var(--base) var(--ease-fade),
+    left var(--base) var(--ease-in-out), top var(--base) var(--ease-in-out),
+    width var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
+}
+
+.dnd-indicator.is-hidden {
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease-fade);
+}
+
+.dnd-indicator.is-denied {
+  background: var(--dnd-denied);
+  box-shadow: 0 0 0 3px var(--dnd-denied-soft);
+}
+
+/* The landing box, with its size. */
+.dnd-placeholder {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--dnd-accent);
+  border-radius: var(--r-xs);
+  background: var(--dnd-accent-soft);
+  /* Enters with a fade in step with the neighbours' glide (--base). While it
+     stays up, a new target moves and resizes it the way the cards glide. */
+  transition: opacity var(--base) var(--ease-fade),
+    left var(--base) var(--ease-in-out), top var(--base) var(--ease-in-out),
+    width var(--base) var(--ease-in-out), height var(--base) var(--ease-in-out);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+/* Leaving (back to the line): an exit, so one step quicker. */
+.dnd-placeholder.is-leaving {
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease-fade);
+}
+
+.dnd-placeholder-label {
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+
+/* A label that doesn't fit inside its placeholder: a pill outside the box
+   (left and top are set from the script). */
+.dnd-placeholder-label.is-outside {
+  position: absolute;
+}
+
+/* The reason a drop is refused, next to the pointer. */
+.dnd-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 95;
+  max-width: 260px;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  color: var(--error);
+  background: var(--error-bg);
+  box-shadow: 0 0 0 1px var(--dnd-denied-soft), var(--shadow-pop);
+  pointer-events: none;
+}
+
+/* Reduced motion: no shake, no glide, no fade. The ghost lifts and lands at
+   once (feedback.js drops it on release), the placeholder and its outside
+   pill appear at once, and the carried / dimmed cards change at once. The
+   red, the bars, the placeholder and the reason all still show. The canvas
+   glides are skipped in motion.js. */
+@media (prefers-reduced-motion: reduce) {
+  .dnd-ghost-inner,
+  .dnd-ghost.is-landing,
+  .dnd-ghost.is-landing .dnd-ghost-inner,
+  .dnd-ghost.is-leaving .dnd-ghost-inner,
+  .dnd-placeholder,
+  .dnd-placeholder.is-leaving,
+  .dnd-indicator,
+  .dnd-indicator.is-hidden,
+  .span-handle,
+  .span-handle::before {
+    transition: none;
+  }
+
+  .dnd-ghost-inner.dnd-shake,
+  .canvas-element.dnd-shake {
+    animation: none;
+  }
+
+  /* Only the hover ring and fill keep their colour change. */
+  .canvas-element,
+  .canvas-element.is-moving {
+    transition: box-shadow var(--fast) var(--ease-fade), background var(--fast) var(--ease-fade);
+  }
+}
+
+/* ----------------------------------------------------
+   R4-b — FULL-WIDTH STAGE AND THE SMART CAMERA
+   (ui/camera.js, ui/cameraMath.js). The stage spans the
+   whole width and the left panel floats
+   over it; the camera keeps the sheet in the part the
+   panel leaves free. Compact windows (≤900px) run the
+   same camera: see RESPONSIVE: shell.
+-----------------------------------------------------*/
+:root {
+  /* The camera's moves: longer than any UI motion and eased at both ends, so
+     a zoom reads as a slow push in or pull back. Read by camera.js. */
+  --camera: 420ms;
+  --ease-camera: var(--ease-cinematic);
+}
+
+@media (width > 900px) {
+  /* The panel leaves the flow and floats over the stage's left edge. Its
+     insides are the panel section's; its outer place is set here. */
+  .app {
+    position: relative;
+    /* No top bar: the strip, the stage card and the section frames start the same
+       gutter from the window's top and end the same gutter from its bottom. */
+    padding-top: var(--gutter);
+  }
+
+  /* While one of its menus is open the head rises above the floating panel, so the
+     Project and page menus hang over the card instead of under it. */
+  .stage-head:has(.project-menu.open, .tab-menu.open) {
+    z-index: var(--z-head-menu);
+  }
+
+  .app > .left-panel {
+    position: absolute;
+    top: var(--gutter);
+    bottom: var(--gutter);
+    left: var(--gutter);
+    z-index: var(--z-panel);
+    margin: 0;
+  }
+
+  /* The camera places the sheet itself: a translate from the viewport's
+     corner (camera.js placeCamera), not flex centring. The viewport is the card's
+     body, under the head row: it clips a zoomed sheet at the head (R5-d). Its own
+     top is where the camera's free area starts. */
+  .main > .stage-viewport,
+  .section-preview {
+    position: relative;
+    display: block;
+    /* The card's body: the stage wash, inset from the card's edge like the
+       concept's. */
+    margin: 0 var(--stage-inset) var(--stage-inset);
+    border-radius: calc(var(--r-panel) - var(--stage-inset));
+    background: var(--stage-bg);
+  }
+
+  /* translate(x, y) scale(k): the camera's FLIP transform, about the corner. */
+  #canvas-wrapper {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  /* R5-b: the stage card, the docked push and the section frames. See the block
+     comment above the stage rules; the card's edge and surface are
+     --stage-edge / --stage-surface. */
+  /* The push eases on the camera's own length and curve: the camera refits
+     the sheet in the same move, by transform (ui/camera.js watchPush). */
+  /* Customize Elements and Custom Layout ride the same push: their boards
+     glide with it (elementsSection.js, themeEditor.js), as the camera does
+     for the sheet. */
+  .main,
+  body.section-prvky .elements,
+  body.theme-editor-open .theme-editor {
+    margin-left: var(--lp-dock-w, calc(var(--gutter) + var(--strip) + 8px));
+    transition: margin-left var(--camera) var(--ease-camera);
+  }
+
+  .main {
+    background: var(--stage-surface);
+    box-shadow: var(--stage-edge), var(--shadow-float);
+  }
+
+  body.section-prvky .elements,
+  body.theme-editor-open .theme-editor {
+    padding: 0 var(--gutter) var(--gutter) 0;
+  }
+}
+
+/* ----------------------------------------------------
+   R5-d — reduced motion for the Project popover: it appears and goes with a fade.
+-----------------------------------------------------*/
+@media (prefers-reduced-motion: reduce) {
+  .stage-more-group,
+  .stage-head.more-open .stage-more-group,
+  .section-head.more-open .stage-more-group {
+    transform: none;
+    transition: opacity var(--fast) var(--ease-fade);
+  }
+
+  /* The docked push: the stage card moves at once. */
+  .main {
+    transition: none;
+  }
+}
+
+/* ===== V1 titles ===== */
+/* A card without a title shows its automatic name, faint. */
+.canvas-element-label.is-placeholder {
+  opacity: 0.55;
+  font-style: italic;
+}
+
+/* The inline title editor: the label stays as the sizer, the input sits over it. */
+.canvas-element.is-title-editing .canvas-element-label {
+  pointer-events: auto;
+  font-style: normal;
+  opacity: 1;
+}
+
+/* Only the input's text shows (as a page pill's rename): the label under it
+   is the sizer alone, and keeps typed spaces so it stays as wide as the text. */
+:has(> .canvas-title-input) {
+  visibility: hidden;
+  white-space: pre;
+}
+
+.canvas-title-input {
+  visibility: visible;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 4ch;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  caret-color: currentColor;
+  outline: none;
+  pointer-events: auto;
+}
+
+.canvas-title-input::placeholder {
+  color: inherit;
+  opacity: 0.55;
+}
+
+.canvas-title-input::selection {
+  color: var(--on-accent);
+  background: var(--pink);
+}
+
+/* The Element card's Title field. */
+.sel-row-title .sel-title-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-xs);
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  background: transparent;
+}
+
+.sel-row-title .sel-title-input:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 1px;
+}
+
+/* ----------------------------------------------------
+   LIQUID GLASS: the floating chrome only (the strip and
+   bottom bar, the cards, menus, toasts). Content and the
+   controls on the glass are never glass themselves (no
+   glass on glass). After bilalgursen/liquid-glass's light
+   card: a 0.85 white tint over a small 3px blur, a light
+   from the top left, a bright inner rim and a two-layer
+   shadow. The strip sits on the plain app background, so it
+   skips the filter (blurring a flat colour costs and shows
+   nothing). Reduce Transparency makes it opaque; Increase
+   Contrast adds a solid line.
+-----------------------------------------------------*/
+:root {
+  --lg-light: linear-gradient(150deg, rgb(255 255 255 / .55) 0%, rgb(255 255 255 / 0) 38%);
+  --lg-rim: inset 0 1px 0 rgb(255 255 255 / .9), inset 0 0 0 1px rgb(255 255 255 / .5);
+  --lg-shadow: 0 1px 2px rgb(28 33 40 / .05), 0 16px 40px -16px rgb(28 33 40 / .24);
+  /* A small blur, and the backdrop calmed (contrast down, light up) so what
+     is behind never fights the text: colour steps are nearly free, a bigger
+     blur is not. */
+  --lg-filter: blur(3px) contrast(.55) brightness(1.2) saturate(1.3);
+}
+
+.lp-strip,
+.lp-card,
+.section-card,
+.tab-menu,
+.project-menu,
+.json-panel,
+.lp-more,
+.toast {
+  background: var(--lg-light), rgb(255 255 255 / .85);
+  box-shadow: var(--lg-rim), var(--lg-shadow);
+}
+
+/* Glass over moving content: the backdrop shows through, lightly blurred.
+   Paint stays inside each panel. */
+.lp-card,
+.section-card,
+.tab-menu,
+.project-menu,
+.json-panel,
+.lp-more,
+.toast {
+  -webkit-backdrop-filter: var(--lg-filter);
+  backdrop-filter: var(--lg-filter);
+  contain: paint;
+}
+
+/* Chromium: the rim refracts (ui/glass.js sets --lg-refract, an SVG filter
+   that bends the backdrop at the rim and frosts it in the body). The tint is
+   light so the bend shows; the filter's frost keeps the text readable. */
+.lg-refracts {
+  background: var(--lg-light), rgb(255 255 255 / .35);
+  -webkit-backdrop-filter: var(--lg-refract);
+  backdrop-filter: var(--lg-refract);
+}
+
+.lg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lg-refracts {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .lp-strip,
+  .lp-card,
+  .section-card,
+  .tab-menu,
+  .project-menu,
+  .json-panel,
+  .lp-more,
+  .toast {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .lp-strip,
+  .lp-card,
+  .section-card,
+  .tab-menu,
+  .project-menu,
+  .json-panel,
+  .lp-more,
+  .toast {
+    box-shadow: 0 0 0 1px var(--line-strong), var(--lg-shadow);
+  }
+}
+
+/* ----------------------------------------------------
+   TINTED GLASS: the coloured buttons as tinted liquid glass
+   (after the anatomy of bilalgursen/liquid-glass, drawn in
+   CSS). The host's colour is the base; ::before lays two
+   blurred blobs of light over it (light at the top left,
+   deep at the bottom right), so the colour bends instead of
+   running in a straight gradient; ::after is the 1.2px
+   specular rim, lit from the top left with an echo at the
+   bottom right. Under the pointer the light follows it: the
+   blob sits under the cursor (--lx/--ly) and the rim turns its
+   bright side to it (--la), written by ui/motion.js
+   initFollowLight(); they glide, and ease back to rest on
+   leave. Hover brightens the light, press raises it.
+   Hover-only hosts fade the glass in (--tint-on).
+-----------------------------------------------------*/
+@property --lx {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 18%;
+}
+
+@property --ly {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 14%;
+}
+
+@property --la {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 135deg;
+}
+
+.glass {
+  --tint-light: #ffb0d8;
+  --tint-deep: #c2257a;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+/* The blobs are placed against their host: the static hosts need a box. */
+.btn-primary {
+  position: relative;
+}
+
+.element-controls button,
+.action-bar-btn,
+.switch {
+  position: relative;
+  --tint-on: 0;
+}
+
+.element-controls button:hover,
+.action-bar-btn:hover,
+.action-bar-btn:active,
+.switch[aria-checked="true"] {
+  --tint-on: 1;
+}
+
+/* Ink glass (.glass--ink): the action bar and the active pills (the page
+   pill's highlight, the switch thumbs, the strip's marker), and the engaged
+   lock as a state. */
+.glass--ink,
+.element-controls .is-on {
+  --tint-light: #4a4f5c;
+  --tint-deep: #000;
+  --tint-rgb: 10 12 18;
+  --tint-on: 1;
+}
+
+/* Glass only while chosen (.glass--chosen): an option whose chosen state is
+   its own ink fill (a template chip, a chart kind, a pad cell) shows the glass's light and rim only then, whichever of the usual
+   state signals it carries. The light fades with the layers' own opacity. */
+.glass--chosen {
+  position: relative;
+  --tint-on: 0;
+}
+
+.glass--chosen:is(.active, .is-active, [aria-pressed="true"]) {
+  --tint-on: 1;
+}
+
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+  /* Only these layers take the light's spot from their host (the properties
+     don't inherit, so nothing else in the page carries them). The ::before is
+     180% of the host, offset 40%: the spot in host terms is mapped onto it. */
+  --lx: inherit;
+  --ly: inherit;
+  background: radial-gradient(closest-side at calc((var(--lx) + 40%) / 1.8) calc((var(--ly) + 40%) / 1.8),
+      var(--tint-light), rgb(255 255 255 / 0)),
+    radial-gradient(closest-side at 70% 74%, var(--tint-deep), rgb(0 0 0 / 0));
+  filter: blur(6px);
+  opacity: var(--tint-on, 1);
+  pointer-events: none;
+  transition: --lx var(--slow) var(--ease-out), --ly var(--slow) var(--ease-out),
+    filter var(--slow) var(--ease-out), opacity var(--base) var(--ease-out);
+}
+
+.glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.2px;
+  --la: inherit;
+  background: linear-gradient(var(--la), rgb(255 255 255 / .9), rgb(255 255 255 / 0) 38%,
+    rgb(255 255 255 / 0) 62%, rgb(255 255 255 / .45));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: calc(var(--tint-on, 1) * .8);
+  pointer-events: none;
+  transition: --la var(--slow) var(--ease-out), opacity var(--base) var(--ease-out);
+}
+
+.glass:not(.action-bar):hover::before {
+  filter: blur(6px) brightness(1.08);
+}
+
+.squash:active::before {
+  filter: blur(6px) brightness(1.2);
+  transition-duration: 240ms;
+}
+
+/* ACTION BUTTON (ui/cta.js), the liquid-glass Action Button's motion on the
+   one pink pill: on hover only the download arrow dips (2 of the icon's 24
+   units) on the jelly's spring, the tray stays, while the jelly swells the
+   button; the press is the shared squash. The dip reaches the <use> copy
+   through an inherited property, as the padlock's shackle does. A success
+   swaps the icon for a check that draws in. */
+.cta__icon {
+  display: inline-grid;
+  place-items: center;
+}
+
+.cta:hover:not(:disabled) {
+  --arrow-y: 2px;
+}
+
+#i-download .arrow {
+  translate: 0 var(--arrow-y, 0px);
+  transition: translate var(--spring-y-ms) var(--spring-y);
+}
+
+/* Success: the icon box keeps its size, so the pill never moves; the check
+   pops in and draws its stroke (the dash reaches the <use> copy by
+   inheritance), and the button's own icon pops back the same way. */
+.cta__icon.is-in > svg {
+  animation: cta-icon-in var(--base) var(--ease-out) both;
+}
+
+.cta__check {
+  stroke-dasharray: 20;
+}
+
+.cta__icon.is-in > .cta__check {
+  animation: cta-icon-in var(--base) var(--ease-out) both, cta-check 540ms var(--ease-out) both;
+}
+
+@keyframes cta-icon-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@keyframes cta-check {
+  from {
+    stroke-dashoffset: 20;
+  }
+
   to {
-    opacity: 0.55;
+    stroke-dashoffset: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sidebar {
+  #i-download .arrow {
+    transition: none;
+  }
+
+  .cta__icon.is-in > svg,
+  .cta__icon.is-in > .cta__check {
     animation: none;
   }
 }
 
-/* Phones: one column. Below 600px a half-width column is under 275px and the
-   hint and panel subtitle start wrapping, which breaks the alignment. */
-@media (max-width: 600px) {
-  .sidebar-panels {
-    grid-template-columns: 1fr;
+/* JELLY: the one wobble. Each axis rides its own spring (bilalgursen/
+   liquid-glass's hoverX ω17 ζ.42 and hoverY ω12 ζ.34): the spring's rise to
+   its first peak (x 1.23, y 1.32), then a critically damped settle, so it
+   overshoots once, out of phase between the axes, and never bounces again.
+   Every interactive pink button squashes under a press (wider, lower) and
+   springs back; only the CTAs (.btn-primary, the visual-mode button) swell
+   on hover. The menus and the slider knob ride the same springs. Registered
+   numbers, so the scale itself transitions. The user asked for this give, so
+   it is the one place that overshoots (the everyday "no bounce" rule). */
+@property --jx {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --jy {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+:root {
+  --spring-x: linear(0, 0.026, 0.096, 0.2, 0.324, 0.461, 0.6, 0.734, 0.857, 0.966, 1.056, 1.128, 1.18, 1.214, 1.231, 1.232, 1.215, 1.187, 1.157, 1.128, 1.103, 1.081, 1.063, 1.049, 1.038, 1.029, 1.022, 1.016, 1.012, 1.009, 1.007, 1.005, 1.004, 1.003, 1.002, 1.001, 1);
+  --spring-y: linear(0, 0.022, 0.084, 0.177, 0.293, 0.424, 0.562, 0.7, 0.833, 0.954, 1.061, 1.15, 1.221, 1.272, 1.305, 1.32, 1.315, 1.284, 1.243, 1.201, 1.161, 1.127, 1.099, 1.076, 1.058, 1.044, 1.033, 1.025, 1.018, 1.014, 1.01, 1.007, 1.005, 1.004, 1.003, 1.002, 1);
+  --spring-x-ms: 500ms;
+  --spring-y-ms: 650ms;
+  --jelly: --jx var(--spring-x-ms) var(--spring-x), --jy var(--spring-y-ms) var(--spring-y);
+}
+
+/* .squash marks the buttons that squash under a press (JELLY, above). The +
+   carries its jelly in its centring transform (.canvas-add-btn). The card's
+   lock and × only while they show (hovered or selected card), so the
+   canvas's other controls carry no transform. */
+.squash:not(.canvas-add-btn) {
+  scale: var(--jx) var(--jy);
+}
+
+.canvas-element:not(:hover, .selected) .element-controls .squash {
+  scale: none;
+}
+
+/* .btn.btn-primary outranks button.m-reveal (the revealed Apply), which
+   would otherwise drop the springs; the opacity keeps that reveal's fade. */
+.btn.btn-primary,
+.lb-grip {
+  transition: var(--jelly), background var(--fast) var(--ease-fade),
+    color var(--fast) var(--ease-fade), box-shadow var(--fast) var(--ease-fade),
+    opacity var(--base) var(--ease-fade);
+}
+
+.btn-primary:hover:not(:disabled) {
+  --jx: 1.05;
+  --jy: 1.05;
+}
+
+/* The generic button press (transform .97) gives way to the squash. */
+.squash:active:not(:disabled) {
+  --jx: 1.02;
+  --jy: .93;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-out);
+}
+
+.squash:active:not(:disabled, .canvas-add-btn, .lb-grip) {
+  transform: none;
+}
+
+.btn-primary:disabled::before,
+.btn-primary:disabled::after {
+  display: none;
+}
+
+/* SELECT MENUS: the Project menu and the ⋯ menus open like the liquid-glass
+   Select. The panel swells out of its trigger (its transform-origin) on the
+   jelly springs, a little more in height than in width, so it settles with a
+   soft wobble; the rows rise in 30ms apart. Closing runs back 20% quicker
+   with no spring. A 24px panel with 16px rows (24 − 8 padding). */
+.tab-menu,
+.project-menu {
+  --jx: .94;
+  --jy: .82;
+  scale: var(--jx) var(--jy);
+  transform: none;
+  padding: 8px;
+  border-radius: 24px;
+}
+
+/* Both are native popovers in the top layer (ui/popupMenu.js placeMenu sets
+   left/top): none of the UA's centring, border or scroll. A close by the
+   browser (a click outside, Esc) still plays: display and overlay flip only
+   when the transition ends. */
+.tab-menu[popover],
+.project-menu[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  overflow: visible;
+  color: var(--ink);
+}
+
+/* Their display: flex would outrank the browser's display: none for a closed
+   popover, leaving its items in the tab order. */
+.tab-menu[popover]:not(:popover-open),
+.project-menu[popover]:not(:popover-open) {
+  display: none;
+}
+
+.tab-menu,
+.project-menu {
+  transition: --jx 160ms var(--ease-in-out), --jy 160ms var(--ease-in-out),
+    opacity 160ms var(--ease-fade), display 160ms, overlay 160ms;
+  transition-behavior: allow-discrete;
+}
+
+.tab-menu.open,
+.project-menu.open {
+  --jx: 1;
+  --jy: 1;
+  transform: none;
+  transition: var(--jelly), opacity 200ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass::before {
+    transition: opacity var(--base) var(--ease-fade);
+    transform: none !important;
   }
 
-  /* Four across doesn't fit a phone: two by two, still label over value. */
-  .spec-sheet {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(4, auto);
+  .squash:not(.canvas-add-btn),
+  .tab-menu,
+  .project-menu {
+    scale: 1;
   }
 
-  /* Air between the two pairs stacked in each column. */
-  .spec-row:nth-child(odd) dd {
-    margin-bottom: 6px;
+  .canvas-add-btn,
+  .canvas-add-btn:active:not(:disabled) {
+    transform: translate(-50%, -50%);
   }
+}
+
+/* ===== V2 visual mode ===== */
+/* Visual mode draws each visual with dummy data (ui/canvasVisual.js): one
+   .canvas-visual layer per card, under the label and the controls, at Power BI
+   px (--w, --h), enlarged by the canvas scale (--vscale) with CSS zoom, so text and
+   lines are laid out and drawn at the real size (crisp at any zoom); a slicer's svg
+   undoes the zoom and takes its real size itself. It never takes a click. No
+   permanent compositing hint here: only the running fill-in may composite. */
+
+/* The view switch (Layout | Visuals) in the stage corner: the thumb slides to
+   the chosen view and turns pink on Visuals; a flip ripples the whole switch,
+   as a lock flip does (.is-swapped). The sparkle twirls on hover. */
+.view-switch {
+  background: var(--surface-float);
+  box-shadow: var(--shadow-chip);
+}
+
+.view-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.view-option svg {
+  width: 14px;
+  height: 14px;
+}
+
+.view-option:hover:not(.active) {
+  color: var(--ink);
+}
+
+.view-option.active {
+  color: var(--on-accent);
+}
+
+/* Visuals: the same glass thumb in the pink tint. */
+.view-switch[data-view="visual"] > .thumb:not(.is-moving) {
+  --tint-light: #ffb0d8;
+  --tint-deep: #c2257a;
+  background-color: var(--pink);
+}
+
+/* The sparkle lives in the sprite's <symbol>; the hover reaches it through an
+   inherited custom property, as Studio's blocks do. */
+#i-visual-mode .spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(var(--spark-scale, 1)) rotate(var(--spark-turn, 0deg));
+  transition: transform var(--slower) var(--ease-out);
+}
+
+.view-option:hover {
+  --spark-scale: 1.35;
+  --spark-turn: 90deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #i-visual-mode .spark {
+    transition: none;
+  }
+}
+
+.canvas-visual {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms var(--ease-out);
+}
+
+.canvas-visual.is-shown {
+  opacity: 1;
+}
+
+.canvas-visual > .el-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--w, 100%);
+  height: var(--h, 100%);
+  zoom: var(--vscale, 1);
+  transition: none;
+}
+
+/* Nothing eases inside a layer: it is redrawn at the solved size every render. */
+.canvas-visual .el-fold,
+.canvas-visual .sv-dd,
+.canvas-visual .sv-list {
+  transition: none;
+}
+
+/* The card under a layer steps back: the layer draws the fill, border and shadow,
+   and its glyph and name give way. Hover and selection rings stay (outside the card). */
+.canvas-element.has-visual::before,
+.canvas-element.has-visual .canvas-element-label {
+  transition: opacity 160ms var(--ease-out);
+}
+
+body.visual-mode .canvas-element.has-visual {
+  background: transparent;
+}
+
+body.visual-mode .canvas-element.has-visual:not(:hover, .selected) {
+  box-shadow: none;
+}
+
+body.visual-mode .canvas-element.has-visual:hover:not(.selected),
+.el-board__item:hover:not([aria-selected="true"]) {
+  box-shadow: 0 0 0 1px var(--pink);
+}
+
+body.visual-mode .canvas-element.has-visual::before,
+body.visual-mode .canvas-element.has-visual .canvas-element-label {
+  opacity: 0;
+}
+
+/* A slicer's header text gives way to the editor while its title is edited. */
+.canvas-element.is-title-editing .canvas-visual .sv-header {
+  opacity: 0;
+}
+
+.canvas-element.is-title-editing .canvas-visual .sv-title {
+  color: var(--header-color, #252423);
+  overflow: visible;
+}
+
+/* The title, inside the visual. */
+.canvas-visual .el-title {
+  font-family: var(--title-font, inherit);
+  font-size: var(--title-size, 10pt);
+  color: var(--title-color, #252423);
+}
+
+.canvas-visual .el-title.is-placeholder {
+  opacity: 0.55;
+  font-style: italic;
+}
+
+/* While it is edited the title shows even if the style hides it. */
+.canvas-element.is-title-editing .canvas-visual .el-title.is-placeholder {
+  opacity: 1;
+  font-style: normal;
+}
+
+.canvas-element.is-title-editing .canvas-visual .el-fold[data-fold="title"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+/* The line chart: stretched grid, area and line; texts are HTML. */
+.vz-chart {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 8px;
+  font-size: 9pt;
+  color: #605e5c;
+}
+
+.vz-chart__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  grid-template-rows: 1fr auto auto;
+  column-gap: 6px;
+}
+
+.vz-chart__ytitle {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  overflow: hidden;
+  font-size: 8pt;
+  white-space: nowrap;
+}
+
+.vz-chart__xtitle {
+  grid-column: 3;
+  padding-top: 2px;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 8pt;
+}
+
+.vz-chart__y {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  line-height: 1;
+}
+
+.vz-chart__ymax {
+  transform: translateY(-50%);
+}
+
+.vz-chart__ymin {
+  transform: translateY(50%);
+}
+
+.vz-chart__plot {
+  position: relative;
+  margin-top: 0;
+}
+
+.vz-chart .el-chart__grid line {
+  vector-effect: non-scaling-stroke;
+}
+
+.vz-chart .el-chart__line {
+  stroke: var(--series, #118dff);
+  stroke-width: var(--stroke, 2.5);
+}
+
+.vz-chart .el-chart__area {
+  fill: var(--series-area, rgba(17, 141, 255, 0.14));
+}
+
+.vz-chart__x {
+  grid-column: 3;
+  display: flex;
+}
+
+.vz-chart__tick {
+  flex: 1;
+  min-width: 0;
+  padding-top: 6px;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The chart kinds (visuals/chart.js; the frame's data-kind names one). The same
+   sizes and greys as the line: 9pt labels, 8pt titles and legend. Every plot is
+   SVG geometry; the texts are HTML laid over it. */
+.vz-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  max-height: 2.6em;
+  padding-bottom: 6px;
+  overflow: hidden;
+  font-size: 8pt;
+  line-height: 1.2;
+}
+
+.vz-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.vz-legend__dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c, #118dff);
+}
+
+.vz-legend__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A bar chart lies on its side: categories down the left, values along the bottom. */
+.vz-chart__y--cats {
+  justify-content: stretch;
+  max-width: 8em;
+}
+
+.vz-chart__y--cats .vz-chart__tick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 0;
+  padding-top: 0;
+}
+
+.vz-chart__x--vals {
+  justify-content: space-between;
+  padding-top: 6px;
+  line-height: 1;
+}
+
+.vz-band-line {
+  fill: none;
+  stroke-width: var(--stroke, 2);
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Pie and donut keep their aspect (meet), so they stay round in any card. */
+.vz-pie {
+  flex: 1;
+  min-height: 0;
+}
+
+.vz-pie svg,
+.vz-treemap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.vz-slice,
+.vz-tile {
+  stroke: #fff;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Treemap: stretched tiles, each with its name and value in an HTML box over it. */
+.vz-treemap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.vz-treemap svg,
+.vz-treemap__labels {
+  position: absolute;
+  inset: 0;
+}
+
+.vz-tile-label {
+  position: absolute;
+  left: calc(var(--x, 0) * 1%);
+  top: calc(var(--y, 0) * 1%);
+  width: calc(var(--tw, 0) * 1%);
+  height: calc(var(--th, 0) * 1%);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px;
+  overflow: hidden;
+  font-size: 8pt;
+  line-height: 1.25;
+  color: #fff;
+}
+
+.vz-tile-label.is-dark {
+  color: #252423;
+}
+
+.vz-tile-label__name,
+.vz-tile-label__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vz-tile-label__value {
+  font-weight: 600;
+}
+
+/* Table: a header and rows of one height; the grid's lines fall between them. */
+.vz-table {
+  --row-h: 20px;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.vz-table__grid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(var(--rows, 1) * var(--row-h));
+  overflow: visible;
+}
+
+.vz-table__grid line {
+  stroke: var(--grid, #cccccc);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.vz-table__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--row-h);
+}
+
+.vz-table__head {
+  font-weight: 600;
+  color: var(--th-color, #252423);
+  background: var(--th-bg, transparent);
+}
+
+.vz-table__rows .vz-table__row {
+  color: var(--td-color, inherit);
+  background: var(--td-bg, transparent);
+}
+
+.vz-table__cell {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vz-table__num {
+  text-align: right;
+}
+
+/* A chart kind's own settings (Customize Elements; chart.js applyKindStyles
+   writes them on the frame): parts switched off, the legend's side, data
+   labels and markers laid over the plot in % of it. */
+.el-frame[data-legend="off"] .vz-chart__legend,
+.el-frame[data-xaxis="off"] :is(.vz-chart__x, .vz-chart__xtitle),
+.el-frame[data-yaxis="off"] :is(.vz-chart__y, .vz-chart__ytitle),
+.el-frame[data-grid="off"] .vz-chart .el-chart__grid,
+.el-frame[data-labels="off"] :is(.vz-chart__labels, .vz-pie__labels, .vz-treemap__labels),
+.el-frame[data-markers="off"] .vz-chart__markers,
+.el-frame[data-grid-h="off"] .vz-table__grid {
+  display: none;
+}
+
+.el-frame[data-legend-pos="bottom"] .vz-chart__legend {
+  order: 1;
+  padding: 6px 0 0;
+}
+
+.el-frame:is([data-legend-pos="left"], [data-legend-pos="right"]) .vz-chart {
+  flex-direction: row;
+}
+
+.el-frame:is([data-legend-pos="left"], [data-legend-pos="right"]) .vz-chart__legend {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-self: center;
+  max-width: 30%;
+  max-height: none;
+  padding: 0 8px 0 0;
+}
+
+.el-frame[data-legend-pos="right"] .vz-chart__legend {
+  order: 1;
+  padding: 0 0 0 8px;
+}
+
+.el-frame[data-grid-v="on"] .vz-table__cell + .vz-table__cell {
+  border-left: 1px solid var(--grid, #cccccc);
+}
+
+.vz-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.vz-mark {
+  position: absolute;
+  left: calc(var(--x, 0) * 1%);
+  top: calc(var(--y, 0) * 1%);
+  transform: translate(-50%, -120%);
+  font-size: var(--label-size, 9pt);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--label-color, #605e5c);
+}
+
+/* A bar's label sits past its end. */
+.el-frame[data-kind^="bar"] .vz-chart__labels .vz-mark {
+  transform: translate(4px, -50%);
+}
+
+.vz-chart__markers .vz-mark {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--series, #118dff);
+  transform: translate(-50%, -50%);
+}
+
+.vz-pie__labels text {
+  font-size: 4.5px;
+  fill: #fff;
+  font-weight: 600;
+}
+
+/* The Element card's Sample data group (visual mode only). */
+body:not(.visual-mode) #sel-sample {
+  display: none;
+}
+
+.sel-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.sel-group-title {
+  margin-bottom: 2px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.sel-row-sample strong {
+  width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sel-row-sample .sel-sample-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-xs);
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  background: transparent;
+}
+
+.sel-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Shuffle: an icon-only ghost button on the title's line; its icon turns half a way on click. */
+.sel-sample-shuffle {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.has-action-bar .sel-sample-shuffle {
+  width: 36px;
+  height: 36px;
+}
+
+.sel-sample-shuffle svg {
+  transition: transform var(--base) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sel-sample-shuffle svg {
+    transition: none;
+  }
+}
+
+.sel-row-sample .sel-sample-input:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 1px;
+}
+
+/* The data fills in (ui/canvasVisual.js adds .is-entering on mode-on and on Shuffle).
+   Only transform, opacity and a clip animate; --enter-delay is this card's place
+   in the wave. The layer's own span animation tells the script when it is over. */
+.canvas-visual.is-entering {
+  animation: vz-span 480ms linear var(--enter-delay, 0ms) both;
+}
+
+.canvas-visual.is-entering .vz-chart__plot svg {
+  animation: vz-draw 420ms var(--ease-out) var(--enter-delay, 0ms) both;
+}
+
+.canvas-visual.is-entering .el-chart__area {
+  animation: vz-fade 240ms var(--ease-out) calc(var(--enter-delay, 0ms) + 160ms) both;
+}
+
+.canvas-visual.is-entering .vz-chart__xtitle,
+.canvas-visual.is-entering .vz-chart__ytitle {
+  animation: vz-fade 240ms var(--ease-out) calc(var(--enter-delay, 0ms) + 120ms) both;
+}
+
+.canvas-visual.is-entering .el-kpi__value {
+  animation: vz-rise 320ms var(--ease-out) var(--enter-delay, 0ms) both;
+}
+
+.canvas-visual.is-entering .el-kpi__category {
+  animation: vz-rise 320ms var(--ease-out) calc(var(--enter-delay, 0ms) + 60ms) both;
+}
+
+.canvas-visual.is-entering .sv-dd:not(.is-off) {
+  animation: vz-fade 240ms var(--ease-out) var(--enter-delay, 0ms) both;
+}
+
+.canvas-visual.is-entering .sv-row {
+  animation: vz-fade 220ms var(--ease-out) calc(var(--enter-delay, 0ms) + var(--i, 0) * 30ms) both;
+}
+
+/* The chart kinds' marks fill in one after another, as the slicer's rows do. */
+.canvas-visual.is-entering :is(.vz-bar, .vz-band, .vz-slice, .vz-tile, .vz-tile-label, .vz-table__row, .vz-legend__item) {
+  animation: vz-fade 220ms var(--ease-out) calc(var(--enter-delay, 0ms) + var(--i, 0) * 30ms) both;
+}
+
+.canvas-visual.is-entering .vz-table__grid {
+  animation: vz-fade 240ms var(--ease-out) var(--enter-delay, 0ms) both;
+}
+
+@keyframes vz-span {
+  from { translate: 0 0; }
+  to { translate: 0 0; }
+}
+
+@keyframes vz-draw {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes vz-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vz-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-visual.is-entering,
+  .canvas-visual.is-entering * {
+    animation: none;
+  }
+
+  .canvas-visual,
+  .canvas-element.has-visual::before,
+  .canvas-element.has-visual .canvas-element-label {
+    transition: none;
+  }
+}
+/* ----------------------------------------------------
+   HEADER CONTROLS (HD-2): the Element card's header group
+   (Follow layout; place and side are dragged, HD-4)
+-----------------------------------------------------*/
+.sel-header-reset {
+  margin-top: 6px;
 }

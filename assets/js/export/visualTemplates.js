@@ -14,6 +14,23 @@ export const PAGE_SCHEMA =
 export const PAGES_SCHEMA =
   "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.1.0/schema.json";
 
+// The one drop shadow every visual exports by default (the chart's look:
+// centred, the theme background 30 % darker). Matches shadow() in
+// visuals/styleFields.js.
+const DROP_SHADOW = [
+  {
+    properties: {
+      show: { expr: { Literal: { Value: "true" } } },
+      color: {
+        solid: {
+          color: { expr: { ThemeDataColor: { ColorId: 0, Percent: -0.3 } } }
+        }
+      },
+      preset: { expr: { Literal: { Value: "'Center'" } } }
+    }
+  }
+];
+
 // From assets/demo/visuals/9d968fb9c05ebcd942a0 (slicer)
 export const SLICER_TEMPLATE = {
   visualType: "slicer",
@@ -71,7 +88,8 @@ export const SLICER_TEMPLATE = {
           radius: { expr: { Literal: { Value: "8D" } } }
         }
       }
-    ]
+    ],
+    dropShadow: DROP_SHADOW
   },
   drillFilterOtherVisuals: true
 };
@@ -141,6 +159,7 @@ export const KPI_TEMPLATE = {
         }
       }
     ],
+    dropShadow: DROP_SHADOW,
     visualHeader: [
       {
         properties: {
@@ -181,6 +200,14 @@ export const CHART_TEMPLATE = {
         }
       }
     ],
+    // From the sample report: Power BI's own charts hide the subtitle.
+    subTitle: [
+      {
+        properties: {
+          show: { expr: { Literal: { Value: "false" } } }
+        }
+      }
+    ],
     border: [
       {
         properties: {
@@ -194,19 +221,7 @@ export const CHART_TEMPLATE = {
         }
       }
     ],
-    dropShadow: [
-      {
-        properties: {
-          show: { expr: { Literal: { Value: "true" } } },
-          color: {
-            solid: {
-              color: { expr: { ThemeDataColor: { ColorId: 0, Percent: -0.3 } } }
-            }
-          },
-          preset: { expr: { Literal: { Value: "'Center'" } } }
-        }
-      }
-    ],
+    dropShadow: DROP_SHADOW,
     visualTooltip: [
       {
         properties: {
@@ -224,3 +239,59 @@ export const CHART_TEMPLATE = {
   },
   drillFilterOtherVisuals: true
 };
+
+// The chart kinds (v10, model/ops.js CHART_KINDS): each kind's visualType and
+// the objects it adds over CHART_TEMPLATE, read from the sample report's
+// visual.json files. Only the table has any: its grid, as Power BI writes it.
+export const CHART_KIND_PBIR = {
+  barStacked: { visualType: "barChart" },
+  columnStacked: { visualType: "columnChart" },
+  barClustered: { visualType: "clusteredBarChart" },
+  columnClustered: { visualType: "clusteredColumnChart" },
+  line: { visualType: "lineChart" },
+  area: { visualType: "areaChart" },
+  areaStacked: { visualType: "stackedAreaChart" },
+  pie: { visualType: "pieChart" },
+  donut: { visualType: "donutChart" },
+  table: {
+    visualType: "tableEx",
+    objects: {
+      grid: [
+        {
+          properties: {
+            gridHorizontal: { expr: { Literal: { Value: "true" } } },
+            gridHorizontalColor: {
+              solid: {
+                color: { expr: { ThemeDataColor: { ColorId: 0, Percent: -0.2 } } }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  treemap: { visualType: "treemap" }
+};
+
+// The page header's text box: bold, Power BI's default font and colour
+// (null), no background. The header has no card, so no shadow either.
+export const HEADER_TEXT_STYLE = { bold: true, fontSize: 18, fontFamily: null, color: null };
+
+/** A textbox visual holding one run of `text` in `style`. */
+export function textboxVisual(text, style = HEADER_TEXT_STYLE) {
+  const textStyle = {};
+  if (style.bold) textStyle.fontWeight = "bold";
+  textStyle.fontSize = style.fontSize + "pt";
+  if (style.fontFamily !== null) textStyle.fontFamily = style.fontFamily;
+  if (style.color !== null) textStyle.color = style.color;
+  return {
+    visualType: "textbox",
+    objects: {
+      general: [{ properties: { paragraphs: [{ textRuns: [{ value: text, textStyle }] }] } }]
+    },
+    visualContainerObjects: {
+      background: [{ properties: { show: { expr: { Literal: { Value: "false" } } } } }]
+    },
+    drawVisualHeader: false
+  };
+}

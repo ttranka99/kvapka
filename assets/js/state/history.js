@@ -1,7 +1,7 @@
 // assets/js/state/history.js
 //
 // Undo / redo for the page being edited. Each page keeps its own snapshots
-// (state/tabs.js captureSnapshot), recorded after every render that changed
+// (state/tabs.js captureSnapshot: the v2 page and its theme), recorded after every render that changed
 // something: renderLayout() calls noteChange() where it asks for an autosave.
 //
 // Memory only: never stored, sent or read from a file, so everything it
@@ -11,7 +11,8 @@
 // restored session or opened project builds new tab objects, so every page
 // starts clean.
 
-import { captureSnapshot, loadSnapshot, getTabs, getActiveTabIndex } from "./tabs.js";
+import { loadSnapshot, getTabs, getActiveTabIndex } from "./tabs.js";
+import { getPage, activeTheme } from "./state.js";
 import { isTextField, letterOf } from "../ui/keys.js";
 
 // Per page. A snapshot is a few KB, and there are at most MAX_TABS pages.
@@ -22,20 +23,32 @@ const histories = new WeakMap();   // tab → { undo: string[], redo: string[], 
 let commitQueued = false;
 let gestureActive = false;         // a pointer is down: a drag is one step, not one per frame
 let refreshUI = () => {};
-let undoBtn = null;
-let redoBtn = null;
 
 const activeTab = () => getTabs()[getActiveTabIndex()];
 
-// While a section with its own history is on screen (Customize Elements:
-// project-wide styles, not page state), undo / redo act on that instead.
-// See setHistoryDelegate().
+// While a section with its own history is on screen (Customize Elements'
+// styles, Custom Layout's theme: drafts, not page state), undo / redo act on
+// that instead. See setHistoryDelegate(). One per section; the active one wins.
+const delegates = [];
 let delegate = null;
-const delegated = () => delegate !== null && delegate.active();
+const delegated = () => (delegate = delegates.find(d => d.active()) || null) !== null;
 
-// Warnings belong to the moment they were raised, not the page. They never
-// make a step and undo doesn't bring them back.
-const serialize = () => JSON.stringify({ ...captureSnapshot(), warnings: undefined });
+// A step is the v2 snapshot: { page, theme }. Warnings belong to the moment
+// they were raised, not the page. They never make a step and undo doesn't
+// bring them back.
+// The same string as stringifying captureSnapshot() without its warnings,
+// without cloning the page and theme first. The page and theme are replaced,
+// never edited in place (state.js; getLayout() memoizes on the same
+// identities), so an unchanged pair reuses its string: a render that changed
+// nothing (a selection, a hover) costs no stringify.
+let last = { page: null, theme: null, json: "" };
+const serialize = () => {
+  const page = getPage();
+  if (last.page !== page || last.theme !== activeTheme) {
+    last = { page, theme: activeTheme, json: JSON.stringify({ page, theme: activeTheme }) };
+  }
+  return last.json;
+};
 
 function historyFor(tab, snapshot) {
   let h = histories.get(tab);
@@ -110,15 +123,17 @@ export function redo() {
   step("redo", "undo");
 }
 
+// Every undo / redo button carries data-history="undo" | "redo": Studio's
+// stage head and a section's head (ui/sectionFrame.js) alike.
 function syncButtons() {
-  if (delegated()) {
-    if (undoBtn) undoBtn.disabled = !delegate.canUndo();
-    if (redoBtn) redoBtn.disabled = !delegate.canRedo();
-    return;
-  }
-  const h = histories.get(activeTab());
-  if (undoBtn) undoBtn.disabled = !h || h.undo.length === 0;
-  if (redoBtn) redoBtn.disabled = !h || h.redo.length === 0;
+  const h = delegated() ? null : histories.get(activeTab());
+  const can = {
+    undo: delegated() ? delegate.canUndo() : !!h && h.undo.length > 0,
+    redo: delegated() ? delegate.canRedo() : !!h && h.redo.length > 0
+  };
+  document.querySelectorAll("[data-history]").forEach(button => {
+    button.disabled = !can[button.dataset.history];
+  });
 }
 
 /**
@@ -126,7 +141,7 @@ function syncButtons() {
  * `active()` says so: { active, undo, redo, canUndo, canRedo }.
  */
 export function setHistoryDelegate(d) {
-  delegate = d;
+  delegates.push(d);
   syncButtons();
 }
 
@@ -161,10 +176,10 @@ function onKeydown(e) {
 
 export function initHistory(options) {
   refreshUI = options.refreshUI;
-  undoBtn = document.getElementById("undo-btn");
-  redoBtn = document.getElementById("redo-btn");
-  undoBtn?.addEventListener("click", undo);
-  redoBtn?.addEventListener("click", redo);
+  document.addEventListener("click", e => {
+    const button = e.target.closest?.("[data-history]");
+    if (button && !button.disabled) (button.dataset.history === "undo" ? undo : redo)();
+  });
 
   // Capture phase, so a drag handler stopping propagation can't hide the
   // gesture's start or end from here.

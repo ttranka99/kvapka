@@ -2,6 +2,55 @@ import * as state from "../state/state.js";
 import { addWarning, renderWarnings } from "./warnings.js";
 import { icon } from "./icon.js";
 import { t, onLocaleChange } from "../i18n/i18n.js";
+import { locate } from "../state/ids.js";
+import { chartKindOf, kindNumbers } from "../model/ops.js";
+import { cardEl } from "./motion.js";
+import { rowHidden } from "./rowExit.js";
+import { getTabs, getActiveTabIndex } from "../state/tabs.js";
+import { sizeTarget } from "../events/edit.js";
+import { seededSample } from "../visuals/sampleData.js";
+
+// The Element card's "Sample data" fields (visual mode): which sample key each
+// edits, and for which element type. The Shuffle button shows for every type.
+export const SAMPLE_FIELDS = [
+  { id: "input-sample-xtitle", key: "xTitle", type: "chart" },
+  { id: "input-sample-ytitle", key: "yTitle", type: "chart" },
+  { id: "input-sample-label", key: "label", type: "kpi" }
+];
+
+// Wraps a change to the card's rows so the card eases to its new height
+// (leftPanel.js animateCardChange; app.js injects it, this module can't import the panel).
+let animateChange = mutate => mutate();
+export const animateCardRows = mutate => animateChange(mutate);
+export function setCardAnimator(fn) { animateChange = typeof fn === "function" ? fn : (mutate => mutate()); }
+
+// Fills the group for the selected element: what the user typed, and the
+// default as the placeholder. A field being typed in is left alone.
+function fillSampleFields(info) {
+  const group = document.getElementById("sel-sample");
+  if (!group) return;
+  const user = info?.id ? state.getPage().elements[info.id]?.props?.sample : null;
+  const seeded = info?.id ? seededSample(info.type, info.id, null) : null;
+  const rowsHidden = () => SAMPLE_FIELDS.map(({ id }) => { const row = document.getElementById(id)?.closest(".sel-row"); return row ? rowHidden(row) : undefined; });
+  const apply = () => {
+    group.classList.toggle("hidden", !seeded);
+    if (!seeded) return;
+    SAMPLE_FIELDS.forEach(({ id, type }) => {
+      document.getElementById(id)?.closest(".sel-row")?.classList.toggle("hidden", type !== info.type);
+    });
+  };
+  const wanted = SAMPLE_FIELDS.map(({ type }) => !!seeded && type !== info?.type);
+  const changed = rowHidden(group) !== !seeded || (seeded && wanted.some((h, i) => h !== rowsHidden()[i]));
+  if (changed) animateChange(apply); else apply();
+  if (!seeded) return;
+  SAMPLE_FIELDS.forEach(({ id, key }) => {
+    const input = document.getElementById(id);
+    if (!input) return;
+    if (document.activeElement === input) return;
+    input.value = user?.[key] ?? "";
+    input.placeholder = seeded[key] ?? "";
+  });
+}
 
 // Unsaved width/height edits typed into the panel, not yet applied to app
 // state. Seeded from the selected element's values on each fresh selection
@@ -9,16 +58,119 @@ import { t, onLocaleChange } from "../i18n/i18n.js";
 // always render from `pending`, so what you typed and what is shown agree.
 let pending = { width: null, height: null };
 
-function isWidthEditable(kind) {
-  if (kind === "slicer") return !state.isVerticalSlicers();
-  return kind === "kpi" || kind === "chartRow";
+// Which sizes the inspector edits comes from the element's type and its
+// container (events/edit.js sizeTarget), worked out when it is selected:
+// in a band a width of its own and the band's shared height; in the vertical
+// column only its height; in content its size along its container, plus the
+// row's height when that container is a row.
+export function isAxisEditable(info, axis) {
+  return !!info?.editable?.[axis];
+}
+const isWidthEditable = info => isAxisEditable(info, "w");
+const isHeightEditable = info => isAxisEditable(info, "h");
+
+// The Element card's type name for an element type; a chart's is its kind's
+// ("Pie chart", as on its canvas card). An unknown type (from a newer file)
+// is named by its type string.
+function typeLabel(type, kind) {
+  if (type === "slicer") return t("selection.kind.slicer");
+  if (type === "kpi") return t("selection.kind.kpi");
+  if (type === "chart") return kind ? t("library.chart." + kind) : t("selection.kind.chart");
+  return t("selection.kind.unknown", { type });
 }
 
-// Slicer height: its own in a vertical column, the band's shared one in a
-// horizontal row. KPI height: always its band's (see applyHeightValue in
-// resizeEvents.js).
-function isHeightEditable(kind) {
-  return kind === "slicer" || kind === "kpi" || kind === "chartRow" || kind === "stackChart";
+/**
+ * The selection record of element `id` from the solved layout as it is now:
+ * { kind, type, id, zoneKey, zoneKind, labelType, labelIndex, x, y, width,
+ * height, editable: { w, h } }, or null if it isn't on the page. `kind` is
+ * the element type ("title" is the header, which isn't an element).
+ */
+export function selectionFor(id) {
+  const at = locate(id);
+  if (!at || at.kind !== "element") return null;
+  const box = state.getLayout().boxes.get(id);
+  if (!box) return null;
+  return {
+    kind: at.type,
+    type: at.type,
+    id,
+    zoneKey: at.zoneKey,
+    zoneKind: at.zoneKind,
+    labelType: typeLabel(at.type, chartKindOf(state.getPage(), id)),
+    // Reading order across the page, as on the card (decision 11).
+    labelIndex: kindNumbers(state.getPage(), state.activeTheme).get(id),
+    x: Math.round(box.x),
+    y: Math.round(box.y),
+    width: Math.round(box.w),
+    height: Math.round(box.h),
+    editable: { w: !!sizeTarget(at, "w"), h: !!sizeTarget(at, "h") }
+  };
+}
+
+/**
+ * The header's selection record (kind "title", no id) from the solved layout
+ * as it is now: its rect, both sizes typed (HD-2), and no lock.
+ */
+export function headerSelection() {
+  const h = state.getLayout().layout.header;
+  return {
+    kind: "title",
+    labelType: t("selection.kind.header"),
+    x: Math.round(h.x),
+    y: Math.round(h.y),
+    width: Math.round(h.w),
+    height: Math.round(h.h),
+    id: null,
+    editable: { w: !!sizeTarget({ kind: "title" }, "w"), h: !!sizeTarget({ kind: "title" }, "h") }
+  };
+}
+
+/** The header's align on `page`: its override, else the theme's. */
+export function headerAlignOf(page = state.getPage()) {
+  return page?.settings?.header?.align ?? state.activeTheme.titleAlign ?? "left";
+}
+
+// The header's group (its Text, Follow layout) shows for the header only,
+// easing the card's height like the Title row. Its place and side are dragged on the
+// canvas (dnd/, HD-4), not chosen here.
+function fillHeaderFields(info) {
+  const group = document.getElementById("sel-header");
+  if (!group) return;
+  const isHeader = info?.kind === "title";
+  if (rowHidden(group) === isHeader) animateChange(() => group.classList.toggle("hidden", !isHeader));
+  if (!isHeader) return;
+  const page = state.getPage();
+  const reset = document.getElementById("btn-header-reset");
+  if (reset) reset.disabled = !page.settings?.header;
+  // Its own text; empty shows the page's name, which the header then follows.
+  // Not while typed in: a re-read must not drop the caret.
+  const text = document.getElementById("input-header-text");
+  if (text && document.activeElement !== text) {
+    text.value = page.settings?.headerText || "";
+    text.placeholder = getTabs()[getActiveTabIndex()]?.name ?? "";
+  }
+}
+
+/** Selects element `id` as a click on its card does. */
+export function selectElement(id, opts) {
+  const info = selectionFor(id);
+  if (info) setSelected(info, opts);
+}
+
+/**
+ * Re-reads the selected element after a change (a drag tick, an Apply).
+ * preservePending keeps what is typed in the fields.
+ */
+export function refreshSelection(preservePending = false) {
+  if (state.selectedElement?.kind === "title") {
+    setSelected(headerSelection(), { preservePending });
+    return;
+  }
+  const id = state.selectedElement?.id;
+  if (!id) return;
+  const info = selectionFor(id);
+  if (info) setSelected(info, { preservePending });
+  else setSelected(null);
 }
 
 export function getPendingWidth() {
@@ -33,25 +185,64 @@ export function getPendingHeight() {
 // button:disabled in style.css) means at least one editable field of the
 // current kind differs from its last-applied value.
 function updateApplyButtonState() {
+  syncApplyButton();
+  syncElementSub();
+}
+
+// The Element card's subtitle: the size the fields show, so a typed size that
+// isn't applied yet reads as typed.
+function syncElementSub() {
+  const sub = document.getElementById("lp-sub");
+  const info = state.selectedElement;
+  // Only while the Element card is the one showing (ui/leftPanel.js marks it).
+  if (!sub || !info || document.getElementById("lp-card")?.dataset.kind !== "element") return;
+  const text = t("card.sub.element", {
+    w: document.getElementById("sel-width").textContent,
+    h: document.getElementById("sel-height").textContent
+  });
+  if (sub.textContent !== text) sub.textContent = text;
+}
+
+// The panel and the camera follow the selection through this event, not an
+// import. Only a change of the selected element counts; a refresh of the same
+// one (a drag tick, an Apply) doesn't. `kind` tells the header, which has no
+// id, from nothing.
+let announcedId = null;
+let announcedKind = null;
+function announceSelection(info) {
+  const id = info?.id ?? null;
+  const kind = info?.kind ?? null;
+  if (id === announcedId && kind === announcedKind) return;
+  announcedId = id;
+  announcedKind = kind;
+  if (typeof CustomEvent === "undefined" || typeof document?.dispatchEvent !== "function") return;
+  document.dispatchEvent(new CustomEvent("kvapka:selection", { detail: { id, kind } }));
+}
+
+function syncApplyButton() {
   const applyBtn = document.getElementById("apply-selection");
   const info = state.selectedElement;
 
+  const setHidden = hide => {
+    if (rowHidden(applyBtn) !== hide) animateChange(() => applyBtn.classList.toggle("hidden", hide));
+  };
+
   if (!info) {
-    applyBtn.classList.add("hidden");
+    setHidden(true);
     applyBtn.disabled = true;
     return;
   }
 
-  const widthEditable = isWidthEditable(info.kind);
-  const heightEditable = isHeightEditable(info.kind);
+  const widthEditable = isWidthEditable(info);
+  const heightEditable = isHeightEditable(info);
 
   if (!widthEditable && !heightEditable) {
-    applyBtn.classList.add("hidden");
+    setHidden(true);
     applyBtn.disabled = true;
     return;
   }
 
-  applyBtn.classList.remove("hidden");
+  setHidden(false);
 
   const dirty =
     (widthEditable && pending.width !== info.width) ||
@@ -114,9 +305,11 @@ export function initSelectionInlineEditing() {
 
     function beginEdit() {
       const info = state.selectedElement;
-      if (!info || !isEditable(info.kind)) return;
+      if (!info || !isEditable(info)) return;
 
       input.value = pending[key];
+      // The header's width: an empty field is the full width (HD-2).
+      input.placeholder = info.kind === "title" && key === "width" ? t("header.fullWidth") : "";
       // .editable-value sets `display` with a specificity/order that beats
       // .hidden, so hide it with an inline style. The pencil uses visibility,
       // not display, to keep its box and .push-right margin, or the copy
@@ -137,7 +330,10 @@ export function initSelectionInlineEditing() {
       const raw = input.value.trim();
       const val = parseInt(raw, 10);
 
-      if (raw === "" || isNaN(val)) {
+      if (raw === "" && key === "width" && state.selectedElement?.kind === "title") {
+        // No width: the header takes the full usable width again.
+        pending[key] = state.USABLE_WIDTH;
+      } else if (raw === "" || isNaN(val)) {
         addWarning(t("warnings.size.invalidNumber"), "error");
         renderWarnings();
         // Revert only this field to the last-applied size, not the other
@@ -153,7 +349,7 @@ export function initSelectionInlineEditing() {
       wrapper.style.display = "";
       // The field may have become non-editable mid-edit (a click on a
       // read-only element), so don't just un-hide the pencil.
-      pencil.style.visibility = isEditable(state.selectedElement?.kind) ? "" : "hidden";
+      pencil.style.visibility = isEditable(state.selectedElement) ? "" : "hidden";
       updateApplyButtonState();
     }
 
@@ -169,23 +365,31 @@ export function initSelectionInlineEditing() {
   });
 }
 
-// Shows the sidebar "Graf" split button only for an unstacked, unlocked chart
-// cell. Mirrors canSplitChart in stackEvents.js without importing it, to
-// avoid a circular import (that module imports setSelected from here).
-function updateSplitChartButtonVisibility(info) {
-  const btn = document.getElementById("add-chart-split");
-  if (!btn) return;
-
-  let show = false;
-  if (info?.kind === "chartRow" && info.domId) {
-    const match = /^chart-(\d+)-(\d+)$/.exec(info.domId);
-    if (match) {
-      const item = state.chartRows[Number(match[1])]?.items?.[Number(match[2])];
-      show = !!item && !item.stack && !item.locked;
-    }
-  }
-
-  btn.classList.toggle("hidden", !show);
+// The inspector's nodes are static markup, so they are kept between calls
+// (setSelected runs on every click and arrow key) and looked up again only if
+// the markup was replaced.
+let inspector = null;
+function inspectorEls() {
+  const byId = id => document.getElementById(id);
+  const first = byId("sel-type");
+  if (inspector && inspector.selTypeEl === first) return inspector;
+  inspector = {
+    selTypeEl: first,
+    selIndexEl: byId("sel-index"),
+    selXEl: byId("sel-x"),
+    selYEl: byId("sel-y"),
+    selWidthEl: byId("sel-width"),
+    selHeightEl: byId("sel-height"),
+    editWidthWrapperEl: byId("edit-width-wrapper"),
+    editHeightWrapperEl: byId("edit-height-wrapper"),
+    editWidthPencilEl: byId("edit-width-pencil"),
+    editHeightPencilEl: byId("edit-height-pencil"),
+    inputWidthEl: byId("input-width"),
+    inputHeightEl: byId("input-height"),
+    titleRowEl: byId("sel-row-title"),
+    inputTitleEl: byId("input-title")
+  };
+  return inspector;
 }
 
 // opts.preservePending: refresh the panel's geometry (after a drag tick or an
@@ -195,38 +399,34 @@ function updateSplitChartButtonVisibility(info) {
 export function setSelected(info, opts = {}) {
   const { preservePending = false } = opts;
 
-  const noSelectionEl = document.getElementById("no-selection");
-  const selectionDetailsEl = document.getElementById("selection-details");
-  const selTypeEl = document.getElementById("sel-type");
-  const selIndexEl = document.getElementById("sel-index");
-  const selXEl = document.getElementById("sel-x");
-  const selYEl = document.getElementById("sel-y");
-  const selWidthEl = document.getElementById("sel-width");
-  const selHeightEl = document.getElementById("sel-height");
-  const editWidthWrapperEl = document.getElementById("edit-width-wrapper");
-  const editHeightWrapperEl = document.getElementById("edit-height-wrapper");
-  const editWidthPencilEl = document.getElementById("edit-width-pencil");
-  const editHeightPencilEl = document.getElementById("edit-height-pencil");
-  const inputWidthEl = document.getElementById("input-width");
-  const inputHeightEl = document.getElementById("input-height");
-
   state.setSelectedElement(info);
 
   if (!info) {
     pending = { width: null, height: null };
-    noSelectionEl.classList.add("expanded");
-    selectionDetailsEl.classList.remove("expanded");
+    fillHeaderFields(null);
     document.querySelectorAll(".canvas-element").forEach(el => el.classList.remove("selected"));
     updateApplyButtonState();
-    updateSplitChartButtonVisibility(null);
+    announceSelection(null);
     return;
   }
 
-  noSelectionEl.classList.remove("expanded");
-  selectionDetailsEl.classList.add("expanded");
-
+  const {
+    selTypeEl, selIndexEl, selXEl, selYEl, selWidthEl, selHeightEl,
+    editWidthWrapperEl, editHeightWrapperEl, editWidthPencilEl, editHeightPencilEl,
+    inputWidthEl, inputHeightEl, titleRowEl, inputTitleEl
+  } = inspectorEls();
+  // The Title field is for elements only (the report header has no id). Not
+  // while it is being typed in: a re-read must not drop the caret.
+  if (rowHidden(titleRowEl) === !!info.id) animateChange(() => titleRowEl.classList.toggle("hidden", !info.id));
+  if (info.id && document.activeElement !== inputTitleEl) {
+    inputTitleEl.value = state.getPage().elements[info.id]?.props?.title || "";
+    inputTitleEl.placeholder = selectedCard(info)?._parts?.auto || t("selection.titlePlaceholder");
+  }
+  fillSampleFields(info);
+  fillHeaderFields(info);
   selTypeEl.textContent = info.labelType;
-  selIndexEl.textContent = info.labelIndex ?? "-";
+  // The header has no reading number, so it shows none (not a "-").
+  selIndexEl.textContent = info.labelIndex ?? (info.kind === "title" ? "" : "-");
   selXEl.textContent = info.x;
   selYEl.textContent = info.y;
 
@@ -235,8 +435,8 @@ export function setSelected(info, opts = {}) {
     pending.height = info.height;
   }
 
-  const widthEditable = isWidthEditable(info.kind);
-  const heightEditable = isHeightEditable(info.kind);
+  const widthEditable = isWidthEditable(info);
+  const heightEditable = isHeightEditable(info);
 
   editWidthWrapperEl.classList.toggle("is-editable", widthEditable);
   editHeightWrapperEl.classList.toggle("is-editable", heightEditable);
@@ -255,14 +455,21 @@ export function setSelected(info, opts = {}) {
   selHeightEl.textContent = pending.height;
 
   document.querySelectorAll(".canvas-element").forEach(el => el.classList.remove("selected"));
-  if (info.domId) {
-    const el = document.getElementById(info.domId);
-    if (el) el.classList.add("selected");
-  }
+  selectedCard(info)?.classList.add("selected");
 
+  // The card shows before its subtitle is read (the event switches it).
+  announceSelection(info);
   updateApplyButtonState();
-  updateSplitChartButtonVisibility(info);
   syncSelectionLockState();
+}
+
+/** A selection's canvas key: the element id, or "title" for the header
+ *  (which isn't an element and has no id). cardEl() takes either. */
+export const selectedKey = info => (info?.kind === "title" ? "title" : info?.id);
+
+// The canvas node of a selection: the element's card, or the title bar.
+export function selectedCard(info = state.selectedElement) {
+  return info ? cardEl(selectedKey(info)) : null;
 }
 
 // A language switch keeps the selection. Only its type label (stored as
@@ -272,15 +479,18 @@ onLocaleChange(convert => {
   if (!info) return;
   info.labelType = convert(info.labelType);
   document.getElementById("sel-type").textContent = info.labelType;
+  fillSampleFields(info);
+  fillHeaderFields(info);
 });
 
 /* Marks the inspector's width/height rows with the selected card's lock. The
    card is the source of truth (renderLayout's markLocked writes data-lock),
    so this also runs after every render: a lock toggled from the card's own
-   button doesn't re-select. */
+   button doesn't re-select. The header has no lock (its bar carries no
+   data-lock), so its rows never show one. */
 export function syncSelectionLockState() {
   const info = state.selectedElement;
-  const lock = info && info.domId ? document.getElementById(info.domId)?.dataset.lock : undefined;
+  const lock = selectedCard(info)?.dataset.lock;
   document.getElementById("sel-row-width")?.classList.toggle("is-locked", lock === "width" || lock === "both");
   document.getElementById("sel-row-height")?.classList.toggle("is-locked", lock === "height" || lock === "both");
 }

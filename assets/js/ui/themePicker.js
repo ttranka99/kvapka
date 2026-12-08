@@ -22,14 +22,14 @@ import {
   themesForPlacement,
   availablePlacements
 } from "../theme/themeStore.js";
-import { openThemeEditor } from "../theme/themeEditor.js";
-import { setActiveSection } from "./rail.js";
-import { icon } from "./icon.js";
+import { openThemeEditor, confirmDeleteTheme } from "../theme/themeEditor.js";
+import { leave } from "./motion.js";
+import { setActiveSection, activeSection } from "./rail.js";
+import { iconButton } from "./iconButton.js";
 import { initThumb, syncThumb } from "./thumb.js";
 import { applyThemeToAllTabs, retargetTabsToTheme, newPageTheme } from "../state/tabs.js";
 import { addWarning } from "./warnings.js";
 import { PLACEMENTS, placementLabel } from "../theme/themeModel.js";
-import { syncTemplateSummary } from "./templatePanel.js";
 import { t, onLocaleChange } from "../i18n/i18n.js";
 
 
@@ -84,10 +84,11 @@ export function initThemePicker(options) {
 
 function syncScopeButtons() {
   scopeButtons.forEach(button => {
-    button.classList.toggle("active", button.dataset.scope === scope);
+    const on = button.dataset.scope === scope;
+    button.classList.toggle("active", on);
+    button.setAttribute("aria-pressed", String(on));
   });
   if (scopeButtons.length) syncThumb(scopeButtons[0].parentElement);
-  syncTemplateSummary();
 }
 
 /**
@@ -110,6 +111,7 @@ export function syncPlacementControls() {
     const usable = available.includes(placement);
 
     button.classList.toggle("active", placement === active);
+    button.setAttribute("aria-pressed", String(placement === active));
     button.disabled = !usable;
     if (!usable) {
       missing.push(placementLabel(placement));
@@ -171,7 +173,9 @@ export function renderThemeSelector() {
   const signature = JSON.stringify(themes.map(t => [t.id, t.label, t.canvasWidth, t.canvasHeight, t.builtin, t.orphaned]));
   if (signature === builtSignature) {
     Array.from(selectorEl.children).forEach((chip, i) => {
-      chip.classList.toggle("active", themes[i].id === activeId);
+      const on = themes[i].id === activeId;
+      chip.classList.toggle("active", on);
+      chip.firstChild.setAttribute("aria-pressed", String(on));
     });
     return;
   }
@@ -181,13 +185,14 @@ export function renderThemeSelector() {
 
   themes.forEach(theme => {
     const chip = document.createElement("div");
-    chip.className = "theme-chip"
+    chip.className = "theme-chip glass glass--ink glass--chosen"
       + (theme.id === activeId ? " active" : "")
       + (theme.orphaned ? " theme-chip--orphaned" : "");
 
     const pick = document.createElement("button");
     pick.type = "button";
     pick.className = "theme-chip__label";
+    pick.setAttribute("aria-pressed", String(theme.id === activeId));
     // Marked, so it isn't mistaken for a live layout with the same name.
     pick.textContent = theme.orphaned ? t("template.chipDeleted", { label: theme.label }) : theme.label;
     pick.title = t("template.chipTitle", { label: theme.label, width: theme.canvasWidth, height: theme.canvasHeight });
@@ -196,17 +201,18 @@ export function renderThemeSelector() {
 
     // Built-ins stay untouched. Edit a copy via the "+" button below.
     if (!theme.builtin && !theme.orphaned) {
-      const edit = document.createElement("button");
-      edit.type = "button";
-      edit.className = "theme-chip__edit";
-      edit.innerHTML = icon("pencil");
-      edit.title = t("template.chipEdit", { label: theme.label });
-      edit.setAttribute("aria-label", edit.title);
+      const edit = iconButton({ icon: "pencil", label: t("template.chipEdit", { label: theme.label }), className: "theme-chip__edit" });
       edit.addEventListener("click", event => {
         event.stopPropagation();
         openEditorFor(getTheme(theme.id));
       });
-      chip.appendChild(edit);
+      // Deleting asks first; the chip then leaves before the list updates.
+      const remove = iconButton({ icon: "close", label: t("template.chipDelete", { label: theme.label }), className: "theme-chip__edit" });
+      remove.addEventListener("click", async event => {
+        event.stopPropagation();
+        if (await confirmDeleteTheme(theme.id, theme.label)) leave(chip, themeDeleted);
+      });
+      chip.append(edit, remove);
     }
 
     selectorEl.appendChild(chip);
@@ -225,10 +231,10 @@ function applyThemeEverywhereScopeSays(theme) {
     setDefaultThemeId(theme.id);
   }
 
-  state.applyTheme(theme);
-  // A theme changes the canvas in both axes, so every kind of locked size
-  // may be out of date (as with any template switch).
-  state.resetSizingLocks();
+  // The whole switch: the theme, and the page carried over to it with its
+  // sizes and locks reset (a theme changes the canvas in both axes, so every
+  // locked size may be out of date).
+  state.adoptTheme(theme);
   state.setWarnings([]);
 
   syncPlacementControls();
@@ -246,26 +252,27 @@ export function openActiveThemeEditor() {
   openEditorFor(theme, theme.builtin ? "new" : undefined);
 }
 
+// A layout was deleted (the editor's ⋯ or a chip's ×). Pages keep their
+// settings (snapshots hold themes by value), so nothing needs re-solving.
+// Only the chip list is stale, and if it was the last layout of its shape,
+// that placement is now disabled.
+function themeDeleted() {
+  syncPlacementControls();
+  renderThemeSelector();
+  addWarning(t("warnings.theme.deleted"), "info");
+}
+
 function openEditorFor(theme, mode) {
   // The editor is its own section: opening it from anywhere (rail, chip
-  // pencil, "Vlastní šablona…") lights it on the rail, and any close returns
-  // to the template section.
+  // pencil, "Vlastní šablona…") lights it on the rail, and the editor's own
+  // exits return to Studio. A rail switch has already lit its section.
   setActiveSection("layout");
   openThemeEditor({
     theme,
     mode,
-    onClose: () => setActiveSection("studio"),
+    onClose: () => { if (activeSection() === "layout") setActiveSection("studio"); },
     onApply: saved => {
-      if (!saved) {
-        // The theme was deleted. Pages keep their settings (snapshots hold
-        // themes by value), so nothing needs re-solving. Only the chip list
-        // is stale, and if it was the last layout of its shape, that
-        // placement is now disabled.
-        syncPlacementControls();
-        renderThemeSelector();
-        addWarning(t("warnings.theme.deleted"), "info");
-        return;
-      }
+      if (!saved) { themeDeleted(); return; }
 
       // Pages on this theme follow the edit. Pages on other themes are
       // untouched whatever the scope says, since editing isn't choosing.
@@ -282,8 +289,8 @@ function openEditorFor(theme, mode) {
  */
 export function syncRowLimitOptions() {
   [
-    ["slicers-per-row", state.MAX_SLICERS],
-    ["kpis-per-row", state.MAX_KPIS]
+    ["slicers-per-row", state.maxPerRow("slicers")],
+    ["kpis-per-row", state.maxPerRow("kpis")]
   ].forEach(([id, current]) => {
     const select = document.getElementById(id);
     if (!select) return;

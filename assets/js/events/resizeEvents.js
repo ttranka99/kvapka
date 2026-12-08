@@ -1,365 +1,284 @@
+// assets/js/events/resizeEvents.js
+//
+// The inspector's Apply button (a typed width or height for the selected
+// element) and Reset layout. Every value is projected on a candidate page
+// (ops.setSize, or a band's rowHeight) and the engine's fits() decides; the
+// live page changes only if it fits. What a field acts on comes from the
+// element's type and container (edit.js sizeTarget).
+
 import * as state from "../state/state.js";
+import * as ops from "../model/ops.js";
+import { minSize, typeMinWidth } from "../layout/engine/solve.js";
 import { renderLayout } from "../ui/renderLayout.js";
-import { flash, flashAll } from "../ui/motion.js";
+import { flash } from "../ui/motion.js";
 import { renderWarnings, addWarning } from "../ui/warnings.js";
-import { computeVerticalLayout } from "../layout/computeVerticalLayout.js";
-import { computeChartRowHeights } from "../layout/computeChartRowHeights.js";
-import { canAddChart, chartRowsFit } from "../layout/canAddChart.js";
-import { rowEffectiveMinHeight } from "../layout/computeStackHeights.js";
 import { snapToStep } from "../layout/sizeStep.js";
-import { slicerColumnFits } from "../layout/computeSlicerColumnHeights.js";
-import { rowFitsMin, kpiRowsOf } from "../layout/rowFit.js";
-import { setSelected, getPendingWidth, getPendingHeight } from "../ui/selection.js";
+import { setSelected, getPendingWidth, getPendingHeight, refreshSelection, isAxisEditable } from "../ui/selection.js";
 import { initState } from "../state/initState.js";
-import { refreshSelectedChartAfterResize, lockedChartCardIds } from "./chartEvents.js";
-import { refreshSelectedSlicerAfterEdit } from "./slicerEvents.js";
-import { refreshSelectedKpiAfterEdit } from "./kpiEvents.js";
-import { refreshSelectedStackChartAfterEdit } from "./stackEvents.js";
 import { t } from "../i18n/i18n.js";
+import { locate } from "../state/ids.js";
+import {
+  lockedCards, blockersOf, refuse, sizeTarget, withZoneRowHeight, topLevelRows, slicerZoneKey
+} from "./edit.js";
+import { isLocked, MIN_KPI_WIDTH } from "../model/util.js";
+import { rowHeightOfCard } from "../layout/engine/bands.js";
+import { FIELD_BY_KEY } from "../theme/themeModel.js";
+import { MIN_HEADER_WIDTH } from "./dragResize.js";
 
 const resetBtn = document.getElementById("reset-layout");
 const applySelectionBtn = document.getElementById("apply-selection");
 
-function isWidthEditable(kind) {
-  if (kind === "slicer") return !state.isVerticalSlicers();
-  return kind === "kpi" || kind === "chartRow";
+const idOf = node => (typeof node === "string" ? node : node.id);
+
+// `id`'s unlocked siblings in `parent` lose their size on `axis` (v1: the
+// other unlocked charts go back to auto when one gets a typed size).
+function freeSiblings(page, parent, id, axis) {
+  let out = { page, lineage: {} };
+  parent.children.map(idOf).filter(x => x !== id).forEach(x => {
+    const at = locate(x, out.page);
+    if (at && !isLocked(at.ref, axis)) out = ops.setSize(out.page, x, axis, null);
+  });
+  return out;
 }
 
-// A slicer's height is its own in a vertical column and the band's shared
-// height in a horizontal row. A KPI's is always its band's.
-function isHeightEditable(kind) {
-  return kind === "slicer" || kind === "kpi" || kind === "chartRow" || kind === "stackChart";
+// Sets `id` (a child of `parent`) to `val` on `axis`, locked, and frees its
+// unlocked siblings. Refuses if every sibling is locked (nothing could give).
+function applyInContainer(id, axis, val, { unlockKey, noFitKey }) {
+  const page = state.getPage();
+  const at = locate(id, page);
+  const parent = at.parent;
+  const others = parent.children.map(idOf).filter(x => x !== id);
+  if (others.length > 0 && ops.axisLocks(page, id, { without: true })?.allLocked) {
+    refuse(t(unlockKey), lockedCards(page, parent, others));
+    return false;
+  }
+  const r = state.tryEdit(p => {
+    const sized = ops.setSize(p, id, axis, val, true);
+    return freeSiblings(sized.page, locate(parent.id, sized.page).ref, id, axis);
+  });
+  if (!r.ok) {
+    refuse(t(noFitKey), blockersOf(r.diagnostics, page));
+    return false;
+  }
+  state.setWarnings([]);
+  return true;
 }
 
 // Validates and applies a new width for the selected element `info`.
 function applyWidthValue(info, val) {
-  // Typed values land on the same 5px grid the layout solvers use.
+  const at = locate(info.id);
+  const target = sizeTarget(at, "w");
+  if (!target) return;
+  // Typed values land on the same 5px grid the engine uses.
   if (!isNaN(val)) val = snapToStep(val);
 
-  // Chart rows check their own MIN_CHART_WIDTH below.
-  const minWidth = info.kind === "slicer" ? state.MIN_SLICER_WIDTH
-    : info.kind === "kpi" ? state.MIN_KPI_WIDTH
-    : 50;
+  if (at.zoneKind === "content") {
+    const min = Math.max(state.MIN_CHART_WIDTH, minSize(state.getPage(), state.activeTheme, info.id, "w") ?? 0);
+    if (isNaN(val) || val < min) {
+      addWarning(t("warnings.chart.minWidth", { min }), "error");
+      renderWarnings();
+      return;
+    }
+    if (applyInContainer(info.id, "w", val, { unlockKey: "warnings.chart.widthUnlockRow", noFitKey: "warnings.size.widthNoFit" })) renderLayout();
+    return;
+  }
+
+  // A slicer or KPI in a band.
+  // By zone kind, so a KPI in the slicer band needs a slicer's width.
+  const minWidth = typeMinWidth(state.getPage(), state.activeTheme, info.id)
+    ?? (info.type === "kpi" ? MIN_KPI_WIDTH : state.MIN_SLICER_WIDTH);
   if (isNaN(val) || val < minWidth) {
-    addWarning(t("warnings.size.minWidth", { min: minWidth }), "error");
-    renderWarnings();
+    warn2("warnings.size.minWidth", { min: minWidth });
     return;
   }
-
-  if (info.kind === "slicer") {
-    // Vertical slicers share the column width (see isWidthEditable).
-    if (state.isVerticalSlicers()) return;
-
-    const s = info.stateRef;
-    const originalWidth = s.width;
-    const originalLocked = s.locked;
-    s.width = val;
-    s.locked = true;
-
-    // The rest of the row must still get its minimum width (rows split as in
-    // computeSlicersLayout.js).
-    const i = state.slicers.indexOf(s);
-    const row = i < state.MAX_SLICERS
-      ? state.slicers.slice(0, state.MAX_SLICERS)
-      : state.slicers.slice(state.MAX_SLICERS, state.MAX_SLICERS + state.SECOND_ROW_MAX_ITEMS);
-
-    if (!rowFitsMin(row, state.MIN_SLICER_WIDTH, state.USABLE_WIDTH)) {
-      s.width = originalWidth;
-      s.locked = originalLocked;
-      addWarning(t("warnings.size.widthNoFit"), "error");
-      renderWarnings();
-      return;
-    }
-
-    renderLayout();
+  const r = state.tryEdit(p => ops.setSize(p, info.id, "w", val, true));
+  if (!r.ok) {
+    refuse(t("warnings.size.widthNoFit"), blockersOf(r.diagnostics));
     return;
   }
+  renderLayout();
+}
 
-  if (info.kind === "kpi") {
-    const k = info.stateRef;
-    const originalWidth = k.width;
-    const originalLocked = k.locked;
-    k.width = val;
-    k.locked = true;
-
-    // A row that doesn't fit renders nothing, so reject the value instead.
-    const row = kpiRowsOf(info.bandId).find(r => r.includes(k)) ?? [k];
-    if (!rowFitsMin(row, state.MIN_KPI_WIDTH, computeVerticalLayout().contentWidth)) {
-      k.width = originalWidth;
-      k.locked = originalLocked;
-      addWarning(t("warnings.size.widthNoFit"), "error");
-      renderWarnings();
-      return;
-    }
-
-    renderLayout();
-    return;
-  }
-
-  if (info.kind === "chartRow") {
-    if (val < state.MIN_CHART_WIDTH) {
-      addWarning(t("warnings.chart.minWidth", { min: state.MIN_CHART_WIDTH }), "error");
-      renderWarnings();
-      return;
-    }
-
-    const match = /^chart-(\d+)-(\d+)$/.exec(info.domId);
-    if (!match) return;
-    const rowIndex = Number(match[1]);
-    const itemIndex = Number(match[2]);
-
-    const rowsCopy = JSON.parse(JSON.stringify(state.chartRows));
-    const row = rowsCopy[rowIndex];
-    const otherItems = row.items.filter((_, i) => i !== itemIndex);
-
-    if (otherItems.length > 0 && !otherItems.some(item => !item.locked)) {
-      addWarning(t("warnings.chart.widthUnlockRow"), "error");
-      renderWarnings();
-      flashAll(lockedChartCardIds(rowIndex, row.items.map((_, i) => i).filter(i => i !== itemIndex)));
-      return;
-    }
-
-    row.items = row.items.map((item, i) => {
-      if (i === itemIndex) return { ...item, width: val, locked: true };
-      return item.locked ? item : { ...item, width: null, locked: false };
-    });
-
-    if (!canAddChart(rowsCopy)) {
-      addWarning(t("warnings.size.widthNoFit"), "error");
-      renderWarnings();
-      return;
-    }
-
-    state.setChartRows(rowsCopy);
-    state.setWarnings([]);
-    renderLayout();
-  }
+function warn2(key, params) {
+  addWarning(t(key, params), "error");
+  renderWarnings();
 }
 
 // Validates and applies a new height for the selected element `info`.
 function applyHeightValue(info, val) {
+  const page = state.getPage();
+  const at = locate(info.id, page);
+  const target = sizeTarget(at, "h");
+  if (!target) return;
   if (!isNaN(val)) val = snapToStep(val);
 
-  if (info.kind === "slicer") {
+  // A band's shared height (every card in it, both rows). A taller band
+  // takes room from the charts, so they must still fit.
+  if (target.scope === "zone") {
+    const isSlicer = target.id === slicerZoneKey();
+    const min = isSlicer ? state.SLICER_HEIGHT : state.KPI_MIN_HEIGHT;
+    // The card shows its own height; a span's covers several rows, so the
+    // row height is its share (typed as-is it grew the band instead).
+    if (!isNaN(val)) val = snapToStep(rowHeightOfCard(page.zones[target.id], info.id, val, state.GAP_SMALL));
+    if (isNaN(val) || val < min) {
+      warn2(isSlicer ? "warnings.slicer.minHeight" : "warnings.kpi.minHeight", { min });
+      return;
+    }
+    const r = state.tryEdit(p => withZoneRowHeight(p, target.id, val), { reflow: false });
+    if (!r.ok) {
+      refuse(t(isSlicer ? "warnings.slicer.rowHeightNoFit" : "warnings.kpi.bandHeightNoFit"), blockersOf(r.diagnostics, page));
+      return;
+    }
+    renderLayout();
+    return;
+  }
+
+  // A slicer in the vertical column: the others share the rest.
+  if (at.zoneKind === "column") {
     if (isNaN(val) || val < state.SLICER_HEIGHT) {
-      addWarning(t("warnings.slicer.minHeight", { min: state.SLICER_HEIGHT }), "error");
-      renderWarnings();
+      warn2("warnings.slicer.minHeight", { min: state.SLICER_HEIGHT });
       return;
     }
-
-    // Horizontal: every slicer in the band shares the height, and a taller
-    // band takes it from the charts below, so they must still fit.
-    if (!state.isVerticalSlicers()) {
-      const originalRowHeight = state.SLICER_ROW_HEIGHT;
-      state.setSlicerRowHeight(val);
-      if (val > originalRowHeight && !chartRowsFit()) {
-        state.setSlicerRowHeight(originalRowHeight);
-        addWarning(t("warnings.slicer.rowHeightNoFit"), "error");
-        renderWarnings();
-        return;
-      }
-      renderLayout();
+    const r = state.tryEdit(p => ops.setSize(p, info.id, "h", val, true));
+    if (!r.ok) {
+      refuse(t("warnings.slicer.heightNoFit"), blockersOf(r.diagnostics, page));
       return;
     }
-
-    // The other slicers share the remaining height, so this only holds if
-    // they all still meet their minimum.
-    const s = info.stateRef;
-    const originalHeight = s.height;
-    const originalLocked = s.locked;
-    s.height = val;
-    s.locked = true;
-
-    const v = computeVerticalLayout();
-    if (!slicerColumnFits(state.slicers, v.slicerColumnHeight)) {
-      s.height = originalHeight;
-      s.locked = originalLocked;
-      addWarning(t("warnings.slicer.heightNoFit"), "error");
-      renderWarnings();
-      return;
-    }
-
     renderLayout();
     return;
   }
 
-  if (info.kind === "kpi") {
-    if (isNaN(val) || val < state.KPI_MIN_HEIGHT) {
-      addWarning(t("warnings.kpi.minHeight", { min: state.KPI_MIN_HEIGHT }), "error");
-      renderWarnings();
+  // A chart in a col: its own height, shared with the col's other charts.
+  if (target.scope === "element") {
+    const min = Math.max(state.MIN_CHART_ROW_HEIGHT, minSize(page, state.activeTheme, info.id, "h") ?? 0);
+    if (isNaN(val) || val < min) {
+      warn2("warnings.chart.stackMinHeight", { min });
       return;
     }
-
-    // Every card in the band shares the height, and a taller band takes it
-    // from the charts, so they must still fit (as for the slicer band).
-    const originalHeight = state.kpiBandHeight(info.bandId);
-    state.setKpiBandHeight(info.bandId, val);
-    if (val > originalHeight && !chartRowsFit()) {
-      state.setKpiBandHeight(info.bandId, originalHeight);
-      addWarning(t("warnings.kpi.bandHeightNoFit"), "error");
-      renderWarnings();
-      return;
-    }
-
-    renderLayout();
+    if (applyInContainer(info.id, "h", val, { unlockKey: "warnings.chart.heightUnlockStack", noFitKey: "warnings.chart.heightNoFitRow" })) renderLayout();
     return;
   }
 
-  if (info.kind === "stackChart") {
-    if (isNaN(val) || val < state.MIN_CHART_ROW_HEIGHT) {
-      addWarning(t("warnings.chart.stackMinHeight", { min: state.MIN_CHART_ROW_HEIGHT }), "error");
-      renderWarnings();
-      return;
-    }
-
-    const { rowIndex, itemIndex, stackIndex } = info;
-    const rowsCopy = JSON.parse(JSON.stringify(state.chartRows));
-    const stack = rowsCopy[rowIndex]?.items?.[itemIndex]?.stack;
-    if (!stack) return;
-
-    const otherEntries = stack.filter((_, i) => i !== stackIndex);
-    if (!otherEntries.some(s => !s.locked)) {
-      addWarning(t("warnings.chart.heightUnlockStack"), "error");
-      renderWarnings();
-      flashAll(stack.map((_, s) => `chart-${rowIndex}-${itemIndex}-${s}`).filter((_, s) => s !== stackIndex));
-      return;
-    }
-
-    stack[stackIndex] = { height: val, locked: true };
-    stack.forEach((s, i) => {
-      if (i !== stackIndex && !s.locked) s.height = null;
-    });
-
-    const v = computeVerticalLayout();
-    const heights = computeChartRowHeights(v);
-    const rowHeight = heights[rowIndex];
-
-    const lockedSum = stack.filter(s => s.locked).reduce((sum, s) => sum + s.height, 0);
-    const unlockedCount = stack.filter(s => !s.locked).length;
-    const gaps = (stack.length - 1) * state.GAP_SMALL;
-    const needed = lockedSum + unlockedCount * state.MIN_CHART_ROW_HEIGHT + gaps;
-
-    if (needed > rowHeight) {
-      addWarning(t("warnings.chart.heightNoFitRow"), "error");
-      renderWarnings();
-      return;
-    }
-
-    state.setChartRows(rowsCopy);
-    state.setWarnings([]);
-    renderLayout();
+  // The row a chart is in.
+  const row = locate(target.id, page);
+  const rowMin = minSize(page, state.activeTheme, target.id, "h") ?? state.MIN_CHART_ROW_HEIGHT;
+  if (isNaN(val) || val < rowMin) {
+    warn2(rowMin > state.MIN_CHART_ROW_HEIGHT ? "warnings.chart.rowMinHeightStack" : "warnings.chart.rowMinHeight", { min: rowMin });
     return;
   }
 
-  if (info.kind === "chartRow") {
-    const rowMin = rowEffectiveMinHeight(state.chartRows[info.rowIndex]);
-    if (isNaN(val) || val < rowMin) {
-      const msg = rowMin > state.MIN_CHART_ROW_HEIGHT
-        ? t("warnings.chart.rowMinHeightStack", { min: rowMin })
-        : t("warnings.chart.rowMinHeight", { min: rowMin });
-      addWarning(msg, "error");
-      renderWarnings();
-      return;
-    }
-
-    const otherRows = state.chartRows.filter((_, i) => i !== info.rowIndex);
-
-    if (otherRows.length === 0) {
-      addWarning(t("warnings.chart.singleRow"), "error");
-      renderWarnings();
-      return;
-    }
-
-    if (!otherRows.some(r => !r.locked)) {
-      addWarning(t("warnings.chart.rowUnlockOther"), "error");
-      renderWarnings();
-      state.chartRows.forEach((r, ri) => {
-        if (ri !== info.rowIndex) flashAll(lockedChartCardIds(ri, r.items.map((_, i) => i)));
-      });
-      return;
-    }
-
-    const rowsCopy = JSON.parse(JSON.stringify(state.chartRows));
-    const row = rowsCopy[info.rowIndex];
-    const originalHeight = row.height;
-    const originalLocked = row.locked;
-
-    row.height = val;
-    row.locked = true;
-
-    const v = computeVerticalLayout();
-    state.setWarnings([]);
-    const heights = computeChartRowHeights(v);
-
-    const n = rowsCopy.length;
-    const totalGaps = (v.chartRowGapCount ?? n - 1) * state.GAP_SMALL;
-    const totalHeight = heights.reduce((s, h) => s + h, 0) + totalGaps;
-
-    const overflow =
-      heights.some((h, i) => h < rowEffectiveMinHeight(state.chartRows[i])) ||
-      totalHeight > v.chartsHeight;
-
-    if (overflow) {
-      row.height = originalHeight;
-      row.locked = originalLocked;
-      addWarning(t("warnings.size.heightNoFit"), "error");
-      renderWarnings();
-      return;
-    }
-
-    state.setChartRows(rowsCopy);
-    renderLayout();
+  // A row nested in a col shares the col's height like a chart in a col.
+  if (row.parent) {
+    if (applyInContainer(target.id, "h", val, { unlockKey: "warnings.chart.heightUnlockStack", noFitKey: "warnings.chart.heightNoFitRow" })) renderLayout();
+    return;
   }
+
+  const rows = topLevelRows(page);
+  const otherRows = rows.filter(r => r.id !== target.id);
+  if (otherRows.length === 0) {
+    warn2("warnings.chart.singleRow");
+    return;
+  }
+  if (!otherRows.some(r => !isLocked(r, "h"))) {
+    refuse(t("warnings.chart.rowUnlockOther"), otherRows.flatMap(r => lockedCards(page, r, r.children.map(idOf))));
+    return;
+  }
+  const r = state.tryEdit(p => ops.setSize(p, target.id, "h", val, true));
+  if (!r.ok) {
+    refuse(t("warnings.size.heightNoFit"), blockersOf(r.diagnostics, page));
+    return;
+  }
+  state.setWarnings([]);
+  renderLayout();
 }
 
-// Resyncs the selection panel after an Apply attempt. Fields still pending
-// (e.g. one that failed validation) are kept, unlike on a fresh selection.
-function refreshSelectedElementPreservingPending() {
-  const info = state.selectedElement;
-  if (!info) return;
+// --- the header (HD-2) -------------------------------------------------------
+// Every header edit is one ops.setHeader() through tryEdit, so a header that
+// would break the page is refused (D1) and each edit is one undo step.
 
-  if (info.kind === "chartRow") {
-    refreshSelectedChartAfterResize(true);
-  } else if (info.kind === "slicer") {
-    refreshSelectedSlicerAfterEdit(true);
-  } else if (info.kind === "kpi") {
-    refreshSelectedKpiAfterEdit(true);
-  } else if (info.kind === "stackChart") {
-    refreshSelectedStackChartAfterEdit(true);
+// Applies `patch` to the page's header; a refusal says `key` and flashes
+// the locked cards in the way. True if the page changed.
+function editHeader(patch, key = "warnings.header.noFit") {
+  const page = state.getPage();
+  const r = state.tryEdit(p => ops.setHeader(p, patch));
+  if (!r.ok) {
+    refuse(t(key), blockersOf(r.diagnostics, page));
+    refreshSelection(true);
+    return false;
   }
+  // The render re-reads the header selection (renderLayout's selection follow).
+  renderLayout();
+  return true;
+}
+
+// The typed header sizes: width snapped, at least MIN_HEADER_WIDTH, the full
+// usable width (or more) stored as none; height snapped, in the theme field's
+// bounds. Both go in one edit.
+function applyHeaderSize(info, widthDirty, heightDirty) {
+  const patch = {};
+  if (widthDirty) {
+    const w = snapToStep(getPendingWidth());
+    if (isNaN(w) || w < MIN_HEADER_WIDTH) {
+      warn2("warnings.size.minWidth", { min: MIN_HEADER_WIDTH });
+      return;
+    }
+    patch.width = w >= state.USABLE_WIDTH ? null : w;
+  }
+  if (heightDirty) {
+    const { min, max } = FIELD_BY_KEY.titleHeight;
+    const h = snapToStep(getPendingHeight());
+    if (isNaN(h) || h < min || h > max) {
+      warn2("warnings.header.heightRange", { min, max });
+      return;
+    }
+    patch.height = h;
+  }
+  editHeader(patch, heightDirty ? "warnings.size.heightNoFit" : "warnings.size.widthNoFit");
+}
+
+// The Element card's header group (index.html #sel-header): Follow layout.
+// ui/selection.js shows it and sets its state on every selection refresh.
+function initHeaderControls() {
+  document.getElementById("btn-header-reset")?.addEventListener("click", () => editHeader(null));
 }
 
 // Apply: one button that applies whichever of width/height changed.
-export function handleApplySelection() {
+function handleApplySelection() {
   const info = state.selectedElement;
-  if (!info) return;
+  if (info?.kind === "title") {
+    const widthDirty = getPendingWidth() !== info.width;
+    const heightDirty = getPendingHeight() !== info.height;
+    if (widthDirty || heightDirty) applyHeaderSize(info, widthDirty, heightDirty);
+    return;
+  }
+  if (!info || !info.id) return;
 
-  const widthDirty = isWidthEditable(info.kind) && getPendingWidth() !== info.width;
-  const heightDirty = isHeightEditable(info.kind) && getPendingHeight() !== info.height;
-
+  const widthDirty = isAxisEditable(info, "w") && getPendingWidth() !== info.width;
+  const heightDirty = isAxisEditable(info, "h") && getPendingHeight() !== info.height;
   if (!widthDirty && !heightDirty) return;
 
   if (widthDirty) applyWidthValue(info, getPendingWidth());
-  if (heightDirty) applyHeightValue(info, getPendingHeight());
+  if (heightDirty) applyHeightValue(state.selectedElement ?? info, getPendingHeight());
 
-  refreshSelectedElementPreservingPending();
-  // Only if a value landed (a rejected one warns instead): the card is now
+  // Fields still pending (one that was refused) keep the typed value.
+  refreshSelection(true);
+  // Only if a value landed (a refused one warns instead): the card is now
   // locked to it.
   const now = state.selectedElement;
-  if (now && (now.width !== info.width || now.height !== info.height)) flash(info.domId);
+  if (now && (now.width !== info.width || now.height !== info.height)) flash(info.id);
 }
 
-// Reset layout
-export function handleResetLayout() {
+// Reset layout: the page a new one starts with, for the same theme.
+function handleResetLayout() {
   state.setWarnings([]);
   renderWarnings();
-  initState();
+  initState({ keepKpis: true });
   renderLayout();
   setSelected(null);
 }
 
-// Attach listeners
 export function initResizeEvents() {
   applySelectionBtn.addEventListener("click", handleApplySelection);
   resetBtn.addEventListener("click", handleResetLayout);
+  initHeaderControls();
 }

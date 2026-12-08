@@ -4,26 +4,33 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Everything the app loads is its own: scripts, styles, fonts and images come from
+         this origin (the icons in the CSS are data: SVG). It needs no inline script or
+         style (JS sets styles through the CSSOM, which a CSP allows), no connections
+         beyond reading privacy.html / terms.html, and no plugins. Downloads (the
+         export, project and theme files) are links to blob: URLs, which a CSP does
+         not restrict. frame-ancestors can't be set from a meta tag; set it as a
+         header where the app is served. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
     <!-- Czech text for crawlers and link previews, which don't run JS.
          i18n.js swaps it for the active language. -->
     <title data-i18n="app.title">kvapka · návrhář rozložení Power BI reportů</title>
     <meta name="description" data-i18n-content="app.description" content="Navrhněte rozložení Power BI reportu přímo v prohlížeči: vyberte šablonu, rozmístěte vizuály a motiv, pak exportujte projekt PBIR pro Power BI Desktop." />
     <meta name="theme-color" content="#2b3038" />
 
-    <!-- SEO: replace https://kvapka.example with the production domain before release.
-         Each language has its own URL (?lang=en), listed in the hreflang links.
+    <!-- SEO: each language has its own URL (?lang=en), listed in the hreflang links.
          No static canonical: one file serves both URLs, so i18n.js adds it from
          the active language's hreflang link and keeps og:url / og:locale in step. -->
-    <link rel="alternate" hreflang="cs" href="https://kvapka.example/" />
-    <link rel="alternate" hreflang="en" href="https://kvapka.example/?lang=en" />
-    <link rel="alternate" hreflang="x-default" href="https://kvapka.example/?lang=en" />
+    <link rel="alternate" hreflang="cs" href="https://kvapka-app.cz/" />
+    <link rel="alternate" hreflang="en" href="https://kvapka-app.cz/?lang=en" />
+    <link rel="alternate" hreflang="x-default" href="https://kvapka-app.cz/?lang=en" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="kvapka" />
     <meta property="og:title" data-i18n-content="app.title" content="kvapka · návrhář rozložení Power BI reportů" />
     <meta property="og:description" data-i18n-content="app.description" content="Navrhněte rozložení Power BI reportu přímo v prohlížeči: vyberte šablonu, rozmístěte vizuály a motiv, pak exportujte projekt PBIR pro Power BI Desktop." />
-    <meta property="og:url" content="https://kvapka.example/" />
-    <meta property="og:image" content="https://kvapka.example/assets/img/og-image.png" />
+    <meta property="og:url" content="https://kvapka-app.cz/" />
+    <meta property="og:image" content="https://kvapka-app.cz/assets/img/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="kvapka" />
@@ -44,19 +51,52 @@
 </head>
 
 <body>
-    <!-- Icon sprite. Glyphs used more than once, and all glyphs built in JS, are
-         <use href="#i-..."> of these, so no JS file carries SVG and stroke weight
-         can't drift. Icons used once (export arrow, rail sections, reset button)
-         stay inline. -->
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <!-- Icon sprite. Every glyph of the app's controls is a <use href="#i-..."> of
+         these, so no JS file carries SVG and stroke weight can't drift. (The mock
+         visuals in Customize Elements draw their own artwork and stay as they are.) -->
+    <svg class="icon-sprite" width="0" height="0" aria-hidden="true">
         <defs>
+            <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></g></symbol>
+            <!-- The kvapka mark in pink jelly (design/mark/build.py): the strip's logo and the stacked top row's.
+                 Its gradient and filter sit beside it; flat masters are assets/img/logo.svg. -->
+            <linearGradient id="brand-body" x1="0" y1="32" x2="0" y2="224" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#ffa3d4"/><stop offset=".55" stop-color="#fd6bb6"/><stop offset="1" stop-color="#f53e98"/></linearGradient>
+            <filter id="brand-jelly" x="-25%" y="-40%" width="150%" height="190%" color-interpolation-filters="sRGB">
+            <feGaussianBlur in="SourceAlpha" stdDeviation="21.6"/><feOffset dy="28.8" result="gb"/><feFlood flood-color="#cf3c86" flood-opacity=".34"/><feComposite in2="gb" operator="in" result="glow"/>
+            <feOffset in="SourceAlpha" dy="-24" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out" result="bot"/>
+            <feGaussianBlur in="bot" stdDeviation="8.4" result="botb"/><feFlood flood-color="#a0105c" flood-opacity=".95"/>
+            <feComposite in2="botb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="shade"/>
+            <feOffset in="SourceAlpha" dy="21.6" result="dn"/><feComposite in="SourceAlpha" in2="dn" operator="out" result="topb"/>
+            <feGaussianBlur in="topb" stdDeviation="12" result="topbb"/><feFlood flood-color="#fff" flood-opacity=".55"/>
+            <feComposite in2="topbb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="sheen"/>
+            <feMorphology in="SourceAlpha" operator="erode" radius="5.76" result="er"/>
+            <feOffset in="SourceAlpha" dx="3.6" dy="8.4" result="dn2"/>
+            <feComposite in="SourceAlpha" in2="dn2" operator="out" result="lit"/><feComposite in="lit" in2="er" operator="out" result="edge"/>
+            <feGaussianBlur in="edge" stdDeviation="1.44" result="edgeb"/><feFlood flood-color="#fff" flood-opacity=".8"/>
+            <feComposite in2="edgeb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="rim"/>
+            <feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/><feMergeNode in="shade"/><feMergeNode in="sheen"/><feMergeNode in="rim"/></feMerge>
+            </filter>
+            <symbol id="i-brand" viewBox="0 -31 318 318" overflow="visible"><path fill="url(#brand-body)" filter="url(#brand-jelly)" d="M16.00 61.00A29 29 0 0 1 74.00 61.00V104.92A8 8 0 0 0 87.66 110.58L138.12 60.12A96 96 0 1 1 138.12 195.88L87.66 145.42A8 8 0 0 0 74.00 151.08V195.00A29 29 0 0 1 16.00 195.00Z"/></symbol>
             <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
             <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-            <symbol id="i-lock" viewBox="-0.5 0 25 25"><path d="M16.5 9.32001H7.5C6.37366 9.25709 5.26818 9.64244 4.42503 10.3919C3.58188 11.1414 3.06958 12.1941 3 13.32V18.32C3.06958 19.446 3.58188 20.4986 4.42503 21.2481C5.26818 21.9976 6.37366 22.3829 7.5 22.32H16.5C17.6263 22.3829 18.7318 21.9976 19.575 21.2481C20.4181 20.4986 20.9304 19.446 21 18.32V13.32C20.9304 12.1941 20.4181 11.1414 19.575 10.3919C18.7318 9.64244 17.6263 9.25709 16.5 9.32001Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 9.32001V7.32001C17 5.99392 16.4732 4.72217 15.5355 3.78448C14.5979 2.8468 13.3261 2.32001 12 2.32001C10.6739 2.32001 9.40214 2.8468 8.46446 3.78448C7.52678 4.72217 7 5.99392 7 7.32001V9.32001" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-            <symbol id="i-unlock" viewBox="-0.5 0 25 25"><path d="M16.5 9.32001H7.5C6.37366 9.25709 5.2682 9.64244 4.42505 10.3919C3.5819 11.1414 3.06958 12.1941 3 13.32V18.32C3.06958 19.446 3.5819 20.4986 4.42505 21.2481C5.2682 21.9976 6.37366 22.3829 7.5 22.32H16.5C17.6263 22.3829 18.7318 21.9976 19.575 21.2481C20.4181 20.4986 20.9304 19.446 21 18.32V13.32C20.9304 12.1941 20.4181 11.1414 19.575 10.3919C18.7318 9.64244 17.6263 9.25709 16.5 9.32001Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 9.32001V7.32001C17 5.99392 16.4732 4.72217 15.5355 3.78448C14.5978 2.8468 13.3261 2.32001 12 2.32001" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+            <!-- The lock button: one padlock whose shackle lifts and swings (style.css PADLOCK). -->
+            <symbol id="i-padlock" viewBox="-0.5 -3 25 28"><path class="shackle" d="M17 9.32001V7.32001C17 5.99392 16.4732 4.72217 15.5355 3.78448C14.5979 2.8468 13.3261 2.32001 12 2.32001C10.6739 2.32001 9.40214 2.8468 8.46446 3.78448C7.52678 4.72217 7 5.99392 7 7.32001V9.32001" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16.5 9.32001H7.5C6.37366 9.25709 5.26818 9.64244 4.42503 10.3919C3.58188 11.1414 3.06958 12.1941 3 13.32V18.32C3.06958 19.446 3.58188 20.4986 4.42503 21.2481C5.26818 21.9976 6.37366 22.3829 7.5 22.32H16.5C17.6263 22.3829 18.7318 21.9976 19.575 21.2481C20.4181 20.4986 20.9304 19.446 21 18.32V13.32C20.9304 12.1941 20.4181 11.1414 19.575 10.3919C18.7318 9.64244 17.6263 9.25709 16.5 9.32001Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+            <symbol id="i-slicer-list" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4.5" width="4" height="4" rx="1"/><path d="M11.5 6.5H20"/><rect x="4" y="10" width="4" height="4" rx="1"/><path d="M11.5 12H20"/><rect x="4" y="15.5" width="4" height="4" rx="1"/><path d="M11.5 17.5H20"/></g></symbol>
             <symbol id="i-slicer" viewBox="0 0 24 24"><path d="M4 5h16l-6 7v6l-4 2v-8L4 5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
-            <symbol id="i-kpi" viewBox="0 0 24 24"><path d="M4 17l5-6 4 4 7-8M15 7h5v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+            <symbol id="i-kpi" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 10l1.5-1v6"/><path d="M11 10a1.5 1.5 0 0 1 3 .4c0 1.3-3 2.6-3 4.6h3"/><path d="M16 9h2.5L17 11a1.8 1.8 0 1 1-1.2 3.4"/></g></symbol>
             <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+            <!-- The chart kinds (visuals/chart.js variants, v10): Power BI's two-tone look as an outline plus a fill at .35, like i-compare. -->
+            <symbol id="i-chart-barStacked" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5v17"/><path d="M6 5h6v4H6zM6 10.5h3.5v4H6zM6 16h9v4H6z" fill="currentColor" stroke="none"/><path d="M12 5h6v4h-6zM9.5 10.5H16v4H9.5zM15 16h5v4h-5z" fill="currentColor" opacity=".35" stroke="none"/></g></symbol>
+            <symbol id="i-chart-columnStacked" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5h17"/><path d="M5 12h4v6H5zM10.5 14.5h4V18h-4zM16 9h4v9h-4z" fill="currentColor" stroke="none"/><path d="M5 6h4v6H5zM10.5 8h4v6.5h-4zM16 4h4v5h-4z" fill="currentColor" opacity=".35" stroke="none"/></g></symbol>
+            <symbol id="i-chart-barClustered" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5v17"/><path d="M6 4.5h10v3.5H6zM6 13h7v3.5H6z" fill="currentColor" stroke="none"/><path d="M6 8h7v3.5H6zM6 16.5h13V20H6z" fill="currentColor" opacity=".35" stroke="none"/></g></symbol>
+            <symbol id="i-chart-columnClustered" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5h17"/><path d="M4.5 8h3.5v10H4.5zM12.5 11H16v7h-3.5z" fill="currentColor" stroke="none"/><path d="M8 12h3.5v6H8zM16 5h3.5v13H16z" fill="currentColor" opacity=".35" stroke="none"/></g></symbol>
+            <symbol id="i-chart-line" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20h17"/><path d="M4.5 15l4.5-5 4 3 6.5-7"/></g></symbol>
+            <symbol id="i-chart-area" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 15l4.5-5 4 3 6.5-7V20h-15Z" fill="currentColor" opacity=".35" stroke="none"/><path d="M3.5 20h17"/><path d="M4.5 15l4.5-5 4 3 6.5-7"/></g></symbol>
+            <symbol id="i-chart-areaStacked" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 15l4.5-2.5 4 1.5 6.5-3.5V20h-15Z" fill="currentColor" opacity=".35" stroke="none"/><path d="M3.5 20h17"/><path d="M4.5 15l4.5-2.5 4 1.5 6.5-3.5"/><path d="M4.5 10l4.5-4 4 2.5 6.5-4.5"/></g></symbol>
+            <symbol id="i-chart-pie" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12V4a8 8 0 0 1 8 8Z" fill="currentColor" opacity=".35" stroke="none"/><circle cx="12" cy="12" r="8"/><path d="M12 4v8h8"/></g></symbol>
+            <symbol id="i-chart-donut" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a8 8 0 0 1 8 8h-4a4 4 0 0 0-4-4Z" fill="currentColor" opacity=".35" stroke="none"/><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></g></symbol>
+            <symbol id="i-chart-table" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4.5h13a2 2 0 0 1 2 2V9h-17V6.5a2 2 0 0 1 2-2Z" fill="currentColor" opacity=".35" stroke="none"/><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9h17M3.5 14.25h17M10 9v10.5"/></g></symbol>
+            <symbol id="i-chart-treemap" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4.5H12v15H5.5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z" fill="currentColor" opacity=".35" stroke="none"/><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15M12 12h8.5M16.25 12v7.5"/></g></symbol>
             <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
             <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
             <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="12" y1="11" x2="12" y2="16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.15" fill="currentColor"/></symbol>
@@ -66,162 +106,113 @@
             <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
             <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
             <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3" fill="currentColor"/></symbol>
+            <!-- The left panel: sections, Template, Element, search (ui/leftPanel.js). -->
+            <symbol id="i-sec-studio" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="18" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="14" width="8" height="7" rx="1.5"/></g></symbol>
+            <symbol id="i-sec-layout" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h3M11 7h9M4 12h9M17 12h3M4 17h2M10 17h10"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></g></symbol>
+            <symbol id="i-sec-elements" viewBox="0 0 24 24"><path d="M10 4a2 2 0 1 1 4 0v1h4v4h1a2 2 0 1 1 0 4h-1v4h-4v-1a2 2 0 1 0-4 0v1H6v-4H5a2 2 0 1 1 0-4h1V5h4V4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+            <symbol id="i-element" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="1.5"/><path d="M3 3h3v3H3zM18 3h3v3h-3zM3 18h3v3H3zM18 18h3v3h-3z"/></g></symbol>
+            <symbol id="i-sidebar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9.5 4v16"/></g></symbol>
+            <symbol id="i-page-template" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></g></symbol>
+            <symbol id="i-template" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></g></symbol>
+            <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.85.85c0 1.7-2.45 2.2-2.45 3.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="16.9" r="1.15" fill="currentColor"/></symbol>
+            <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></g></symbol>
+            <!-- The visual library groups (visuals/registry.js CATEGORIES): one per Power BI family. -->
+            <symbol id="i-cat-filters" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></g></symbol>
+            <symbol id="i-cat-cards" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 10h4M7 14.5h10"/></g></symbol>
+            <symbol id="i-cat-barColumn" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M7 17v-6M12 17V6M17 17v-9"/></g></symbol>
+            <symbol id="i-cat-lineArea" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M4 15l5-5 4 3 7-7"/></g></symbol>
+            <symbol id="i-cat-pieDonut" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5V12h8.5"/></g></symbol>
+            <symbol id="i-cat-tableMatrix" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 14.75h18M9 4v16"/></g></symbol>
+            <symbol id="i-cat-maps" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></g></symbol>
+            <symbol id="i-cat-other" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><circle cx="16.5" cy="7.5" r="3.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M13 16.5h7M16.5 13v7"/></g></symbol>
+            <!-- The editor's own icons: project and history buttons, Customize Elements tools. -->
+            <symbol id="i-reset-cw" viewBox="0 0 24 24"><g fill="none"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-shuffle" viewBox="0 0 24 24"><g fill="none"><path d="M3 7h3.5c4 0 6 10 11 10H21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 14l3 3-3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 17h3.5c1.6 0 2.9-.8 4-2M14 9c1-1.2 2.2-2 3.5-2H21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 4l3 3-3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-undo" viewBox="0 0 24 24"><g fill="none"><path d="M9 14 4 9l5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-redo" viewBox="0 0 24 24"><g fill="none"><path d="m15 14 5-5-5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-folder" viewBox="0 0 24 24"><g fill="none"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-doc-new" viewBox="0 0 24 24"><g fill="none"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5M12 11v6m-3-3h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-doc-save" viewBox="0 0 24 24"><g fill="none"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 3v5h7V3M8 21v-6h8v6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 4c-2 0-3 1-3 3v2.5c0 1.2-.8 2.5-2 2.5 1.2 0 2 1.3 2 2.5V17c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2.5c0 1.2.8 2.5 2 2.5-1.2 0-2 1.3-2 2.5V17c0 2-1 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+            <symbol id="i-upload" viewBox="0 0 24 24"><g fill="none"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-download" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="arrow" d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></g></symbol>
+            <symbol id="i-reset" viewBox="0 0 24 24"><g fill="none"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-highlight" viewBox="0 0 24 24"><g fill="none"><path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4L12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-compare" viewBox="0 0 24 24"><g fill="none"><rect x="4" y="6" width="16" height="12" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M12 6v12" stroke="currentColor" stroke-width="1.7"/><path d="M6.5 6H12v12H6.5A2.5 2.5 0 0 1 4 15.5v-7A2.5 2.5 0 0 1 6.5 6Z" fill="currentColor" opacity="0.3"/></g></symbol>
+            <symbol id="i-minus" viewBox="0 0 24 24"><g fill="none"><path d="M6 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g></symbol>
+            <symbol id="i-zoom-in" viewBox="0 0 24 24"><g fill="none"><path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g></symbol>
+            <symbol id="i-fit" viewBox="0 0 24 24"><g fill="none"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+            <symbol id="i-visual-mode" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6.5" width="15" height="14" rx="2.5"/><path d="M6.5 16.5l2.7-3.2 2.4 2 3-4"/></g><path class="spark" d="M19.5 1.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" fill="currentColor"/></symbol>
+            <symbol id="i-link" viewBox="0 0 24 24"><g fill="none"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g></symbol>
         </defs>
     </svg>
 
-    <header class="topbar">
-        <!-- Start and actions share the slack equally, so the subtitle sits in the true centre. -->
-        <div class="topbar-start">
-            <a class="brand" href="./" data-i18n-aria-label="topbar.brand">
-                <!-- assets/img/logo.svg, inlined so it takes currentColor. -->
-                <svg class="brand-mark" viewBox="0 0 1024 1024" fill="currentColor" aria-hidden="true">
-                    <path d="M511.876 76.4281L628.595 202.824C727.646 312.25 839.375 444.481 841.529 600.464C841.661 609.978 841.194 619.449 840.72 628.948C778.332 668.978 720.338 672.967 648.241 657.941C633.756 654.922 619.458 650.858 605.072 647.424C587.693 643.107 570.092 639.738 552.347 637.333C544.53 619.653 540.224 600.622 539.667 581.299C537.648 508.99 584.908 432.698 633.043 382.1C607.157 384.176 585.816 388.451 560.846 395.052C532.372 403.031 504.645 413.464 477.975 426.235C350.708 487.171 252.299 590.465 205.218 724.19C191.809 688.992 184.187 651.856 182.648 614.222C181.603 588.939 184.353 562.52 189.284 537.742C213.237 417.379 295.027 316.731 374.136 226.821C419.507 176.196 465.423 126.062 511.876 76.4281Z"/>
-                    <path d="M832.964 673.952L833.482 674.735C832.419 682.459 827.763 698.414 825.33 706.014C811.614 750.057 788.762 790.711 758.265 825.321C701.36 890.696 620.905 930.907 534.46 937.178C463.203 942.356 392.26 923.564 332.911 883.79C317.276 873.34 306.923 864.808 292.928 852.628C269.319 830.36 256.958 815.681 238.133 789.429C254.1 774.402 266.824 762.9 284.393 749.589C362.806 690.18 454.925 662.39 552.741 679.733C579.524 684.481 602.037 691.042 628.47 697.107C702.569 714.111 766.192 712.563 832.964 673.952Z"/>
-                </svg>
-                <span class="brand-name" data-i18n="topbar.brand"></span>
-            </a>
-
-            <!-- Undo / redo for the current page (also Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z).
-                 Enabled by state/history.js. -->
-            <div class="history-buttons" role="group" data-i18n-aria-label="history.group">
-                <button type="button" id="undo-btn" class="btn btn-ghost history-btn" data-i18n-aria-label="history.undo" data-i18n-title="history.undo" disabled>
-                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 14 4 9l5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </button>
-                <button type="button" id="redo-btn" class="btn btn-ghost history-btn" data-i18n-aria-label="history.redo" data-i18n-title="history.redo" disabled>
-                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m15 14 5-5-5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </button>
-            </div>
-        </div>
-
-        <span class="topbar-subtitle" data-i18n="topbar.subtitle" data-i18n-stable></span>
-
-        <div class="topbar-actions">
-            <!-- Language codes are the same in every language. The group's name comes
-                 from the locale file. Wired in app.js. -->
-            <div class="segmented lang-switch" role="group" data-i18n-aria-label="topbar.language">
-                <button type="button" class="template-option" data-locale="cs" lang="cs">CS</button>
-                <button type="button" class="template-option" data-locale="en" lang="en">EN</button>
-            </div>
-
-            <!-- New project, or save / open pages as a .kvapka.json file.
-                 The menu is positioned against .project-wrap, like the bell's panel.
-                 Wired in ui/projectMenu.js. -->
-            <div class="project-wrap">
-                <button type="button" id="project-menu-btn" class="btn btn-ghost project-menu-btn" data-i18n-aria-label="project.menu" aria-haspopup="menu" aria-expanded="false" aria-controls="project-menu">
-                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-                    <span data-i18n="project.menu" data-i18n-stable></span>
-                </button>
-                <div id="project-menu" class="project-menu" role="menu" data-i18n-aria-label="project.menu">
-                    <button type="button" id="project-new" class="project-menu-item" role="menuitem">
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5M12 11v6m-3-3h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                        <span data-i18n="project.new"></span>
-                    </button>
-                    <button type="button" id="project-save" class="project-menu-item" role="menuitem">
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 3v5h7V3M8 21v-6h8v6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-                        <span data-i18n="project.save"></span>
-                    </button>
-                    <button type="button" id="project-open" class="project-menu-item" role="menuitem">
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                        <span data-i18n="project.open"></span>
-                    </button>
-                </div>
-                <input type="file" id="project-file" accept=".json,application/json" hidden tabindex="-1" />
-            </div>
-
-            <button id="export-layout" class="btn btn-primary">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span data-i18n="topbar.export" data-i18n-stable></span>
-            </button>
-
-            <!-- Panel and toasts are positioned against .bell-wrap, so they follow the bell
-                 at any bar height. A hard-coded --topbar offset breaks when the bar wraps. -->
-            <div class="bell-wrap">
-                <button id="notification-bell" class="icon-circle notification-bell" data-i18n-aria-label="topbar.notifications" type="button">
-                    <svg aria-hidden="true"><use href="#i-bell"/></svg>
-                    <span class="notification-badge" aria-hidden="true"></span>
-                </button>
-
-                <div id="notification-panel" class="notification-panel">
-                    <div class="notification-panel-header">
-                        <h3 data-i18n="notifications.title"></h3>
-                    </div>
-                    <div id="notification-list" class="notification-list"></div>
-                </div>
-
-                <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
-            </div>
-        </div>
-    </header>
-
     <div class="app">
-        <nav class="rail" data-i18n-aria-label="rail.label">
-            <button type="button" class="rail-btn" data-section="studio">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="18" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="3" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="14" width="8" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/></svg>
-                <span data-i18n="rail.studio"></span>
-            </button>
-            <button type="button" class="rail-btn" data-section="layout">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="9" cy="7" r="2" fill="#fff" stroke="currentColor" stroke-width="1.8"/><circle cx="15" cy="12" r="2" fill="#fff" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="17" r="2" fill="#fff" stroke="currentColor" stroke-width="1.8"/></svg>
-                <span data-i18n="rail.layout"></span>
-            </button>
-            <button type="button" class="rail-btn" data-section="prvky">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 4a2 2 0 1 1 4 0v1h4v4h1a2 2 0 1 1 0 4h-1v4h-4v-1a2 2 0 1 0-4 0v1H6v-4H5a2 2 0 1 1 0-4h1V5h4V4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-                <span data-i18n="rail.elements"></span>
-            </button>
-            <!-- Help and About open modals (ui/help.js, ui/about.js), not sections.
-                 So they have no data-section and the rail never lights them. -->
-            <button type="button" id="help-btn" class="rail-btn rail-btn--help" aria-haspopup="dialog" data-i18n-title="help.button">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.6"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.85.85c0 1.7-2.45 2.2-2.45 3.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="16.9" r="1.15" fill="currentColor"/></svg>
-                <span data-i18n="rail.help"></span>
-            </button>
-            <button type="button" id="about-btn" class="rail-btn rail-btn--about" aria-haspopup="dialog">
-                <svg aria-hidden="true"><use href="#i-info"/></svg>
-                <span data-i18n="rail.about"></span>
-            </button>
-        </nav>
+        <!-- The left panel (ui/leftPanel.js): a slim icon strip that is always there (compact),
+             or a labelled one (expanded), and one card that floats over the stage beside it in both
+             modes and morphs between Template, the selected Element and the visual groups. .lp-shell
+             is the box the card hangs from. -->
+        <nav class="left-panel" id="left-panel" data-i18n-aria-label="panel.label">
+          <div class="lp-shell">
+            <!-- The strip. Icons only: the card names what it shows. Template, Element and
+                 the groups open the card; the logo on top and the bell, language, Help and About
+                 at the foot have a tooltip each. -->
+            <div class="lp-strip">
+                <!-- Template, Element and one icon per library group follow Studio, styled exactly like
+                     the sections (built by ui/leftPanel.js into #lp-children); they fold into Studio
+                     in the other sections. One sliding indicator (.lp-indicator) sits behind the active icon;
+                     the labels show in expanded mode only. -->
+                <!-- The logo, in the reference's avatar circle. Studio's tree starts below it. -->
+                <div class="lp-strip-top">
+                    <a class="lp-strip-btn lp-logo" href="./" data-i18n-aria-label="topbar.brand"><span class="lp-ico"><svg class="brand-mark" aria-hidden="true"><use href="#i-brand"/></svg></span><span class="lp-label" data-i18n="topbar.brand"></span></a>
+                </div>
+                <div class="lp-strip-main">
+                    <div class="lp-track" id="lp-track">
+                        <span class="lp-indicator" aria-hidden="true"><i class="glass glass--ink glass--behind"></i></span>
+                        <button type="button" class="rail-btn lp-strip-btn" data-section="studio" data-i18n-aria-label="rail.studio"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-sec-studio"/></svg></span><span class="lp-label" data-i18n="rail.studio"></span></button>
+                        <div class="lp-children" id="lp-children"></div>
+                        <button type="button" class="rail-btn lp-strip-btn" data-section="layout" data-i18n-aria-label="rail.layout"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-sec-layout"/></svg></span><span class="lp-label" data-i18n="rail.layout"></span></button>
+                        <button type="button" class="rail-btn lp-strip-btn" data-section="prvky" data-i18n-aria-label="rail.elements"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-sec-elements"/></svg></span><span class="lp-label" data-i18n="rail.elements"></span></button>
+                        <!-- Small windows (ui/leftPanel.js): the strip is a bottom bar. This slot shows the card's own
+                             icon (Template when none has been open) and the dots button holds whatever doesn't fit. -->
+                        <button type="button" id="lp-bar-card" class="lp-strip-btn lp-bar-only" data-card="template" aria-expanded="false" aria-controls="lp-card" data-i18n-aria-label="template.title" hidden><span class="lp-ico icon-swap"></span><span class="lp-label"></span></button>
+                        <button type="button" id="lp-more-btn" class="lp-strip-btn lp-more-btn lp-bar-only" aria-haspopup="true" aria-expanded="false" aria-controls="lp-more" data-i18n-aria-label="panel.more"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-more"/></svg></span><span class="lp-label" data-i18n="panel.more"></span></button>
+                    </div>
+                </div>
+                <div class="lp-strip-foot">
+                    <!-- The bell opens to the right of the strip (its flyout is after the card: the strip
+                         clips, it can't live in it). The language pill is a one-click CS / EN toggle. -->
+                    <button id="notification-bell" type="button" class="lp-strip-btn notification-bell" aria-expanded="false" aria-controls="notification-panel" data-i18n-aria-label="topbar.notifications"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-bell"/></svg><span class="notification-badge" aria-hidden="true"></span></span><span class="lp-label" data-i18n="topbar.notifications"></span></button>
+                    <button type="button" id="lang-btn" class="lp-strip-btn" data-i18n-aria-label="topbar.language"><span class="lp-ico"><span class="lp-lang-code" id="lang-code" aria-hidden="true">CS</span></span><span class="lp-label" data-i18n="topbar.language"></span></button>
+                    <button type="button" id="help-btn" class="lp-strip-btn" aria-haspopup="dialog" data-i18n-aria-label="rail.help" data-kbd="?"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-help"/></svg></span><span class="lp-label" data-i18n="rail.help"></span><kbd class="lp-kbd" aria-hidden="true">?</kbd></button>
+                    <button type="button" id="about-btn" class="lp-strip-btn" aria-haspopup="dialog" data-i18n-aria-label="rail.about"><span class="lp-ico"><svg aria-hidden="true"><use href="#i-info"/></svg></span><span class="lp-label" data-i18n="rail.about"></span></button>
+                    <!-- Compact <-> expanded (ui/leftPanel.js); [ does the same. -->
+                    <button type="button" id="lp-expand" class="lp-strip-btn" aria-expanded="false" aria-controls="left-panel" data-i18n-aria-label="strip.expand" data-kbd="["><span class="lp-ico"><svg aria-hidden="true"><use href="#i-sidebar"/></svg></span><span class="lp-label" data-i18n="strip.expand"></span><kbd class="lp-kbd" aria-hidden="true">[</kbd></button>
+                </div>
+                <!-- The ⋯ popover of the bottom bar: what doesn't fit moves in here (ui/leftPanel.js). -->
+                <div class="lp-more" id="lp-more" role="group" data-i18n-aria-label="panel.more" inert>
+                    <div class="lp-more-over" id="lp-more-over"></div>
+                </div>
+            </div>
 
-        <aside class="sidebar m-reveal">
-            <div class="sidebar-panels">
-                <!-- Folds to its head once the canvas is set up, so the everyday panels sit
-                     higher (ui/templatePanel.js). -->
-                <section class="panel panel-template">
-                    <!-- Accordion pattern: the heading holds the toggle, so the panel stays a
-                         landmark for screen readers. -->
-                    <h2 class="panel-head-title">
-                        <button type="button" class="panel-head" id="template-toggle" aria-expanded="true" aria-controls="template-body">
-                            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="3" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="13" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="13" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.8"/></svg>
-                            <span class="panel-head-name" data-i18n="template.title"></span>
-                            <svg class="panel-head-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
-                        </button>
-                    </h2>
+            <!-- The card. .sidebar keeps the stacked layout's pinning and the other
+                 sections' hide rules working. Its head follows the active card: a
+                 large title, a muted subtitle and a round close button. -->
+            <section class="lp-card sidebar" id="lp-card" data-kind="template" aria-labelledby="lp-title">
+                <!-- Small windows: the sheet's grab handle (drag, or tap to switch half / full). -->
+                <button type="button" class="lp-grip" id="lp-grip" data-i18n-aria-label="sheet.expand"></button>
+                <header class="lp-card-head">
+                    <div class="lp-card-titles">
+                        <h2 class="lp-card-title" id="lp-title"><span id="lp-title-static"></span><span id="lp-title-element" hidden><span id="sel-type"></span> <span id="sel-index"></span></span></h2>
+                        <p class="lp-card-sub" id="lp-sub"></p>
+                    </div>
+                    <span class="lib-count lp-card-count" id="lp-count" hidden></span>
+                    <button type="button" id="lp-close" class="lp-close" data-i18n-aria-label="card.close" data-i18n-title="card.close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+                </header>
 
-                    <!-- Two layers in one place: the controls, and a spec sheet of their values
-                         that stands in when the panel is folded (filled by ui/templatePanel.js).
-                         One fades out over the other while the fold's height eases. -->
-                    <div class="template-fold">
-                        <div class="fold-layer is-out" id="template-summary">
-                            <dl class="spec-sheet">
-                                <div class="spec-row">
-                                    <dt data-i18n="template.summary.resolution"></dt>
-                                    <dd><span id="sum-res"></span> <span class="spec-muted" id="sum-size"></span></dd>
-                                </div>
-                                <div class="spec-row">
-                                    <dt data-i18n="template.summary.scope"></dt>
-                                    <dd id="sum-scope"></dd>
-                                </div>
-                                <div class="spec-row">
-                                    <dt data-i18n="template.summary.slicers"></dt>
-                                    <dd><span class="spec-glyph" id="sum-placement-glyph" aria-hidden="true"></span><span id="sum-placement"></span></dd>
-                                </div>
-                                <div class="spec-row">
-                                    <dt data-i18n="template.summary.kpi"></dt>
-                                    <dd id="sum-kpi"></dd>
-                                </div>
-                            </dl>
-                        </div>
-
-                        <div class="fold-layer is-in" id="template-body">
-                            <p class="panel-sub" data-i18n="template.intro"></p>
-
+                <div class="lp-card-body">
+                    <!-- Template: the page's resolution, scope and slicer placement. -->
+                    <section class="lp-pane" data-pane="template">
                             <div class="panel-field">
                                 <h3 class="field-label" id="label-resolution" data-i18n="template.resolution"></h3>
                                 <!-- Chips are built by ui/themePicker.js: the two built-in presets, then
@@ -271,6 +262,18 @@
                                     </div>
                                 </div>
 
+                                <!-- Vertical mode only: stretch the unlocked slicers to the column's full height. -->
+                                <div class="collapsible" id="slicer-fill-field">
+                                    <div class="collapsible-inner">
+                                        <div class="panel-row">
+                                            <label id="label-slicer-fill" for="slicer-fill" data-i18n="template.slicerFill"></label>
+                                            <!-- The switch is built by app.js (ui/switch.js). -->
+                                            <span id="slicer-fill-mount"></span>
+                                        </div>
+                                        <p class="field-note" id="slicer-fill-note"></p>
+                                    </div>
+                                </div>
+
                                 <div class="panel-row">
                                     <label for="kpis-per-row" data-i18n="template.kpisPerRow"></label>
                                     <select id="kpis-per-row"></select>
@@ -278,38 +281,33 @@
                             </div>
 
                             <button id="reset-layout" class="btn btn-ghost full-btn">
-                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                <svg aria-hidden="true"><use href="#i-reset-cw"/></svg>
                                 <span data-i18n="template.reset"></span>
                             </button>
-                        </div>
-                    </div>
-                </section>
+                    </section>
 
-                <section class="panel">
-                    <h2 data-i18n="selection.title"></h2>
-                    <div id="no-selection" class="collapsible expanded">
-                        <div class="collapsible-inner"><p class="empty-hint" data-i18n="selection.empty"></p></div>
-                    </div>
-
-                    <div id="selection-details" class="collapsible">
-                        <div class="collapsible-inner">
-                            <div class="sel-row"><strong data-i18n="selection.type"></strong> <span id="sel-type" class="sel-value"></span></div>
-                            <div class="sel-row"><strong data-i18n="selection.index"></strong> <span id="sel-index" class="sel-value"></span></div>
+                    <!-- Element: the selected element's size and position. The ids belong to
+                         ui/selection.js and events/edit.js. -->
+                    <section class="lp-pane" data-pane="element" id="selection-details">
+                            <div class="sel-row sel-row-title" id="sel-row-title">
+                                <label for="input-title"><strong data-i18n="selection.title"></strong></label>
+                                <input id="input-title" type="text" class="sel-title-input" autocomplete="off" />
+                            </div>
                             <div class="sel-row" id="sel-row-height">
                                 <strong data-i18n="selection.height"></strong>
-                                <span class="editable-value" id="edit-height-wrapper" tabindex="0" data-i18n-title="selection.editHint">
+                                <span class="editable-value" id="edit-height-wrapper" data-i18n-title="selection.editHint">
                                     <span id="sel-height"></span><span class="unit">px</span>
                                 </span>
-                                <input id="input-height" type="number" class="inline-edit-input m-reveal hidden" />
+                                <input id="input-height" type="number" class="inline-edit-input m-reveal hidden" data-i18n-aria-label="selection.height" />
                                 <button class="icon-swap copy-btn edit-pencil-btn push-right" type="button" id="edit-height-pencil" data-i18n-title="selection.editValue" data-i18n-aria-label="selection.editHeight"><svg aria-hidden="true"><use href="#i-pencil"/></svg></button>
                                 <button class="icon-swap copy-btn" type="button" data-copy-target="sel-height" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyHeight"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
                             </div>
                             <div class="sel-row" id="sel-row-width">
                                 <strong data-i18n="selection.width"></strong>
-                                <span class="editable-value" id="edit-width-wrapper" tabindex="0" data-i18n-title="selection.editHint">
+                                <span class="editable-value" id="edit-width-wrapper" data-i18n-title="selection.editHint">
                                     <span id="sel-width"></span><span class="unit">px</span>
                                 </span>
-                                <input id="input-width" type="number" class="inline-edit-input m-reveal hidden" />
+                                <input id="input-width" type="number" class="inline-edit-input m-reveal hidden" data-i18n-aria-label="selection.width" />
                                 <button class="icon-swap copy-btn edit-pencil-btn push-right" type="button" id="edit-width-pencil" data-i18n-title="selection.editValue" data-i18n-aria-label="selection.editWidth"><svg aria-hidden="true"><use href="#i-pencil"/></svg></button>
                                 <button class="icon-swap copy-btn" type="button" data-copy-target="sel-width" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyWidth"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
                             </div>
@@ -320,48 +318,195 @@
                                 <button class="icon-swap copy-btn push-right" type="button" data-copy-target="sel-y" data-i18n-title="selection.copyValue" data-i18n-aria-label="selection.copyY"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
                             </div>
 
-                            <button id="apply-selection" class="btn btn-primary full-btn m-reveal hidden" disabled data-i18n="selection.apply"></button>
+                            <!-- The report header only: its text (ui/renderLayout.js) and back to the
+                                 theme (its place and side are dragged on the canvas, HD-4). Wired in
+                                 events/resizeEvents.js, filled in ui/selection.js. -->
+                            <div class="sel-group hidden" id="sel-header" role="group" aria-labelledby="sel-header-title">
+                                <strong class="sel-group-title" id="sel-header-title" data-i18n="selection.kind.header"></strong>
+                                <div class="sel-row sel-row-title">
+                                    <label for="input-header-text"><strong data-i18n="selection.headerText"></strong></label>
+                                    <input id="input-header-text" type="text" class="sel-title-input" autocomplete="off" />
+                                </div>
+                                <button type="button" id="btn-header-reset" class="btn btn-ghost full-btn sel-header-reset" data-i18n="header.reset"></button>
+                            </div>
+
+                            <!-- Visual mode only (V2): the dummy data this visual is drawn with.
+                                 Wired in ui/renderLayout.js, filled in ui/selection.js. -->
+                            <div class="sel-group" id="sel-sample" role="group" aria-labelledby="sel-sample-title">
+                                <div class="sel-group-head">
+                                    <strong class="sel-group-title" id="sel-sample-title" data-i18n="selection.sample.title"></strong>
+                                    <button type="button" id="btn-sample-shuffle" class="btn btn-ghost icon-btn sel-sample-shuffle" data-i18n-title="selection.sample.shuffle" data-i18n-aria-label="selection.sample.shuffle"><svg aria-hidden="true"><use href="#i-shuffle"/></svg></button>
+                                </div>
+                                <div class="sel-row sel-row-sample" data-type="chart">
+                                    <label for="input-sample-xtitle"><strong data-i18n="selection.sample.xTitle"></strong></label>
+                                    <input id="input-sample-xtitle" type="text" class="sel-sample-input" autocomplete="off" maxlength="40" />
+                                </div>
+                                <div class="sel-row sel-row-sample" data-type="chart">
+                                    <label for="input-sample-ytitle"><strong data-i18n="selection.sample.yTitle"></strong></label>
+                                    <input id="input-sample-ytitle" type="text" class="sel-sample-input" autocomplete="off" maxlength="40" />
+                                </div>
+                                <div class="sel-row sel-row-sample" data-type="kpi">
+                                    <label for="input-sample-label"><strong data-i18n="selection.sample.label"></strong></label>
+                                    <input id="input-sample-label" type="text" class="sel-sample-input" autocomplete="off" maxlength="40" />
+                                </div>
+                                <p class="field-note" data-i18n="selection.sample.hint"></p>
+                            </div>
+
+                            <button id="apply-selection" class="btn btn-primary glass squash full-btn m-reveal hidden" disabled data-i18n="selection.apply"></button>
+                    </section>
+
+                    <!-- A visual group, built by ui/palette.js from the registry's categories:
+                         search across all groups, then this group's visuals. -->
+                    <section class="lp-pane lp-library" data-pane="group" id="visual-library">
+                        <div class="lib-search">
+                            <svg aria-hidden="true"><use href="#i-search"/></svg>
+                            <input type="search" id="library-search" role="combobox" aria-autocomplete="list" aria-controls="library-groups" aria-expanded="true" autocomplete="off" spellcheck="false" data-i18n-placeholder="library.search" data-i18n-aria-label="library.search" />
+                            <kbd class="lib-search-hint" aria-hidden="true">/</kbd>
+                        </div>
+                        <div class="lib-groups" id="library-groups" role="listbox"></div>
+                        <p class="lib-empty" id="library-empty" data-i18n="library.noMatch" hidden></p>
+                    </section>
+                </div>
+            </section>
+
+            <!-- Flyouts of the strip's foot, each level with its button (style.css places them by
+                 the button's slot in the foot). The notification panel and toasts hang from the
+                 bell (ui/warnings.js, by id). -->
+            <div class="lp-fly bell-wrap">
+                <div id="notification-panel" class="notification-panel">
+                    <div class="notification-panel-header">
+                        <h3 data-i18n="notifications.title"></h3>
+                    </div>
+                    <div id="notification-list" class="notification-list"></div>
+                </div>
+
+                <div id="toast-container" class="toast-container"></div>
+            </div>
+          </div>
+        </nav>
+
+        <main class="main stage m-reveal">
+            <!-- The stage card's header row (R5-d, no top bar): the page pills on the left,
+                 undo / redo, Project and Export on the right. It is part of the card, so the
+                 zoomed sheet is clipped under it. Stacked (≤900px), ui/tabs.js lifts the row
+                 out to the top of the page as a sticky bar; its ⋯ then holds undo / redo and
+                 Project. The pills scroll inside .tab-viewport; the arrows and + stay pinned. -->
+            <header class="stage-head" id="stage-head">
+                <a class="stage-logo" href="./" data-i18n-aria-label="topbar.brand"><svg class="brand-mark" aria-hidden="true"><use href="#i-brand"/></svg></a>
+                <div class="tab-strip">
+                    <button type="button" class="icon-circle tab-scroll" data-dir="prev" data-i18n-aria-label="tabs.prev" hidden>
+                        <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+                    </button>
+                    <div class="tab-viewport">
+                        <div id="tab-bar" class="tab-bar" role="tablist" data-i18n-aria-label="tabs.list"></div>
+                    </div>
+                    <button type="button" class="icon-circle tab-scroll tab-scroll--next" data-dir="next" data-i18n-aria-label="tabs.next" hidden>
+                        <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+                    </button>
+                    <button type="button" id="tab-add" class="icon-circle tab-add" data-i18n-title="tabs.add" data-i18n-aria-label="tabs.add">
+                        <svg aria-hidden="true"><use href="#i-plus"/></svg>
+                    </button>
+                </div>
+                <div class="stage-actions">
+                    <div class="stage-more-group" id="stage-more-group">
+                        <!-- Undo / redo for the current page (also Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z).
+                             Enabled by state/history.js. -->
+                        <div class="history-buttons" role="group" data-i18n-aria-label="history.group">
+                            <button type="button" id="undo-btn" class="btn btn-ghost history-btn" data-history="undo" data-i18n-aria-label="history.undo" data-i18n-title="history.undo" disabled>
+                                <svg aria-hidden="true"><use href="#i-undo"/></svg>
+                            </button>
+                            <button type="button" id="redo-btn" class="btn btn-ghost history-btn" data-history="redo" data-i18n-aria-label="history.redo" data-i18n-title="history.redo" disabled>
+                                <svg aria-hidden="true"><use href="#i-redo"/></svg>
+                            </button>
+                        </div>
+
+                        <!-- New project, or save / open pages as a .kvapka.json file.
+                             The menu is positioned against .project-wrap, like the bell's panel.
+                             Wired in ui/projectMenu.js. -->
+                        <div class="project-wrap">
+                            <button type="button" id="project-menu-btn" class="btn btn-ghost project-menu-btn" data-i18n-aria-label="project.menu" aria-haspopup="menu" aria-expanded="false" aria-controls="project-menu">
+                                <svg aria-hidden="true"><use href="#i-folder"/></svg>
+                                <span data-i18n="project.menu" data-i18n-stable></span>
+                            </button>
+                            <div id="project-menu" class="project-menu" popover="auto" role="menu" data-i18n-aria-label="project.menu">
+                                <button type="button" id="project-new" class="project-menu-item" role="menuitem">
+                                    <svg aria-hidden="true"><use href="#i-doc-new"/></svg>
+                                    <span data-i18n="project.new"></span>
+                                </button>
+                                <button type="button" id="project-save" class="project-menu-item" role="menuitem">
+                                    <svg aria-hidden="true"><use href="#i-doc-save"/></svg>
+                                    <span data-i18n="project.save"></span>
+                                </button>
+                                <button type="button" id="project-open" class="project-menu-item" role="menuitem">
+                                    <svg aria-hidden="true"><use href="#i-upload"/></svg>
+                                    <span data-i18n="project.open"></span>
+                                </button>
+                                <button type="button" id="project-json" class="project-menu-item" role="menuitem">
+                                    <svg aria-hidden="true"><use href="#i-code"/></svg>
+                                    <span data-i18n="project.editJson"></span>
+                                </button>
+                            </div>
+                            <input type="file" id="project-file" accept=".json,application/json" hidden tabindex="-1" />
                         </div>
                     </div>
-                </section>
 
-                <section class="panel add-elements">
-                    <h2 data-i18n="add.title"></h2>
-                    <div class="button-group">
-                        <button id="add-slicer" class="btn btn-secondary full-btn"><svg aria-hidden="true"><use href="#i-slicer"/></svg><span data-i18n="add.slicer"></span></button>
-                        <button id="add-kpi" class="btn btn-secondary full-btn"><svg aria-hidden="true"><use href="#i-kpi"/></svg><span data-i18n="add.kpi"></span></button>
-                        <button id="add-chart-split" class="btn btn-secondary full-btn m-reveal hidden"><svg aria-hidden="true"><use href="#i-chart"/></svg><span data-i18n="add.chart"></span></button>
-                    </div>
-                    <!-- One button per KPI band beyond the first (see syncKpiBandControls in
-                         app.js). Empty when the theme has only the header band. -->
-                    <div id="add-kpi-bands"></div>
-                </section>
-            </div>
-        </aside>
+                    <button id="export-layout" class="btn btn-primary glass squash">
+                        <svg aria-hidden="true"><use href="#i-download"/></svg>
+                        <span data-i18n="topbar.export" data-i18n-stable></span>
+                    </button>
 
-        <main class="main m-reveal">
-            <!-- Page tabs sit in a fixed row above the sheet. The sheet hangs from the top
-                 of the canvas area, so switching to a page on another template resizes the
-                 sheet but never moves the tab just clicked. In the stacked layout,
-                 ui/tabs.js moves the strip into the top bar. Tabs scroll inside
-                 .tab-viewport; the arrows and + stay pinned outside it. -->
-            <div class="tab-strip">
-                <button type="button" class="icon-circle tab-scroll" data-dir="prev" data-i18n-aria-label="tabs.prev" hidden>
-                    <svg aria-hidden="true"><use href="#i-chevron"/></svg>
-                </button>
-                <div class="tab-viewport">
-                    <div id="tab-bar" class="tab-bar" role="tablist" data-i18n-aria-label="tabs.list"></div>
+                    <!-- Stacked only: opens the group above. -->
+                    <button type="button" id="stage-more" class="icon-circle stage-more" aria-expanded="false" aria-controls="stage-more-group" data-i18n-aria-label="stage.more" data-i18n-title="stage.more">
+                        <svg aria-hidden="true"><use href="#i-more"/></svg>
+                    </button>
                 </div>
-                <button type="button" class="icon-circle tab-scroll tab-scroll--next" data-dir="next" data-i18n-aria-label="tabs.next" hidden>
-                    <svg aria-hidden="true"><use href="#i-chevron"/></svg>
-                </button>
-                <button type="button" id="tab-add" class="icon-circle tab-add" data-i18n-title="tabs.add" data-i18n-aria-label="tabs.add">
-                    <svg aria-hidden="true"><use href="#i-plus"/></svg>
-                </button>
+            </header>
+            <!-- The sheet is centred in here, in a fixed padding. The fit measures this box. -->
+            <div class="stage-viewport">
+                <div id="canvas-wrapper">
+                    <div id="canvas"></div>
+                </div>
             </div>
-            <div id="canvas-wrapper">
-                <div id="canvas"></div>
+            <!-- The real size the sheet is drawn at; a click shows the whole sheet (ui/fitChip.js, ui/camera.js). -->
+            <div class="stage-corner">
+                <!-- The view (V2): the layout's boxes, or the visuals drawn with sample
+                     data (key V). Wired in ui/renderLayout.js. -->
+                <div id="view-switch" class="view-switch segmented" role="group" data-i18n-aria-label="stage.view" data-i18n-title="stage.visualMode">
+                    <button type="button" class="view-option active" data-view="layout" aria-pressed="true">
+                        <svg aria-hidden="true"><use href="#i-sec-layout"/></svg>
+                        <span data-i18n="stage.viewLayout"></span>
+                    </button>
+                    <button type="button" class="view-option" data-view="visual" aria-pressed="false">
+                        <svg aria-hidden="true"><use href="#i-visual-mode"/></svg>
+                        <span data-i18n="stage.viewVisual"></span>
+                    </button>
+                </div>
+                <button type="button" id="fit-chip" class="fit-chip" data-i18n-title="stage.fitAll"></button>
             </div>
+            <!-- The whole project as JSON, edited and applied in place (ui/jsonPanel.js). -->
+            <aside id="json-panel" class="json-panel" role="region" aria-labelledby="json-panel-title" hidden>
+                <div class="lp-card-head">
+                    <div class="lp-card-titles">
+                        <h2 id="json-panel-title" class="lp-card-title" data-i18n="jsonPanel.title"></h2>
+                        <p class="lp-card-sub" data-i18n="jsonPanel.sub"></p>
+                    </div>
+                    <button type="button" id="json-panel-close" class="lp-close" data-i18n-aria-label="jsonPanel.close" data-i18n-title="jsonPanel.close">
+                        <svg aria-hidden="true"><use href="#i-close"/></svg>
+                    </button>
+                </div>
+                <p id="json-panel-stale" class="json-panel-stale m-reveal" hidden>
+                    <span data-i18n="jsonPanel.stale"></span>
+                    <button type="button" id="json-panel-reload" class="btn btn-ghost" data-i18n="jsonPanel.reload"></button>
+                </p>
+                <textarea id="json-panel-text" class="json-panel-text" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" data-i18n-aria-label="jsonPanel.title"></textarea>
+                <ul id="json-panel-report" class="json-panel-report" aria-live="polite"></ul>
+                <div class="json-panel-actions">
+                    <button type="button" id="json-panel-format" class="btn btn-ghost" data-i18n="jsonPanel.format"></button>
+                    <button type="button" id="json-panel-copy" class="btn btn-ghost" data-i18n="jsonPanel.copy" hidden></button>
+                    <button type="button" id="json-panel-revert" class="btn btn-secondary" data-i18n="jsonPanel.revert" disabled></button>
+                    <button type="button" id="json-panel-apply" class="btn btn-primary glass squash" data-i18n="jsonPanel.apply" data-i18n-title="jsonPanel.applyKey"></button>
+                </div>
+            </aside>
         </main>
 
         <!-- The rail's "Customize Elements" section (ui/rail.js), built by
