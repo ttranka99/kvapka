@@ -236,18 +236,17 @@ const HD_CANVAS = {
   minChartRowHeight: 100
 };
 
-// What changes when a resolution is authored vertically. Only `slicerHeight`,
-// the one field that means something different in a column: the band's fixed
-// height becomes the floor a stacked slicer may shrink to, and a shorter floor
-// lets a full column hold a useful number of slicers. The column widths in
-// each theme are already right (always authored for the column; horizontal
-// layouts just never rendered them), so restating them would create two
-// copies of one number that could drift apart.
+// What changes when a resolution is authored vertically. `slicerHeight` means
+// something different in a column: the band's fixed height becomes the floor a
+// stacked slicer may shrink to (70 keeps a slicer's bottom from being cut off
+// at either resolution). `minSlicerColumnWidth` is the floor the column may be
+// dragged down to; the column's default and maximum widths stay the shared
+// ones above (horizontal layouts never render them).
 //
 // The deltas are small on purpose: the pair starts alike and is then
 // *separately editable*.
-const VERTICAL_FULL_HD = { slicerHeight: 70 };
-const VERTICAL_HD = { slicerHeight: 60 };
+const VERTICAL_FULL_HD = { slicerHeight: 70, minSlicerColumnWidth: 110 };
+const VERTICAL_HD = { slicerHeight: 70, minSlicerColumnWidth: 90 };
 
 // The four built-ins. The horizontal two keep their old ids (`FULL_HD`, `HD`),
 // so a stored default-theme id or an older page still resolves to the layout
