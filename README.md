@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 0.9.0" src="https://img.shields.io/badge/version-0.9.0-2b3038" />
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-2b3038" />
   <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-2b3038" />
   <img alt="Vanilla JS" src="https://img.shields.io/badge/vanilla-JS-2b3038" />
 </p>
